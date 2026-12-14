@@ -1,0 +1,81 @@
+# Parkour Movement
+
+A reusable Godot 4.3 (C#) parkour module for high-agility characters. One **agility rating (1–20)** sets movement speed, air control, how fast maneuvers run, and which maneuvers a character can use.
+
+Rating 8 is normal movement. Rating 1 is a ponderous character: unfit and in heavy, ill-fitting armor. Rating 20 is the agility peak.
+
+## Maneuvers
+| Maneuver | Unlocks at | Scales with rating |
+|---|---|---|
+| Vault | 1 | Maneuver time (vaulting itself is left to your controller) |
+| Mantle (ledge pull-up) | 6 | Max ledge height 0.9–1.6 m, duration |
+| Roll (landing) | 9 | Momentum kept from a fall |
+| Wall kick | 10 | 1 kick at 10, 2 at 14, 3 at 18 |
+| Dash / air dash | 12 | Cooldown 1.5–0.7 s, air dashes 1 at 12, 2 at 16, 3 at 20 |
+
+## Agility table
+| Rating | Label | Move speed | Air control | Maneuver time | Mantle height | Roll momentum | Dash cooldown | Wall kicks | Air dashes | Unlocked |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Ponderous | ×0.79 | ×0.58 | ×1.28 | – m | – | – s | 0 | 0 | Vault |
+| 2 | Ponderous | ×0.82 | ×0.64 | ×1.24 | – m | – | – s | 0 | 0 | Vault |
+| 3 | Ponderous | ×0.85 | ×0.70 | ×1.20 | – m | – | – s | 0 | 0 | Vault |
+| 4 | Sluggish | ×0.88 | ×0.76 | ×1.16 | – m | – | – s | 0 | 0 | Vault |
+| 5 | Sluggish | ×0.91 | ×0.82 | ×1.12 | – m | – | – s | 0 | 0 | Vault |
+| 6 | Sluggish | ×0.94 | ×0.88 | ×1.08 | 0.90 m | – | – s | 0 | 0 | Vault, Mantle |
+| 7 | Normal | ×0.97 | ×0.94 | ×1.04 | 0.95 m | – | – s | 0 | 0 | Vault, Mantle |
+| 8 | Normal | ×1.00 | ×1.00 | ×1.00 | 1.00 m | – | – s | 0 | 0 | Vault, Mantle |
+| 9 | Normal | ×1.03 | ×1.06 | ×0.96 | 1.05 m | 0.02 | – s | 0 | 0 | Vault, Mantle, Roll |
+| 10 | Agile | ×1.06 | ×1.12 | ×0.92 | 1.10 m | 0.04 | – s | 1 | 0 | Vault, Mantle, Roll, WallKick |
+| 11 | Agile | ×1.09 | ×1.18 | ×0.88 | 1.15 m | 0.06 | – s | 1 | 0 | Vault, Mantle, Roll, WallKick |
+| 12 | Agile | ×1.12 | ×1.24 | ×0.84 | 1.20 m | 0.08 | 1.50 s | 1 | 1 | + Dash |
+| 13 | Agile | ×1.15 | ×1.30 | ×0.80 | 1.25 m | 0.10 | 1.40 s | 1 | 1 | + Dash |
+| 14 | Acrobatic | ×1.18 | ×1.36 | ×0.76 | 1.30 m | 0.12 | 1.30 s | 2 | 1 | + Dash |
+| 15 | Acrobatic | ×1.21 | ×1.42 | ×0.72 | 1.35 m | 0.14 | 1.20 s | 2 | 1 | + Dash |
+| 16 | Acrobatic | ×1.24 | ×1.48 | ×0.68 | 1.40 m | 0.16 | 1.10 s | 2 | 2 | + Dash |
+| 17 | Acrobatic | ×1.27 | ×1.54 | ×0.64 | 1.45 m | 0.18 | 1.00 s | 2 | 2 | + Dash |
+| 18 | Phantom | ×1.30 | ×1.60 | ×0.60 | 1.50 m | 0.20 | 0.90 s | 3 | 2 | + Dash |
+| 19 | Phantom | ×1.33 | ×1.66 | ×0.56 | 1.55 m | 0.22 | 0.80 s | 3 | 2 | + Dash |
+| 20 | Phantom | ×1.36 | ×1.72 | ×0.52 | 1.60 m | 0.24 | 0.70 s | 3 | 3 | + Dash |
+
+Source of truth: `addons/parkour_movement/AgilityTable.cs`.
+
+## Install
+Copy `addons/parkour_movement/` into your Godot C# project, or add this repo as a git submodule at that path. The `.csproj` in this repo exists only to build-check the module.
+
+Add input actions `jump` and `dash`. The names can be changed on the motor.
+
+## Use
+1. Add a `ParkourMotor` node as a child of your `CharacterBody3D`. Set `Body`, and assign a `ParkourAgility` resource with a `Rating`.
+2. In your controller's `_PhysicsProcess`, after computing velocity and before `MoveAndSlide()`:
+
+```csharp
+using ParkourMovement;
+
+[Export] ParkourMotor _parkour;
+[Export] float _baseSprintSpeed = 8f;
+
+public override void _PhysicsProcess(double delta)
+{
+    float speed = _parkour.ScaleGroundSpeed(_baseSprintSpeed);
+    Vector3 wishDir = /* your camera-relative input direction */;
+    Vector3 velocity = /* your normal movement + gravity */;
+
+    var step = _parkour.Step(delta, velocity, wishDir);
+    if (step.TookOver)           // mantling: the motor moves the body
+        return;
+
+    velocity = step.Velocity;
+    if (!step.JumpConsumed && Input.IsActionJustPressed("jump") && IsOnFloor())
+        velocity.Y = jumpVelocity;
+
+    Velocity = velocity;
+    MoveAndSlide();
+}
+```
+
+Hook animation, sound or camera shake to the events `Dashed`, `WallKicked`, `MantleStarted`, `MantleEnded` and `Rolled`.
+
+Assumptions: the body's origin is at its feet, and `WorldMask` covers the climbable geometry.
+
+## Status
+Builds against Godot.NET.Sdk 4.3. Not yet play-tested in a scene.

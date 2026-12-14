@@ -1,0 +1,86 @@
+using System;
+using System.Collections.Generic;
+
+namespace ParkourMovement;
+
+// Universal agility table. Rating 1..20, 8 = normal movement (every multiplier is 1.0).
+// Lower ratings are slower and clumsier (1 = unfit, in heavy ill-fitting armor);
+// higher ratings unlock more maneuvers and perform them faster.
+public enum Maneuver
+{
+    Vault,
+    Mantle,
+    Roll,
+    WallKick,
+    Dash,
+}
+
+public sealed record AgilityRow(
+    int Rating,
+    string Label,
+    float MoveSpeed,        // multiplier on ground speeds
+    float AirControl,       // multiplier on air steering
+    float ManeuverTime,     // multiplier on maneuver durations (below 1 = faster)
+    float MantleMaxHeight,  // metres of ledge (above feet) that can be pulled up onto; 0 = cannot mantle
+    float RollMomentum,     // fraction of landing speed kept as forward boost when rolling
+    float DashCooldown,     // seconds between dashes
+    int WallKicks,          // wall jumps allowed per airtime
+    int AirDashes,          // dashes allowed per airtime
+    IReadOnlySet<Maneuver> Unlocked
+)
+{
+    public bool Has(Maneuver m) => Unlocked.Contains(m);
+}
+
+public static class AgilityTable
+{
+    public const int Min = 1;
+    public const int Max = 20;
+    public const int Normal = 8;
+
+    private static readonly AgilityRow[] _rows = Build();
+
+    public static AgilityRow Get(int rating) => _rows[Math.Clamp(rating, Min, Max) - 1];
+
+    public static AgilityRow Default => Get(Normal);
+
+    private static AgilityRow[] Build()
+    {
+        var rows = new AgilityRow[Max];
+        for (int r = Min; r <= Max; r++)
+        {
+            int d = r - Normal; // -7 .. +12
+
+            var unlocked = new HashSet<Maneuver> { Maneuver.Vault };
+            if (r >= 6) unlocked.Add(Maneuver.Mantle);
+            if (r >= 9) unlocked.Add(Maneuver.Roll);
+            if (r >= 10) unlocked.Add(Maneuver.WallKick);
+            if (r >= 12) unlocked.Add(Maneuver.Dash);
+
+            rows[r - 1] = new AgilityRow(
+                Rating: r,
+                Label: LabelFor(r),
+                MoveSpeed: 1f + 0.03f * d,                              // 0.79 .. 1.36
+                AirControl: 1f + 0.06f * d,                             // 0.58 .. 1.72
+                ManeuverTime: Math.Max(0.4f, 1f - 0.04f * d),           // 1.28 .. 0.52
+                MantleMaxHeight: r >= 6 ? 0.9f + 0.05f * (r - 6) : 0f,  // 0.90 .. 1.60 m
+                RollMomentum: r >= 9 ? 0.02f * (r - 8) : 0f,            // 0.02 .. 0.24
+                DashCooldown: r >= 12 ? 1.5f - 0.1f * (r - 12) : 0f,    // 1.5 .. 0.7 s
+                WallKicks: r >= 18 ? 3 : r >= 14 ? 2 : r >= 10 ? 1 : 0,
+                AirDashes: r >= 20 ? 3 : r >= 16 ? 2 : r >= 12 ? 1 : 0,
+                Unlocked: unlocked
+            );
+        }
+        return rows;
+    }
+
+    private static string LabelFor(int r) => r switch
+    {
+        <= 3 => "Ponderous",
+        <= 6 => "Sluggish",
+        <= 9 => "Normal",
+        <= 13 => "Agile",
+        <= 17 => "Acrobatic",
+        _ => "Phantom",
+    };
+}
