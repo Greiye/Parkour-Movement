@@ -21,7 +21,7 @@ public sealed record AgilityRow(
     float MoveSpeed,        // multiplier on ground speeds
     float AirControl,       // multiplier on air steering
     float ManeuverTime,     // multiplier on maneuver durations (below 1 = faster)
-    float MantleMaxHeight,  // metres of ledge (above feet) that can be pulled up onto; 0 = cannot mantle
+    float MantleMaxHeight,  // reach: ledge height above the feet at the moment of the grab; 0 = cannot mantle
     float RollMomentum,     // fraction of landing speed kept as forward boost when rolling
     float DashCooldown,     // seconds between dashes
     int WallKicks,          // wall jumps allowed per airtime

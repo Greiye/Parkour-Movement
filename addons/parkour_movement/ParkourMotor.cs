@@ -153,6 +153,20 @@ public partial class ParkourMotor : Node
         _wasOnFloor = onFloor;
     }
 
+    // Call after teleporting or respawning the body: stops any dash or mantle and clears counters.
+    public void CancelAll()
+    {
+        _dashTimer = 0f;
+        _dashCooldown = 0f;
+        if (IsMantling)
+        {
+            IsMantling = false;
+            MantleEnded?.Invoke();
+        }
+        _wasOnFloor = Body?.IsOnFloor() ?? true;
+        ResetAirCounters();
+    }
+
     public void ResetAirCounters()
     {
         _wallKicksUsed = 0;

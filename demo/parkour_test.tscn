@@ -1,0 +1,176 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://demo/DemoPlayer.cs" id="1_player"]
+[ext_resource type="Script" path="res://addons/parkour_movement/ParkourMotor.cs" id="2_motor"]
+[ext_resource type="Script" path="res://addons/parkour_movement/ParkourAgility.cs" id="3_agility"]
+[ext_resource type="PackedScene" path="res://demo/models/soldier.glb" id="4_model"]
+
+[sub_resource type="Resource" id="agility"]
+script = ExtResource("3_agility")
+Rating = 8
+
+[sub_resource type="CapsuleShape3D" id="capsule"]
+radius = 0.35
+height = 1.8
+
+[sub_resource type="StandardMaterial3D" id="floor"]
+albedo_color = Color(0.35, 0.38, 0.4, 1)
+
+[sub_resource type="StandardMaterial3D" id="grey"]
+albedo_color = Color(0.6, 0.6, 0.62, 1)
+
+[sub_resource type="StandardMaterial3D" id="orange"]
+albedo_color = Color(0.9, 0.5, 0.2, 1)
+
+[sub_resource type="ProceduralSkyMaterial" id="skymat"]
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("skymat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+tonemap_mode = 2
+
+[node name="ParkourTest" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 10, 0)
+shadow_enabled = true
+
+[node name="Course" type="Node3D" parent="."]
+
+[node name="Floor" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+use_collision = true
+size = Vector3(80, 1, 80)
+material = SubResource("floor")
+
+[node name="Mantle_100cm" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0.5, -8)
+use_collision = true
+size = Vector3(2.5, 1.0, 2.5)
+material = SubResource("orange")
+
+[node name="Mantle_150cm" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.75, -8)
+use_collision = true
+size = Vector3(2.5, 1.5, 2.5)
+material = SubResource("orange")
+
+[node name="Mantle_200cm" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, -8)
+use_collision = true
+size = Vector3(2.5, 2.0, 2.5)
+material = SubResource("orange")
+
+[node name="Mantle_250cm" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.25, -8)
+use_collision = true
+size = Vector3(2.5, 2.5, 2.5)
+material = SubResource("orange")
+
+[node name="Mantle_300cm" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.5, -8)
+use_collision = true
+size = Vector3(2.5, 3.0, 2.5)
+material = SubResource("orange")
+
+[node name="KickWall_L" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 5, -10)
+use_collision = true
+size = Vector3(0.5, 10, 10)
+material = SubResource("grey")
+
+[node name="KickWall_R" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.5, 5, -10)
+use_collision = true
+size = Vector3(0.5, 10, 10)
+material = SubResource("grey")
+
+[node name="Step_1m" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 0.5, -2.0)
+use_collision = true
+size = Vector3(2.5, 1, 2.5)
+material = SubResource("orange")
+
+[node name="Step_2m" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 1.0, -4.5)
+use_collision = true
+size = Vector3(2.5, 2, 2.5)
+material = SubResource("orange")
+
+[node name="Step_3m" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 1.5, -7.0)
+use_collision = true
+size = Vector3(2.5, 3, 2.5)
+material = SubResource("orange")
+
+[node name="Step_4m" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 2.0, -9.5)
+use_collision = true
+size = Vector3(2.5, 4, 2.5)
+material = SubResource("orange")
+
+[node name="DropTower" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 2, -14)
+use_collision = true
+size = Vector3(4, 4, 4)
+material = SubResource("grey")
+
+[node name="GapStart" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 10)
+use_collision = true
+size = Vector3(4, 2, 4)
+material = SubResource("grey")
+
+[node name="GapEnd" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 19)
+use_collision = true
+size = Vector3(4, 2, 4)
+material = SubResource("grey")
+
+[node name="Player" type="CharacterBody3D" parent="." node_paths=PackedStringArray("Motor", "CameraPivot", "Visual", "Hud")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
+script = ExtResource("1_player")
+Motor = NodePath("ParkourMotor")
+CameraPivot = NodePath("CameraPivot")
+Visual = NodePath("Visual")
+Hud = NodePath("../HUD/Label")
+
+[node name="Collision" type="CollisionShape3D" parent="Player"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("capsule")
+
+[node name="Visual" type="Node3D" parent="Player"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="Soldier" parent="Player/Visual" instance=ExtResource("4_model")]
+
+[node name="ParkourMotor" type="Node" parent="Player" node_paths=PackedStringArray("Body")]
+script = ExtResource("2_motor")
+Body = NodePath("..")
+Agility = SubResource("agility")
+
+[node name="CameraPivot" type="Node3D" parent="Player"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+
+[node name="SpringArm" type="SpringArm3D" parent="Player/CameraPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0, 0)
+spring_length = 4.0
+margin = 0.2
+
+[node name="Camera" type="Camera3D" parent="Player/CameraPivot/SpringArm"]
+current = true
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Label" type="Label" parent="HUD"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 700.0
+offset_bottom = 200.0

@@ -8,7 +8,7 @@ Rating 8 is normal movement. Rating 1 is a ponderous character: unfit and in hea
 | Maneuver | Unlocks at | Scales with rating |
 |---|---|---|
 | Vault | 1 | Maneuver time (vaulting itself is left to your controller) |
-| Mantle (ledge pull-up) | 6 | Max ledge height 0.9–1.6 m, duration |
+| Mantle (ledge pull-up) | 6 | Reach 0.9–1.6 m above the feet at the grab (a standing jump adds about 1.3 m), duration |
 | Roll (landing) | 9 | Momentum kept from a fall |
 | Wall kick | 10 | 1 kick at 10, 2 at 14, 3 at 18 |
 | Dash / air dash | 12 | Cooldown 1.5–0.7 s, air dashes 1 at 12, 2 at 16, 3 at 20 |
@@ -38,6 +38,26 @@ Rating 8 is normal movement. Rating 1 is a ponderous character: unfit and in hea
 | 20 | Phantom | ×1.36 | ×1.72 | ×0.52 | 1.60 m | 0.24 | 0.70 s | 3 | 3 | + Dash |
 
 Source of truth: `addons/parkour_movement/AgilityTable.cs`.
+
+## Try the demo
+Open this folder in Godot 4.3 **.NET** and press Play (F5). `demo/parkour_test.tscn` loads with a third-person soldier and a test course:
+
+| Course piece | Tests |
+|---|---|
+| Orange boxes 1.0 / 1.5 / 2.0 / 2.5 / 3.0 m | Mantle reach per rating |
+| Two tall grey walls | Wall kicks (jump while touching a wall in the air) |
+| Orange steps up to the 4 m tower | Climbing, then a drop for the landing roll |
+| Two raised platforms with a gap | Dash and air dash |
+
+Controls: WASD move, mouse look, Space jump, E dash, `[` / `]` agility down/up, R reset, Esc free mouse. The on-screen readout shows the current rating, unlocked maneuvers and the last maneuver fired.
+
+The soldier model has a Mixamo-style rig but no animations, so maneuvers show as simple lean and spin cues. Add Mixamo animations to make it animate.
+
+## Automated test
+```
+godot --headless --fixed-fps 60 --path . res://tests/smoke_test.tscn
+```
+Drives the demo player through mantle, dash, wall kick, roll and speed at several ratings, and prints PASS/FAIL. It exits with code 1 on any failure.
 
 ## Install
 Copy `addons/parkour_movement/` into your Godot C# project, or add this repo as a git submodule at that path. The `.csproj` in this repo exists only to build-check the module.
@@ -73,9 +93,11 @@ public override void _PhysicsProcess(double delta)
 }
 ```
 
+Call `CancelAll()` after teleporting or respawning the body.
+
 Hook animation, sound or camera shake to the events `Dashed`, `WallKicked`, `MantleStarted`, `MantleEnded` and `Rolled`.
 
 Assumptions: the body's origin is at its feet, and `WorldMask` covers the climbable geometry.
 
 ## Status
-Builds against Godot.NET.Sdk 4.3. Not yet play-tested in a scene.
+Builds against Godot.NET.Sdk 4.3. The headless smoke test passes in Godot 4.3. The feel has not been tuned by hand yet.
