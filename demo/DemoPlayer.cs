@@ -37,6 +37,8 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.Dashed += () => Flash("Dash");
         Motor.WallKicked += () => Flash("Wall kick");
         Motor.MantleStarted += () => Flash("Mantle");
+        Motor.SlideStarted += () => Flash("Slide");
+        Motor.WallRunStarted += () => Flash("Wall run");
         Motor.Rolled += () => Flash("Roll");
     }
 
@@ -108,8 +110,9 @@ public partial class DemoPlayer : CharacterBody3D
             $"Unlocked: {string.Join(", ", row.Unlocked)}\n" +
             $"Speed {flat.Length():0.0} m/s   Mantle reach {row.MantleMaxHeight:0.00} m above feet\n" +
             $"Wall kicks {row.WallKicks}   Air dashes {row.AirDashes}   Dash cooldown {row.DashCooldown:0.0}s\n" +
+            $"Slide {row.SlideTime:0.00}s   Wall runs {row.WallRuns} x {row.WallRunTime:0.0}s\n" +
             $"Last: {(_eventTimer > 0f ? _lastEvent : "-")}\n" +
-            "WASD move, Space jump, E dash, R reset, Esc free mouse";
+            "WASD move, Space jump, E dash, C or Ctrl slide (while running), R reset, Esc free mouse";
     }
 
     private void Flash(string name) { _lastEvent = name; _eventTimer = 1.2f; }
