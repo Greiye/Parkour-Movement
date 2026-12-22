@@ -13,6 +13,8 @@ public enum Maneuver
     Roll,
     WallKick,
     Dash,
+    Slide,
+    WallRun,
 }
 
 public sealed record AgilityRow(
@@ -26,6 +28,9 @@ public sealed record AgilityRow(
     float DashCooldown,     // seconds between dashes
     int WallKicks,          // wall jumps allowed per airtime
     int AirDashes,          // dashes allowed per airtime
+    float SlideTime,        // seconds a slide lasts
+    float WallRunTime,      // seconds one wall-run lasts
+    int WallRuns,           // wall-runs allowed per airtime (each on a different wall)
     IReadOnlySet<Maneuver> Unlocked
 )
 {
@@ -53,8 +58,10 @@ public static class AgilityTable
 
             var unlocked = new HashSet<Maneuver> { Maneuver.Vault };
             if (r >= 6) unlocked.Add(Maneuver.Mantle);
+            if (r >= 7) unlocked.Add(Maneuver.Slide);
             if (r >= 9) unlocked.Add(Maneuver.Roll);
             if (r >= 10) unlocked.Add(Maneuver.WallKick);
+            if (r >= 11) unlocked.Add(Maneuver.WallRun);
             if (r >= 12) unlocked.Add(Maneuver.Dash);
 
             rows[r - 1] = new AgilityRow(
@@ -68,6 +75,9 @@ public static class AgilityTable
                 DashCooldown: r >= 12 ? 1.5f - 0.1f * (r - 12) : 0f,    // 1.5 .. 0.7 s
                 WallKicks: r >= 18 ? 3 : r >= 14 ? 2 : r >= 10 ? 1 : 0,
                 AirDashes: r >= 20 ? 3 : r >= 16 ? 2 : r >= 12 ? 1 : 0,
+                SlideTime: r >= 7 ? 0.7f + 0.03f * (r - 7) : 0f,        // 0.70 .. 1.09 s
+                WallRunTime: r >= 11 ? 0.8f + 0.1f * (r - 11) : 0f,     // 0.8 .. 1.7 s
+                WallRuns: r >= 19 ? 3 : r >= 15 ? 2 : r >= 11 ? 1 : 0,
                 Unlocked: unlocked
             );
         }

@@ -18,12 +18,15 @@ public partial class SoldierAnimator : Node
     public override void _Ready()
     {
         _anim = (AnimationPlayer)Player.Visual.FindChildren("*", "AnimationPlayer", true, false)[0];
-        foreach (var name in new[] { "idle", "walk", "jog", "sprint", "jump_air", "wall_kick_air" })
+        foreach (var name in new[] { "idle", "walk", "jog", "sprint", "jump_air", "wall_kick_air", "slide", "wall_run_left", "wall_run_right" })
             _anim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
 
         var motor = Player.Motor;
         motor.Dashed += () => OneShot("dash", 0.35f, 1.1f, motor.ScaleDuration(0.4f));
         motor.WallKicked += () => { OneShot("wall_kick", 0.12f, 0.96f, 0.5f); _airClip = "wall_kick_air"; };
+        motor.SlideStarted += () => OneShot("slide_start", 0.2f, 0.45f, 0.18f);
+        motor.SlideEnded += () => _lock = 0f;
+        motor.WallRunStarted += () => { _lock = 0f; _airClip = "jump_air"; };
         motor.MantleStarted += () => OneShot("mantle", 0f, 0.62f, motor.ScaleDuration(motor.MantleBaseDuration));
         motor.MantleEnded += () => { _lock = 0f; _wasAirborne = false; _airTime = 0f; };
         motor.Rolled += () => { OneShot("roll", 0.5f, 1.3f, motor.ScaleDuration(0.6f)); _wasAirborne = false; };
@@ -42,6 +45,19 @@ public partial class SoldierAnimator : Node
         bool onFloor = Player.IsOnFloor();
         _airTime = onFloor || motor.IsMantling ? 0f : _airTime + dt;
         if (_lock > 0f) _lock -= dt;
+
+        if (motor.IsWallRunning)
+        {
+            bool wallOnRight = Player.Velocity.Cross(Vector3.Up).Dot(motor.WallNormal) < 0f;
+            _wasAirborne = true;
+            Play(wallOnRight ? "wall_run_right" : "wall_run_left", speed / 5f, 0.12f);
+            return;
+        }
+        if (motor.IsSliding)
+        {
+            if (_lock <= 0f) Play("slide", 1f, 0.1f);
+            return;
+        }
 
         // Touching down ends a jump clip early, but not a roll or dash
         if (onFloor && Current == "wall_kick") _lock = 0f;

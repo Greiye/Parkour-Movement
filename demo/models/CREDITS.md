@@ -10,5 +10,7 @@ The clips in `soldier.glb` come from [Mesh2Motion](https://github.com/Mesh2Motio
 | mantle | climbup-1m-rm |
 | dash | sword-dash-rm |
 | wall_kick, wall_kick_air | ninjajump-start, ninjajump-idle |
+| slide_start, slide | slide-start, slide |
+| wall_run_right, wall_run_left | wall-run (mirrored for left) |
 
 The CC0 licence covers the animations only, not the soldier model or its textures.

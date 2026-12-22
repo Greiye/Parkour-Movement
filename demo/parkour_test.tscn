@@ -135,6 +135,30 @@ use_collision = true
 size = Vector3(4, 2, 4)
 material = SubResource("grey")
 
+[node name="RunWall_A" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32, 4, 8)
+use_collision = true
+size = Vector3(0.5, 8, 20)
+material = SubResource("grey")
+
+[node name="RunWall_B" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 4, -12)
+use_collision = true
+size = Vector3(0.5, 8, 20)
+material = SubResource("grey")
+
+[node name="SlideBar" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28, 2.1, 4)
+use_collision = true
+size = Vector3(6, 2, 0.6)
+material = SubResource("orange")
+
+[node name="SlideTunnel" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28, 2.1, -8)
+use_collision = true
+size = Vector3(6, 2, 6)
+material = SubResource("orange")
+
 [node name="Player" type="CharacterBody3D" parent="." node_paths=PackedStringArray("Motor", "CameraPivot", "Visual", "Hud")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
 script = ExtResource("1_player")
@@ -152,10 +176,11 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
 
 [node name="Soldier" parent="Player/Visual" instance=ExtResource("4_model")]
 
-[node name="ParkourMotor" type="Node" parent="Player" node_paths=PackedStringArray("Body")]
+[node name="ParkourMotor" type="Node" parent="Player" node_paths=PackedStringArray("Body", "Collider")]
 script = ExtResource("2_motor")
 Body = NodePath("..")
 Agility = SubResource("agility")
+Collider = NodePath("../Collision")
 
 [node name="Animator" type="Node" parent="Player" node_paths=PackedStringArray("Player")]
 script = ExtResource("5_anim")

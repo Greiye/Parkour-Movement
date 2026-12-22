@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Bake Mesh2Motion human clips onto a Mixamo-rigged GLB.
 
-Usage: retarget.py soldier.glb out.glb CLIP_DIR name=clip.glb [name=clip.glb ...]
+Usage: retarget.py soldier.glb out.glb CLIP_DIR name=clip.glb[:LIFT][~] [...]
+
+LIFT raises the clip by that many metres; a trailing ~ mirrors it left to right.
 
 Clips must be uncompressed (no EXT_meshopt_compression, float samplers). Root motion is
 dropped, because ParkourMotor moves the body. Existing animations in the input are replaced.
@@ -101,7 +103,7 @@ def main(model, out, clip_dir, specs):
         j["accessors"].append(a); return len(j["accessors"]) - 1
 
     for spec in specs:
-        name, clip = spec.split("=")
+        name, clip = spec.split("="); mirror = clip.endswith("~"); clip, _, lift = clip.rstrip("~").partition(":")
         cj, cb = load(os.path.join(clip_dir, clip)); src = Rig(cj); sr, sp = src.fk(1); an = cj["animations"][0]
         end = max(accessor(cj, cb, s["input"])[-1, 0] for s in an["samplers"])
         times = np.linspace(0, end, max(2, round(end * FPS) + 1)); F = len(times); R, T = {}, {}
@@ -117,7 +119,10 @@ def main(model, out, clip_dir, specs):
             if bone in ALIGN:
                 ch = ALIGN[bone]
                 q = mul(between(tp[tgt.id[ch]][0] - tp[ti][0], sp[src.id[MAP[ch]]][0] - sp[si][0]), q)
-            goal[ti] = mul(mul(gr[si], inv(sr[si][0])), np.tile(q, (F, 1)))
+            if mirror: si = src.id[sb[:-1] + {"l": "r", "r": "l"}[sb[-1]] if sb[-2:] in ("_l", "_r") else sb]
+            delta = mul(gr[si], inv(sr[si][0]))
+            if mirror: delta = delta * [1, -1, -1, 1]
+            goal[ti] = mul(delta, np.tile(q, (F, 1)))
         samplers, channels = [], []; tin = add(times, "SCALAR"); cur = {}
         def track(node, path, arr, typ):
             samplers.append({"input": tin, "output": add(arr, typ), "interpolation": "LINEAR"})
@@ -132,7 +137,9 @@ def main(model, out, clip_dir, specs):
             else: cur[i] = mul(pr, np.tile(tgt.n[i].get("rotation", [0, 0, 0, 1]), (F, 1)))
         hips, pel = tgt.id["Hips"], src.id["pelvis"]
         scale = tp[hips][0][1] / sp[pel][0][1]
-        track(hips, "translation", np.array(tgt.n[hips]["translation"]) + (gp[pel] - sp[pel]) * scale, "VEC3")
+        move = gp[pel] - sp[pel] + [0, float(lift or 0), 0]
+        if mirror: move = move * [-1, 1, 1]
+        track(hips, "translation", np.array(tgt.n[hips]["translation"]) + move * scale, "VEC3")
         j["animations"].append({"name": name, "samplers": samplers, "channels": channels})
         # Ground speed the feet imply, for a character 1.8 m tall (source rig is about 1.8 m)
         foot = gp[src.id["ball_l"]]; low = foot[:, 1] < foot[:, 1].min() + 0.04
