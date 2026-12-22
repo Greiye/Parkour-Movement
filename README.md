@@ -1,6 +1,6 @@
 # Parkour Movement
 
-A reusable Godot 4.3 (C#) parkour module for high-agility characters. One **agility rating (1–20)** sets movement speed, air control, how fast maneuvers run, and which maneuvers a character can use.
+A reusable Godot 4 (C#) parkour module for high-agility characters. One **agility rating (1–20)** sets movement speed, air control, how fast maneuvers run, and which maneuvers a character can use.
 
 Rating 8 is normal movement. Rating 1 is a ponderous character: unfit and in heavy, ill-fitting armor. Rating 20 is the agility peak.
 
@@ -42,7 +42,7 @@ Rating 8 is normal movement. Rating 1 is a ponderous character: unfit and in hea
 Source of truth: `addons/parkour_movement/AgilityTable.cs`.
 
 ## Try the demo
-Open this folder in Godot 4.3 **.NET** and press Play (F5). `demo/parkour_test.tscn` loads with a third-person soldier and a test course:
+Open this folder in Godot 4.8 **.NET** (with the .NET 10 SDK) and press Play (F5). `demo/parkour_test.tscn` loads with a third-person soldier and a test course:
 
 | Course piece | Tests |
 |---|---|
@@ -104,4 +104,4 @@ Hook animation, sound or camera shake to the events `Dashed`, `WallKicked`, `Man
 Assumptions: the body's origin is at its feet, and `WorldMask` covers the climbable geometry.
 
 ## Status
-Builds against Godot.NET.Sdk 4.3. The headless smoke test passes in Godot 4.3. The feel has not been tuned by hand yet.
+The headless smoke test passes in Godot 4.8 with .NET 10. The module code also ran on Godot 4.3 with .NET 8. The feel has not been tuned by hand yet.
