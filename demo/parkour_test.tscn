@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://addons/parkour_movement/ParkourMotor.cs" id="2_motor"]
 [ext_resource type="Script" path="res://addons/parkour_movement/ParkourAgility.cs" id="3_agility"]
 [ext_resource type="PackedScene" path="res://demo/models/soldier.glb" id="4_model"]
+[ext_resource type="Script" path="res://demo/SoldierAnimator.cs" id="5_anim"]
 
 [sub_resource type="Resource" id="agility"]
 script = ExtResource("3_agility")
@@ -155,6 +156,10 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
 script = ExtResource("2_motor")
 Body = NodePath("..")
 Agility = SubResource("agility")
+
+[node name="Animator" type="Node" parent="Player" node_paths=PackedStringArray("Player")]
+script = ExtResource("5_anim")
+Player = NodePath("..")
 
 [node name="CameraPivot" type="Node3D" parent="Player"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
