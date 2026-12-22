@@ -18,7 +18,7 @@ public partial class SoldierAnimator : Node
     public override void _Ready()
     {
         _anim = (AnimationPlayer)Player.Visual.FindChildren("*", "AnimationPlayer", true, false)[0];
-        foreach (var name in new[] { "idle", "walk", "jog", "sprint", "jump_air", "wall_kick_air", "slide", "wall_run_left", "wall_run_right" })
+        foreach (var name in new[] { "idle", "slow_walk", "walk", "jog", "sprint", "jump_air", "wall_kick_air", "slide", "wall_run_left", "wall_run_right" })
             _anim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
 
         var motor = Player.Motor;
@@ -27,9 +27,10 @@ public partial class SoldierAnimator : Node
         motor.SlideStarted += () => OneShot("slide_start", 0.2f, 0.45f, 0.18f);
         motor.SlideEnded += () => _lock = 0f;
         motor.WallRunStarted += () => { _lock = 0f; _airClip = "jump_air"; };
+        motor.RollEnded += () => { if (Current == "roll") _lock = 0f; };
         motor.MantleStarted += () => OneShot("mantle", 0f, 0.62f, motor.ScaleDuration(motor.MantleBaseDuration));
         motor.MantleEnded += () => { _lock = 0f; _wasAirborne = false; _airTime = 0f; };
-        motor.Rolled += () => { OneShot("roll", 0.5f, 1.3f, motor.ScaleDuration(0.6f)); _wasAirborne = false; };
+        motor.Rolled += () => { OneShot("roll", 0.5f, 1.3f, motor.ScaleDuration(motor.RollBaseDuration)); _wasAirborne = false; };
         Player.Jumped += () => OneShot("jump_start", 0.2f, 0.9f, 0.45f);
     }
 
@@ -75,9 +76,12 @@ public partial class SoldierAnimator : Node
         bool landed = _wasAirborne;
         _wasAirborne = false;
 
-        if (speed > 5.8f) Play("sprint", speed / 6.5f, 0.15f);
-        else if (speed > 2f) Play("jog", speed / 4.7f, 0.15f);
-        else if (speed > 0.3f) Play("walk", Mathf.Max(speed / 1.3f, 0.6f), 0.2f);
+        // Each gait holds on a little past its threshold, so it doesn't flicker at the edge
+        bool Above(float limit, params string[] faster) => speed > limit - (System.Array.IndexOf(faster, Current) >= 0 ? 0.15f : 0f);
+        if (speed > 4f && (Player.IsSprinting || Above(6.8f, "sprint"))) Play("sprint", speed / 6.5f, 0.15f);
+        else if (Above(2.4f, "jog", "sprint")) Play("jog", speed / 4.7f, 0.2f);
+        else if (Above(1.1f, "walk", "jog", "sprint")) Play("walk", speed / 1.3f, 0.2f);
+        else if (speed > 0.15f) Play("slow_walk", Mathf.Max(speed / 0.9f, 0.4f), 0.25f);
         else if (landed) OneShot("land", 0.15f, 1.3f, 0.6f);
         else Play("idle", 1f, 0.25f);
     }

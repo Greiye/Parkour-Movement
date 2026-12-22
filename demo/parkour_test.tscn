@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://demo/models/soldier.glb" id="4_model"]
 [ext_resource type="Script" path="res://demo/SoldierAnimator.cs" id="5_anim"]
 [ext_resource type="Script" path="res://addons/capture_tool/CaptureTool.cs" id="6_capture"]
+[ext_resource type="Script" path="res://addons/parkour_movement/ParkourCamera.cs" id="7_camera"]
 
 [sub_resource type="Resource" id="agility"]
 script = ExtResource("3_agility")
@@ -160,11 +161,11 @@ use_collision = true
 size = Vector3(6, 2, 6)
 material = SubResource("orange")
 
-[node name="Player" type="CharacterBody3D" parent="." node_paths=PackedStringArray("Motor", "CameraPivot", "Visual", "Hud", "Capture")]
+[node name="Player" type="CharacterBody3D" parent="." node_paths=PackedStringArray("Motor", "Camera", "Visual", "Hud", "Capture")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
 script = ExtResource("1_player")
 Motor = NodePath("ParkourMotor")
-CameraPivot = NodePath("CameraPivot")
+Camera = NodePath("CameraPivot")
 Visual = NodePath("Visual")
 Hud = NodePath("../HUD/Label")
 Capture = NodePath("../CaptureTool")
@@ -188,7 +189,13 @@ Collider = NodePath("../Collision")
 script = ExtResource("5_anim")
 Player = NodePath("..")
 
-[node name="CameraPivot" type="Node3D" parent="Player"]
+[node name="CameraPivot" type="Node3D" parent="Player" node_paths=PackedStringArray("Body", "Motor", "Visual", "Arm", "Camera")]
+script = ExtResource("7_camera")
+Body = NodePath("..")
+Motor = NodePath("../ParkourMotor")
+Visual = NodePath("../Visual")
+Arm = NodePath("SpringArm")
+Camera = NodePath("SpringArm/Camera")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
 
 [node name="SpringArm" type="SpringArm3D" parent="Player/CameraPivot"]

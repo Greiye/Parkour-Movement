@@ -6,7 +6,7 @@ namespace ParkourMovement;
 // Controller-agnostic parkour maneuvers for any CharacterBody3D whose origin is at its feet.
 //
 // Each physics frame, the host controller calls Step() after computing its own velocity
-// and before MoveAndSlide(). Step() may change the velocity (dash, wall kick, roll, slide,
+// and before MoveAndSlide(). Step() may change the velocity (dash, wall jump, roll, slide,
 // wall-run), consume the jump press (wall kick, wall-run jump), or take over the body entirely (mantle).
 [GlobalClass]
 public partial class ParkourMotor : Node
@@ -33,6 +33,11 @@ public partial class ParkourMotor : Node
     [ExportGroup("Wall kick")]
     [Export] public float WallKickUp { get; set; } = 4.5f;
     [Export] public float WallKickOut { get; set; } = 5f;
+    [Export] public float WallKickMaxAngle { get; set; } = 50f;     // degrees the launch may lean from straight off the wall
+    [Export] public float WallKickLockTime { get; set; } = 0.45f;   // direction and look are forced for this long
+    [Export] public float WallKickFade { get; set; } = 0.85f;       // height kept by each further kick in one airtime
+    [Export] public float WallContactGrace { get; set; } = 0.12f;   // seconds after leaving a wall it can still be kicked
+    [Export] public bool TurnBodyOnWallKick { get; set; } = true;   // yaw Body to face the launch direction
 
     [ExportGroup("Slide")]
     [Export] public CollisionShape3D Collider { get; set; }     // capsule to lower while sliding; optional
@@ -48,12 +53,15 @@ public partial class ParkourMotor : Node
 
     [ExportGroup("Roll")]
     [Export] public float RollMinFallSpeed { get; set; } = 6f;
+    [Export] public float RollSpeed { get; set; } = 5f;         // slowest a roll travels
+    [Export] public float RollBaseDuration { get; set; } = 0.6f;
 
     public event Action Dashed;
     public event Action WallKicked;
     public event Action MantleStarted;
     public event Action MantleEnded;
     public event Action Rolled;
+    public event Action RollEnded;
     public event Action SlideStarted;
     public event Action SlideEnded;
     public event Action WallRunStarted;
@@ -65,9 +73,21 @@ public partial class ParkourMotor : Node
     public bool IsDashing => _dashTimer > 0f;
     public bool IsSliding { get; private set; }
     public bool IsWallRunning { get; private set; }
+    public bool IsRolling { get; private set; }
+    public bool IsWallJumping => _jumpLock > 0f;                // direction is forced; the host should also ignore look input
     public Vector3 WallNormal { get; private set; }             // wall being run on, pointing away from it
 
     private int _wallKicksUsed;
+    private Vector3 _lastKickNormal;
+    private Vector3 _contactNormal;
+    private float _contactTimer;
+    private float _jumpLock;
+    private Vector3 _jumpVelocity;      // horizontal velocity held during the lock
+
+    private float _rollTimer;
+    private float _rollAirTime;
+    private Vector3 _rollVelocity;
+
     private int _airDashesUsed;
     private float _dashCooldown;
     private float _dashTimer;
@@ -93,6 +113,7 @@ public partial class ParkourMotor : Node
 
     // Scale a controller's base speed by agility. Pass the unscaled value every time.
     public float ScaleGroundSpeed(float baseSpeed) => baseSpeed * Row.MoveSpeed;
+    public float ScaleSprintSpeed(float baseSpeed) => ScaleGroundSpeed(baseSpeed) * Row.SprintSpeed;
     public float ScaleAirControl(float baseLerp) => baseLerp * Row.AirControl;
     public float ScaleDuration(float baseSeconds) => baseSeconds * Row.ManeuverTime;
 
@@ -121,27 +142,30 @@ public partial class ParkourMotor : Node
         }
 
         bool onFloor = Body.IsOnFloor();
-        HandleLanding(onFloor, ref result.Velocity, row);
+        HandleLanding(onFloor, result.Velocity, wishDir, row);
 
+        if (IsRolling && StepRoll(dt, onFloor, ref result)) return result;
         if (IsSliding && StepSlide(dt, onFloor, row, ref result)) return result;
         if (IsWallRunning && StepWallRun(dt, onFloor, row, wishDir, ref result)) return result;
 
         // Wall kick first, so one press can't also trigger the host's jump
-        if (!onFloor && row.Has(Maneuver.WallKick) && Body.IsOnWall()
-            && _wallKicksUsed < row.WallKicks && Input.IsActionJustPressed(JumpAction))
+        TrackWallContact(dt, onFloor);
+        if (!onFloor && row.Has(Maneuver.WallKick) && _contactTimer > 0f && _wallKicksUsed < row.WallKicks
+            && _contactNormal.Dot(_lastKickNormal) < 0.7f // needs a different wall each time
+            && Input.IsActionJustPressed(JumpAction))
         {
-            Vector3 n = Body.GetWallNormal();
-            result.Velocity = new Vector3(n.X * WallKickOut, WallKickUp, n.Z * WallKickOut);
+            float up = WallKickUp * Mathf.Pow(WallKickFade, _wallKicksUsed);
             _wallKicksUsed++;
-            result.JumpConsumed = true;
-            WallKicked?.Invoke();
+            StartWallJump(_contactNormal, KickDirection(_contactNormal) * WallKickOut, up, ref result);
         }
+        else if (IsWallJumping) StepWallJump(dt, onFloor, ref result);
+        if (IsWallJumping) wishDir = _jumpVelocity.Normalized();
 
         if (onFloor && TryStartSlide(row, ref result)) return result;
         if (!onFloor && !IsDashing && !result.JumpConsumed && TryStartWallRun(row, wishDir, ref result)) return result;
 
         // Start a dash
-        if (row.Has(Maneuver.Dash) && _dashCooldown <= 0f && Input.IsActionJustPressed(DashAction)
+        if (row.Has(Maneuver.Dash) && !IsWallJumping && _dashCooldown <= 0f && Input.IsActionJustPressed(DashAction)
             && (onFloor || _airDashesUsed < row.AirDashes))
         {
             Vector3 dir = new Vector3(wishDir.X, 0f, wishDir.Z);
@@ -174,27 +198,117 @@ public partial class ParkourMotor : Node
         return result;
     }
 
-    private void HandleLanding(bool onFloor, ref Vector3 velocity, AgilityRow row)
+    private void HandleLanding(bool onFloor, Vector3 velocity, Vector3 wishDir, AgilityRow row)
     {
         if (onFloor && !_wasOnFloor)
         {
-            if (row.Has(Maneuver.Roll) && _lastFallSpeed >= RollMinFallSpeed)
-            {
-                Vector3 flat = new Vector3(velocity.X, 0f, velocity.Z);
-                if (flat.LengthSquared() > 0.01f)
-                    velocity += flat.Normalized() * _lastFallSpeed * row.RollMomentum;
-                Rolled?.Invoke();
-            }
+            if (row.Has(Maneuver.Roll) && _lastFallSpeed >= RollMinFallSpeed) TryStartRoll(velocity, wishDir, row);
             ResetAirCounters();
         }
         _wasOnFloor = onFloor;
     }
+
+    // A roll always travels: along the landing momentum, else the held direction, else straight ahead.
+    private void TryStartRoll(Vector3 velocity, Vector3 wishDir, AgilityRow row)
+    {
+        Vector3 dir = Flat(velocity);
+        float speed = dir.Length();
+        if (speed < 1f) dir = Flat(wishDir);
+        if (dir.LengthSquared() < 0.01f) dir = Flat(-Body.GlobalBasis.Z);
+        dir = dir.Normalized();
+        if (Hit(Body.GlobalPosition + Vector3.Up * ChestHeight, dir, 1.2f, out _)) return; // no room: land normally
+
+        IsRolling = true;
+        _rollTimer = ScaleDuration(RollBaseDuration);
+        _rollAirTime = 0f;
+        _rollVelocity = dir * (Mathf.Max(speed, RollSpeed * row.MoveSpeed) + _lastFallSpeed * row.RollMomentum);
+        _jumpLock = 0f;
+        _dashTimer = 0f;
+        Rolled?.Invoke();
+    }
+
+    // Returns true while the roll still controls the velocity. Steering, jumping and dashing wait until it ends.
+    private bool StepRoll(float dt, bool onFloor, ref StepResult result)
+    {
+        _rollTimer -= dt;
+        _rollAirTime = onFloor ? 0f : _rollAirTime + dt;
+        bool blocked = Body.IsOnWall() && _rollVelocity.Normalized().Dot(Body.GetWallNormal()) < -0.7f;
+        if (_rollTimer <= 0f || _rollAirTime > 0.1f || blocked)
+        {
+            EndRoll();
+            return false;
+        }
+        result.Velocity = new Vector3(_rollVelocity.X, result.Velocity.Y, _rollVelocity.Z);
+        result.JumpConsumed = Input.IsActionJustPressed(JumpAction);
+        return true;
+    }
+
+    private void EndRoll()
+    {
+        if (!IsRolling) return;
+        IsRolling = false;
+        RollEnded?.Invoke();
+    }
+
+    private void TrackWallContact(float dt, bool onFloor)
+    {
+        if (_contactTimer > 0f) _contactTimer -= dt;
+        if (onFloor) { _contactTimer = 0f; return; }
+        if (!Body.IsOnWall()) return;
+        Vector3 n = Body.GetWallNormal();
+        if (Mathf.Abs(n.Y) > 0.3f) return;
+        _contactNormal = Flat(n).Normalized();
+        _contactTimer = WallContactGrace;
+    }
+
+    // The view direction bounced off the wall, kept within WallKickMaxAngle of straight out.
+    private Vector3 KickDirection(Vector3 normal)
+    {
+        Vector3 look = Flat(-Body.GlobalBasis.Z).Normalized();
+        if (look.Dot(normal) < 0f) look -= 2f * look.Dot(normal) * normal;
+        float limit = Mathf.DegToRad(WallKickMaxAngle);
+        float angle = Mathf.Clamp(normal.SignedAngleTo(look, Vector3.Up), -limit, limit);
+        return normal.Rotated(Vector3.Up, angle);
+    }
+
+    private void StartWallJump(Vector3 normal, Vector3 horizontal, float up, ref StepResult result)
+    {
+        _lastKickNormal = _lastRunNormal = normal;
+        _contactTimer = 0f;
+        _dashTimer = 0f;
+        _lastFallSpeed = 0f;
+        _jumpVelocity = Flat(horizontal);
+        _jumpLock = ScaleDuration(WallKickLockTime);
+        result.Velocity = _jumpVelocity + Vector3.Up * up;
+        result.JumpConsumed = true;
+        WallKicked?.Invoke();
+    }
+
+    // Holds the launch direction and turns the body to face it.
+    private void StepWallJump(float dt, bool onFloor, ref StepResult result)
+    {
+        _jumpLock -= dt;
+        Vector3 dir = _jumpVelocity.Normalized();
+        if (onFloor || (Body.IsOnWall() && dir.Dot(Body.GetWallNormal()) < -0.3f)) _jumpLock = 0f;
+        if (!IsWallJumping) return;
+
+        result.Velocity = new Vector3(_jumpVelocity.X, result.Velocity.Y, _jumpVelocity.Z);
+        if (!TurnBodyOnWallKick) return;
+        Vector3 rot = Body.GlobalRotation;
+        rot.Y = Mathf.LerpAngle(rot.Y, Mathf.Atan2(-dir.X, -dir.Z), 1f - Mathf.Exp(-14f * dt));
+        Body.GlobalRotation = rot;
+    }
+
+    private static Vector3 Flat(Vector3 v) => new(v.X, 0f, v.Z);
 
     // Call after teleporting or respawning the body: stops any maneuver and clears counters.
     public void CancelAll()
     {
         _dashTimer = 0f;
         _dashCooldown = 0f;
+        _jumpLock = 0f;
+        _contactTimer = 0f;
+        EndRoll();
         EndSlide();
         EndWallRun();
         if (IsMantling)
@@ -209,6 +323,7 @@ public partial class ParkourMotor : Node
     public void ResetAirCounters()
     {
         _wallKicksUsed = 0;
+        _lastKickNormal = Vector3.Zero;
         _airDashesUsed = 0;
         _wallRunsUsed = 0;
         _lastRunNormal = Vector3.Zero;
@@ -314,6 +429,7 @@ public partial class ParkourMotor : Node
         if (Hit(Body.GlobalPosition + Vector3.Up * 0.1f, Vector3.Down, WallRunMinHeight + 0.1f, out _)) return false;
 
         IsWallRunning = true;
+        _jumpLock = 0f;
         WallNormal = _lastRunNormal = normal;
         _wallRunsUsed++;
         _wallRunTimer = 0f;
@@ -332,10 +448,7 @@ public partial class ParkourMotor : Node
         if (Input.IsActionJustPressed(JumpAction))
         {
             EndWallRun();
-            result.Velocity = along * _wallRunSpeed + WallNormal * WallKickOut + Vector3.Up * WallKickUp;
-            result.JumpConsumed = true;
-            _lastFallSpeed = 0f;
-            WallKicked?.Invoke();
+            StartWallJump(WallNormal, along * _wallRunSpeed + WallNormal * WallKickOut, WallKickUp, ref result);
             return true;
         }
 
@@ -435,6 +548,7 @@ public partial class ParkourMotor : Node
         _mantleElapsed = 0f;
         _mantleDuration = MantleBaseDuration * row.ManeuverTime;
         _dashTimer = 0f;
+        _jumpLock = 0f;
         Body.Velocity = Vector3.Zero;
         MantleStarted?.Invoke();
     }

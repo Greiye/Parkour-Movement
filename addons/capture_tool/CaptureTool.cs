@@ -16,6 +16,8 @@ public partial class CaptureTool : CanvasLayer
     [Export] public Key PhotoKey { get; set; } = Key.P;
     [Export] public Key RecordKey { get; set; } = Key.V;
     [Export] public Key HideKey { get; set; } = Key.H;          // hides Hud and the buttons, for clean footage
+    [Export] public JoyButton PhotoButton { get; set; } = JoyButton.DpadUp;   // Invalid turns it off
+    [Export] public JoyButton RecordButton { get; set; } = JoyButton.DpadDown;
     [Export] public CanvasLayer Hud { get; set; }
     [Export] public string Prefix { get; set; } = "capture";
     [Export] public string Folder { get; set; } = "";           // empty: <Pictures>/<project name>
@@ -74,8 +76,14 @@ public partial class CaptureTool : CanvasLayer
         _writer?.Wait(TimeSpan.FromSeconds(20)); // finish the file before quitting
     }
 
-    public override void _UnhandledKeyInput(InputEvent e)
+    public override void _UnhandledInput(InputEvent e)
     {
+        if (e is InputEventJoypadButton { Pressed: true } pad)
+        {
+            if (pad.ButtonIndex == PhotoButton) TakePhoto();
+            else if (pad.ButtonIndex == RecordButton) ToggleRecording();
+            return;
+        }
         if (e is not InputEventKey { Pressed: true, Echo: false } key) return;
         if (key.PhysicalKeycode == PhotoKey) TakePhoto();
         else if (key.PhysicalKeycode == RecordKey) ToggleRecording();

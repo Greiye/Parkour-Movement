@@ -46,6 +46,11 @@ public partial class ParkourSmokeTest : Node
         Check("Longer wall run at agility 20", runs20 == 1 && dist20 > dist11 * 1.5f, $"{dist20:0.0} m");
         Check("Wall run chain at agility 15", chain == 2, $"{chain} runs");
         Check("No chain at agility 11", noChain == 1, $"{noChain} runs");
+        await WallJumpRules();
+        await RollRules();
+        await Sprint();
+        await Gamepad();
+        await CameraViews();
         Check("Speed scales with agility", await RunSpeed(20) > await RunSpeed(1) * 1.5f, "20 much faster than 1");
 
         await CheckAnimations();
@@ -76,7 +81,8 @@ public partial class ParkourSmokeTest : Node
         await Expect(() => Mantle(2.0f, 8), "jump_start", "mantle");
         await Expect(async () => { await Dash(12); await Frames(90); }, "dash", "idle");
         await Expect(async () => { await WallKick(10); await Frames(120); }, "wall_kick", "wall_kick_air", "land");
-        await Expect(() => Roll(10), "jump_air", "roll", "sprint");
+        await Expect(() => Roll(10), "jump_air", "roll", "jog");
+        await Expect(Sprint, "sprint");
         await Expect(() => RunSpeed(1), "jog");
         await Expect(() => Slide(8, 6f), "slide_start", "slide");
         await Expect(() => WallRun(15, true), "wall_run_right", "wall_run_left", "wall_kick");
@@ -87,7 +93,7 @@ public partial class ParkourSmokeTest : Node
 
     private async Task Place(Vector3 pos, int rating, float yaw = 0f)
     {
-        foreach (var a in new[] { "forward", "backward", "left", "right", "jump", "dash", "slide" }) Input.ActionRelease(a);
+        foreach (var a in new[] { "forward", "backward", "left", "right", "jump", "dash", "slide", "sprint" }) Input.ActionRelease(a);
         _player.Motor.Agility.Rating = rating;
         _player.Rotation = new Vector3(0f, yaw, 0f);
         _player.GlobalPosition = pos;
@@ -179,14 +185,165 @@ public partial class ParkourSmokeTest : Node
             float z = _player.GlobalPosition.Z;
             if (_player.Motor.IsWallRunning) dist += last - z;
             last = z;
-            if (chain && !jumped && _player.Motor.IsWallRunning && z < 0f) { jumped = true; await Tap("jump"); Input.ActionPress("left"); }
-            if (runs == 2) Input.ActionRelease("left");
+            if (chain && !jumped && _player.Motor.IsWallRunning && z < 0f) { jumped = true; await Tap("jump"); }
             if (_player.IsOnFloor()) break;
         }
         Input.ActionRelease("forward");
-        Input.ActionRelease("left");
         _player.Motor.WallRunStarted -= onRun;
         return (dist, runs);
+    }
+
+    private float FlatSpeed() => new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
+
+    private async Task WallJumpRules()
+    {
+        int kicks = 0;
+        Action onKick = () => kicks++;
+        _player.Motor.WallKicked += onKick;
+
+        // Looking straight at the wall (-X): thrown straight back, turned to face away, steering ignored
+        await Place(new Vector3(10.65f, 4f, -10f), 10, Mathf.Pi / 2f);
+        Input.ActionPress("forward");
+        await Frames(10);
+        await Tap("jump");
+        Input.ActionRelease("forward");
+        Input.ActionPress("left");
+        bool held = true, locked = true;
+        for (int i = 0; i < 18; i++)
+        {
+            await Frames(1);
+            locked &= _player.Motor.IsWallJumping;
+            held &= _player.Velocity.X > 4.9f && Mathf.Abs(_player.Velocity.Z) < 0.1f;
+        }
+        Input.ActionRelease("left");
+        float facing = (-_player.GlobalBasis.Z).Dot(Vector3.Right);
+        Check("Wall jump holds its direction", kicks == 1 && held && locked, $"velocity {_player.Velocity.X:0.0}, {_player.Velocity.Z:0.0}");
+        Check("Wall jump turns the view away from the wall", facing > 0.97f, $"facing {facing:0.00}");
+        await Frames(15);
+        Check("Wall jump gives control back", !_player.Motor.IsWallJumping, "unlocked");
+
+        // Looking along the wall: launched at the 50 degree limit
+        await Place(new Vector3(10.65f, 4f, -7f), 10);
+        Input.ActionPress("left");
+        await Frames(10);
+        await Tap("jump");
+        Input.ActionRelease("left");
+        await Frames(2);
+        float angle = Mathf.RadToDeg(Mathf.Atan2(-_player.Velocity.Z, _player.Velocity.X));
+        Check("Wall jump angle is limited", Mathf.Abs(angle - 50f) < 1f, $"{angle:0} degrees");
+
+        // One flat wall, always steering back into it and mashing jump
+        kicks = 0;
+        await Place(new Vector3(31.3f, 5f, 10f), 18, -Mathf.Pi / 2f);
+        Input.ActionPress("forward");
+        for (int i = 0; i < 100 && !_player.IsOnFloor(); i++)
+        {
+            if (!_player.Motor.IsWallJumping) _player.Rotation = new Vector3(0f, -Mathf.Pi / 2f, 0f);
+            await Tap("jump");
+            await Frames(1);
+        }
+        Check("One wall can't be kicked repeatedly", kicks == 1, $"{kicks} kicks");
+
+        // Two facing walls, no steering at all beyond forward
+        kicks = 0;
+        await Place(new Vector3(10.65f, 4f, -10f), 18, Mathf.Pi / 2f);
+        Input.ActionPress("forward");
+        for (int i = 0; i < 100 && !_player.IsOnFloor(); i++) { await Tap("jump"); await Frames(1); }
+        Input.ActionRelease("forward");
+        Check("Facing walls can be kicked in turn", kicks == 3, $"{kicks} kicks");
+        _player.Motor.WallKicked -= onKick;
+    }
+
+    private async Task RollRules()
+    {
+        // Straight drop, no input until the roll; then steer hard sideways
+        await Place(new Vector3(25f, 6f, -25f), 10);
+        for (int i = 0; i < 120 && !_player.Motor.IsRolling; i++) await Frames(1);
+        Vector3 start = _player.GlobalPosition;
+        Input.ActionPress("right");
+        int frames = 0;
+        while (_player.Motor.IsRolling && frames++ < 120) await Frames(1);
+        Input.ActionRelease("right");
+        Vector3 moved = _player.GlobalPosition - start;
+        Check("Roll from a straight drop travels forward", moved.Z < -2f, $"{-moved.Z:0.0} m");
+        Check("Roll ignores steering", Mathf.Abs(moved.X) < 0.2f, $"{moved.X:0.00} m sideways");
+    }
+
+    private async Task Sprint()
+    {
+        await Place(new Vector3(-20f, 0.1f, 25f), 8);
+        Input.ActionPress("forward");
+        await Frames(50);
+        float run = FlatSpeed();
+        Input.ActionPress("sprint");
+        await Frames(50);
+        float sprint = FlatSpeed();
+        Input.ActionRelease("sprint");
+        Input.ActionRelease("forward");
+        Check("Sprint is faster than running", sprint > run * 1.35f, $"{run:0.0} to {sprint:0.0} m/s");
+    }
+
+    private static void Stick(JoyAxis axis, float value) => Input.ParseInputEvent(new InputEventJoypadMotion { Axis = axis, AxisValue = value });
+
+    private async Task Button(JoyButton button)
+    {
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = true });
+        await Frames(2);
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = false });
+        await Frames(2);
+    }
+
+    // Real gamepad events through the project's input map
+    private async Task Gamepad()
+    {
+        var animator = _player.GetNode<SoldierAnimator>("Animator");
+        await Place(new Vector3(-20f, 0.1f, 28f), 8);
+        await Frames(40);
+        foreach (var (tilt, clip) in new[] { (0.4f, "slow_walk"), (0.65f, "walk"), (1f, "jog") })
+        {
+            Stick(JoyAxis.LeftY, -tilt);
+            await Frames(50);
+            Check($"Left stick {tilt * 100:0}%", animator.Current == clip, $"{animator.Current} at {FlatSpeed():0.0} m/s");
+        }
+        await Button(JoyButton.LeftStick);
+        await Frames(40);
+        Check("L3 sprints", animator.Current == "sprint", $"{animator.Current} at {FlatSpeed():0.0} m/s");
+        Stick(JoyAxis.LeftY, 0f);
+        await Frames(40);
+        Check("Releasing the stick stops", FlatSpeed() < 0.1f && !_player.IsSprinting, $"{animator.Current}");
+
+        float yaw = _player.Rotation.Y;
+        Stick(JoyAxis.RightX, 1f);
+        await Frames(20);
+        Stick(JoyAxis.RightX, 0f);
+        Check("Right stick turns the view", _player.Rotation.Y < yaw - 0.5f, $"{yaw - _player.Rotation.Y:0.0} rad right");
+
+        await Button(JoyButton.A);
+        Check("A jumps", !_player.IsOnFloor() && _player.Velocity.Y > 0f, $"{_player.Velocity.Y:0.0} m/s up");
+    }
+
+    private async Task CameraViews()
+    {
+        await Place(new Vector3(20f, 0.1f, 20f), 8);
+        await Frames(60);
+        var camera = _player.Camera;
+        async Task<float> Distance()
+        {
+            await Frames(60);
+            Vector3 head = _player.GlobalPosition + Vector3.Up * 1.65f;
+            return camera.Camera.GlobalPosition.DistanceTo(head);
+        }
+        float third = await Distance();
+        await Button(JoyButton.Y);
+        float early = camera.Arm.SpringLength;
+        float shoulder = await Distance();
+        await Button(JoyButton.Y);
+        float first = await Distance();
+        await Button(JoyButton.Y);
+        float back = await Distance();
+        Check("Camera morphs between views", early > 1.7f && early < 4f, $"passing {early:0.0} m");
+        Check("Camera views", third > 3.5f && shoulder > 1.2f && shoulder < 2f && first < 0.1f && back > 3.5f,
+            $"{third:0.0} m, {shoulder:0.0} m, {first:0.00} m, {back:0.0} m");
     }
 
     private async Task<float> RunSpeed(int rating)

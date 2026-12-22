@@ -4,7 +4,7 @@ The clips in `soldier.glb` come from [Mesh2Motion](https://github.com/Mesh2Motio
 
 | Clip | Source (`static/assets/human/animations/`) |
 |---|---|
-| idle, walk, jog, sprint | idle-a, walk, jog, sprint |
+| idle, slow_walk, walk, jog, sprint | idle-a, walk-relaxed, walk, jog, sprint |
 | jump_start, jump_air, land | jump-start, jump-air, jump-land |
 | roll | roll |
 | mantle | climbup-1m-rm |

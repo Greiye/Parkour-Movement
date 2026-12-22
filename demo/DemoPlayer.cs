@@ -6,20 +6,29 @@ using ParkourMovement;
 public partial class DemoPlayer : CharacterBody3D
 {
     [Export] public ParkourMotor Motor { get; set; }
-    [Export] public Node3D CameraPivot { get; set; }
+    [Export] public ParkourCamera Camera { get; set; }
     [Export] public Node3D Visual { get; set; }
     [Export] public Label Hud { get; set; }
     [Export] public CaptureTool.CaptureTool Capture { get; set; }
 
-    [Export] public float BaseRunSpeed { get; set; } = 7f;
+    [Export] public float BaseRunSpeed { get; set; } = 5.5f;
+    [Export] public float SlowWalkSpeed { get; set; } = 0.8f;
+    [Export] public float WalkSpeed { get; set; } = 1.8f;
     [Export] public float BaseAirLerp { get; set; } = 3f;
     [Export] public float GroundLerp { get; set; } = 12f;
     [Export] public float JumpVelocity { get; set; } = 5f;
     [Export] public float MouseSensitivity { get; set; } = 0.003f;
+    [Export] public Vector2 StickLookSpeed { get; set; } = new(3.2f, 2.2f); // radians per second at full tilt
     [Export] public float VisualHeight { get; set; } = 1.8f;
     [Export] public float ModelHeight { get; set; } = 2.79f; // height of the imported model, feet at its origin
 
     public event Action Jumped;
+
+    public bool IsSprinting { get; private set; }
+
+    private bool _sprintToggled;
+    private bool _usingPad;
+    private float _spawnYaw;
 
     private float _gravity = ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle();
     private Vector3 _spawn;
@@ -29,17 +38,17 @@ public partial class DemoPlayer : CharacterBody3D
     public override void _Ready()
     {
         _spawn = GlobalPosition;
+        _spawnYaw = Rotation.Y;
         Motor.Agility ??= new ParkourAgility();
         Input.MouseMode = Input.MouseModeEnum.Captured;
         // Skinned mesh AABBs ignore the skeleton's scale, so size from the known model height
         Visual.Scale = Vector3.One * (VisualHeight / ModelHeight);
-        CameraPivot.GetNode<SpringArm3D>("SpringArm").AddExcludedObject(GetRid());
 
         if (Capture != null)
             Capture.Tag = () => $"agility{Motor.Row.Rating}" + (_eventTimer > 0f ? "-" + _lastEvent.ToLower().Replace(' ', '-') : "");
 
         Motor.Dashed += () => Flash("Dash");
-        Motor.WallKicked += () => Flash("Wall kick");
+        Motor.WallKicked += () => Flash("Wall jump");
         Motor.MantleStarted += () => Flash("Mantle");
         Motor.SlideStarted += () => Flash("Slide");
         Motor.WallRunStarted += () => Flash("Wall run");
@@ -50,29 +59,33 @@ public partial class DemoPlayer : CharacterBody3D
     {
         if (e is InputEventMouseMotion m && Input.MouseMode == Input.MouseModeEnum.Captured)
         {
-            RotateY(-m.Relative.X * MouseSensitivity);
-            Vector3 r = CameraPivot.Rotation;
-            r.X = Mathf.Clamp(r.X - m.Relative.Y * MouseSensitivity, -1.2f, 0.6f);
-            CameraPivot.Rotation = r;
+            if (!Motor.IsWallJumping) RotateY(-m.Relative.X * MouseSensitivity);
+            Camera.AddPitch(-m.Relative.Y * MouseSensitivity);
         }
-        if (e.IsActionPressed("ui_cancel"))
+        if (e is InputEventJoypadButton || e is InputEventJoypadMotion { AxisValue: > 0.3f or < -0.3f }) _usingPad = true;
+        else if (e is InputEventKey or InputEventMouseButton) _usingPad = false;
+
+        if (e is InputEventKey && e.IsActionPressed("ui_cancel"))
             Input.MouseMode = Input.MouseModeEnum.Visible;
         if (e is InputEventMouseButton { Pressed: true })
             Input.MouseMode = Input.MouseModeEnum.Captured;
 
         if (e.IsActionPressed("agility_up")) Motor.Agility.Rating = Mathf.Min(Motor.Agility.Rating + 1, AgilityTable.Max);
         if (e.IsActionPressed("agility_down")) Motor.Agility.Rating = Mathf.Max(Motor.Agility.Rating - 1, AgilityTable.Min);
+        if (e.IsActionPressed("camera_view")) { Camera.Cycle(); Flash(ViewName()); }
+        if (e.IsActionPressed("sprint_toggle")) _sprintToggled = !_sprintToggled;
         if (e.IsActionPressed("reset")) Respawn();
     }
 
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
+        Look(dt);
         Vector2 input = Input.GetVector("left", "right", "forward", "backward");
         Vector3 wishDir = (GlobalBasis * new Vector3(input.X, 0f, input.Y)).Normalized();
 
         Vector3 v = Velocity;
-        float speed = Motor.ScaleGroundSpeed(BaseRunSpeed);
+        float speed = GaitSpeed(input);
         float lerp = IsOnFloor() ? GroundLerp : Motor.ScaleAirControl(BaseAirLerp);
         Vector3 target = wishDir * speed;
         v.X = Mathf.Lerp(v.X, target.X, 1f - Mathf.Exp(-lerp * dt));
@@ -96,10 +109,43 @@ public partial class DemoPlayer : CharacterBody3D
         UpdateHud(dt);
     }
 
+    private void Look(float dt)
+    {
+        Vector2 stick = Input.GetVector("look_left", "look_right", "look_up", "look_down");
+        stick *= stick.Length(); // finer control near the centre
+        if (!Motor.IsWallJumping) RotateY(-stick.X * StickLookSpeed.X * dt);
+        Camera.AddPitch(-stick.Y * StickLookSpeed.Y * dt);
+    }
+
+    // How far the stick is pushed sets the gait: slow walk, walk, then run. Keys always push fully.
+    private float GaitSpeed(Vector2 input)
+    {
+        float push = Mathf.Min(input.Length(), 1f);
+        if (push < 0.5f || input.Y > -0.3f) _sprintToggled = false;
+        IsSprinting = push > 0.5f && input.Y < -0.3f && (_sprintToggled || Input.IsActionPressed("sprint"));
+        if (IsSprinting) return Motor.ScaleSprintSpeed(BaseRunSpeed);
+        if (Input.IsActionPressed("walk")) push = Mathf.Min(push, 0.65f);
+
+        float speed = push <= 0.35f ? Mathf.Lerp(0.3f, SlowWalkSpeed, push / 0.35f)
+            : push <= 0.65f ? Mathf.Lerp(SlowWalkSpeed, WalkSpeed, (push - 0.35f) / 0.3f)
+            : Mathf.Lerp(WalkSpeed, BaseRunSpeed, (push - 0.65f) / 0.35f);
+        return Motor.ScaleGroundSpeed(speed);
+    }
+
+    private string ViewName() => Camera.View switch
+    {
+        CameraView.OverShoulder => "Over the shoulder",
+        CameraView.FirstPerson => "First person",
+        _ => "Third person",
+    };
+
     private void Respawn()
     {
         GlobalPosition = _spawn;
         Velocity = Vector3.Zero;
+        Rotation = new Vector3(0f, _spawnYaw, 0f);
+        Camera.ResetPitch();
+        _sprintToggled = false;
         Motor.CancelAll();
     }
 
@@ -110,14 +156,17 @@ public partial class DemoPlayer : CharacterBody3D
         var row = Motor.Row;
         Vector3 flat = new Vector3(Velocity.X, 0f, Velocity.Z);
         Hud.Text =
-            $"Agility {row.Rating} ({row.Label})   [ / ] to change\n" +
+            $"Agility {row.Rating} ({row.Label})\n" +
             $"Unlocked: {string.Join(", ", row.Unlocked)}\n" +
             $"Speed {flat.Length():0.0} m/s   Mantle reach {row.MantleMaxHeight:0.00} m above feet\n" +
             $"Wall kicks {row.WallKicks}   Air dashes {row.AirDashes}   Dash cooldown {row.DashCooldown:0.0}s\n" +
             $"Slide {row.SlideTime:0.00}s   Wall runs {row.WallRuns} x {row.WallRunTime:0.0}s\n" +
             $"Last: {(_eventTimer > 0f ? _lastEvent : "-")}\n" +
-            "WASD move, Space jump, E dash, C or Ctrl slide (while running), R reset, Esc free mouse\n" +
-            "P photo, V record, H hide this";
+            (_usingPad
+                ? "Left stick move (tilt sets pace), L3 sprint, A jump, B slide, X dash, Y camera\n" +
+                  "D-pad left/right agility, up photo, down record, Back reset"
+                : "WASD move, Shift sprint, Alt walk, Space jump, E dash, C or Ctrl slide (while running), T camera\n" +
+                  "[ / ] agility, R reset, Esc free mouse, P photo, V record, H hide this");
     }
 
     private void Flash(string name) { _lastEvent = name; _eventTimer = 1.2f; }

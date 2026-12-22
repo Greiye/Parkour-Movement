@@ -21,12 +21,13 @@ public sealed record AgilityRow(
     int Rating,
     string Label,
     float MoveSpeed,        // multiplier on ground speeds
+    float SprintSpeed,      // extra multiplier on ground speed while sprinting
     float AirControl,       // multiplier on air steering
     float ManeuverTime,     // multiplier on maneuver durations (below 1 = faster)
     float MantleMaxHeight,  // reach: ledge height above the feet at the moment of the grab; 0 = cannot mantle
     float RollMomentum,     // fraction of landing speed kept as forward boost when rolling
     float DashCooldown,     // seconds between dashes
-    int WallKicks,          // wall jumps allowed per airtime
+    int WallKicks,          // wall jumps allowed per airtime (each on a different wall)
     int AirDashes,          // dashes allowed per airtime
     float SlideTime,        // seconds a slide lasts
     float WallRunTime,      // seconds one wall-run lasts
@@ -68,6 +69,7 @@ public static class AgilityTable
                 Rating: r,
                 Label: LabelFor(r),
                 MoveSpeed: 1f + 0.03f * d,                              // 0.79 .. 1.36
+                SprintSpeed: 1.4f + 0.01f * d,                          // 1.33 .. 1.52
                 AirControl: 1f + 0.06f * d,                             // 0.58 .. 1.72
                 ManeuverTime: Math.Max(0.4f, 1f - 0.04f * d),           // 1.28 .. 0.52
                 MantleMaxHeight: r >= 6 ? 0.9f + 0.05f * (r - 6) : 0f,  // 0.90 .. 1.60 m
