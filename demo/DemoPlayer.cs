@@ -9,6 +9,7 @@ public partial class DemoPlayer : CharacterBody3D
     [Export] public Node3D CameraPivot { get; set; }
     [Export] public Node3D Visual { get; set; }
     [Export] public Label Hud { get; set; }
+    [Export] public CaptureTool.CaptureTool Capture { get; set; }
 
     [Export] public float BaseRunSpeed { get; set; } = 7f;
     [Export] public float BaseAirLerp { get; set; } = 3f;
@@ -33,6 +34,9 @@ public partial class DemoPlayer : CharacterBody3D
         // Skinned mesh AABBs ignore the skeleton's scale, so size from the known model height
         Visual.Scale = Vector3.One * (VisualHeight / ModelHeight);
         CameraPivot.GetNode<SpringArm3D>("SpringArm").AddExcludedObject(GetRid());
+
+        if (Capture != null)
+            Capture.Tag = () => $"agility{Motor.Row.Rating}" + (_eventTimer > 0f ? "-" + _lastEvent.ToLower().Replace(' ', '-') : "");
 
         Motor.Dashed += () => Flash("Dash");
         Motor.WallKicked += () => Flash("Wall kick");
@@ -112,7 +116,8 @@ public partial class DemoPlayer : CharacterBody3D
             $"Wall kicks {row.WallKicks}   Air dashes {row.AirDashes}   Dash cooldown {row.DashCooldown:0.0}s\n" +
             $"Slide {row.SlideTime:0.00}s   Wall runs {row.WallRuns} x {row.WallRunTime:0.0}s\n" +
             $"Last: {(_eventTimer > 0f ? _lastEvent : "-")}\n" +
-            "WASD move, Space jump, E dash, C or Ctrl slide (while running), R reset, Esc free mouse";
+            "WASD move, Space jump, E dash, C or Ctrl slide (while running), R reset, Esc free mouse\n" +
+            "P photo, V record, H hide this";
     }
 
     private void Flash(string name) { _lastEvent = name; _eventTimer = 1.2f; }

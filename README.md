@@ -53,9 +53,17 @@ Open this folder in Godot 4.8 **.NET** (with the .NET 10 SDK) and press Play (F5
 | Orange bar and tunnel, 1.1 m gap (far left) | Slide |
 | Two long offset grey walls (far right) | Wall run, then leap from one to the other |
 
-Controls: WASD move, mouse look, Space jump, E dash, C or Ctrl slide while running, `[` / `]` agility down/up, R reset, Esc free mouse. Wall runs start on their own: jump alongside a wall while holding forward, then Space to leap off. The on-screen readout shows the current rating, unlocked maneuvers and the last maneuver fired.
+Controls: WASD move, mouse look, Space jump, E dash, C or Ctrl slide while running, `[` / `]` agility down/up, R reset, Esc free mouse, P photo, V start/stop recording, H hide the on-screen text. Wall runs start on their own: jump alongside a wall while holding forward, then Space to leap off. The on-screen readout shows the current rating, unlocked maneuvers and the last maneuver fired.
 
 The soldier is animated with CC0 clips from Mesh2Motion (see `demo/models/CREDITS.md`). `demo/SoldierAnimator.cs` shows how to drive clips from the motor's events. `tools/retarget.py` bakes more clips onto any Mixamo-rigged GLB.
+
+## Screenshots and clips
+`addons/capture_tool/` is a separate, reusable addon adapted from the Photo and Record buttons in [Module-Language-Learning](https://github.com/Greiye/Module-Language-Learning). Add a `CaptureTool` node to any scene.
+
+- **P** saves a full-size PNG. **V** starts and stops a clip (30 fps, up to 1280 px wide and 2 minutes; change these on the node).
+- Files go to `Pictures/<project name>/`, named by game state, such as `parkour-agility15-wall-run-2026-12-22-19-45-10-123.png`. Set `CaptureTool.Tag` to describe your own game's state.
+- Clips are `.avi`, or `.mp4` if [ffmpeg](https://ffmpeg.org) is installed. They have no sound.
+- **H** hides the on-screen text and buttons for clean footage. The window title still shows REC.
 
 ## Automated test
 ```
