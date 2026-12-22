@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Bake Mesh2Motion human clips onto a Mixamo-rigged GLB.
 
-Usage: retarget.py soldier.glb out.glb CLIP_DIR name=clip.glb[:LIFT][~] [...]
+Usage: retarget.py soldier.glb out.glb CLIP_DIR name=clip.glb[:LIFT][@END][^][~] [...]
 
-LIFT raises the clip by that many metres; a trailing ~ mirrors it left to right.
+LIFT raises the clip by that many metres, @END cuts it at that many seconds, ^ takes out the path
+ParkourMotor moves the body along in a climb, and ~ mirrors it left to right.
 
 Clips must be uncompressed (no EXT_meshopt_compression, float samplers). Root motion is
 dropped, because ParkourMotor moves the body. Existing animations in the input are replaced.
@@ -103,9 +104,10 @@ def main(model, out, clip_dir, specs):
         j["accessors"].append(a); return len(j["accessors"]) - 1
 
     for spec in specs:
-        name, clip = spec.split("="); mirror = clip.endswith("~"); clip, _, lift = clip.rstrip("~").partition(":")
+        name, clip = spec.split("="); mirror = clip.endswith("~"); clip = clip.rstrip("~"); climb = clip.endswith("^")
+        clip, _, cut = clip.rstrip("^").partition("@"); clip, _, lift = clip.partition(":")
         cj, cb = load(os.path.join(clip_dir, clip)); src = Rig(cj); sr, sp = src.fk(1); an = cj["animations"][0]
-        end = max(accessor(cj, cb, s["input"])[-1, 0] for s in an["samplers"])
+        end = max(accessor(cj, cb, s["input"])[-1, 0] for s in an["samplers"]); end = min(end, float(cut or end))
         times = np.linspace(0, end, max(2, round(end * FPS) + 1)); F = len(times); R, T = {}, {}
         for c in an["channels"]:
             path = c["target"]["path"]; node = c["target"]["node"]; s = an["samplers"][c["sampler"]]
@@ -138,6 +140,10 @@ def main(model, out, clip_dir, specs):
         hips, pel = tgt.id["Hips"], src.id["pelvis"]
         scale = tp[hips][0][1] / sp[pel][0][1]
         move = gp[pel] - sp[pel] + [0, float(lift or 0), 0]
+        if climb: # same curve as ParkourMotor.ClimbPath
+            ease = lambda x: (lambda c: c * c * (3 - 2 * c))(np.clip(x, 0, 1))
+            t = times / end; path = np.stack([ease((t - .4) / .6), ease(t / .6), ease((t - .4) / .6)], 1)
+            move = move - path * (move[-1] - move[0])
         if mirror: move = move * [-1, 1, 1]
         track(hips, "translation", np.array(tgt.n[hips]["translation"]) + move * scale, "VEC3")
         j["animations"].append({"name": name, "samplers": samplers, "channels": channels})

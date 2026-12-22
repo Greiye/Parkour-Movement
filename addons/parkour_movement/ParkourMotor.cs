@@ -141,6 +141,12 @@ public partial class ParkourMotor : Node
             return result;
         }
 
+        if (IsOnLedge)
+        {
+            StepLedge(dt, row, wishDir, ref result);
+            return result;
+        }
+
         bool onFloor = Body.IsOnFloor();
         HandleLanding(onFloor, result.Velocity, wishDir, row);
 
@@ -190,6 +196,12 @@ public partial class ParkourMotor : Node
         if (!onFloor && result.Velocity.Y <= 0.5f && TryFindLedge(row, out Vector3 top))
         {
             BeginMantle(top, row);
+            result.Velocity = Vector3.Zero;
+            result.TookOver = true;
+        }
+        // A higher ledge, out of mantle reach, is caught with the hands instead
+        else if (!onFloor && !result.JumpConsumed && TryGrabLedge(dt, row, result.Velocity, wishDir))
+        {
             result.Velocity = Vector3.Zero;
             result.TookOver = true;
         }
@@ -266,9 +278,13 @@ public partial class ParkourMotor : Node
     {
         Vector3 look = Flat(-Body.GlobalBasis.Z).Normalized();
         if (look.Dot(normal) < 0f) look -= 2f * look.Dot(normal) * normal;
+        return LimitAngle(normal, look);
+    }
+
+    private Vector3 LimitAngle(Vector3 normal, Vector3 dir)
+    {
         float limit = Mathf.DegToRad(WallKickMaxAngle);
-        float angle = Mathf.Clamp(normal.SignedAngleTo(look, Vector3.Up), -limit, limit);
-        return normal.Rotated(Vector3.Up, angle);
+        return normal.Rotated(Vector3.Up, Mathf.Clamp(normal.SignedAngleTo(dir, Vector3.Up), -limit, limit));
     }
 
     private void StartWallJump(Vector3 normal, Vector3 horizontal, float up, ref StepResult result)
@@ -311,6 +327,8 @@ public partial class ParkourMotor : Node
         EndRoll();
         EndSlide();
         EndWallRun();
+        ReleaseLedge();
+        _ledgeCooldown = 0f;
         if (IsMantling)
         {
             IsMantling = false;
@@ -399,20 +417,7 @@ public partial class ParkourMotor : Node
         Collider.Position = _standingShapePosition - Vector3.Up * (capsule.Height - height) * 0.5f;
     }
 
-    private bool CanStand()
-    {
-        if (_standingShape is not CapsuleShape3D capsule) return true;
-        // Slightly slimmer and raised, so walls and floor the body is touching don't count
-        float height = capsule.Height - 0.1f;
-        var query = new PhysicsShapeQueryParameters3D
-        {
-            Shape = new CapsuleShape3D { Radius = Mathf.Min(capsule.Radius - 0.03f, height * 0.5f), Height = height },
-            Transform = Body.GlobalTransform.TranslatedLocal(_standingShapePosition + Vector3.Up * 0.05f),
-            CollisionMask = WorldMask,
-            Exclude = new Godot.Collections.Array<Rid> { Body.GetRid() },
-        };
-        return Body.GetWorld3D().DirectSpaceState.IntersectShape(query, 1).Count == 0;
-    }
+    private bool CanStand() => _standingShape == null || Fits(Body.GlobalPosition);
 
     private bool TryStartWallRun(AgilityRow row, Vector3 wishDir, ref StepResult result)
     {
@@ -497,10 +502,7 @@ public partial class ParkourMotor : Node
 
     private bool Hit(Vector3 from, Vector3 dir, float length, out Vector3 normal)
     {
-        var hit = Body.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(
-            from, from + dir * length, WorldMask, new Godot.Collections.Array<Rid> { Body.GetRid() }));
-        normal = hit.Count > 0 ? hit["normal"].AsVector3() : default;
-        return hit.Count > 0;
+        return Cast(from, from + dir * length, out _, out normal, out _);
     }
 
     private bool TryFindLedge(AgilityRow row, out Vector3 top)
@@ -508,33 +510,26 @@ public partial class ParkourMotor : Node
         top = default;
         if (!row.Has(Maneuver.Mantle)) return false;
 
-        var space = Body.GetWorld3D().DirectSpaceState;
-        var exclude = new Godot.Collections.Array<Rid> { Body.GetRid() };
         Vector3 feet = Body.GlobalPosition;
         Vector3 fwd = -Body.GlobalBasis.Z;
         fwd = new Vector3(fwd.X, 0f, fwd.Z).Normalized();
 
         // 1) Wall at chest height
         Vector3 chest = feet + Vector3.Up * ChestHeight;
-        var wallHit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(chest, chest + fwd * WallReach, WorldMask, exclude));
-        if (wallHit.Count == 0) return false;
-        Vector3 wallPoint = wallHit["position"].AsVector3();
+        if (!Cast(chest, chest + fwd * WallReach, out Vector3 wallPoint, out _, out _)) return false;
 
         // 2) Top surface just past the wall face, within reach
         float maxH = row.MantleMaxHeight;
         Vector3 from = new Vector3(wallPoint.X, feet.Y + maxH + 0.3f, wallPoint.Z) + fwd * 0.25f;
         Vector3 to = new Vector3(from.X, feet.Y + MinLedgeHeight, from.Z);
-        var topHit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(from, to, WorldMask, exclude));
-        if (topHit.Count == 0) return false;
+        if (!Cast(from, to, out Vector3 surface, out _, out _)) return false;
 
-        Vector3 surface = topHit["position"].AsVector3();
         float h = surface.Y - feet.Y;
         if (h < MinLedgeHeight || h > maxH) return false;
 
         // 3) Headroom above the ledge
         Vector3 head = surface + Vector3.Up * 0.05f;
-        var roof = space.IntersectRay(PhysicsRayQueryParameters3D.Create(head, head + Vector3.Up * 1.8f, WorldMask, exclude));
-        if (roof.Count > 0) return false;
+        if (Cast(head, head + Vector3.Up * 1.8f, out _, out _, out _)) return false;
 
         top = surface + Vector3.Up * 0.02f;
         return true;
@@ -558,16 +553,7 @@ public partial class ParkourMotor : Node
         _mantleElapsed += dt;
         float t = Mathf.Clamp(_mantleElapsed / _mantleDuration, 0f, 1f);
 
-        // Rise first, then move over the ledge
-        float rise = Mathf.Clamp(t / 0.6f, 0f, 1f);
-        float over = Mathf.Clamp((t - 0.4f) / 0.6f, 0f, 1f);
-        rise = rise * rise * (3f - 2f * rise);
-        over = over * over * (3f - 2f * over);
-
-        float y = Mathf.Lerp(_mantleStart.Y, _mantleEnd.Y, rise);
-        float x = Mathf.Lerp(_mantleStart.X, _mantleEnd.X, over);
-        float z = Mathf.Lerp(_mantleStart.Z, _mantleEnd.Z, over);
-        Body.GlobalPosition = new Vector3(x, y, z);
+        Body.GlobalPosition = ClimbPath(_mantleStart, _mantleEnd, t);
         Body.Velocity = Vector3.Zero;
 
         if (t >= 1f)

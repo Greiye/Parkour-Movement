@@ -15,6 +15,8 @@ public enum Maneuver
     Dash,
     Slide,
     WallRun,
+    LedgeGrab,
+    LedgeJump,
 }
 
 public sealed record AgilityRow(
@@ -32,6 +34,7 @@ public sealed record AgilityRow(
     float SlideTime,        // seconds a slide lasts
     float WallRunTime,      // seconds one wall-run lasts
     int WallRuns,           // wall-runs allowed per airtime (each on a different wall)
+    float LedgeJumpReach,   // metres a ledge-to-ledge jump covers
     IReadOnlySet<Maneuver> Unlocked
 )
 {
@@ -58,10 +61,12 @@ public static class AgilityTable
             int d = r - Normal; // -7 .. +12
 
             var unlocked = new HashSet<Maneuver> { Maneuver.Vault };
+            if (r >= 5) unlocked.Add(Maneuver.LedgeGrab);
             if (r >= 6) unlocked.Add(Maneuver.Mantle);
             if (r >= 7) unlocked.Add(Maneuver.Slide);
             if (r >= 9) unlocked.Add(Maneuver.Roll);
             if (r >= 10) unlocked.Add(Maneuver.WallKick);
+            if (r >= 10) unlocked.Add(Maneuver.LedgeJump);
             if (r >= 11) unlocked.Add(Maneuver.WallRun);
             if (r >= 12) unlocked.Add(Maneuver.Dash);
 
@@ -80,6 +85,7 @@ public static class AgilityTable
                 SlideTime: r >= 7 ? 0.7f + 0.03f * (r - 7) : 0f,        // 0.70 .. 1.09 s
                 WallRunTime: r >= 11 ? 0.8f + 0.1f * (r - 11) : 0f,     // 0.8 .. 1.7 s
                 WallRuns: r >= 19 ? 3 : r >= 15 ? 2 : r >= 11 ? 1 : 0,
+                LedgeJumpReach: r >= 10 ? 1.6f + 0.08f * (r - 10) : 0f, // 1.6 .. 2.4 m
                 Unlocked: unlocked
             );
         }

@@ -48,6 +48,7 @@ public partial class ParkourSmokeTest : Node
         Check("No chain at agility 11", noChain == 1, $"{noChain} runs");
         await WallJumpRules();
         await RollRules();
+        await Ledges();
         await Sprint();
         await Gamepad();
         await CameraViews();
@@ -86,6 +87,7 @@ public partial class ParkourSmokeTest : Node
         await Expect(() => RunSpeed(1), "jog");
         await Expect(() => Slide(8, 6f), "slide_start", "slide");
         await Expect(() => WallRun(15, true), "wall_run_right", "wall_run_left", "wall_kick");
+        await Expect(Ledges, "ledge_hang", "ledge_jump", "ledge_climb");
         GetTree().PhysicsFrame -= Watch;
     }
 
@@ -267,6 +269,98 @@ public partial class ParkourSmokeTest : Node
         Vector3 moved = _player.GlobalPosition - start;
         Check("Roll from a straight drop travels forward", moved.Z < -2f, $"{-moved.Z:0.0} m");
         Check("Roll ignores steering", Mathf.Abs(moved.X) < 0.2f, $"{moved.X:0.00} m sideways");
+    }
+
+    private async Task<bool> Grab(float x, int rating)
+    {
+        await Place(new Vector3(x, 0.05f, -22.6f), rating);
+        await Frames(20);
+        Input.ActionPress("forward");
+        await Tap("jump");
+        for (int i = 0; i < 70 && !_player.Motor.IsHanging; i++) await Frames(1);
+        Input.ActionRelease("forward");
+        await Frames(15);
+        return _player.Motor.IsHanging;
+    }
+
+    private async Task Hold(string action, int frames) { Input.ActionPress(action); await Frames(frames); Input.ActionRelease(action); await Frames(1); }
+
+    private async Task LedgeJump(string direction)
+    {
+        Input.ActionPress(direction);
+        await Tap("jump");
+        await Frames(1);
+        Input.ActionRelease(direction);
+        await Frames(45);
+    }
+
+    // Climbing wall at z = -23.75. Ledge tops: 1 at 3.0 m (x -5..-1), 2 at 3.0 m (x 0..3), 3 at 4.3 m (x 1..3),
+    // 4 at 5.6 m and 5 at 7.0 m (x -1.5..2.5).
+    private async Task Ledges()
+    {
+        var motor = _player.Motor;
+        Check("No ledge grab at agility 4", !await Grab(-3f, 4), "falls");
+        bool grabbed = await Grab(-3f, 5);
+        Check("Ledge grab at agility 5", grabbed && Mathf.Abs(_player.GlobalPosition.Y - 1.1f) < 0.02f, $"feet at {_player.GlobalPosition.Y:0.00} m");
+        await Frames(60);
+        Check("Hangs without falling", motor.IsHanging && Mathf.Abs(_player.GlobalPosition.Y - 1.1f) < 0.02f, $"{_player.GlobalPosition.Y:0.00} m");
+
+        var skeleton = (Skeleton3D)_player.Visual.FindChildren("*", "Skeleton3D", true, false)[0];
+        float WristError()
+        {
+            float worst = 0f;
+            for (int i = 0; i < skeleton.GetBoneCount(); i++)
+            {
+                string name = skeleton.GetBoneName(i);
+                if (!name.EndsWith("LeftHand") && !name.EndsWith("RightHand")) continue;
+                Vector3 p = (skeleton.GlobalTransform * skeleton.GetBoneGlobalPose(i)).Origin;
+                worst = Mathf.Max(worst, Mathf.Max(Mathf.Abs(p.Y - motor.LedgePoint.Y), Mathf.Abs(p.Z - motor.LedgePoint.Z)));
+            }
+            return worst;
+        }
+        float wrist = 0f;
+        void Measure() => wrist = Mathf.Max(wrist, WristError());
+        skeleton.SkeletonUpdated += Measure;
+        await Frames(5);
+        skeleton.SkeletonUpdated -= Measure;
+        Check("Hands are on the ledge", wrist > 0f && wrist < 0.08f, $"wrists within {wrist * 100f:0} cm");
+
+        float x = _player.GlobalPosition.X;
+        await Hold("right", 60);
+        float moved = _player.GlobalPosition.X - x;
+        Check("Shimmy", moved > 0.6f && motor.IsHanging, $"{moved:0.0} m");
+        await Hold("right", 240);
+        Check("Shimmy stops at the ledge end", motor.IsHanging && _player.GlobalPosition.X > -1.4f && _player.GlobalPosition.X < -1.1f, $"x {_player.GlobalPosition.X:0.00}, ledge ends at -1.0");
+        await LedgeJump("right");
+        Check("No ledge jump at agility 5", _player.GlobalPosition.X < -1f && motor.IsHanging, "stays");
+        await Tap("jump");
+        await Frames(80);
+        Check("Can't climb without room on top", motor.IsHanging, "wall above the ledge");
+        await Tap("slide");
+        await Frames(50);
+        Check("Drops from the ledge", !motor.IsOnLedge && _player.IsOnFloor(), "on the floor");
+
+        await Grab(-1.4f, 10);
+        await Hold("right", 40);
+        await LedgeJump("right");
+        Check("Ledge jump sideways at agility 10", motor.IsHanging && _player.GlobalPosition.X > 0f, $"x {_player.GlobalPosition.X:0.0}");
+        await Hold("right", 90);
+        var tops = new System.Collections.Generic.List<string>();
+        for (int i = 0; i < 3; i++) { await LedgeJump("forward"); tops.Add($"{motor.LedgePoint.Y:0.0}"); }
+        Check("Ledge jumps up the wall", string.Join(" ", tops) == "4.3 5.6 7.0" && motor.IsHanging, string.Join(", ", tops));
+        await Tap("jump");
+        await Frames(90);
+        Check("Climbs onto the top", !motor.IsOnLedge && _player.IsOnFloor() && _player.GlobalPosition.Y > 6.95f, $"feet at {_player.GlobalPosition.Y:0.00} m");
+
+        await Grab(-3f, 8);
+        float z = _player.GlobalPosition.Z;
+        Input.ActionPress("backward");
+        await Tap("jump");
+        await Frames(1);
+        Input.ActionRelease("backward");
+        await Frames(20);
+        Check("Jumps off, away from the wall", !motor.IsOnLedge && _player.GlobalPosition.Z > z + 1f, $"{_player.GlobalPosition.Z - z:0.0} m out");
+        await Frames(40);
     }
 
     private async Task Sprint()

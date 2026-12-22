@@ -18,10 +18,11 @@ public partial class SoldierAnimator : Node
     public override void _Ready()
     {
         _anim = (AnimationPlayer)Player.Visual.FindChildren("*", "AnimationPlayer", true, false)[0];
-        foreach (var name in new[] { "idle", "slow_walk", "walk", "jog", "sprint", "jump_air", "wall_kick_air", "slide", "wall_run_left", "wall_run_right" })
+        foreach (var name in new[] { "idle", "slow_walk", "walk", "jog", "sprint", "jump_air", "wall_kick_air", "slide", "wall_run_left", "wall_run_right", "ledge_hang" })
             _anim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
 
         var motor = Player.Motor;
+        SetUpHands(motor);
         motor.Dashed += () => OneShot("dash", 0.35f, 1.1f, motor.ScaleDuration(0.4f));
         motor.WallKicked += () => { OneShot("wall_kick", 0.12f, 0.96f, 0.5f); _airClip = "wall_kick_air"; };
         motor.SlideStarted += () => OneShot("slide_start", 0.2f, 0.45f, 0.18f);
@@ -31,7 +32,20 @@ public partial class SoldierAnimator : Node
         motor.MantleStarted += () => OneShot("mantle", 0f, 0.62f, motor.ScaleDuration(motor.MantleBaseDuration));
         motor.MantleEnded += () => { _lock = 0f; _wasAirborne = false; _airTime = 0f; };
         motor.Rolled += () => { OneShot("roll", 0.5f, 1.3f, motor.ScaleDuration(motor.RollBaseDuration)); _wasAirborne = false; };
+        motor.LedgeGrabbed += () => _lock = 0f;
+        motor.LedgeJumped += () => OneShot("ledge_jump", 0f, 0.7f, motor.ScaleDuration(motor.LedgeJumpBaseDuration));
+        motor.LedgeClimbStarted += () => OneShot("ledge_climb", 0f, 2.6f, motor.ScaleDuration(motor.LedgeClimbBaseDuration));
+        motor.LedgeClimbEnded += () => { _lock = 0f; _wasAirborne = false; _airTime = 0f; };
+        motor.LedgeReleased += () => { _lock = 0f; _airClip = "jump_air"; };
         Player.Jumped += () => OneShot("jump_start", 0.2f, 0.9f, 0.45f);
+    }
+
+    private void SetUpHands(ParkourMotor motor)
+    {
+        var skeleton = (Skeleton3D)Player.Visual.FindChildren("*", "Skeleton3D", true, false)[0];
+        var ik = new HandIK();
+        skeleton.AddChild(ik);
+        AddChild(new LedgeHands { Motor = motor, Ik = ik });
     }
 
     public override void _Process(double delta)
@@ -41,12 +55,19 @@ public partial class SoldierAnimator : Node
         Vector3 v = Player.Velocity;
         float speed = new Vector2(v.X, v.Z).Length();
 
-        Turn(dt, v, speed, motor.IsMantling);
+        Turn(dt, v, speed, motor);
+        LeanToWall(dt, motor);
 
         bool onFloor = Player.IsOnFloor();
-        _airTime = onFloor || motor.IsMantling ? 0f : _airTime + dt;
+        _airTime = onFloor || motor.IsMantling || motor.IsOnLedge ? 0f : _airTime + dt;
         if (_lock > 0f) _lock -= dt;
 
+        if (motor.IsOnLedge)
+        {
+            if (motor.IsHanging) Play("ledge_hang", 1f, 0.15f);
+            _wasAirborne = true;
+            return;
+        }
         if (motor.IsWallRunning)
         {
             bool wallOnRight = Player.Velocity.Cross(Vector3.Up).Dot(motor.WallNormal) < 0f;
@@ -86,11 +107,24 @@ public partial class SoldierAnimator : Node
         else Play("idle", 1f, 0.25f);
     }
 
-    // Face the direction of travel; face the ledge while mantling.
-    private void Turn(float dt, Vector3 velocity, float speed, bool mantling)
+    // The body hangs clear of the wall so its collider fits; the model itself hangs close to it.
+    private void LeanToWall(float dt, ParkourMotor motor)
     {
+        Vector3 goal = Vector3.Zero;
+        if (motor.IsOnLedge)
+        {
+            float close = motor.IsLedgeClimbing ? 1f - motor.LedgeProgress : 1f;
+            goal = Player.GlobalBasis.Inverse() * -motor.LedgeNormal * (motor.HangDistance - 0.17f) * close;
+        }
+        Player.Visual.Position = Player.Visual.Position.Lerp(goal, 1f - Mathf.Exp(-18f * dt));
+    }
+
+    // Face the direction of travel; face the ledge while mantling or hanging.
+    private void Turn(float dt, Vector3 velocity, float speed, ParkourMotor motor)
+    {
+        bool mantling = motor.IsMantling || motor.IsOnLedge;
         if (!mantling && speed < 0.5f) return;
-        Vector3 local = mantling ? Vector3.Forward : Player.GlobalBasis.Inverse() * velocity;
+        Vector3 local = motor.IsOnLedge ? Player.GlobalBasis.Inverse() * -motor.LedgeNormal : mantling ? Vector3.Forward : Player.GlobalBasis.Inverse() * velocity;
         float yaw = Mathf.Atan2(local.X, local.Z);
         Vector3 r = Player.Visual.Rotation;
         r.Y = Mathf.LerpAngle(r.Y, yaw, 1f - Mathf.Exp(-TurnSpeed * dt));

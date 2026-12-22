@@ -1,0 +1,319 @@
+using System;
+using Godot;
+
+namespace ParkourMovement;
+
+// Ledge grabbing: hang, shimmy, climb up, jump to another ledge, jump off, drop.
+//
+// While on a ledge the motor moves the body (StepResult.TookOver). Directions come from wishDir,
+// relative to the wall, so the player can look around freely.
+public partial class ParkourMotor
+{
+    private enum LedgeState { None, Grabbing, Hanging, Jumping, Climbing }
+
+    [ExportGroup("Ledge")]
+    [Export] public float HangReach { get; set; } = 1.9f;            // ledge height above the feet while hanging
+    [Export] public float HangDistance { get; set; } = 0.4f;         // body axis to wall; keep above the capsule radius
+    [Export] public float GrabWindow { get; set; } = 0.35f;          // how far below full reach a ledge can still be caught
+    [Export] public float GrabMaxFallSpeed { get; set; } = 12f;
+    [Export] public float ShimmySpeed { get; set; } = 0.9f;
+    [Export] public float LedgeClimbBaseDuration { get; set; } = 1.1f;
+    [Export] public float LedgeJumpBaseDuration { get; set; } = 0.45f;
+    [Export] public StringName ClimbableGroup { get; set; } = "";    // if set, only colliders in this group can be grabbed
+
+    public event Action LedgeGrabbed;
+    public event Action LedgeJumped;
+    public event Action LedgeClimbStarted;
+    public event Action LedgeClimbEnded;
+    public event Action LedgeReleased;      // dropped or jumped off
+
+    public bool IsOnLedge => _ledge != LedgeState.None;
+    public bool IsHanging => _ledge is LedgeState.Hanging or LedgeState.Grabbing;
+    public bool IsLedgeJumping => _ledge == LedgeState.Jumping;
+    public bool IsLedgeClimbing => _ledge == LedgeState.Climbing;
+    public Vector3 LedgePoint { get; private set; }     // point on the top edge in front of the body (the target, while jumping)
+    public Vector3 LedgeNormal { get; private set; }    // points away from the wall
+    public float ShimmyDirection { get; private set; }  // -1 left, 1 right, 0 still
+    public float LedgeProgress { get; private set; }    // 0..1 through a grab, ledge jump or climb
+
+    private LedgeState _ledge;
+    private float _ledgeDuration;
+    private float _ledgeCooldown;
+    private Vector3 _ledgeFrom;
+    private Vector3 _ledgeTo;
+
+    private Vector3 HangPosition(Vector3 edge, Vector3 normal) => edge + normal * HangDistance + Vector3.Down * HangReach;
+
+    private bool TryGrabLedge(float dt, AgilityRow row, Vector3 velocity, Vector3 wishDir)
+    {
+        if (_ledgeCooldown > 0f) { _ledgeCooldown -= dt; return false; }
+        if (!row.Has(Maneuver.LedgeGrab) || velocity.Y > 1f || velocity.Y < -GrabMaxFallSpeed) return false;
+        Vector3 dir = Flat(wishDir);
+        if (dir.LengthSquared() < 0.01f) return false;
+        dir = dir.Normalized();
+
+        // Look down onto ledge tops from above the hands, nearest first. Starting right overhead also
+        // catches a ledge that juts out when jumping from underneath it.
+        Vector3 feet = Body.GlobalPosition;
+        float drop = Mathf.Max(-velocity.Y * dt, 0f);
+        for (float d = 0f; d <= WallReach + 0.01f; d += 0.1f)
+        {
+            Vector3 from = feet + dir * d + Vector3.Up * (HangReach + 0.2f + drop);
+            if (!HitPoint(from, Vector3.Down, GrabWindow + 0.2f + drop, out Vector3 top, out _)) continue;
+            if (!HoldAt(top, -dir, out Vector3 edge, out Vector3 normal) || dir.Dot(normal) > -0.5f) continue;
+            Vector3 hang = HangPosition(edge, normal);
+            if (!Fits(hang) || Hit(hang + Vector3.Up * 0.1f, Vector3.Down, 0.3f, out _)) continue; // needs room to dangle
+
+            _dashTimer = _jumpLock = 0f;
+            ResetAirCounters();
+            MoveToLedge(LedgeState.Grabbing, edge, normal, 0.12f);
+            LedgeGrabbed?.Invoke();
+            return true;
+        }
+        return false;
+    }
+
+    private void MoveToLedge(LedgeState state, Vector3 edge, Vector3 normal, float duration)
+    {
+        _ledge = state;
+        _ledgeFrom = Body.GlobalPosition;
+        _ledgeTo = HangPosition(edge, normal);
+        _ledgeDuration = duration;
+        LedgeProgress = 0f;
+        ShimmyDirection = 0f;
+        LedgePoint = edge;
+        LedgeNormal = normal;
+        Body.Velocity = Vector3.Zero;
+    }
+
+    private void StepLedge(float dt, AgilityRow row, Vector3 wishDir, ref StepResult result)
+    {
+        result.Velocity = Vector3.Zero;
+        result.JumpConsumed = true;
+        result.TookOver = true;
+        Body.Velocity = Vector3.Zero;
+
+        if (_ledge != LedgeState.Hanging)
+        {
+            LedgeProgress = Mathf.Min(1f, LedgeProgress + dt / Mathf.Max(_ledgeDuration, 0.01f));
+            Body.GlobalPosition = _ledge == LedgeState.Climbing ? ClimbPath(_ledgeFrom, _ledgeTo, LedgeProgress) : LedgePath();
+            if (LedgeProgress < 1f) return;
+            if (_ledge == LedgeState.Climbing)
+            {
+                _ledge = LedgeState.None;
+                _wasOnFloor = true;
+                ResetAirCounters();
+                LedgeClimbEnded?.Invoke();
+            }
+            else _ledge = LedgeState.Hanging;
+            return;
+        }
+
+        Vector3 right = Vector3.Up.Cross(LedgeNormal).Normalized(); // the character's right when facing the wall
+        Vector3 wish = Flat(wishDir);
+        float side = wish.Dot(right), away = wish.Dot(LedgeNormal);
+        ShimmyDirection = 0f;
+
+        if (Input.IsActionJustPressed(SlideAction)) { ReleaseLedge(); return; }
+        if (Input.IsActionJustPressed(JumpAction))
+        {
+            if (away > 0.5f)
+            {
+                ReleaseLedge();
+                result.TookOver = false;
+                StartWallJump(LedgeNormal, LimitAngle(LedgeNormal, wish.Normalized()) * WallKickOut, WallKickUp, ref result);
+            }
+            else if (Mathf.Abs(side) > 0.6f) TryLedgeJump(row, right * Mathf.Sign(side));
+            else if (!TryClimbLedge()) TryLedgeJump(row, Vector3.Up);
+            return;
+        }
+        if (Mathf.Abs(side) > 0.5f) Shimmy(dt, right * Mathf.Sign(side), Mathf.Sign(side));
+    }
+
+    private void Shimmy(float dt, Vector3 dir, float sign)
+    {
+        float step = ShimmySpeed / Row.ManeuverTime * dt;
+        // The leading hand needs ledge too, so check ahead of the body as well as under it
+        if (!EdgeAt(LedgePoint + dir * (step + 0.22f), LedgeNormal, out _, out _)) return;
+        if (!EdgeAt(LedgePoint + dir * step, LedgeNormal, out Vector3 edge, out Vector3 normal)) return;
+        Vector3 hang = HangPosition(edge, normal);
+        if (!Fits(hang)) return;
+        LedgePoint = edge;
+        LedgeNormal = normal;
+        Body.GlobalPosition = hang;
+        ShimmyDirection = sign;
+    }
+
+    private bool TryClimbLedge()
+    {
+        Vector3 stand = LedgePoint - LedgeNormal * 0.3f;
+        if (!HitPoint(stand + Vector3.Up * 0.3f, Vector3.Down, 0.5f, out Vector3 floor, out _)) return false;
+        // The overlap test can miss a wall that passes right through the body's centre, so look for one directly
+        foreach (float height in new[] { 0.3f, 1f, 1.6f })
+            if (Hit(LedgePoint + LedgeNormal * 0.1f + Vector3.Up * height, -LedgeNormal, 0.7f, out _)) return false;
+        floor += Vector3.Up * 0.02f;
+        if (!Fits(floor)) return false;
+        _ledge = LedgeState.Climbing;
+        _ledgeFrom = Body.GlobalPosition;
+        _ledgeTo = floor;
+        _ledgeDuration = ScaleDuration(LedgeClimbBaseDuration);
+        LedgeProgress = 0f;
+        LedgeClimbStarted?.Invoke();
+        return true;
+    }
+
+    // Best other ledge in the wanted direction (up, or sideways along the wall).
+    private bool TryLedgeJump(AgilityRow row, Vector3 dir)
+    {
+        if (!row.Has(Maneuver.LedgeJump)) return false;
+        bool up = dir.Y > 0.5f;
+        float reach = row.LedgeJumpReach;
+        Vector3 right = Vector3.Up.Cross(LedgeNormal).Normalized();
+        Vector3 bestEdge = default, bestNormal = default;
+        float best = float.MaxValue;
+
+        for (float s = -reach; s <= reach + 0.01f; s += 0.2f)
+        {
+            if (up ? Mathf.Abs(s) > 0.65f : (right * s).Dot(dir) < 0.5f) continue;
+            foreach (float depth in new[] { 0.06f, -0.12f, 0.3f }) // ledges flush with, in front of, and behind this one
+            {
+                Vector3 from = LedgePoint + right * s - LedgeNormal * depth + Vector3.Up * (reach + 0.1f);
+                float bottom = LedgePoint.Y + (up ? 0.4f : -0.8f);
+                // Stacked ledges: keep looking below each one found
+                for (int i = 0; i < 6 && from.Y > bottom && HitPoint(from, Vector3.Down, from.Y - bottom, out Vector3 top, out _); i++)
+                {
+                    from = top + Vector3.Down * 0.02f;
+                    Vector3 move = top - LedgePoint;
+                    if (move.Length() > reach) continue;
+                    float cost = move.Length() + 1.5f * (move - dir * move.Dot(dir)).Length();
+                    if (cost >= best || !HoldAt(top, LedgeNormal, out Vector3 edge, out Vector3 normal)) continue;
+                    if (!up && SameLedge(edge)) continue;
+                    Vector3 hang = HangPosition(edge, normal);
+                    if (!Fits(hang) || !ClearPath(Body.GlobalPosition, hang)) continue;
+                    (best, bestEdge, bestNormal) = (cost, edge, normal);
+                }
+            }
+        }
+        if (best == float.MaxValue) return false;
+        MoveToLedge(LedgeState.Jumping, bestEdge, bestNormal, ScaleDuration(LedgeJumpBaseDuration));
+        LedgeJumped?.Invoke();
+        return true;
+    }
+
+    // Reachable by shimmying, so not worth a jump.
+    private bool SameLedge(Vector3 edge)
+    {
+        Vector3 move = edge - LedgePoint;
+        if (Mathf.Abs(move.Y) > 0.05f) return false;
+        int steps = Mathf.CeilToInt(move.Length() / 0.2f);
+        for (int i = 1; i < steps; i++)
+            if (!EdgeAt(LedgePoint + move * i / steps, LedgeNormal, out _, out _)) return false;
+        return true;
+    }
+
+    private bool ClearPath(Vector3 from, Vector3 to)
+    {
+        Vector3 chest = Vector3.Up * 1f, move = to - from;
+        return !Hit(from + chest, move.Normalized(), move.Length(), out _);
+    }
+
+    private void ReleaseLedge()
+    {
+        if (_ledge == LedgeState.None) return;
+        _ledge = LedgeState.None;
+        ShimmyDirection = 0f;
+        _ledgeCooldown = 0.35f; // don't catch the same ledge again at once
+        _wasOnFloor = false;
+        LedgeReleased?.Invoke();
+    }
+
+    private Vector3 LedgePath()
+    {
+        float t = LedgeProgress;
+        float ease = t * t * (3f - 2f * t);
+        Vector3 p = _ledgeFrom.Lerp(_ledgeTo, ease);
+        return _ledge == LedgeState.Jumping ? p + LedgeNormal * 0.12f * Mathf.Sin(t * Mathf.Pi) : p;
+    }
+
+    // Rise first, then move over the ledge. tools/retarget.py takes the same path out of climb clips.
+    private static Vector3 ClimbPath(Vector3 from, Vector3 to, float t)
+    {
+        float rise = Mathf.Clamp(t / 0.6f, 0f, 1f);
+        float over = Mathf.Clamp((t - 0.4f) / 0.6f, 0f, 1f);
+        rise = rise * rise * (3f - 2f * rise);
+        over = over * over * (3f - 2f * over);
+        return new Vector3(Mathf.Lerp(from.X, to.X, over), Mathf.Lerp(from.Y, to.Y, rise), Mathf.Lerp(from.Z, to.Z, over));
+    }
+
+    // An edge with room for both hands, shifted along the ledge if the point is too near its end.
+    private bool HoldAt(Vector3 near, Vector3 outward, out Vector3 edge, out Vector3 normal)
+    {
+        if (!EdgeAt(near, outward, out Vector3 first, out normal)) { edge = default; return false; }
+        Vector3 right = Vector3.Up.Cross(normal).Normalized();
+        foreach (float shift in new[] { 0f, 0.12f, -0.12f, 0.24f, -0.24f })
+        {
+            Vector3 point = first + right * shift;
+            if (EdgeAt(point, normal, out edge, out _) && EdgeAt(point + right * 0.22f, normal, out _, out _)
+                && EdgeAt(point - right * 0.22f, normal, out _, out _)) return true;
+        }
+        edge = default;
+        return false;
+    }
+
+    // Finds the exact top edge near a point: the wall face just below it, then the flat top just behind that face.
+    private bool EdgeAt(Vector3 near, Vector3 outward, out Vector3 edge, out Vector3 normal)
+    {
+        edge = normal = default;
+        Vector3 n = Flat(outward).Normalized();
+        if (!HitPoint(near + n * 0.6f + Vector3.Down * 0.05f, -n, 1.1f, out Vector3 face, out Vector3 faceNormal)) return false;
+        if (Mathf.Abs(faceNormal.Y) > 0.3f || faceNormal.Dot(n) < 0.5f) return false;
+        normal = Flat(faceNormal).Normalized();
+        if (!HitPoint(face - normal * 0.06f + Vector3.Up * 0.2f, Vector3.Down, 0.35f, out Vector3 top, out Vector3 topNormal)) return false;
+        if (topNormal.Y < 0.8f) return false;
+        edge = new Vector3(face.X, top.Y, face.Z);
+        return true;
+    }
+
+    // Ray that respects ClimbableGroup.
+    private bool HitPoint(Vector3 from, Vector3 dir, float length, out Vector3 point, out Vector3 normal)
+    {
+        if (!Cast(from, from + dir * length, out point, out normal, out GodotObject collider)) return false;
+        return ClimbableGroup.IsEmpty || (collider is Node node && node.IsInGroup(ClimbableGroup));
+    }
+
+    private PhysicsRayQueryParameters3D _ray;
+    private PhysicsShapeQueryParameters3D _fit;
+    private CapsuleShape3D _fitShape;
+
+    // Query objects are reused, since several casts can run every frame.
+    private bool Cast(Vector3 from, Vector3 to, out Vector3 point, out Vector3 normal, out GodotObject collider)
+    {
+        _ray ??= new PhysicsRayQueryParameters3D { Exclude = new Godot.Collections.Array<Rid> { Body.GetRid() } };
+        (_ray.From, _ray.To, _ray.CollisionMask) = (from, to, WorldMask);
+        using var hit = Body.GetWorld3D().DirectSpaceState.IntersectRay(_ray);
+        point = normal = default;
+        collider = null;
+        if (hit.Count == 0) return false;
+        point = hit["position"].AsVector3();
+        normal = hit["normal"].AsVector3();
+        collider = hit["collider"].AsGodotObject();
+        return true;
+    }
+
+    // Room for the standing body with its feet at this position.
+    private bool Fits(Vector3 feet)
+    {
+        var capsule = (_standingShape ?? Collider?.Shape) as CapsuleShape3D;
+        Vector3 center = _standingShape != null ? _standingShapePosition : Collider?.Position ?? Vector3.Up * 0.9f;
+        // Slightly slimmer and raised, so walls and floor the body is touching don't count
+        float height = (capsule?.Height ?? 1.8f) - 0.1f;
+        _fitShape ??= new CapsuleShape3D();
+        _fit ??= new PhysicsShapeQueryParameters3D { Shape = _fitShape, Exclude = new Godot.Collections.Array<Rid> { Body.GetRid() } };
+        _fitShape.Radius = Mathf.Min((capsule?.Radius ?? 0.35f) - 0.03f, height * 0.5f);
+        _fitShape.Height = height;
+        _fit.Transform = new Transform3D(Body.GlobalBasis, feet + Body.GlobalBasis * (center + Vector3.Up * 0.05f));
+        _fit.CollisionMask = WorldMask;
+        var overlaps = Body.GetWorld3D().DirectSpaceState.IntersectShape(_fit, 1);
+        return overlaps.Count == 0;
+    }
+}

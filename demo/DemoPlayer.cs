@@ -52,6 +52,9 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.MantleStarted += () => Flash("Mantle");
         Motor.SlideStarted += () => Flash("Slide");
         Motor.WallRunStarted += () => Flash("Wall run");
+        Motor.LedgeGrabbed += () => Flash("Ledge grab");
+        Motor.LedgeJumped += () => Flash("Ledge jump");
+        Motor.LedgeClimbStarted += () => Flash("Ledge climb");
         Motor.Rolled += () => Flash("Roll");
     }
 
@@ -161,6 +164,7 @@ public partial class DemoPlayer : CharacterBody3D
             $"Speed {flat.Length():0.0} m/s   Mantle reach {row.MantleMaxHeight:0.00} m above feet\n" +
             $"Wall kicks {row.WallKicks}   Air dashes {row.AirDashes}   Dash cooldown {row.DashCooldown:0.0}s\n" +
             $"Slide {row.SlideTime:0.00}s   Wall runs {row.WallRuns} x {row.WallRunTime:0.0}s\n" +
+            (Motor.IsHanging ? (_usingPad ? "On ledge: stick to shimmy, A up / to the side / away, B drop\n" : "On ledge: move to shimmy, Space up / to the side / away, C drop\n") : "") +
             $"Last: {(_eventTimer > 0f ? _lastEvent : "-")}\n" +
             (_usingPad
                 ? "Left stick move (tilt sets pace), L3 sprint, A jump, B slide, X dash, Y camera\n" +
