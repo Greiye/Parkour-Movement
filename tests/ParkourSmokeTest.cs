@@ -17,6 +17,12 @@ public partial class ParkourSmokeTest : Node
         _player = scene.GetNode<DemoPlayer>("Player");
         await Frames(2);
 
+        var skeleton = (Skeleton3D)_player.Visual.FindChildren("*", "Skeleton3D", true, false)[0];
+        int head = -1;
+        for (int i = 0; i < skeleton.GetBoneCount(); i++) if (skeleton.GetBoneName(i).EndsWith("HeadTop_End")) head = i;
+        float height = (skeleton.GlobalTransform * skeleton.GetBoneGlobalRest(head)).Origin.Y - _player.GlobalPosition.Y;
+        Check("Soldier is human sized", height > 1.7f && height < 1.9f, $"{height:0.00} m");
+
         foreach (var (h, rating, expect) in new[] { (1.5f, 5, false), (2.0f, 8, true), (2.5f, 8, false), (2.5f, 20, true), (3.0f, 20, false) })
             Check($"Mantle {h} m at agility {rating}", await Mantle(h, rating) == expect, expect ? "should climb" : "should not climb");
 
@@ -28,6 +34,8 @@ public partial class ParkourSmokeTest : Node
         Check("No roll at agility 8", !await Roll(8), "no roll");
         Check("Speed scales with agility", await RunSpeed(20) > await RunSpeed(1) * 1.5f, "20 much faster than 1");
 
+        await CheckAnimations();
+
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
         GetTree().Quit(_failures == 0 ? 0 : 1);
     }
@@ -36,6 +44,27 @@ public partial class ParkourSmokeTest : Node
     {
         GD.Print($"{(ok ? "PASS" : "FAIL")}  {name} ({detail})");
         if (!ok) _failures++;
+    }
+
+    // Clips seen by the animator while the maneuvers above run again.
+    private async Task CheckAnimations()
+    {
+        var animator = _player.GetNode<SoldierAnimator>("Animator");
+        var seen = new System.Collections.Generic.HashSet<string>();
+        void Watch() => seen.Add(animator.Current);
+        GetTree().PhysicsFrame += Watch;
+        async Task Expect(Func<Task> run, params string[] clips)
+        {
+            seen.Clear();
+            await run();
+            foreach (var c in clips) Check($"Animation '{c}'", seen.Contains(c), "saw " + string.Join(", ", seen));
+        }
+        await Expect(() => Mantle(2.0f, 8), "jump_start", "mantle");
+        await Expect(async () => { await Dash(12); await Frames(90); }, "dash", "idle");
+        await Expect(async () => { await WallKick(10); await Frames(120); }, "wall_kick", "wall_kick_air", "land");
+        await Expect(() => Roll(10), "jump_air", "roll", "sprint");
+        await Expect(() => RunSpeed(1), "jog");
+        GetTree().PhysicsFrame -= Watch;
     }
 
     private async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }

@@ -1,3 +1,4 @@
+using System;
 using Godot;
 using ParkourMovement;
 
@@ -15,25 +16,28 @@ public partial class DemoPlayer : CharacterBody3D
     [Export] public float JumpVelocity { get; set; } = 5f;
     [Export] public float MouseSensitivity { get; set; } = 0.003f;
     [Export] public float VisualHeight { get; set; } = 1.8f;
+    [Export] public float ModelHeight { get; set; } = 2.79f; // height of the imported model, feet at its origin
+
+    public event Action Jumped;
 
     private float _gravity = ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle();
     private Vector3 _spawn;
     private string _lastEvent = "-";
     private float _eventTimer;
-    private Tween _tween;
 
     public override void _Ready()
     {
         _spawn = GlobalPosition;
         Motor.Agility ??= new ParkourAgility();
         Input.MouseMode = Input.MouseModeEnum.Captured;
-        FitVisual();
+        // Skinned mesh AABBs ignore the skeleton's scale, so size from the known model height
+        Visual.Scale = Vector3.One * (VisualHeight / ModelHeight);
         CameraPivot.GetNode<SpringArm3D>("SpringArm").AddExcludedObject(GetRid());
 
-        Motor.Dashed += () => { Flash("Dash"); Lean(-0.35f, 0.15f); };
-        Motor.WallKicked += () => { Flash("Wall kick"); Spin(Mathf.Tau * 0.5f, 0.3f); };
+        Motor.Dashed += () => Flash("Dash");
+        Motor.WallKicked += () => Flash("Wall kick");
         Motor.MantleStarted += () => Flash("Mantle");
-        Motor.Rolled += () => { Flash("Roll"); Roll(); };
+        Motor.Rolled += () => Flash("Roll");
     }
 
     public override void _UnhandledInput(InputEvent e)
@@ -74,7 +78,10 @@ public partial class DemoPlayer : CharacterBody3D
         {
             v = step.Velocity;
             if (!step.JumpConsumed && Input.IsActionJustPressed("jump") && IsOnFloor())
+            {
                 v.Y = JumpVelocity;
+                Jumped?.Invoke();
+            }
             Velocity = v;
             MoveAndSlide();
         }
@@ -106,54 +113,4 @@ public partial class DemoPlayer : CharacterBody3D
     }
 
     private void Flash(string name) { _lastEvent = name; _eventTimer = 1.2f; }
-
-    // Scale the model so it stands VisualHeight tall with its feet at the body origin.
-    private void FitVisual()
-    {
-        if (Visual == null) return;
-        Aabb box = default;
-        bool first = true;
-        foreach (Node n in Visual.FindChildren("*", "VisualInstance3D", true, false))
-        {
-            var vi = (VisualInstance3D)n;
-            Aabb b = vi.GlobalTransform * vi.GetAabb();
-            box = first ? b : box.Merge(b);
-            first = false;
-        }
-        if (first || box.Size.Y <= 0.0001f) return;
-        float s = VisualHeight / box.Size.Y;
-        Visual.Scale *= s;
-        float feet = (box.Position.Y - GlobalPosition.Y) * s;
-        Visual.Position -= new Vector3(0f, feet, 0f);
-    }
-
-    private Tween NewTween()
-    {
-        _tween?.Kill();
-        Visual.Rotation = new Vector3(0f, Visual.Rotation.Y, 0f);
-        _tween = CreateTween();
-        return _tween;
-    }
-
-    private void Lean(float angle, float time)
-    {
-        var t = NewTween();
-        t.TweenProperty(Visual, "rotation:x", angle, time * 0.4f);
-        t.TweenProperty(Visual, "rotation:x", 0f, time);
-    }
-
-    private void Roll()
-    {
-        var t = NewTween();
-        t.TweenProperty(Visual, "rotation:x", -Mathf.Tau, Motor.ScaleDuration(0.5f)).AsRelative();
-        t.TweenCallback(Callable.From(() => Visual.Rotation = new Vector3(0f, Visual.Rotation.Y, 0f)));
-    }
-
-    private void Spin(float angle, float time)
-    {
-        var t = NewTween();
-        float y = Visual.Rotation.Y;
-        t.TweenProperty(Visual, "rotation:y", y + Mathf.Tau, time);
-        t.TweenCallback(Callable.From(() => Visual.Rotation = new Vector3(0f, y, 0f)));
-    }
 }

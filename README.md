@@ -51,13 +51,13 @@ Open this folder in Godot 4.3 **.NET** and press Play (F5). `demo/parkour_test.t
 
 Controls: WASD move, mouse look, Space jump, E dash, `[` / `]` agility down/up, R reset, Esc free mouse. The on-screen readout shows the current rating, unlocked maneuvers and the last maneuver fired.
 
-The soldier model has a Mixamo-style rig but no animations, so maneuvers show as simple lean and spin cues. Add Mixamo animations to make it animate.
+The soldier is animated with CC0 clips from Mesh2Motion (see `demo/models/CREDITS.md`). `demo/SoldierAnimator.cs` shows how to drive clips from the motor's events. `tools/retarget.py` bakes more clips onto any Mixamo-rigged GLB.
 
 ## Automated test
 ```
 godot --headless --fixed-fps 60 --path . res://tests/smoke_test.tscn
 ```
-Drives the demo player through mantle, dash, wall kick, roll and speed at several ratings, and prints PASS/FAIL. It exits with code 1 on any failure.
+Drives the demo player through mantle, dash, wall kick, roll and speed at several ratings, checks that the matching animations play, and prints PASS/FAIL. It exits with code 1 on any failure.
 
 ## Install
 Copy `addons/parkour_movement/` into your Godot C# project, or add this repo as a git submodule at that path. The `.csproj` in this repo exists only to build-check the module.
