@@ -25,7 +25,7 @@ public partial class ParkourMotor
     public bool IsMagicActive => (IsDashing && _magicDash) || (IsWallRunning && (_wallRunsUsed > 1 || _wallRunTimer > RealWallRunTime))
         || (IsLedgeJumping && _magicLeap);
 
-    private bool _allowMagic = true;
+    private bool _allowMagic;                                        // off unless the game asks for it
     private AgilityRow _realRow, _realRowOf;
     private (float, int, float, int) _realRowLimits;
 

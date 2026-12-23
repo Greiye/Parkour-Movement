@@ -67,7 +67,7 @@ public partial class ParkourMotor
         result.JumpConsumed = true;
         _crouchAir = onFloor ? 0f : _crouchAir + dt;
         bool slide = Input.IsActionJustPressed(SlideAction), prone = PronePressed();
-        bool stand = Input.IsActionJustPressed(JumpAction) || _crouchAir > 0.15f || (IsProne ? prone : slide);
+        bool stand = JumpPressed || _crouchAir > 0.15f || (IsProne ? prone : slide);
         Vector3 feet = Body.GlobalPosition;
         if (stand && Fits(feet)) { EndCrouch(); return; }
         if (IsProne) IsProne = !stand && !slide; // rises as far as there is room for

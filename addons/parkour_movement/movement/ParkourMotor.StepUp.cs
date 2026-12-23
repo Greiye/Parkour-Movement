@@ -22,7 +22,7 @@ public partial class ParkourMotor
 
     private bool TryStepUp(float dt, AgilityRow row, Vector3 wishDir, ref StepResult result)
     {
-        if (!AutoStepUp || wishDir.LengthSquared() < 0.01f || Input.IsActionJustPressed(JumpAction)) return false;
+        if (!AutoStepUp || wishDir.LengthSquared() < 0.01f || JumpPressed) return false;
         Vector3 dir = Flat(wishDir).Normalized(), feet = Body.GlobalPosition;
         float speed = Mathf.Max(Flat(result.Velocity).Dot(dir), StepUpMinSpeed);
         if (!Cast(feet + Vector3.Up * 0.07f, feet + Vector3.Up * 0.07f + dir * (0.45f + speed * 0.05f), out Vector3 face, out Vector3 normal, out _)) return false;

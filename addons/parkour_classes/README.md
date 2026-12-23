@@ -38,21 +38,24 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 
 One number per class, the last in its `Definition`. 1 changes nothing.
 
-| | Weight | Up to speed | Slides on after letting go | Hit by a heavy blow, moves | Any hit | 4 m drop |
+| | Weight | Up to speed | Skids on after letting go of a run | Hit by a heavy blow, moves | Any hit | 4 m drop |
 |---|---|---|---|---|---|---|
-| Rogue | 0.7 | 0.10 s | 0.2 m | 1.4 m | Flinches 0.2 s, losing a wind-up | No pause |
-| Weight 1 | 1 | 0.20 s | 0.4 m | 0.95 m | | No pause |
-| Fighter | 1.2 | 0.28 s | 0.6 m | 0.8 m | Ignores short stuns | Lands in a roll |
-| Grappler | 1.5 | 0.45 s | 0.9 m | 0.6 m | Ignores short stuns | Rooted 0.3 s |
+| Rogue | 0.7 | 0.12 s | 0.4 m | 1.4 m | Flinches 0.2 s, losing a wind-up | No pause |
+| Weight 1 | 1 | 0.22 s | 0.8 m | 0.95 m | | No pause |
+| Fighter | 1.2 | 0.28 s | 1.1 m | 0.8 m | Ignores short stuns | Lands in a roll |
+| Grappler | 1.5 | 0.45 s | 1.4 m | 0.6 m | Ignores short stuns | Rooted 0.3 s |
 
 Knockback is multiplied by the attacker's weight and divided by the target's. Stuns are divided by weight. The rules are in `CombatRules.StunOn`,
-`Combatant.Take`, and `Grip` and `FeelLanding` in `ClassController`. Weight doesn't change top speed, jumps or air control.
+`Combatant.Take`, and `Grip` and `FeelLanding` in `ClassController`. The motor's own skids and push-offs
+last longer with weight too. In combat there are no skids, only `Grip`. Weight doesn't change top speed, jumps or air control.
+
+A class's stamina (attacks, dodges, guarding) is separate from the motor's `Stamina` (sprinting and hard moves).
 
 ## Using it in your own controller
 
 Give the player a `Combatant` and a `Striker` (its `Fighter` is that combatant), then a `ClassController` with `Motor`, `Self`, `Striker` and
 `Weapons` set. Each physics frame call `Classes.Tick(dt, wishDir)` just before `Motor.Step`, multiply your walking speed by `MoveScale`
-and your ground acceleration by `Grip`, add `Self.Push` to the velocity, and don't jump while `BlocksJump`. Put the player on `Combatant.FighterLayer`, and opponents on that layer only,
+and your ground acceleration by `Grip`, add `Self.Push` to the velocity, and jump on `step.Jump` only when `BlocksJump` is false. Put the player on `Combatant.FighterLayer`, and opponents on that layer only,
 because the motor climbs whatever is on layer 1. `demo/DemoPlayer.cs` is a full example. `Classes.Use(new RogueKit())` picks a class; `Use(null)` is plain parkour.
 
 A new class is one file that extends `ClassKit`: its `Definition`, its `Actions`, a `Label` for each button, and `Tick`. `FighterKit` is the simplest to copy.

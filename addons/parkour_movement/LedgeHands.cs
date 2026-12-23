@@ -97,6 +97,15 @@ public partial class LedgeHands : Node
         }
         _barWeight = 0f;
 
+        if (Motor.IsBracing)
+        {
+            // Both palms on the wall, taking the weight, then pushing off
+            float t = Motor.BraceProgress, on = Mathf.SmoothStep(0f, 0.15f, t) * (1f - Mathf.SmoothStep(0.7f, 1f, t));
+            Vector3 apart = Vector3.Up.Cross(Motor.BraceNormal) * 0.2f, palm = Motor.BracePoint + Motor.BraceNormal * 0.07f;
+            Ik.Left = new HandIK.Hand { Target = palm - apart, Weight = on };
+            Ik.Right = RightHandBusy ? default : new HandIK.Hand { Target = palm + apart, Weight = on };
+            return;
+        }
         if (Motor.IsVaulting)
         {
             Vector3 side = Motor.VaultDirection.Cross(Vector3.Up);

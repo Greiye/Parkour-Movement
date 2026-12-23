@@ -39,6 +39,7 @@ public partial class ClassController : Node
     private MoveSet _moves;
     private Godot.Collections.Array<Maneuver> _alsoAllow;
     private int _rating;
+    private (float Skid, float PerSpeed, float Start) _feet;
     private float _quiet, _recover, _fall, _landed;
     private bool _flicked;
 
@@ -95,13 +96,14 @@ public partial class ClassController : Node
             _names = new(Motor.JumpAction, Motor.DashAction, Motor.SlideAction, Motor.FlipAction, Motor.FreerunAction, Motor.ProneAction, Motor.RagdollAction,
                 Weapons?.AttackAction, Weapons?.AimAction, Weapons?.PistolAction, Weapons?.KnifeAction, Weapons?.NextAction);
             (_moves, _alsoAllow, _rating) = (Motor.Moves, Motor.AlsoAllow, Motor.Agility.Rating);
+            _feet = (Motor.SkidBaseDuration, Motor.SkidPerSpeed, Motor.StartBaseDuration);
         }
         Kit = kit;
         if (kit == null)
         {
             Motor.Agility.Rating = _rating;
             Self.MaxHealth = 100f;
-            Self.Weight = 1f;
+            Bear(1f);
             Self.Restore();
             return;
         }
@@ -110,7 +112,7 @@ public partial class ClassController : Node
         ApplyMoves();
         Motor.Agility.Rating = kit.Definition.Agility;
         Self.MaxHealth = kit.Definition.Health;
-        Self.Weight = kit.Definition.Weight;
+        Bear(kit.Definition.Weight);
         Self.Restore();
         if (Weapons != null)
         {
@@ -118,6 +120,13 @@ public partial class ClassController : Node
             Weapons.AttackAction = Weapons.AimAction = Weapons.PistolAction = Weapons.KnifeAction = Weapons.NextAction = Unused;
         }
         kit.Equip();
+    }
+
+    // The motor's skids and push-offs last longer for the heavy
+    private void Bear(float weight)
+    {
+        Self.Weight = weight;
+        (Motor.SkidBaseDuration, Motor.SkidPerSpeed, Motor.StartBaseDuration) = (_feet.Skid * weight, _feet.PerSpeed * weight, _feet.Start * weight);
     }
 
     // The class's own moves, for a kit that has taken some away for a while

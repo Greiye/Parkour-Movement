@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -18,8 +19,12 @@ public partial class ParkourSmokeTest : Node
         AddChild(scene);
         _player = scene.GetNode<DemoPlayer>("Player");
         await Frames(2);
+        Check("Magic is off by default", !_player.Motor.AllowMagic, "off");
+        _player.Motor.AllowMagic = true; // most of these tests go up to the full table
         _player.Motor.ClumsyMovement = false; // random stumbles are tested on their own
         _player.Motor.AttemptBeyondSkill = _player.Motor.LimitedGrip = false; // likewise attempts and grip
+        Check("Stamina is on by default", _player.Motor.UseStamina, "on");
+        _player.Motor.UseStamina = false; // has its own tests
         _player.Motor.FreerunToggle = false; // held in these tests; the toggle has its own
 
         var skeleton = (Skeleton3D)_player.Visual.FindChildren("*", "Skeleton3D", true, false)[0];
@@ -75,6 +80,21 @@ public partial class ParkourSmokeTest : Node
             await Vaults();
             await Freerun();
             await WallSpinAndClimb();
+            await ClimbTiming();
+            await WallStops();
+            await Skids();
+            await TurnsInPlace();
+        }
+        if (Runs(6))
+        {
+            await Forgiveness();
+            await StartsAndLandings();
+            await FeetFit();
+            await SteadyAim();
+            await StaminaTires();
+            await LooksAround();
+            await SoundsAndImpacts();
+            await ClimbingOnlyExample();
         }
         if (Runs(3))
         {
@@ -501,7 +521,7 @@ public partial class ParkourSmokeTest : Node
         }
         await Expect(() => Mantle(2.0f, 8), "jump_start", "mantle");
         await Expect(async () => { await Dash(12); await Frames(90); }, "dash", "idle");
-        await Expect(async () => { await WallKick(10); await Frames(120); }, "wall_kick", "wall_kick_air", "land");
+        await Expect(async () => { await WallKick(10); await Frames(120); }, "wall_kick", "wall_kick_air");
         await Expect(() => Roll(10), "jump_air", "roll", "jog");
         await Expect(Sprint, "sprint");
         await Expect(() => RunSpeed(1), "jog");
@@ -676,7 +696,7 @@ public partial class ParkourSmokeTest : Node
         kicks = 0;
         await Place(new Vector3(10.65f, 4f, -10f), 18, Mathf.Pi / 2f);
         Input.ActionPress("forward");
-        for (int i = 0; i < 100 && !_player.IsOnFloor(); i++) { await Tap("jump"); await Frames(1); }
+        for (int i = 0; i < 100 && _player.GlobalPosition.Y > 0.5f; i++) { await Tap("jump"); await Frames(1); } // lower, the mashing jumps again on landing
         Input.ActionRelease("forward");
         Check("Facing walls can be kicked in turn", kicks == 3, $"{kicks} kicks");
         _player.Motor.WallKicked -= onKick;
@@ -1113,6 +1133,622 @@ public partial class ParkourSmokeTest : Node
         return (peak, climbed, _player.GlobalPosition.Y > 3.9f);
     }
 
+    // Jumping early, late or at a sprint all has to work, with magic off too
+    private async Task ClimbTiming()
+    {
+        var motor = _player.Motor;
+        motor.AllowMagic = false;
+        string bad = "";
+        int tried = 0;
+        foreach (string pace in new[] { "", "sprint" })
+            foreach (float gap in new[] { 1.9f, 1.3f, 0.9f, 0.6f, 0.36f })
+            {
+                if (pace == "sprint" && gap < 0.4f) continue; // that is a crash
+                tried++;
+                await Place(new Vector3(-16f, 0.05f, -24f), 10, Mathf.Pi);
+                Input.ActionPress("forward");
+                if (pace != "") Input.ActionPress(pace);
+                await Until(() => _player.GlobalPosition.Z > -16f - gap || motor.BraceProgress > 0.5f && motor.IsBracing, 200);
+                await Tap("jump");
+                await Until(() => motor.IsHanging, 90);
+                bool hung = motor.IsHanging;
+                await Frames(20);
+                await Tap("jump");
+                await Frames(80);
+                Input.ActionRelease("forward"); Input.ActionRelease("sprint");
+                if (!hung || _player.GlobalPosition.Y < 3.9f) bad += $" {pace} {gap:0.0} m: {(hung ? "hung" : "missed")}, {_player.GlobalPosition.Y:0.0} m;";
+            }
+        Check("Runs up a 4 m wall at agility 10, however it is timed", bad == "", bad == "" ? $"{tried} of {tried}" : bad);
+        await Place(new Vector3(0f, 0.05f, -2.5f), 10);
+        Input.ActionPress("forward");
+        await Until(() => _player.GlobalPosition.Z < -5.8f, 200);
+        await Tap("jump");
+        await Frames(90);
+        Input.ActionRelease("forward");
+        Check("Runs up and over a 2 m wall", _player.GlobalPosition.Y > 1.9f || _player.GlobalPosition.Z < -9f, $"{_player.GlobalPosition}");
+        motor.AllowMagic = true;
+    }
+
+    private StaticBody3D Slab(Vector3 size, Vector3 at, float pitch = 0f)
+    {
+        var body = new StaticBody3D();
+        body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
+        AddChild(body);
+        body.GlobalPosition = at;
+        body.Rotation = new Vector3(pitch, 0f, 0f);
+        return body;
+    }
+
+    private async Task Forgiveness()
+    {
+        var motor = _player.Motor;
+        int jumps = 0;
+        Action onJump = () => jumps++;
+        _player.Jumped += onJump;
+        var slab = Slab(new Vector3(3f, 1f, 8f), new Vector3(0f, 29.5f, 0f));
+        // Runs off the edge and presses jump this many frames later
+        async Task<int> Late(int frames)
+        {
+            await Place(new Vector3(0f, 30.05f, 3f), 8);
+            await Frames(8);
+            Input.ActionPress("forward");
+            await Until(() => !_player.IsOnFloor(), 200);
+            await Frames(frames);
+            jumps = 0;
+            await Tap("jump");
+            await Frames(3);
+            await Tap("jump");
+            await Frames(6);
+            Input.ActionRelease("forward");
+            return jumps;
+        }
+        int soon = await Late(3), late = await Late(14);
+        Check("Jump just after an edge still counts, once", soon == 1 && late == 0, $"{soon} after 3 frames, {late} after 14");
+        // Falls straight down and presses jump at this height above the ground
+        async Task<int> Early(float height)
+        {
+            await Place(new Vector3(0f, 31.5f, 0f), 8);
+            await Until(() => _player.GlobalPosition.Y < 30f + height, 100);
+            jumps = 0;
+            await Tap("jump");
+            await Frames(40);
+            return jumps;
+        }
+        int near = await Early(0.35f), high = await Early(1.3f);
+        Check("Jump just before landing happens on landing", near == 1 && high == 0, $"{near} from 0.35 m, {high} from 1.3 m");
+        await Place(new Vector3(0f, 30.05f, 0f), 8);
+        await Frames(10);
+        jumps = 0;
+        await Tap("jump");
+        await Frames(4);
+        await Tap("jump");
+        await Frames(8);
+        Check("No second jump in the air", jumps == 1, $"{jumps}");
+        slab.QueueFree();
+        await Frames(1);
+        // A slide pressed in the air just before touching down at a run
+        await Place(new Vector3(-16f, 0.05f, -24f), 10);
+        await Frames(8);
+        Input.ActionPress("forward");
+        await Frames(40);
+        await Tap("jump");
+        await Frames(20);
+        await Until(() => _player.Velocity.Y < 0f && _player.GlobalPosition.Y < 0.4f, 100);
+        await Tap("slide");
+        bool slid = false;
+        for (int i = 0; i < 15; i++) { await Frames(1); slid |= motor.IsSliding; }
+        Input.ActionRelease("forward");
+        Check("Slide just before landing happens on landing", slid, $"{slid}");
+        _player.Jumped -= onJump;
+    }
+
+    private async Task StartsAndLandings()
+    {
+        var motor = _player.Motor;
+        int starts = 0;
+        float hard = -1f;
+        Action onStart = () => starts++;
+        Action<float> onLand = h => hard = h;
+        motor.PushedOff += onStart;
+        motor.Landed += onLand;
+        var speeds = new List<float>();
+        foreach (int rating in new[] { 1, 8, 20 })
+        {
+            await Place(new Vector3(-16f, 0.05f, -24f), rating);
+            await Frames(10);
+            Input.ActionPress("forward");
+            await Frames(6);
+            speeds.Add(-_player.Velocity.Z / motor.ScaleGroundSpeed(5.5f));
+            await Frames(40);
+            speeds.Add(-_player.Velocity.Z / motor.ScaleGroundSpeed(5.5f));
+            Input.ActionRelease("forward");
+            await Frames(50);
+        }
+        Check("Starts push off, quicker with agility", starts == 3 && speeds[0] < speeds[2] && speeds[2] < speeds[4] && speeds[1] > 0.8f && speeds[3] > 0.95f && speeds[5] > 0.95f, string.Join(", ", speeds.Select(s => s.ToString("0.00"))));
+
+        var lands = new List<float>();
+        string slow = "";
+        motor.NeverAllow.Add(Maneuver.Roll);
+        foreach (float drop in new[] { 0.4f, 1.2f, 3.5f })
+        {
+            hard = -1f;
+            await Place(new Vector3(-16f, drop, -24f), 8);
+            Input.ActionPress("forward");
+            await Until(() => hard >= 0f, 120);
+            await Frames(3);
+            slow += $" {-_player.Velocity.Z:0.0}";
+            lands.Add(hard);
+            await Frames(40);
+            Input.ActionRelease("forward");
+            await Frames(30);
+        }
+        bool recovering = motor.LandingRecovery > 0f;
+        motor.NeverAllow.Remove(Maneuver.Roll);
+        Check("Landings are harder from higher", lands[0] < lands[1] && lands[1] < lands[2] && lands[0] < 0.2f && lands[2] > 0.5f && !recovering, string.Join(", ", lands.Select(h => h.ToString("0.00"))) + ";" + slow + " m/s after");
+        motor.PushedOff -= onStart;
+        motor.Landed -= onLand;
+    }
+
+    private async Task StaminaTires()
+    {
+        var motor = _player.Motor;
+        motor.UseStamina = true;
+        int winded = 0;
+        Action onWinded = () => winded++;
+        motor.Winded += onWinded;
+        // A closed loop of sprinting: turned round long before anything is in the way
+        async Task<(float Left, float Slowest)> Sprint(int rating, int frames)
+        {
+            await Place(new Vector3(-60f, 0.05f, -60f), rating);
+            var floor = Slab(new Vector3(30f, 1f, 30f), new Vector3(-60f, -0.5f, -60f));
+            await Frames(8);
+            Input.ActionPress("forward");
+            Input.ActionPress("sprint");
+            float slowest = 9f;
+            for (int i = 0; i < frames; i++)
+            {
+                _player.RotateY(0.03f);
+                await Frames(1);
+                if (i > 60) slowest = Mathf.Min(slowest, new Vector2(_player.Velocity.X, _player.Velocity.Z).Length() / motor.ScaleGroundSpeed(5.5f));
+            }
+            Input.ActionRelease("forward");
+            Input.ActionRelease("sprint");
+            floor.QueueFree();
+            return (motor.Stamina, slowest);
+        }
+        motor.ClumsyMovement = false;
+        var unfit = await Sprint(1, 300);
+        var normal = await Sprint(8, 300);
+        var fit = await Sprint(20, 300);
+        Check("Sprinting tires the unfit sooner", unfit.Left < normal.Left - 0.15f && normal.Left < fit.Left - 0.1f && winded == 0, $"{unfit.Left:0.00}, {normal.Left:0.00}, {fit.Left:0.00} left after 5 s");
+        motor.StaminaUse = 6f;
+        var spent = await Sprint(8, 420);
+        motor.StaminaUse = 1f;
+        Check("Out of breath still runs, and recovers on the move", winded >= 1 && spent.Slowest > 0.9f && spent.Left > 0f, $"never under {spent.Slowest * 100f:0}% of a run");
+        await Place(new Vector3(-16f, 0.05f, -24f), 8);
+        await Frames(5);
+        motor.Tire(1f);
+        bool out_ = motor.IsWinded;
+        await Until(() => !motor.IsWinded, 200);
+        bool back = !motor.IsWinded;
+        await Until(() => motor.Stamina >= 1f, 300);
+        Check("Standing still gets the breath back", out_ && back && motor.Stamina >= 1f, $"{motor.Stamina:0.00}");
+        // No move is refused, however tired
+        motor.Tire(1f);
+        bool climbed = false;
+        Action onMantle = () => climbed = true;
+        motor.MantleStarted += onMantle;
+        await Place(new Vector3(0f, 0.05f, -6.3f), 8);
+        await Frames(5);
+        motor.Tire(1f);
+        Input.ActionPress("forward");
+        await Tap("jump");
+        await Frames(90);
+        Input.ActionRelease("forward");
+        motor.MantleStarted -= onMantle;
+        Check("Exhausted, moves still work", climbed, "mantled");
+        motor.UseStamina = false;
+        await Frames(2);
+        motor.Tire(1f);
+        Check("Stamina can be turned off", motor.Stamina >= 1f && !motor.IsWinded, "never tires");
+        motor.Winded -= onWinded;
+    }
+
+    private async Task LooksAround()
+    {
+        var upper = _player.Animator.Upper;
+        await Place(new Vector3(-16f, 0.05f, -24f), 8);
+        await Frames(40);
+        for (int i = 0; i < 10; i++) { _player.RotateY(0.08f); await Frames(1); }
+        await Frames(40);
+        float left = upper.Yaw;
+        for (int i = 0; i < 20; i++) { _player.RotateY(-0.08f); await Frames(1); }
+        await Frames(40);
+        float right = upper.Yaw;
+        _player.Rotation = Vector3.Zero;
+        _player.Camera.AddPitch(0.5f);
+        await Frames(60);
+        float up = upper.Pitch;
+        _player.Camera.ResetPitch();
+        Check("The head turns to where the camera looks", left > 0.4f && right < -0.4f && up > 0.3f, $"{left:0.00} left, {right:0.00} right, {up:0.00} up");
+        await Place(new Vector3(-16f, 0.05f, -24f), 8, Mathf.Pi);
+        await Frames(30);
+        Input.ActionPress("forward");
+        await Until(() => _player.GlobalPosition.Z > -18.6f, 200);
+        await Frames(6);
+        float wall = upper.Pitch;
+        Input.ActionRelease("forward");
+        Check("Looks up at a wall ahead", wall > 0.12f, $"{wall:0.00} up");
+        await Frames(40);
+    }
+
+    private async Task SoundsAndImpacts()
+    {
+        var motor = _player.Motor;
+        var sounds = _player.Animator.Sounds;
+        var heard = new List<string>();
+        Action<string, Vector3> onPlay = (name, _) => heard.Add(name);
+        sounds.Played += onPlay;
+        string steps = "";
+        foreach (var (held, low, high) in new[] { ("walk", 2, 6), ("", 3, 9) })
+        {
+            await Place(new Vector3(-16f, 0.05f, -24f), 8);
+            await Frames(20);
+            Input.ActionPress("forward");
+            if (held != "") Input.ActionPress(held);
+            await Frames(40);
+            heard.Clear();
+            await Frames(90);
+            int count = heard.Count(n => n == "step_stone");
+            steps += $" {count}";
+            if (count < low || count > high) steps += "!";
+            Input.ActionRelease("forward");
+            if (held != "") Input.ActionRelease(held);
+        }
+        Check("Footsteps follow the feet", !steps.Contains('!'), $"walk and run:{steps} in 1.5 s");
+        var slab = Slab(new Vector3(3f, 1f, 3f), new Vector3(-16f, 29.5f, 0f));
+        slab.SetMeta("surface", "metal");
+        heard.Clear();
+        int puffs = _player.Animator.Impacts.Puffs;
+        await Place(new Vector3(-16f, 33f, 0f), 5);
+        await Until(() => _player.IsOnFloor(), 120);
+        await Frames(4);
+        Check("Landings sound like the ground and raise dust", heard.Contains("step_metal") && heard.Contains("land") && _player.Animator.Impacts.Puffs == puffs + 1, string.Join(", ", heard));
+        slab.QueueFree();
+        sounds.Enabled = false;
+        heard.Clear();
+        sounds.Play("grab");
+        Check("Sounds can be turned off", heard.Count == 0, "silent");
+        sounds.Enabled = true;
+
+        // Every sound has a recording
+        var recorded = MoveRecordings.Load(sounds.Recordings);
+        int takes = recorded.Values.Select(r => r.Stream).OfType<AudioStreamRandomizer>().Sum(r => r.StreamsCount);
+        Check("Recordings are found", recorded.Count == 48 && takes > recorded.Count, $"{recorded.Count} sounds, {takes} takes");
+        Check("Without the folder nothing is recorded", MoveRecordings.Load("res://nowhere").Count == 0, "falls back to synthesised");
+
+        // The slide goes on for as long as the character slides
+        bool looped = false, metal = false;
+        int agility = _player.Motor.Agility.Rating;
+        var strip = Slab(new Vector3(6f, 1f, 40f), new Vector3(-16f, 29.5f, 0f));
+        strip.SetMeta("surface", "metal");
+        await Place(new Vector3(-16f, 30.05f, 16f), 12);
+        heard.Clear();
+        Input.ActionPress("forward");
+        await Frames(50);
+        Input.ActionPress("slide");
+        for (int i = 0; i < 40; i++)
+        {
+            await Frames(1);
+            if (!motor.IsSliding) continue;
+            looped = true;
+            metal |= sounds.IsLooping("slide_loop_metal");
+        }
+        Input.ActionRelease("slide");
+        Input.ActionRelease("forward");
+        await Until(() => !motor.IsSliding, 120);
+        await Frames(20);
+        Check("Slides scrape until they end", looped && metal && !sounds.IsLooping("slide_loop_metal") && heard.Contains("skid") && heard.Contains("slide_end_metal"), string.Join(", ", heard.Distinct()));
+        heard.Clear();
+        Input.ActionPress("jump");
+        await Frames(3);
+        Input.ActionRelease("jump");
+        await Frames(50);
+        Check("Jumps are heard", heard.Contains("jump"), string.Join(", ", heard));
+        strip.QueueFree();
+
+        // A limp body is heard hitting the ground, as hard as it hits
+        float loudest = -99f;
+        Action<string, Vector3> onCrash = (name, _) => { if (name == "crash") loudest = Mathf.Max(loudest, sounds.LastVolumeDb - sounds.VolumeDb); };
+        sounds.Played += onCrash;
+        await Place(new Vector3(-16f, 12f, -24f), 10);
+        bool limp = false;
+        await Until(() => { limp |= motor.IsRagdolling; return limp && !motor.IsRagdolling; }, 600);
+        sounds.Played -= onCrash;
+        Check("A hard fall is loud", limp && loudest > -4f, $"{loudest:0.0} dB");
+        await Until(() => !motor.IsFallen, 300);
+        _player.Motor.Agility.Rating = agility;
+        sounds.Played -= onPlay;
+        await Frames(60);
+    }
+
+    // The starter for games that want only movement and climbing, far from the rest of the test yard
+    private async Task ClimbingOnlyExample()
+    {
+        await Place(new Vector3(-16f, 0.05f, -24f), 8);
+        _player.ProcessMode = ProcessModeEnum.Disabled;
+        var yard = GD.Load<PackedScene>("res://examples/climbing_only/climbing_only.tscn").Instantiate<Node3D>();
+        yard.Position = new Vector3(0f, 200f, 0f);
+        AddChild(yard);
+        var climber = yard.GetNode<ClimbingOnlyPlayer>("Player");
+        var motor = climber.Motor;
+        var did = new HashSet<string>();
+        motor.MantleStarted += () => did.Add("mantle");
+        motor.LedgeGrabbed += () => did.Add("ledge");
+        motor.LedgeJumped += () => did.Add("ledge jump");
+        motor.VaultStarted += () => did.Add("vault");
+        motor.Dashed += () => did.Add("dash");
+        motor.SlideStarted += () => did.Add("slide");
+        motor.FlipStarted += _ => did.Add("flip");
+        motor.WallClimbStarted += () => did.Add("wall climb");
+        motor.WallKicked += () => did.Add("wall kick");
+        async Task At(float x, float z, bool forward = true)
+        {
+            Input.ActionRelease("forward");
+            climber.Position = new Vector3(x, 0.05f, z);
+            climber.Velocity = Vector3.Zero;
+            motor.CancelAll();
+            await Frames(10);
+            if (forward) Input.ActionPress("forward");
+        }
+        await At(-1.5f, -2f);
+        foreach (string button in new[] { "dash", "slide", "flip" }) { await Tap(button); await Frames(5); }
+        await At(-1.5f, -4.6f);
+        await Tap("jump");
+        await Frames(70);
+        bool top = climber.Position.Y > 1.1f;
+        await At(-6f, -2f);
+        await Frames(75);
+        bool stairs = climber.Position.Y > 0.9f || climber.Position.Z < -6.5f;
+        await At(3.5f, -4.8f);
+        await Tap("jump");
+        await Until(() => motor.IsMantling || motor.IsHanging, 60);
+        await Frames(20);
+        if (motor.IsHanging) await Tap("jump");
+        await Frames(80);
+        bool wall = climber.Position.Y > 2.5f;
+        await At(10f, -5.6f);
+        await Tap("jump");
+        await Until(() => motor.IsHanging, 60);
+        await Frames(20);
+        await Tap("jump");
+        await Frames(60);
+        Input.ActionRelease("forward");
+        float high = climber.Position.Y;
+        string all = string.Join(", ", did.OrderBy(d => d));
+        Check("Climbing-only example climbs, and does nothing else", top && stairs && wall && did.Contains("ledge") && high > 2.2f && did.All(d => d is "mantle" or "ledge" or "ledge jump"), $"{all}; block {top}, stairs {stairs}, wall {wall}, tower at {high:0.0} m");
+        yard.QueueFree();
+        _player.ProcessMode = ProcessModeEnum.Inherit;
+        await Frames(2);
+    }
+
+    private async Task FeetFit()
+    {
+        var skeleton = (Skeleton3D)_player.Visual.FindChildren("*", "Skeleton3D", true, false)[0];
+        BoneAttachment3D Foot(string side)
+        {
+            var at = new BoneAttachment3D { BoneName = Enumerable.Range(0, skeleton.GetBoneCount()).Select(i => skeleton.GetBoneName(i)).First(n => n.EndsWith(side + "Foot")) };
+            skeleton.AddChild(at);
+            return at;
+        }
+        BoneAttachment3D left = Foot("Left"), right = Foot("Right");
+        async Task<(float Left, float Right)> Heights(Func<Vector3, float> ground)
+        {
+            await Frames(50);
+            return (left.GlobalPosition.Y - ground(left.GlobalPosition), right.GlobalPosition.Y - ground(right.GlobalPosition));
+        }
+        await Place(new Vector3(-16f, 0.05f, -24f), 8);
+        var flat = await Heights(_ => 0f);
+        string bad = "";
+        foreach (float yaw in new[] { 0f, 1.57f, 3.14f })
+        {
+            var slope = Slab(new Vector3(8f, 1f, 8f), new Vector3(0f, 30f, 0f), 0.45f);
+            await Place(new Vector3(0f, 30.8f, 0f), 8, yaw);
+            var on = await Heights(p => slope.GlobalPosition.Y + 0.5f / Mathf.Cos(0.45f) - Mathf.Tan(0.45f) * p.Z);
+            if (Mathf.Abs(on.Left - flat.Left) > 0.04f || Mathf.Abs(on.Right - flat.Right) > 0.04f) bad += $" {yaw:0.0}: {on.Left - flat.Left:0.00}, {on.Right - flat.Right:0.00};";
+            slope.QueueFree();
+            await Frames(1);
+        }
+        Check("Feet stand on a slope, whichever way it faces", bad == "", bad == "" ? $"ankles {flat.Left:0.00} m up, as on the flat" : bad);
+        // One foot on a kerb
+        Slab(new Vector3(8f, 1f, 8f), new Vector3(0f, 29.5f, 0f));
+        Slab(new Vector3(2f, 0.2f, 4f), new Vector3(1.02f, 30.1f, 0f));
+        await Place(new Vector3(0f, 30.3f, 0f), 8);
+        var kerb = await Heights(p => p.X > 0.02f ? 30.2f : 30f);
+        Check("Feet find a kerb on one side", Mathf.Abs(kerb.Left - flat.Left) < 0.04f && Mathf.Abs(kerb.Right - flat.Right) < 0.04f, $"{kerb.Left - flat.Left:0.00}, {kerb.Right - flat.Right:0.00} m off");
+        foreach (var slab in GetChildren().OfType<StaticBody3D>().Where(b => b.GlobalPosition.Y > 25f)) slab.QueueFree();
+        left.QueueFree();
+        right.QueueFree();
+        await Frames(1);
+    }
+
+    private async Task SteadyAim()
+    {
+        var weapons = _player.Weapons;
+        var camera = weapons.Camera;
+        var view = _player.Camera.View;
+        _player.Camera.View = CameraView.FirstPerson;
+        string bad = "";
+        float worst = 0f, sway = 0f;
+        foreach (var weapon in new[] { ParkourWeapons.Weapon.Pistol, ParkourWeapons.Weapon.Knife })
+            foreach (string move in new[] { "", "forward", "backward", "left", "right" })
+            {
+                await Place(new Vector3(-16f, 0.05f, -30f), 8);
+                weapons.Draw(weapon);
+                Input.ActionPress("aim");
+                if (move != "") Input.ActionPress(move);
+                await Frames(50);
+                var held = (Node3D)_player.Visual.FindChildren(weapon.ToString(), "Node3D", true, false)[0];
+                Vector3 low = Vector3.One * 9f, high = -low, eyeLow = low, eyeHigh = high;
+                for (int i = 0; i < 45; i++)
+                {
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    Vector3 at = camera.GlobalTransform.AffineInverse() * held.GlobalPosition, eye = _player.GlobalTransform.AffineInverse() * camera.GlobalPosition;
+                    (low, high, eyeLow, eyeHigh) = (low.Min(at), high.Max(at), eyeLow.Min(eye), eyeHigh.Max(eye));
+                }
+                float gun = (high - low).Length(), eyes = (eyeHigh - eyeLow).Length();
+                (worst, sway) = (Mathf.Max(worst, gun), Mathf.Max(sway, eyes));
+                if (gun > 0.01f || eyes > 0.03f) bad += $" {weapon} {move}: held {gun * 100f:0.0} cm, eyes {eyes * 100f:0.0} cm;";
+                Input.ActionRelease("aim");
+                if (move != "") Input.ActionRelease(move);
+            }
+        weapons.Draw(ParkourWeapons.Weapon.None);
+        _player.Camera.View = view;
+        await Frames(30);
+        Check("Aiming in first person holds steady on the move", bad == "", bad == "" ? $"weapon within {worst * 100f:0.0} cm, eyes {sway * 100f:0.0} cm" : bad);
+    }
+
+    private async Task Skids()
+    {
+        var motor = _player.Motor;
+        int skids = 0;
+        Action onSkid = () => skids++;
+        motor.Skidded += onSkid;
+        Vector3 start = new(-16f, 0.05f, -24f);
+        // Runs, lets go (or holds something else) and returns how far it still went
+        async Task<float> Stop(int rating, string then, params string[] held)
+        {
+            await Place(start, rating);
+            await Frames(8);
+            foreach (var a in held) Input.ActionPress(a);
+            await Frames(45);
+            skids = 0;
+            foreach (var a in held) Input.ActionRelease(a);
+            if (then != "") Input.ActionPress(then);
+            float from = _player.GlobalPosition.Z, far = 0f;
+            for (int i = 0; i < 70; i++) { await Frames(1); far = Mathf.Max(far, from - _player.GlobalPosition.Z); }
+            if (then != "") Input.ActionRelease(then);
+            return far;
+        }
+        string bad = "";
+        foreach (int rating in new[] { 1, 8, 14, 20 })
+        {
+            float run = await Stop(rating, "", "forward");
+            int one = skids;
+            float left = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
+            float sprint = await Stop(rating, "", "forward", "sprint");
+            if (one != 1 || skids != 1 || left > 0.1f || run is < 0.4f or > 2f || sprint <= run || sprint > 3.5f) bad += $" {rating}: {one}/{skids} skids, {run:0.0} m, {sprint:0.0} m, still {left:0.0};";
+        }
+        Check("Letting go at a run skids to a stop, longer from a sprint", bad == "", bad == "" ? "agility 1 to 20" : bad);
+        await Stop(8, "", "forward", "walk");
+        Check("No skid from a walk", skids == 0, $"{skids}");
+        float before = await Stop(8, "backward", "forward");
+        Check("Pulling back skids, then runs the other way", skids == 1 && _player.GlobalPosition.Z > start.Z - 2.5f && _player.Velocity.Z > 3f, $"{before:0.0} m, then {_player.Velocity.Z:0.0} m/s back");
+        await Stop(8, "right", "forward");
+        Check("Turning aside doesn't skid", skids == 0 && _player.Velocity.X > 3f, $"{skids}");
+        motor.SkidToStop = false;
+        float dead = await Stop(8, "", "forward");
+        motor.SkidToStop = true;
+        Check("Skidding can be turned off", skids == 0 && dead < 0.7f, $"{dead:0.0} m");
+        await Place(start, 8);
+        await Frames(8);
+        Input.ActionPress("forward");
+        await Frames(45);
+        Input.ActionRelease("forward");
+        await Frames(5);
+        bool was = motor.IsSkidding;
+        await Tap("jump");
+        await Frames(4);
+        Check("Jumping cuts a skid short", was && !motor.IsSkidding && _player.GlobalPosition.Y > 0.2f, $"{_player.GlobalPosition.Y:0.0} m up");
+        // Letting go right before the edge of a platform
+        var platform = new StaticBody3D();
+        platform.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(3f, 1f, 8f) } });
+        AddChild(platform);
+        platform.GlobalPosition = new Vector3(0f, 29.5f, 0f);
+        string fell = "";
+        foreach (string pace in new[] { "", "sprint" })
+            foreach (float room in new[] { 0.7f, 1f, 1.5f })
+            {
+                await Place(new Vector3(0f, 30.05f, 3.4f), 10);
+                await Frames(8);
+                skids = 0;
+                Input.ActionPress("forward");
+                if (pace != "") Input.ActionPress(pace);
+                await Until(() => _player.GlobalPosition.Z < -4f + room, 120);
+                Input.ActionRelease("forward"); Input.ActionRelease("sprint");
+                await Frames(60);
+                if (skids != 1 || _player.GlobalPosition.Y < 29.9f) fell += $" {pace} {room} m: {skids} skids, {_player.GlobalPosition};";
+            }
+        platform.QueueFree();
+        Check("A skid stops at an edge", fell == "", fell == "" ? "6 of 6" : fell);
+        motor.Skidded -= onSkid;
+    }
+
+    private async Task TurnsInPlace()
+    {
+        var soldier = (SoldierAnimator)_player.FindChildren("*", "", true, false).First(n => n is SoldierAnimator);
+        float Facing() { Vector3 f = _player.Visual.GlobalBasis.Z; return Mathf.Atan2(-f.X, -f.Z); }
+        float Off(float a, float b) => Mathf.Abs(Mathf.Wrap(a - b, -Mathf.Pi, Mathf.Pi));
+        await Place(new Vector3(-16f, 0.05f, -24f), 8);
+        await Frames(40);
+        async Task Look(float angle) { for (int i = 0; i < 20; i++) { _player.RotateY(angle / 20f); await Frames(1); } }
+        float first = Facing();
+        await Look(0.8f);
+        await Frames(10);
+        bool held = Off(Facing(), first) < 0.05f && !soldier.IsTurningInPlace;
+        await Look(0.7f);
+        bool turning = soldier.IsTurningInPlace;
+        await Frames(50);
+        Check("Standing still, the body stays put, then steps round", held && turning && !soldier.IsTurningInPlace && Off(Facing(), _player.Rotation.Y) < 0.1f, $"held {held}, turned {turning}, {Off(Facing(), _player.Rotation.Y):0.00} rad off");
+        await Look(-3f);
+        await Frames(60);
+        Check("Turns right round on the spot", Off(Facing(), _player.Rotation.Y) < 0.1f, $"{Off(Facing(), _player.Rotation.Y):0.00} rad off");
+    }
+
+    private async Task WallStops()
+    {
+        var motor = _player.Motor;
+        int braced = 0, crashed = 0;
+        Action onBrace = () => braced++, onCrash = () => crashed++;
+        motor.Braced += onBrace;
+        motor.Crashed += onCrash;
+        async Task<float> At(Vector3 from, float yaw, int rating, int frames, params string[] held)
+        {
+            (braced, crashed) = (0, 0);
+            await Place(from, rating, yaw);
+            await Frames(8);
+            float nearest = 9f;
+            foreach (var a in held) Input.ActionPress(a);
+            for (int i = 0; i < frames; i++) { await Frames(1); if (motor.IsBracing) nearest = Mathf.Min(nearest, -16f - _player.GlobalPosition.Z); }
+            foreach (var a in held) Input.ActionRelease(a);
+            return nearest;
+        }
+        Vector3 start = new(-16f, 0.05f, -24f);
+        string runs = "", sprints = "";
+        foreach (int rating in new[] { 1, 8, 14, 20 })
+        {
+            float gap = await At(start, Mathf.Pi, rating, 200, "forward");
+            if (braced != 1 || crashed != 0 || gap is < 0.3f or > 0.6f) runs += $" {rating}: {braced} stops, {crashed} crashes, {gap:0.00} m;";
+            await At(start, Mathf.Pi, rating, 170, "forward", "sprint");
+            bool down = motor.IsRagdolling || motor.IsFallen;
+            if (crashed != 1 || !down) sprints += $" {rating}: {crashed} crashes, down {down};";
+            await Until(() => !motor.IsRagdolling && !motor.IsFallen, 500);
+            if (motor.IsRagdolling || motor.IsFallen) sprints += $" {rating} stays down;";
+        }
+        Check("Running into a wall stops at arm's length", runs == "", runs == "" ? "agility 1 to 20" : runs);
+        Check("Sprinting into a wall crashes, then gets up", sprints == "", sprints == "" ? "agility 1 to 20" : sprints);
+        await At(start, Mathf.Pi, 8, 110, "forward", "walk");
+        Check("Walking up to a wall does neither", braced == 0 && crashed == 0, "nothing");
+        await At(new Vector3(31f, 0.05f, 16f), -0.35f, 8, 90, "forward", "sprint");
+        Check("Sprinting along a wall at a slant does neither", braced == 0 && crashed == 0 && !motor.IsRagdolling, "slides along");
+        motor.CrashIntoWalls = false;
+        await At(start, Mathf.Pi, 8, 120, "forward", "sprint");
+        motor.CrashIntoWalls = true;
+        Check("Crashing can be turned off", crashed == 0 && !motor.IsRagdolling, "stands");
+        motor.Braced -= onBrace;
+        motor.Crashed -= onCrash;
+    }
+
     private async Task WallSpinAndClimb()
     {
         var motor = _player.Motor;
@@ -1375,7 +2011,7 @@ public partial class ParkourSmokeTest : Node
         var third = TestStations.All[3];
         Check("Picks a test station in the menu", !menu.Visible && _player.Motor.Row.Rating == third.Rating && _player.GlobalPosition.DistanceTo(third.Position) < 0.3f, third.Title);
         await Button(JoyButton.Start);
-        for (int i = 0; i < 5; i++) await Button(JoyButton.DpadDown);
+        for (int i = 0; i < 8; i++) await Button(JoyButton.DpadDown);
         for (int i = 0; i < 3; i++) await Button(JoyButton.DpadRight);
         await Button(JoyButton.B);
         await Tap("slowmo");

@@ -162,7 +162,7 @@ public partial class ParkourMotor
         ShimmyDirection = 0f;
 
         if (Input.IsActionJustPressed(SlideAction)) { ReleaseLedge(); Drop(-LedgeNormal); return; }
-        if (Input.IsActionJustPressed(JumpAction))
+        if (JumpPressed)
         {
             if (away > 0.5f)
             {

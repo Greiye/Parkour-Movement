@@ -70,7 +70,7 @@ public partial class ParkourMotor
             return prone;
         }
         result.Velocity = new Vector3(_rollVelocity.X, result.Velocity.Y, _rollVelocity.Z);
-        result.JumpConsumed = Input.IsActionJustPressed(JumpAction);
+        result.JumpConsumed = JumpPressed;
         return true;
     }
 

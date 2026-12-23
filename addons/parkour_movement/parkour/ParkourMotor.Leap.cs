@@ -26,7 +26,7 @@ public partial class ParkourMotor
 
     private bool TryStartCatLeap(AgilityRow row, Vector3 wishDir, ref StepResult result)
     {
-        if (!row.Has(Maneuver.CatLeap) || !Input.IsActionJustPressed(JumpAction)) return false;
+        if (!row.Has(Maneuver.CatLeap) || !JumpPressed) return false;
         Vector3 flat = Flat(result.Velocity);
         float speed = flat.Length();
         if (speed < LeapMinSpeed || wishDir.Dot(flat) <= 0f) return false;
@@ -116,7 +116,7 @@ public partial class ParkourMotor
 
     private bool TryStartTicTac(AgilityRow row, Vector3 wishDir, ref StepResult result)
     {
-        if (!row.Has(Maneuver.TicTac) || !Input.IsActionJustPressed(JumpAction)) return false;
+        if (!row.Has(Maneuver.TicTac) || !JumpPressed) return false;
         Vector3 flat = Flat(result.Velocity);
         float speed = flat.Length();
         if (speed < LeapMinSpeed || wishDir.Dot(flat) <= 0f) return false;

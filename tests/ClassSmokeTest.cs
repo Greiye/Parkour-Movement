@@ -821,7 +821,7 @@ public partial class ClassSmokeTest : Node
         Check("The Fighter rolls out of a drop", rolled, $"moving {rolled}, standing still {still}");
         Check("A jump's landing doesn't", hop == 0f, $"{hop:0.00} s");
         Classes.Use(null);
-        Check("No class, no weight", Self.Weight == 1f, $"{Self.Weight}");
+        Check("No class, no weight", Self.Weight == 1f && Mathf.IsEqualApprox(Motor.SkidBaseDuration, 0.22f) && Mathf.IsEqualApprox(Motor.StartBaseDuration, 0.22f), $"{Self.Weight}");
     }
 
     private async Task OnScreen()

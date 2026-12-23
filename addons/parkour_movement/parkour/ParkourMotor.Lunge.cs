@@ -36,7 +36,7 @@ public partial class ParkourMotor
     {
         _lungeTimer -= dt;
         bool blocked = Body.IsOnWall() && _lungeDir.Dot(Body.GetWallNormal()) < -0.7f;
-        if (!onFloor || blocked || Input.IsActionJustPressed(JumpAction)) { EndLunge(); return false; }
+        if (!onFloor || blocked || JumpPressed) { EndLunge(); return false; }
 
         float speed = Mathf.Lerp(LungeSpeed, 5.5f, LungeProgress) * Row.MoveSpeed;
         result.Velocity = new Vector3(_lungeDir.X * speed, result.Velocity.Y, _lungeDir.Z * speed);

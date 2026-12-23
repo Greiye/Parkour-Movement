@@ -12,6 +12,7 @@ public static class MoveList
     public static readonly MoveInfo[] All =
     {
         new("Ground", "Sprint", null, "Hold {sprint}"),
+        new("Ground", "Skid", null, "Let go at a run, or pull straight back to turn round"),
         new("Ground", "Crouch", null, "{slide} while standing or walking"),
         new("Ground", "Prone", null, "Hold {slide}, or {prone}. {slide} rises to a crouch, {jump} stands up"),
         new("Ground", "Slide", Maneuver.Slide, "{slide} while running"),
@@ -36,7 +37,8 @@ public static class MoveList
         new("Obstacles", "Ledge jump", Maneuver.LedgeJump, "{jump} with left or right while hanging, or up to a ledge above"),
         new("Obstacles", "Pole climb", Maneuver.PoleClimb, "{jump} at a pole. Forward climbs, sideways goes round, {slide} slides down"),
         new("Obstacles", "Bar swing", Maneuver.BarSwing, "{jump} at a bar, push with the swing, {jump} lets go"),
-        new("Walls", "Run up a wall", Maneuver.WallClimb, "{jump} while running straight at a wall"),
+        new("Walls", "Run up a wall", Maneuver.WallClimb, "{jump} while running straight at a wall, then hold forward"),
+        new("Walls", "Stop at a wall", null, "Automatic at a run. Sprinting into one is a crash"),
         new("Walls", "Tic-tac", Maneuver.TicTac, "{jump} while running at a wall at a slant"),
         new("Walls", "Corner swing", Maneuver.CornerSwing, "{jump} while running along a wall and steering into it, just before its corner"),
         new("Walls", "Wall kick", Maneuver.WallKick, "{jump} in the air against a wall"),

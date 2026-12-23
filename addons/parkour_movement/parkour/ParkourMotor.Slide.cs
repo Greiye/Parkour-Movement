@@ -28,7 +28,7 @@ public partial class ParkourMotor
 
     private bool TryStartSlide(AgilityRow row, ref StepResult result)
     {
-        if (!row.Has(Maneuver.Slide) || !(Input.IsActionJustPressed(SlideAction) || (_hopSpeed > 0f && _slideBuffer > 0f))) return false;
+        if (!row.Has(Maneuver.Slide) || !(SlidePressed || (_hopSpeed > 0f && _slideBuffer > 0f))) return false;
         Vector3 flat = new Vector3(result.Velocity.X, 0f, result.Velocity.Z);
         if (flat.Length() < SlideMinSpeed) return false;
 
@@ -50,7 +50,7 @@ public partial class ParkourMotor
     {
         _slideTimer += dt;
         bool canStand = CanStand();
-        bool jump = Input.IsActionJustPressed(JumpAction);
+        bool jump = JumpPressed;
         if (canStand && jump && onFloor && !Beyond(Maneuver.Slide))
         {
             // Slide-hop: the jump keeps the speed, and sliding again as you land builds on it

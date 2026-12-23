@@ -46,7 +46,7 @@ public partial class ParkourMotor
         float speed = flat.Length();
         // Free-running keeps the choice of a flip, so it still waits for the button
         bool auto = AutoVault && row.Rating >= AutoVaultRating && !IsFreerunning && speed > AutoVaultSpeed && Flat(wishDir).Dot(flat.Normalized()) > 0.7f;
-        if (!auto && !Input.IsActionJustPressed(JumpAction)) return false;
+        if (!auto && !JumpPressed) return false;
         if (speed < VaultMinSpeed || wishDir.Dot(flat) <= 0f) return false;
         Vector3 dir = flat.Normalized(), feet = Body.GlobalPosition;
         if (!FindVault(row, feet, dir, 0.6f + speed * 0.15f, out float front, out float back, out float height, out Vector3 landing)) return false;

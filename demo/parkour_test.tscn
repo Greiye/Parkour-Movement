@@ -95,30 +95,35 @@ size = Vector3(80, 1, 80)
 material = SubResource("floor")
 
 [node name="Mantle_100cm" type="CSGBox3D" parent="Course"]
+metadata/surface = "wood"
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0.5, -8)
 use_collision = true
 size = Vector3(2.5, 1.0, 2.5)
 material = SubResource("orange")
 
 [node name="Mantle_150cm" type="CSGBox3D" parent="Course"]
+metadata/surface = "wood"
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.75, -8)
 use_collision = true
 size = Vector3(2.5, 1.5, 2.5)
 material = SubResource("orange")
 
 [node name="Mantle_200cm" type="CSGBox3D" parent="Course"]
+metadata/surface = "wood"
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, -8)
 use_collision = true
 size = Vector3(2.5, 2.0, 2.5)
 material = SubResource("orange")
 
 [node name="Mantle_250cm" type="CSGBox3D" parent="Course"]
+metadata/surface = "wood"
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.25, -8)
 use_collision = true
 size = Vector3(2.5, 2.5, 2.5)
 material = SubResource("orange")
 
 [node name="Mantle_300cm" type="CSGBox3D" parent="Course"]
+metadata/surface = "wood"
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.5, -8)
 use_collision = true
 size = Vector3(2.5, 3.0, 2.5)
@@ -251,24 +256,28 @@ size = Vector3(2, 0.2, 0.3)
 material = SubResource("orange")
 
 [node name="Vault_60cm" type="CSGBox3D" parent="Course"]
+metadata/surface = "wood"
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -25, 0.3, 26)
 use_collision = true
 size = Vector3(0.3, 0.6, 3)
 material = SubResource("orange")
 
 [node name="Vault_80cm" type="CSGBox3D" parent="Course"]
+metadata/surface = "wood"
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19, 0.4, 26)
 use_collision = true
 size = Vector3(0.3, 0.8, 3)
 material = SubResource("orange")
 
 [node name="Vault_100cm" type="CSGBox3D" parent="Course"]
+metadata/surface = "wood"
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 0.5, 26)
 use_collision = true
 size = Vector3(0.3, 1.0, 3)
 material = SubResource("orange")
 
 [node name="Vault_90cm_deep" type="CSGBox3D" parent="Course"]
+metadata/surface = "wood"
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 0.45, 26)
 use_collision = true
 size = Vector3(1.0, 0.9, 3)
@@ -311,18 +320,21 @@ size = Vector3(2, 1, 2)
 material = SubResource("grey")
 
 [node name="BeamStart" type="CSGBox3D" parent="Course"]
+metadata/surface = "metal"
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -35, 0.5, -37.5)
 use_collision = true
 size = Vector3(2, 1, 2)
 material = SubResource("grey")
 
 [node name="Beam" type="CSGBox3D" parent="Course"]
+metadata/surface = "metal"
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -29, 0.9, -37.5)
 use_collision = true
 size = Vector3(10, 0.2, 0.2)
 material = SubResource("orange")
 
 [node name="BeamEnd" type="CSGBox3D" parent="Course"]
+metadata/surface = "metal"
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -23, 0.5, -37.5)
 use_collision = true
 size = Vector3(2, 1, 2)
@@ -646,18 +658,21 @@ script = ExtResource("19_zip")
 End = Vector3(17, -3.75, 0)
 
 [node name="PipeStart" type="CSGBox3D" parent="Course"]
+metadata/surface = "metal"
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 45, 1.3, -10)
 use_collision = true
 size = Vector3(2, 2.6, 2)
 material = SubResource("grey")
 
 [node name="PipeEnd" type="CSGBox3D" parent="Course"]
+metadata/surface = "metal"
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 57, 1.3, -10)
 use_collision = true
 size = Vector3(2, 2.6, 2)
 material = SubResource("grey")
 
 [node name="PipeRun" type="StaticBody3D" parent="Course"]
+metadata/surface = "metal"
 transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 51, 2.54, -10)
 
 [node name="Mesh" type="MeshInstance3D" parent="Course/PipeRun"]
