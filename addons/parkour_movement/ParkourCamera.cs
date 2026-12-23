@@ -70,7 +70,7 @@ public partial class ParkourCamera : Node3D
         Rotation = new Vector3(_pitch, 0f, 0f);
 
         // Only a close camera follows the body down, so it doesn't end up in the ceiling of a low gap
-        float low = Motor is { IsSliding: true } or { IsRolling: true } or { IsFallen: true } ? 0.9f
+        float low = Motor is { IsSliding: true } or { IsRolling: true } or { IsFallen: true } or { IsRagdolling: true } ? 0.9f
             : Motor is { IsCrawling: true } ? 1.1f : Motor is { IsCrouching: true } ? 0.7f : 0f;
         _drop = Mathf.Lerp(_drop, low, 1f - Mathf.Exp(-12f * dt));
         Position = Vector3.Up * (_now.Height - _drop);

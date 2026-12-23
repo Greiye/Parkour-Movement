@@ -15,6 +15,7 @@ public partial class SoldierAnimator : Node
     private float _airTime;
     private bool _wasAirborne;
     private bool _fellFront;
+    private bool _ragdolled;
     private float _lurch;      // forward pitch of a stumble, fades out
     private float _yaw = Mathf.Pi;
 
@@ -60,7 +61,18 @@ public partial class SoldierAnimator : Node
         motor.FlipEnded += () => _lock = 0f;
         motor.Stumbled += () => { OneShot("drunk_walk", 0f, 1.5f, 0.55f); _lurch = 1f; };
         motor.Fell += front => { _fellFront = front; if (front) OneShot("fall_front", 1.7f, 3.85f, 0.75f); else OneShot("fall_back", 0.06f, 0.56f, 0.6f); };
-        motor.GettingUp += () => { if (_fellFront) OneShot("fall_front", 3.85f, 1.2f, motor.GetUpTime); else OneShot("get_up", 0.2f, 1.54f, motor.GetUpTime); };
+        motor.GettingUp += () =>
+        {
+            if (_ragdolled)
+            {
+                // Get up from the way the body is lying
+                Vector3 face = Player.GlobalBasis.Inverse() * motor.GetUpFacing;
+                _yaw = Mathf.Atan2(face.X, face.Z);
+                _ragdolled = false;
+            }
+            if (_fellFront) OneShot("fall_front", 3.85f, 1.2f, motor.GetUpTime); else OneShot("get_up", 0.2f, 1.54f, motor.GetUpTime); };
+        motor.RagdollStarted += () => { _lock = 0f; Play("idle", 0f, 0.1f); };
+        motor.RagdollEnded += () => _ragdolled = true;
         motor.GotUp += () => { _lock = 0f; _wasAirborne = false; };
         Player.Jumped += () => OneShot("jump_start", 0.2f, 0.9f, 0.45f);
     }
@@ -70,6 +82,7 @@ public partial class SoldierAnimator : Node
         var skeleton = (Skeleton3D)Player.Visual.FindChildren("*", "Skeleton3D", true, false)[0];
         var ik = new HandIK();
         skeleton.AddChild(ik);
+        skeleton.AddChild(new ParkourRagdoll { Motor = motor });
         AddChild(new LedgeHands { Motor = motor, Ik = ik });
     }
 
@@ -88,7 +101,7 @@ public partial class SoldierAnimator : Node
         _airTime = onFloor || motor.IsMantling || motor.IsVaulting || motor.IsOnLedge || motor.IsOnBar || motor.IsOnPole ? 0f : _airTime + dt;
         if (_lock > 0f) _lock -= dt;
 
-        if (motor.IsFallen || motor.IsFlipping) return;
+        if (motor.IsFallen || motor.IsFlipping || motor.IsRagdolling) return;
         if (motor.IsOnBar || motor.IsOnPole)
         {
             _wasAirborne = true;
@@ -179,7 +192,7 @@ public partial class SoldierAnimator : Node
     private void Turn(float dt, Vector3 velocity, float speed, ParkourMotor motor)
     {
         bool mantling = motor.IsMantling || motor.IsOnLedge;
-        if (motor.IsFallen) return;
+        if (motor.IsFallen || motor.IsRagdolling) return;
         if (motor.IsFlipping && motor.Flip == FlipKind.WallSpin) return; // turned in Tilt
         if (motor.IsOnBar || motor.IsOnPole)
         {

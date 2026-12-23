@@ -412,6 +412,30 @@ use_collision = true
 size = Vector3(3, 4, 3)
 material = SubResource("grey")
 
+[node name="FallTower" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36, 6, 16)
+use_collision = true
+size = Vector3(4, 12, 4)
+material = SubResource("grey")
+
+[node name="FallStep_0" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -33.5, 0.5259999999999999, 16)
+use_collision = true
+size = Vector3(1, 1.0499999999999998, 4)
+material = SubResource("orange")
+
+[node name="FallStep_1" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -32.5, 0.351, 16)
+use_collision = true
+size = Vector3(1, 0.7, 4)
+material = SubResource("orange")
+
+[node name="FallStep_2" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -31.5, 0.176, 16)
+use_collision = true
+size = Vector3(1, 0.35, 4)
+material = SubResource("orange")
+
 [node name="Player" type="CharacterBody3D" parent="." node_paths=PackedStringArray("Motor", "Camera", "Visual", "Hud", "Capture")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
 script = ExtResource("1_player")

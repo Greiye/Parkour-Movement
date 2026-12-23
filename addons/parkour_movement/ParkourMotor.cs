@@ -131,6 +131,14 @@ public partial class ParkourMotor : Node
         var result = new StepResult { Velocity = velocity };
         var row = Row;
 
+        if (IsRagdolling)
+        {
+            RagdollWish = Body.GlobalBasis.Inverse() * wishDir;
+            result.Velocity = Vector3.Zero;
+            result.TookOver = true;
+            return result;
+        }
+
         if (_dashCooldown > 0f) _dashCooldown -= dt;
         UpdateClumsiness(dt);
 
@@ -163,6 +171,12 @@ public partial class ParkourMotor : Node
 
         if (_landGrace > 0f) _landGrace -= dt;
         bool onFloor = Body.IsOnFloor();
+        if (CheckRagdoll(result.Velocity, onFloor))
+        {
+            result.Velocity = Vector3.Zero;
+            result.TookOver = true;
+            return result;
+        }
         UpdateMomentum(dt, onFloor);
         HandleLanding(onFloor, result.Velocity, wishDir, row);
 
@@ -374,6 +388,7 @@ public partial class ParkourMotor : Node
     // Call after teleporting or respawning the body: stops any maneuver and clears counters.
     public void CancelAll()
     {
+        StopRagdoll();
         _dashTimer = 0f;
         _dashCooldown = 0f;
         _jumpLock = 0f;

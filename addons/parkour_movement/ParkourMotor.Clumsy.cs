@@ -90,7 +90,7 @@ public partial class ParkourMotor
     // Knocks the character down; they lie there, then get up. Call it from your own code too, e.g. when hit.
     public void FallOver(bool forward)
     {
-        if (IsFallen || IsMantling || IsVaulting || IsOnLedge || IsOnBar || IsOnPole) return;
+        if (IsRagdolling || IsFallen || IsMantling || IsVaulting || IsOnLedge || IsOnBar || IsOnPole) return;
         EndSlide();
         EndCrouch();
         EndBalance();

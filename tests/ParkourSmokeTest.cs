@@ -67,6 +67,7 @@ public partial class ParkourSmokeTest : Node
         await Swing();
         await Pole();
         await MomentumRules();
+        await Ragdoll();
         await Magic();
         await Clumsy();
         await Stations();
@@ -122,7 +123,7 @@ public partial class ParkourSmokeTest : Node
 
     private async Task Place(Vector3 pos, int rating, float yaw = 0f)
     {
-        foreach (var a in new[] { "forward", "backward", "left", "right", "jump", "dash", "slide", "sprint", "flip", "freerun" }) Input.ActionRelease(a);
+        foreach (var a in new[] { "forward", "backward", "left", "right", "jump", "dash", "slide", "sprint", "flip", "freerun", "ragdoll" }) Input.ActionRelease(a);
         _player.Motor.Agility.Rating = rating;
         _player.Rotation = new Vector3(0f, yaw, 0f);
         _player.GlobalPosition = pos;
@@ -918,6 +919,70 @@ public partial class ParkourSmokeTest : Node
         Input.ActionRelease("forward");
         await Frames(150);
         Check("Stopping loses it", motor.Momentum < 0.05f, $"{motor.Momentum:0.00}");
+    }
+
+    // Lets go high up, spinning, holding one action. Returns the average spin once the pose is reached.
+    private async Task<float> SpinWhile(string hold)
+    {
+        var motor = _player.Motor;
+        await Place(new Vector3(20f, 40f, 20f), 10);
+        _player.Velocity = Vector3.Zero;
+        motor.StartRagdoll(new Vector3(-5f, 0f, 0f));
+        if (hold != "") Input.ActionPress(hold);
+        await Frames(45);
+        float sum = 0f;
+        for (int i = 0; i < 40; i++) { await Frames(1); sum += motor.Ragdoll.SpinSpeed; }
+        if (hold != "") Input.ActionRelease(hold);
+        return sum / 40f;
+    }
+
+    private async Task Ragdoll()
+    {
+        var motor = _player.Motor;
+        float tucked = await SpinWhile("slide"), loose = await SpinWhile(""), spread = await SpinWhile("jump");
+        Check("Tucking spins faster, spreading slower", tucked > loose * 1.15f && spread < loose * 0.95f, $"{tucked:0.0}, {loose:0.0}, {spread:0.0} rad/s");
+        float reach = await SpinWhile("left");
+        Check("Reaching out with one side slows the spin", reach < tucked * 0.85f, $"{reach:0.0} rad/s");
+
+        // Off the 12 m tower
+        bool started = false;
+        string first = "";
+        float worst = 0f;
+        Action onStart = () => started = true;
+        Action<string, float> onImpact = (part, speed) => { if (first == "") first = part; worst = Mathf.Max(worst, speed); };
+        motor.RagdollStarted += onStart;
+        motor.Ragdoll.Impact += onImpact;
+        await Place(new Vector3(-36f, 12.05f, 16f), 10, -Mathf.Pi / 2f);
+        Input.ActionPress("forward");
+        for (int i = 0; i < 200 && !motor.IsRagdolling; i++) await Frames(1);
+        Input.ActionRelease("forward");
+        float height = _player.GlobalPosition.Y;
+        Check("A long fall turns into a ragdoll", started && height is > 0.5f and < 5f, $"at {height:0.0} m");
+        int frames = 0;
+        bool sane = true;
+        for (; frames < 900 && motor.IsRagdolling; frames++) { await Frames(1); sane &= motor.Ragdoll.Center.Y > -0.3f && _player.GlobalPosition.DistanceTo(new Vector3(-33f, 0f, 16f)) < 16f; }
+        Check("Hits the ground and comes to rest", sane && worst > 4f && !motor.IsRagdolling, $"{first} first, {worst:0} m/s, {frames / 60f:0.0} s");
+        await Frames(110);
+        Check("Gets up and can move", !motor.IsFallen && _player.IsOnFloor() && !motor.Collider.Disabled, $"{_player.GlobalPosition}");
+
+        started = false;
+        await Place(new Vector3(20f, 0.05f, 20f), 1);
+        await Frames(5);
+        Input.ActionPress("forward");
+        await Frames(30);
+        await Tap("ragdoll");
+        await Frames(2);
+        Input.ActionRelease("forward");
+        bool down = motor.IsRagdolling;
+        for (int i = 0; i < 900 && motor.IsRagdolling; i++) await Frames(1);
+        await Frames(110);
+        Check("Letting go on purpose, at any agility", started && down && !motor.IsFallen, "down and up again");
+        await Place(new Vector3(20f, 7f, 20f), 10);
+        started = false;
+        await Frames(100);
+        Check("A 7 m drop is still landed", !started && _player.IsOnFloor(), "lands");
+        motor.RagdollStarted -= onStart;
+        motor.Ragdoll.Impact -= onImpact;
     }
 
     private async Task Magic()

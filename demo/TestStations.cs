@@ -37,6 +37,7 @@ public partial class TestStations : Node3D
         new("Swinging bars", "Run and jump at the bar, push with the swing, let go at the front to reach the next", 12, new(-1.5f, 1.1f, -34f), -Mathf.Pi / 2f),
         new("Pole", "Jump at it, climb, go round, then leap to the platform", 10, new(18f, 0.1f, -34f), -Mathf.Pi / 2f),
         new("Momentum", "Vault every wall without stopping and watch the bar fill", 12, new(-32f, 0.1f, 26f), -Mathf.Pi / 2f),
+        new("Ragdoll", "Run off the edge, or let go with G / RT. Hold slide to tuck and spin faster, jump to spread out, a direction to reach", 10, new(-36f, 12.1f, 16f), -Mathf.Pi / 2f),
         new("Clumsy running", "Rating 1: run or sprint and try to stay up", 1, new(-10f, 0.1f, 32f), -Mathf.Pi / 2f),
         new("Clumsy landing", "Rating 1: step off the edge", 1, new(-16f, 4.1f, -14f), Mathf.Pi / 2f),
     };

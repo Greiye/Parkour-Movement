@@ -14,6 +14,8 @@ The clips in `soldier.glb` come from [Mesh2Motion](https://github.com/Mesh2Motio
 | wall_run_right, wall_run_left | wall-run (mirrored for left) |
 | ledge_hang, ledge_climb, ledge_jump | ledge-hang, ledge-climb-up, climb-wall |
 | backflip, aerial | backflip, jumping-jacks (pose only; the turn is done in code) |
+| crouch_idle, crouch_walk, crawl | crouch-idle, crouch-walk, crawl |
+| beam_walk, pole_climb | tightrope-walk, climb-pipe |
 | drunk_walk, fall_front, fall_back, get_up | drunk-walk, death-a, hit-knockback, laytoidle |
 
 The CC0 licence covers the animations only, not the soldier model or its textures.

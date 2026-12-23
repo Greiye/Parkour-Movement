@@ -238,6 +238,17 @@ public partial class ParkourMotor
     // Returns true if the landing leads straight into the next backflip.
     private bool LandFlip(AgilityRow row, ref StepResult result)
     {
+        if (FlipProgress is > 0.25f and < 0.75f && Ragdoll != null)
+        {
+            // Met the ground upside down
+            Vector3 axis = Flip is FlipKind.SideLeft or FlipKind.SideRight ? FlipFacing * (Flip == FlipKind.SideRight ? 1f : -1f)
+                : Vector3.Up.Cross(FlipFacing) * (Flip == FlipKind.Back ? -1f : 1f);
+            Body.Velocity = _flipVelocity + Vector3.Up;
+            StartRagdoll(axis * 4f);
+            result.Velocity = Vector3.Zero;
+            result.TookOver = true;
+            return true;
+        }
         bool chains = Flip is FlipKind.Back or FlipKind.RoundOff or FlipKind.Front && !IsRolling;
         EndFlip();
         if (!chains) return false;

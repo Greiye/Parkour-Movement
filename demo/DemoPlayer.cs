@@ -80,6 +80,7 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.CrouchStarted += () => Flash("Crouch");
         Motor.BarGrabbed += () => Flash("Bar swing");
         Motor.PoleGrabbed += () => Flash("Pole");
+        Motor.RagdollStarted += () => Flash("Ragdoll");
         Motor.FlipBotched += () => Flash("Mistimed landing");
         Motor.VaultStarted += () => Flash(Motor.IsVaultFlip ? "Vault flip" : "Vault");
         Motor.Stumbled += () => Flash("Stumble");
@@ -207,13 +208,14 @@ public partial class DemoPlayer : CharacterBody3D
             (Motor.IsOnBar ? $"On bar: push with the swing, {(_usingPad ? "A lets go, B drops" : "Space lets go, C drops")}\n" : "") +
             (Motor.IsOnPole ? $"On pole: push toward it to climb, sideways to go round, {(_usingPad ? "A leaps, B slides down" : "Space leaps, C slides down")}\n" : "") +
             (Motor.IsBalancing ? $"Balance [{Meter(Motor.Lean)}]\n" : "") +
+            (Motor.IsRagdolling ? $"Falling: {(_usingPad ? "B tuck, A spread, stick" : "C tuck, Space spread, WASD")} to reach out. Spin {Motor.Ragdoll.SpinSpeed / Mathf.Tau:0.0} turns/s\n" : "") +
             $"Momentum {new string('|', Mathf.RoundToInt(Motor.Momentum * 20f))}\n" +
             $"Last: {(_eventTimer > 0f ? _lastEvent : "-")}\n" +
             (Task != "" ? "\n" + Task : "");
         _help.Text = _usingPad
-            ? "Left stick move (tilt sets pace), L3 sprint, A jump, B slide or crouch, X dash, RB flip, hold LT free-run, Y camera\n" +
+            ? "Left stick move (tilt sets pace), L3 sprint, A jump, B slide or crouch, X dash, RB flip, hold LT free-run, RT let go, Y camera\n" +
               "LB next station, D-pad left/right agility, up photo, down record, Back reset"
-            : "WASD move, Shift sprint, Alt walk, Space jump, E dash, C or Ctrl slide (crouch when slow), F flip, hold Q free-run, T camera\n" +
+            : "WASD move, Shift sprint, Alt walk, Space jump, E dash, C or Ctrl slide (crouch when slow), F flip, hold Q free-run, G let go, T camera\n" +
               "N next station, [ / ] agility, R reset, Esc free mouse, P photo, V record, H hide this";
     }
 
