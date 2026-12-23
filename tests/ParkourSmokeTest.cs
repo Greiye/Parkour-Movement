@@ -23,6 +23,8 @@ public partial class ParkourSmokeTest : Node
         _player.Motor.AllowMagic = true; // most of these tests go up to the full table
         _player.Motor.ClumsyMovement = false; // random stumbles are tested on their own
         _player.Motor.AttemptBeyondSkill = _player.Motor.LimitedGrip = false; // likewise attempts and grip
+        Check("Stamina is on by default", _player.Motor.UseStamina, "on");
+        _player.Motor.UseStamina = false; // has its own tests
         _player.Motor.FreerunToggle = false; // held in these tests; the toggle has its own
 
         var skeleton = (Skeleton3D)_player.Visual.FindChildren("*", "Skeleton3D", true, false)[0];
@@ -89,6 +91,10 @@ public partial class ParkourSmokeTest : Node
             await StartsAndLandings();
             await FeetFit();
             await SteadyAim();
+            await StaminaTires();
+            await LooksAround();
+            await SoundsAndImpacts();
+            await ClimbingOnlyExample();
         }
         if (Runs(3))
         {
@@ -1283,6 +1289,201 @@ public partial class ParkourSmokeTest : Node
         motor.Landed -= onLand;
     }
 
+    private async Task StaminaTires()
+    {
+        var motor = _player.Motor;
+        motor.UseStamina = true;
+        int winded = 0;
+        Action onWinded = () => winded++;
+        motor.Winded += onWinded;
+        // A closed loop of sprinting: turned round long before anything is in the way
+        async Task<(float Left, float Slowest)> Sprint(int rating, int frames)
+        {
+            await Place(new Vector3(-60f, 0.05f, -60f), rating);
+            var floor = Slab(new Vector3(30f, 1f, 30f), new Vector3(-60f, -0.5f, -60f));
+            await Frames(8);
+            Input.ActionPress("forward");
+            Input.ActionPress("sprint");
+            float slowest = 9f;
+            for (int i = 0; i < frames; i++)
+            {
+                _player.RotateY(0.03f);
+                await Frames(1);
+                if (i > 60) slowest = Mathf.Min(slowest, new Vector2(_player.Velocity.X, _player.Velocity.Z).Length() / motor.ScaleGroundSpeed(5.5f));
+            }
+            Input.ActionRelease("forward");
+            Input.ActionRelease("sprint");
+            floor.QueueFree();
+            return (motor.Stamina, slowest);
+        }
+        motor.ClumsyMovement = false;
+        var unfit = await Sprint(1, 300);
+        var normal = await Sprint(8, 300);
+        var fit = await Sprint(20, 300);
+        Check("Sprinting tires the unfit sooner", unfit.Left < normal.Left - 0.15f && normal.Left < fit.Left - 0.1f && winded == 0, $"{unfit.Left:0.00}, {normal.Left:0.00}, {fit.Left:0.00} left after 5 s");
+        motor.StaminaUse = 6f;
+        var spent = await Sprint(8, 420);
+        motor.StaminaUse = 1f;
+        Check("Out of breath still runs, and recovers on the move", winded >= 1 && spent.Slowest > 0.9f && spent.Left > 0f, $"never under {spent.Slowest * 100f:0}% of a run");
+        await Place(new Vector3(-16f, 0.05f, -24f), 8);
+        await Frames(5);
+        motor.Tire(1f);
+        bool out_ = motor.IsWinded;
+        await Until(() => !motor.IsWinded, 200);
+        bool back = !motor.IsWinded;
+        await Until(() => motor.Stamina >= 1f, 300);
+        Check("Standing still gets the breath back", out_ && back && motor.Stamina >= 1f, $"{motor.Stamina:0.00}");
+        // No move is refused, however tired
+        motor.Tire(1f);
+        bool climbed = false;
+        Action onMantle = () => climbed = true;
+        motor.MantleStarted += onMantle;
+        await Place(new Vector3(0f, 0.05f, -6.3f), 8);
+        await Frames(5);
+        motor.Tire(1f);
+        Input.ActionPress("forward");
+        await Tap("jump");
+        await Frames(90);
+        Input.ActionRelease("forward");
+        motor.MantleStarted -= onMantle;
+        Check("Exhausted, moves still work", climbed, "mantled");
+        motor.UseStamina = false;
+        await Frames(2);
+        motor.Tire(1f);
+        Check("Stamina can be turned off", motor.Stamina >= 1f && !motor.IsWinded, "never tires");
+        motor.Winded -= onWinded;
+    }
+
+    private async Task LooksAround()
+    {
+        var upper = _player.Animator.Upper;
+        await Place(new Vector3(-16f, 0.05f, -24f), 8);
+        await Frames(40);
+        for (int i = 0; i < 10; i++) { _player.RotateY(0.08f); await Frames(1); }
+        await Frames(40);
+        float left = upper.Yaw;
+        for (int i = 0; i < 20; i++) { _player.RotateY(-0.08f); await Frames(1); }
+        await Frames(40);
+        float right = upper.Yaw;
+        _player.Rotation = Vector3.Zero;
+        _player.Camera.AddPitch(0.5f);
+        await Frames(60);
+        float up = upper.Pitch;
+        _player.Camera.ResetPitch();
+        Check("The head turns to where the camera looks", left > 0.4f && right < -0.4f && up > 0.3f, $"{left:0.00} left, {right:0.00} right, {up:0.00} up");
+        await Place(new Vector3(-16f, 0.05f, -24f), 8, Mathf.Pi);
+        await Frames(30);
+        Input.ActionPress("forward");
+        await Until(() => _player.GlobalPosition.Z > -18.6f, 200);
+        await Frames(6);
+        float wall = upper.Pitch;
+        Input.ActionRelease("forward");
+        Check("Looks up at a wall ahead", wall > 0.12f, $"{wall:0.00} up");
+        await Frames(40);
+    }
+
+    private async Task SoundsAndImpacts()
+    {
+        var motor = _player.Motor;
+        var sounds = _player.Animator.Sounds;
+        var heard = new List<string>();
+        Action<string, Vector3> onPlay = (name, _) => heard.Add(name);
+        sounds.Played += onPlay;
+        string steps = "";
+        foreach (var (held, low, high) in new[] { ("walk", 2, 6), ("", 3, 9) })
+        {
+            await Place(new Vector3(-16f, 0.05f, -24f), 8);
+            await Frames(20);
+            Input.ActionPress("forward");
+            if (held != "") Input.ActionPress(held);
+            await Frames(40);
+            heard.Clear();
+            await Frames(90);
+            int count = heard.Count(n => n == "step_stone");
+            steps += $" {count}";
+            if (count < low || count > high) steps += "!";
+            Input.ActionRelease("forward");
+            if (held != "") Input.ActionRelease(held);
+        }
+        Check("Footsteps follow the feet", !steps.Contains('!'), $"walk and run:{steps} in 1.5 s");
+        var slab = Slab(new Vector3(3f, 1f, 3f), new Vector3(-16f, 29.5f, 0f));
+        slab.SetMeta("surface", "metal");
+        heard.Clear();
+        int puffs = _player.Animator.Impacts.Puffs;
+        await Place(new Vector3(-16f, 33f, 0f), 5);
+        await Until(() => _player.IsOnFloor(), 120);
+        await Frames(4);
+        Check("Landings sound like the ground and raise dust", heard.Contains("step_metal") && heard.Contains("land") && _player.Animator.Impacts.Puffs == puffs + 1, string.Join(", ", heard));
+        slab.QueueFree();
+        sounds.Enabled = false;
+        heard.Clear();
+        sounds.Play("grab");
+        Check("Sounds can be turned off", heard.Count == 0, "silent");
+        sounds.Enabled = true;
+        sounds.Played -= onPlay;
+        await Frames(60);
+    }
+
+    // The starter for games that want only movement and climbing, far from the rest of the test yard
+    private async Task ClimbingOnlyExample()
+    {
+        await Place(new Vector3(-16f, 0.05f, -24f), 8);
+        _player.ProcessMode = ProcessModeEnum.Disabled;
+        var yard = GD.Load<PackedScene>("res://examples/climbing_only/climbing_only.tscn").Instantiate<Node3D>();
+        yard.Position = new Vector3(0f, 200f, 0f);
+        AddChild(yard);
+        var climber = yard.GetNode<ClimbingOnlyPlayer>("Player");
+        var motor = climber.Motor;
+        var did = new HashSet<string>();
+        motor.MantleStarted += () => did.Add("mantle");
+        motor.LedgeGrabbed += () => did.Add("ledge");
+        motor.LedgeJumped += () => did.Add("ledge jump");
+        motor.VaultStarted += () => did.Add("vault");
+        motor.Dashed += () => did.Add("dash");
+        motor.SlideStarted += () => did.Add("slide");
+        motor.FlipStarted += _ => did.Add("flip");
+        motor.WallClimbStarted += () => did.Add("wall climb");
+        motor.WallKicked += () => did.Add("wall kick");
+        async Task At(float x, float z, bool forward = true)
+        {
+            Input.ActionRelease("forward");
+            climber.Position = new Vector3(x, 0.05f, z);
+            climber.Velocity = Vector3.Zero;
+            motor.CancelAll();
+            await Frames(10);
+            if (forward) Input.ActionPress("forward");
+        }
+        await At(-1.5f, -2f);
+        foreach (string button in new[] { "dash", "slide", "flip" }) { await Tap(button); await Frames(5); }
+        await At(-1.5f, -4.6f);
+        await Tap("jump");
+        await Frames(70);
+        bool top = climber.Position.Y > 1.1f;
+        await At(-6f, -2f);
+        await Frames(75);
+        bool stairs = climber.Position.Y > 0.9f || climber.Position.Z < -6.5f;
+        await At(3.5f, -4.8f);
+        await Tap("jump");
+        await Until(() => motor.IsMantling || motor.IsHanging, 60);
+        await Frames(20);
+        if (motor.IsHanging) await Tap("jump");
+        await Frames(80);
+        bool wall = climber.Position.Y > 2.5f;
+        await At(10f, -5.6f);
+        await Tap("jump");
+        await Until(() => motor.IsHanging, 60);
+        await Frames(20);
+        await Tap("jump");
+        await Frames(60);
+        Input.ActionRelease("forward");
+        float high = climber.Position.Y;
+        string all = string.Join(", ", did.OrderBy(d => d));
+        Check("Climbing-only example climbs, and does nothing else", top && stairs && wall && did.Contains("ledge") && high > 2.2f && did.All(d => d is "mantle" or "ledge" or "ledge jump"), $"{all}; block {top}, stairs {stairs}, wall {wall}, tower at {high:0.0} m");
+        yard.QueueFree();
+        _player.ProcessMode = ProcessModeEnum.Inherit;
+        await Frames(2);
+    }
+
     private async Task FeetFit()
     {
         var skeleton = (Skeleton3D)_player.Visual.FindChildren("*", "Skeleton3D", true, false)[0];
@@ -1762,7 +1963,7 @@ public partial class ParkourSmokeTest : Node
         var third = TestStations.All[3];
         Check("Picks a test station in the menu", !menu.Visible && _player.Motor.Row.Rating == third.Rating && _player.GlobalPosition.DistanceTo(third.Position) < 0.3f, third.Title);
         await Button(JoyButton.Start);
-        for (int i = 0; i < 5; i++) await Button(JoyButton.DpadDown);
+        for (int i = 0; i < 8; i++) await Button(JoyButton.DpadDown);
         for (int i = 0; i < 3; i++) await Button(JoyButton.DpadRight);
         await Button(JoyButton.B);
         await Tap("slowmo");

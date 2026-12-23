@@ -9,6 +9,10 @@ public partial class SoldierAnimator : Node
     [Export] public float TurnInPlaceAngle { get; set; } = 1.2f;   // standing still, the camera can go this far round before the body follows
     [Export] public float TurnInPlaceTime { get; set; } = 0.5f;
 
+    public UpperBody Upper { get; private set; }
+    public MoveSounds Sounds { get; private set; }
+    public ImpactFx Impacts { get; private set; }
+
     public bool IsTurningInPlace => _feet.IsTurning;
 
     private StepFeet _feet;
@@ -117,6 +121,7 @@ public partial class SoldierAnimator : Node
     private void SetUpHands(ParkourMotor motor)
     {
         var skeleton = (Skeleton3D)Player.Visual.FindChildren("*", "Skeleton3D", true, false)[0];
+        skeleton.AddChild(Upper = new UpperBody { Motor = motor });
         var ik = new HandIK();
         skeleton.AddChild(ik);
         var legs = StepFeet.LegIk();
@@ -124,6 +129,9 @@ public partial class SoldierAnimator : Node
         AddChild(_feet = new StepFeet { Motor = motor, Ik = legs });
         skeleton.AddChild(new LooseLegs { Motor = motor });
         skeleton.AddChild(new ParkourRagdoll { Motor = motor });
+        AddChild(Sounds = new MoveSounds { Motor = motor, Skeleton = skeleton });
+        AddChild(Impacts = new ImpactFx { Motor = motor, Camera = Player.Camera });
+        AddChild(new StaminaMeter { Motor = motor });
         var hands = new LedgeHands { Motor = motor, Ik = ik };
         AddChild(hands);
         AddChild(Player.Weapons = new ParkourWeapons.ParkourWeapons { Motor = motor, Ik = ik, Hands = hands, Skeleton = skeleton, Camera = Player.Camera.GetNode<Camera3D>("SpringArm/Camera") });
@@ -135,6 +143,9 @@ public partial class SoldierAnimator : Node
         var motor = Player.Motor;
         Vector3 v = Player.Velocity;
         float speed = new Vector2(v.X, v.Z).Length();
+
+        Upper.ViewDirection = -Player.Camera.GlobalBasis.Z;
+        Upper.Attention = Player.Weapons.IsRaised || Player.Camera.Inside > 0.5f || motor.IsHolding ? 0f : 1f;
 
         Turn(dt, v, speed, motor);
         LeanToWall(dt, motor);

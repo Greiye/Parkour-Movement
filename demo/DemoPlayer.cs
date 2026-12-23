@@ -32,6 +32,8 @@ public partial class DemoPlayer : CharacterBody3D
     [Export] public SlowMotion SlowMotion { get; set; }
 
     public bool IsSprinting { get; private set; }
+    public SoldierAnimator Animator => _animator ??= (SoldierAnimator)GetNode("Animator");
+    private SoldierAnimator _animator;
 
     private bool _sprintToggled;
     private bool _usingPad;
@@ -94,6 +96,7 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.RagdollStarted += () => { if (!(_lastEvent.StartsWith("Failed") || _lastEvent == "Crash") || _eventTimer < 1.1f) Flash("Ragdoll"); };
         Motor.RagdollRecovered += () => Flash("Recovered");
         Motor.FlipBotched += () => Flash("Mistimed landing");
+        Motor.Winded += () => Flash("Out of breath");
         Motor.Braced += () => Flash("Stopped at the wall");
         Motor.Skidded += () => Flash("Skid");
         Motor.Crashed += () => Flash("Crash");
@@ -240,6 +243,7 @@ public partial class DemoPlayer : CharacterBody3D
             $"Speed {flat.Length():0.0} m/s   Vault {row.VaultHeight:0.00} m   Mantle reach {row.MantleMaxHeight:0.00} m above feet\n" +
             $"Wall kicks {row.WallKicks}   Air dashes {row.AirDashes}   Dash cooldown {row.DashCooldown:0.0}s\n" +
             $"Slide {row.SlideTime:0.00}s   Wall runs {row.WallRuns} x {row.WallRunTime:0.0}s\n" +
+            (Motor.UseStamina && Motor.Stamina < 1f ? $"Stamina {Motor.Stamina * 100f:0}%\n" : "") +
             (Motor.LimitedGrip && Motor.Grip < 1f ? $"Grip {Motor.Grip * 100f:0}%, {Motor.Grip * row.GripTime:0} s left\n" : "") +
             (Motor.IsHanging ? (_usingPad ? "On ledge: stick to shimmy, A up / to the side / away, B drop\n" : "On ledge: move to shimmy, Space up / to the side / away, C drop\n") : "") +
             (Motor.IsOnBar ? $"On bar: push with the swing, {(_usingPad ? "A lets go, B drops" : "Space lets go, C drops")}\n" : "") +

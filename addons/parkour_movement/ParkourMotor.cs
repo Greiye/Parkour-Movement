@@ -35,7 +35,7 @@ public partial class ParkourMotor : Node
 
     // Scale a controller's base speed by agility. Pass the unscaled value every time.
     public float ScaleGroundSpeed(float baseSpeed) => baseSpeed * Row.MoveSpeed * (1f + MomentumBonus * Momentum);
-    public float ScaleSprintSpeed(float baseSpeed) => ScaleGroundSpeed(baseSpeed) * Row.SprintSpeed;
+    public float ScaleSprintSpeed(float baseSpeed) => ScaleGroundSpeed(baseSpeed) * SprintBoost;
     public float ScaleAirControl(float baseLerp) => baseLerp * Row.AirControl;
     public float ScaleDuration(float baseSeconds) => baseSeconds * Row.ManeuverTime;
 
@@ -50,6 +50,7 @@ public partial class ParkourMotor : Node
     // wishDir: desired horizontal direction in world space (may be zero).
     public StepResult Step(double delta, Vector3 velocity, Vector3 wishDir)
     {
+        UpdateStamina((float)delta);
         bool busy = ReadPresses((float)delta, velocity);
         var result = StepMoves(delta, velocity, wishDir);
         KeepPresses(busy, ref result);
@@ -248,6 +249,7 @@ public partial class ParkourMotor : Node
     public void CancelAll()
     {
         StopRagdoll();
+        RestoreStamina();
         _dashTimer = 0f;
         _dashCooldown = 0f;
         _jumpLock = 0f;

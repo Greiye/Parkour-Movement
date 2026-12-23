@@ -62,6 +62,11 @@ Rating 8 is normal movement. Rating 1 is a ponderous character: unfit and in hea
 
 Source of truth: `addons/parkour_movement/AgilityTable.cs`.
 
+## Starter: movement and climbing only
+`examples/climbing_only/climbing_only.tscn` is a small yard with a character that walks, runs, sprints, jumps, crouches and climbs, and can't vault, dash, slide, wall-run or flip. `ClimbingOnlyPlayer.cs` is the whole controller, with no model, animations or weapons. Copy it and `addons/parkour_movement` into a game to start from, and run the scene with F6 to try it.
+
+The layers are switched off, not removed: keep the whole addon folder.
+
 ## Move sets
 Take only the layers a game needs. Set `Moves` on the motor in the inspector or in code:
 
@@ -167,6 +172,18 @@ Standing still, the character keeps their feet planted while the camera goes rou
 - **Starts:** the back foot shoves off and speed builds over about 0.2 s, less with agility (`EaseStarts`, `StartBaseDuration`). Not in first person or while aiming.
 - **Landings:** the knees give by how hard the landing was. Above 6.5 m/s without a roll, the next steps are slow too (`HeavyLandings`, `HeavyFallSpeed`). `Landed` gives the hardness, 0–1.
 - **Footing:** `StepFeet` plants each foot on slopes, stairs and kerbs, tilts it to the ground and lowers the hips to reach. Lower the model by `HipDrop` and give the total back in `Dropped`, as `demo/SoldierAnimator.cs` does. `FitGround` turns it off.
+
+## Stamina
+Sprinting and hard moves use stamina; standing still brings it all back in 5 s, running in about 15. It is **forgiving**: no move is ever refused or fails because of it. Out of breath, a sprint drops to a fast run until a third has come back. A fresh sprint lasts about 9 s at agility 1, 20 s at 8 and 60 s at 20.
+
+Turn it off with **Stamina** in the pause menu, or `UseStamina`. `StaminaUse`, `SprintSeconds` and `StaminaRecovery` tune it, `Tire(0.1f)` spends some from your own code, and `Stamina`, `IsWinded`, `Exertion`, `Winded` and `CaughtBreath` report it. `StaminaMeter` draws the bar, which hides when full.
+
+## Looking, breathing, sound and impact
+- **`UpperBody`** turns the head, neck and chest toward `ViewDirection`, glances up at a wall ahead, and breathes harder the more tired they are. Add it to the skeleton before any `HandIK`. Set `Attention` to 0 while aiming or in first person.
+- **`MoveSounds`** plays footsteps when a foot really comes down, landings, scrapes, cloth, grabs and tired breathing. The sounds are simple synthesised ones: put recordings in `Replace` to use your own. Set metadata `surface` on a collider or its parent to `stone`, `metal`, `wood`, `grass` or `gravel`. `Played` gives each sound's name and place, e.g. for guards to hear.
+- **`ImpactFx`** adds dust, a small camera knock and controller rumble to landings, skids and crashes. `Dust` and `Shake` turn them off.
+
+The pause menu has switches for sounds, and for shake and rumble.
 
 ## Input forgiveness
 A jump pressed up to 0.12 s after running off an edge still counts (`LateJumpTime`), and a jump or slide pressed up to 0.15 s before landing happens on landing (`EarlyPressTime`). This covers every move that starts with the button on the ground. Your controller should do its plain jump when `Step()` returns `Jump`.
@@ -286,7 +303,7 @@ While `IsWallJumping` is true, ignore look input in your controller, as `demo/De
 ```
 godot --headless --fixed-fps 60 --path . res://tests/smoke_test.tscn
 ```
-Drives the demo player through mantle, dash, slide, wall run, wall kick, ledges, flips, backflip chains, vaults, free-running, wallspin, wall climb at any timing, stopping at and crashing into walls, skids, turning on the spot, precision jumps, balance, crouch and crawl, bars, poles, momentum, the ragdoll, clumsiness, magic, attempts, grip, weapons, steps, round and sloped obstacles, motion smoothing, rolls by direction of fall, lunges, loose legs, one-handed shooting, moving targets, cat leaps, tic-tacs, zip lines, pipes, corner swings, tight gaps, vault styles, dropping to hang, slide-hops, move sets, the random course, slow motion, the pause menu, test stations, roll, sprint, gamepad input, camera views and speed at several ratings, checks that the matching animations play, and prints PASS/FAIL. It exits with code 1 on any failure. Add `-- --part=1` to `6` to run one part; the six can run at the same time.
+Drives the demo player through mantle, dash, slide, wall run, wall kick, ledges, flips, backflip chains, vaults, free-running, wallspin, wall climb at any timing, stopping at and crashing into walls, skids, turning on the spot, starts and landings, feet on slopes, late and early presses, steady aiming, stamina, looking round, footsteps, the climbing-only starter, precision jumps, balance, crouch and crawl, bars, poles, momentum, the ragdoll, clumsiness, magic, attempts, grip, weapons, steps, round and sloped obstacles, motion smoothing, rolls by direction of fall, lunges, loose legs, one-handed shooting, moving targets, cat leaps, tic-tacs, zip lines, pipes, corner swings, tight gaps, vault styles, dropping to hang, slide-hops, move sets, the random course, slow motion, the pause menu, test stations, roll, sprint, gamepad input, camera views and speed at several ratings, checks that the matching animations play, and prints PASS/FAIL. It exits with code 1 on any failure. Add `-- --part=1` to `6` to run one part; the six can run at the same time.
 
 ## Install
 Copy `addons/parkour_movement/` (and `addons/parkour_weapons/` if wanted) into your Godot C# project, or add this repo as a git submodule at that path. The `.csproj` in this repo exists only to build-check the module.
@@ -326,7 +343,7 @@ public override void _PhysicsProcess(double delta)
 
 Call `CancelAll()` after teleporting or respawning the body.
 
-Hook animation, sound or camera shake to the events `Dashed`, `Lunged`, `LungeEnded`, `WallKicked`, `MantleStarted`, `MantleEnded`, `SlideStarted`, `SlideEnded`, `WallRunStarted`, `WallRunEnded`, `Rolled`, `RollEnded`, `LedgeGrabbed`, `LedgeJumped`, `LedgeClimbStarted`, `LedgeClimbEnded`, `LedgeReleased`, `LedgeSlipped`, `FlipStarted`, `FlipEnded`, `FlipTimed`, `FlipBotched`, `VaultStarted`, `VaultEnded`, `WallClimbStarted`, `WallClimbEnded`, `Stumbled`, `Fell`, `GettingUp`, `GotUp`, `JumpBotched`, `CrouchStarted`, `CrouchEnded`, `BarGrabbed`, `BarReleased`, `PoleGrabbed`, `PoleReleased`, `RagdollStarted`, `RagdollEnded`, `RagdollRecovered`, `ProneStarted`, `MoveFailed`, `PushedOff`, `Landed`, `Skidded`, `Braced`, `Crashed`, `CatLeaped`, `TicTacked`, `CornerSwung`, `SqueezeStarted`, `SqueezeEnded`, `ZipStarted`, `ZipEnded`, `PipeGrabbed`, `PipeReleased`, `LedgeLowered`, `SlideHopped`, `SteppedUp` and `MagicBurst`. `IsSliding`, `IsRolling`, `IsWallJumping`, `IsWallRunning`, `WallNormal`, `IsFlipping`, `Flip` and `IsWallFlip` give the current state.
+Hook animation, sound or camera shake to the events `Dashed`, `Lunged`, `LungeEnded`, `WallKicked`, `MantleStarted`, `MantleEnded`, `SlideStarted`, `SlideEnded`, `WallRunStarted`, `WallRunEnded`, `Rolled`, `RollEnded`, `LedgeGrabbed`, `LedgeJumped`, `LedgeClimbStarted`, `LedgeClimbEnded`, `LedgeReleased`, `LedgeSlipped`, `FlipStarted`, `FlipEnded`, `FlipTimed`, `FlipBotched`, `VaultStarted`, `VaultEnded`, `WallClimbStarted`, `WallClimbEnded`, `Stumbled`, `Fell`, `GettingUp`, `GotUp`, `JumpBotched`, `CrouchStarted`, `CrouchEnded`, `BarGrabbed`, `BarReleased`, `PoleGrabbed`, `PoleReleased`, `RagdollStarted`, `RagdollEnded`, `RagdollRecovered`, `ProneStarted`, `MoveFailed`, `Winded`, `CaughtBreath`, `PushedOff`, `Landed`, `Skidded`, `Braced`, `Crashed`, `CatLeaped`, `TicTacked`, `CornerSwung`, `SqueezeStarted`, `SqueezeEnded`, `ZipStarted`, `ZipEnded`, `PipeGrabbed`, `PipeReleased`, `LedgeLowered`, `SlideHopped`, `SteppedUp` and `MagicBurst`. `IsSliding`, `IsRolling`, `IsWallJumping`, `IsWallRunning`, `WallNormal`, `IsFlipping`, `Flip` and `IsWallFlip` give the current state.
 
 Assumptions: the body's origin is at its feet, and `WorldMask` covers the climbable geometry.
 

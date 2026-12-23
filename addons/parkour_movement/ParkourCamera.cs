@@ -79,6 +79,11 @@ public partial class ParkourCamera : Node3D
 
     public void Cycle() => View = (CameraView)(((int)View + 1) % Enum.GetValues<CameraView>().Length);
 
+    // A short jolt, 0..1, that dies away. None while a weapon is held steady.
+    public void Knock(float strength) { if (SpeedEffects && !Steady && !Aiming) _knock = Mathf.Max(_knock, strength); }
+
+    private float _knock, _knockTime;
+
     public void AddPitch(float radians) => _pitch += radians;
 
     public void ResetPitch() => _pitch = 0f;
@@ -114,6 +119,10 @@ public partial class ParkourCamera : Node3D
         _aim = Mathf.Lerp(_aim, Aiming ? 1f : 0f, 1f - Mathf.Exp(-12f * dt));
         Camera.Fov = _now.Fov + MomentumFov * _rush + SprintFov * _sprint - AimZoom * _aim;
         _lens.Set(SprintLens * _sprint);
+        _knock = Mathf.MoveToward(_knock, 0f, dt * 3.5f);
+        _knockTime += dt;
+        Camera.VOffset = _knock * _knock * 0.07f * Mathf.Sin(_knockTime * 61f);
+        Camera.HOffset = _knock * _knock * 0.045f * Mathf.Sin(_knockTime * 47f);
 
         // With the view kept level, a body turning over around it is only in the way
         bool inverted = inside > 0.5f && _tilt < 0.5f && (_inside.Turn * Vector3.Up).Y < 0.5f && Motor is { IsCrawling: false };

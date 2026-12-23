@@ -16,7 +16,7 @@ public partial class PauseMenu : CanvasLayer
 
     private RichTextLabel _moves;
     private Button _resume;
-    private CheckButton _magic, _speed, _tilt, _slow, _vault, _attempt, _smooth, _knives;
+    private CheckButton _magic, _speed, _tilt, _slow, _vault, _attempt, _smooth, _knives, _stamina, _sounds, _shake;
     private HSlider _agility, _station, _slowSpeed;
     private Label _agilityLabel, _stationLabel, _slowLabel;
     private Button _go;
@@ -70,6 +70,15 @@ public partial class PauseMenu : CanvasLayer
         _magic = new CheckButton { Text = "Magic moves" };
         _magic.Toggled += on => { Player.Motor.AllowMagic = on; Refresh(); };
         left.AddChild(_magic);
+        _stamina = new CheckButton { Text = "Stamina" };
+        _stamina.Toggled += on => Player.Motor.UseStamina = on;
+        left.AddChild(_stamina);
+        _sounds = new CheckButton { Text = "Movement sounds" };
+        _sounds.Toggled += on => Player.Animator.Sounds.Enabled = on;
+        left.AddChild(_sounds);
+        _shake = new CheckButton { Text = "Camera shake and rumble" };
+        _shake.Toggled += on => Player.Animator.Impacts.Shake = on;
+        left.AddChild(_shake);
         _slow = new CheckButton { Text = "Slow motion button" };
         _slow.Toggled += on => Player.SlowMotion.Allowed = on;
         left.AddChild(_slow);
@@ -151,6 +160,9 @@ public partial class PauseMenu : CanvasLayer
         Input.MouseMode = Input.MouseModeEnum.Visible;
         foreach (var (button, set) in _sets) button.SetPressedNoSignal(Player.Motor.Allows(set));
         _magic.SetPressedNoSignal(Player.Motor.AllowMagic);
+        _stamina.SetPressedNoSignal(Player.Motor.UseStamina);
+        _sounds.SetPressedNoSignal(Player.Animator.Sounds.Enabled);
+        _shake.SetPressedNoSignal(Player.Animator.Impacts.Shake);
         _speed.SetPressedNoSignal(Player.Camera.SpeedEffects);
         _slow.SetPressedNoSignal(Player.SlowMotion.Allowed);
         _vault.SetPressedNoSignal(Player.Motor.AutoVault);
