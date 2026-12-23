@@ -66,6 +66,7 @@ public partial class ParkourWeapons : Node3D
     public bool IsRaised => _raise > 0f || _swing > 0;  // the arm is up, or swinging
     public bool IsShown => Current != Weapon.None && CanUse;
     public Vector3 AimPoint { get; private set; }
+    public float FirstPerson { get; set; }              // set by the host, 0..1: the weapon is then held to the view instead of the bobbing body
 
     // One hand is enough for every move here: the other holds on. Only lying flat out stops it.
     public bool CanUse => !Motor.IsFallen;
@@ -234,7 +235,11 @@ public partial class ParkourWeapons : Node3D
         if (Motor.Ragdoll != null) Motor.Ragdoll.AimAt = Motor.IsRagdolling && shown && IsRaised ? AimPoint : null;
         if (Motor.IsRagdolling || !shown || !IsRaised) return;
 
-        Vector3 shoulder = Shoulder, wrist, blade, thumb = Vector3.Up;
+        bool upright = Skeleton.GlobalBasis.Y.Normalized().Y > 0.7f && !Motor.IsFlipping && !Motor.IsRolling;
+        _view = Mathf.MoveToward(_view, upright ? 1f : 0f, dt * 7f);
+        float held = _view * FirstPerson;
+        Transform3D eyes = Camera.GlobalTransform.Orthonormalized();
+        Vector3 shoulder = Shoulder.Lerp(eyes * new Vector3(0.2f, -0.22f, 0f), held), wrist, blade, thumb = Vector3.Up.Lerp(eyes.Basis.Y, held).Normalized();
         float weight = _raise;
         Vector3 aim = (AimPoint - shoulder).Normalized();
         if (_swing > 0) { weight = Mathf.Max(_raise, Mathf.SmoothStep(0f, 0.2f, _swingTime / _swingLength) * (1f - Mathf.SmoothStep(0.8f, 1f, _swingTime / _swingLength))); SwingPose(shoulder, out wrist, out blade); }
@@ -248,6 +253,13 @@ public partial class ParkourWeapons : Node3D
             Vector3 eye = Skeleton.GlobalTransform * Skeleton.GetBoneGlobalPose(_head).Origin + Vector3.Up * 0.03f;
             wrist = wrist.Lerp(eye + aim * _arm * 0.95f + aim.Cross(Vector3.Up).Normalized() * 0.02f, _sights);
             blade = (AimPoint - wrist).Normalized();
+            if (held > 0f)
+            {
+                // Fixed in the view: sights just under the middle, or lower and to the side from the hip
+                Vector3 ahead = -eyes.Basis.Z, hand = Current == Weapon.Knife ? new Vector3(0.15f, -0.15f, -0.4f) : new Vector3(0.1f, -0.16f, -0.4f).Lerp(new Vector3(0f, -0.083f, -0.42f), _sights);
+                wrist = wrist.Lerp(eyes * hand - ahead * 0.09f, held);
+                blade = blade.Lerp(ahead, held).Normalized();
+            }
             wrist -= aim * _kick * 0.05f;
             blade = (blade + Vector3.Up * _kick * 0.12f).Normalized();
         }
@@ -257,17 +269,17 @@ public partial class ParkourWeapons : Node3D
         Ik.Right = new HandIK.Hand
         {
             Target = was.Weight > 0.01f ? was.Target.Lerp(wrist, weight) : wrist, Weight = Mathf.Max(was.Weight, weight),
-            Aim = blade, Up = thumb, AimWeight = weight,
+            Aim = blade, Up = thumb, AimWeight = weight, Reach = 0.35f * held,
         };
         // The other hand steadies the pistol when it has nothing else to do
         bool free = Ik.Left.Weight < 0.01f && Current == Weapon.Pistol && _swing == 0 && Motor.Body.IsOnFloor()
             && !(Motor.IsRolling || Motor.IsFlipping || Motor.IsBalancing || Motor.IsVaulting || Motor.IsSliding);
         _steady = Mathf.MoveToward(_steady, free && IsAiming ? 1f : 0f, dt * 7f);
         if (_steady > 0f && Ik.Left.Weight < 0.01f)
-            Ik.Left = new HandIK.Hand { Target = wrist - blade.Cross(Vector3.Up).Normalized() * 0.07f - Vector3.Up * 0.04f + blade * 0.02f, Weight = _steady };
+            Ik.Left = new HandIK.Hand { Target = wrist - blade.Cross(Vector3.Up).Normalized() * 0.07f - Vector3.Up * 0.04f + blade * 0.02f, Weight = _steady, Reach = 0.35f * held };
     }
 
-    private float _sights, _steady;
+    private float _sights, _steady, _view;
 
     // --- pistol
 

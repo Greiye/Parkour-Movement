@@ -164,7 +164,7 @@ public partial class ParkourMotor
     {
         result.JumpConsumed = true;
         Vector3 tangent = SwingForward * Mathf.Cos(SwingAngle) + Vector3.Up * Mathf.Sin(SwingAngle);
-        bool jump = Input.IsActionJustPressed(JumpAction);
+        bool jump = JumpPressed;
         if (jump || Input.IsActionJustPressed(SlideAction))
         {
             ReleaseBar();
@@ -191,7 +191,7 @@ public partial class ParkourMotor
     {
         result.JumpConsumed = true;
         Vector3 away = new(Mathf.Sin(_poleAngle), 0f, Mathf.Cos(_poleAngle));
-        if (Input.IsActionJustPressed(JumpAction))
+        if (JumpPressed)
         {
             Vector3 dir = wishDir.LengthSquared() > 0.01f && wishDir.Dot(away) > -0.3f ? Flat(wishDir).Normalized() : away;
             ReleasePole();

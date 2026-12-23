@@ -44,16 +44,25 @@ public partial class ParkourMotor : Node
         public Vector3 Velocity;
         public bool JumpConsumed;   // host must not also jump this frame
         public bool TookOver;       // host must skip its own gravity/steering and MoveAndSlide
+        public bool Jump;           // host should do its plain jump now; also true for slightly late or early presses
     }
 
     // wishDir: desired horizontal direction in world space (may be zero).
     public StepResult Step(double delta, Vector3 velocity, Vector3 wishDir)
     {
+        bool busy = ReadPresses((float)delta, velocity);
+        var result = StepMoves(delta, velocity, wishDir);
+        KeepPresses(busy, ref result);
+        return result;
+    }
+
+    private StepResult StepMoves(double delta, Vector3 velocity, Vector3 wishDir)
+    {
         float dt = (float)delta;
         var result = new StepResult { Velocity = velocity };
         RefreshAllowed();
         bool wasBracing = IsBracing, wasSkidding = IsSkidding;
-        IsBracing = IsSkidding = false;
+        IsBracing = IsSkidding = IsStarting = false;
         var row = AttemptRow();
         UpdateFreerun();
 
@@ -109,7 +118,7 @@ public partial class ParkourMotor : Node
         }
 
         if (_landGrace > 0f) _landGrace -= dt;
-        bool onFloor = Body.IsOnFloor();
+        bool onFloor = Body.IsOnFloor() || _lateJump; // a late press takes off as if from the edge
         if (CheckRagdoll(result.Velocity, onFloor))
         {
             result.Velocity = Vector3.Zero;
@@ -163,7 +172,7 @@ public partial class ParkourMotor : Node
         TrackWallContact(dt, onFloor);
         if (!onFloor && row.Has(Maneuver.WallKick) && _contactTimer > 0f && _wallKicksUsed < row.WallKicks
             && _contactNormal.Dot(_lastKickNormal) < 0.7f // needs a different wall each time
-            && Input.IsActionJustPressed(JumpAction))
+            && JumpPressed)
         {
             float up = WallKickUp * Mathf.Pow(WallKickFade, _wallKicksUsed) * (Beyond(Maneuver.WallKick) ? 0.6f : 1f);
             _wallKicksUsed++;
@@ -197,6 +206,7 @@ public partial class ParkourMotor : Node
         if (onFloor && !IsDashing && MeetWall(dt, wasBracing, wishDir, ref result)) return result;
         if (StepDash(dt, onFloor, row, wishDir, ref result)) return result;
         StepSkid(dt, onFloor, wasSkidding, wishDir, ref result);
+        StepWeight(dt, onFloor, wasSkidding, wishDir, ref result);
 
         // Mantle when falling or at the top of a jump into a ledge
         if (!onFloor && result.Velocity.Y <= 0.5f && _mantleCooldown <= 0f && TryFindLedge(row, out Vector3 top))
@@ -226,6 +236,7 @@ public partial class ParkourMotor : Node
         {
             if (ClumsyLanding(velocity) || (!IsFlipping && !IsDashing && StumbleIfDue(velocity))) { }
             else if (row.Has(Maneuver.Roll) && _lastFallSpeed >= RollMinFallSpeed) TryStartRoll(velocity, wishDir, row);
+            TouchDown(_lastFallSpeed);
             ResetAirCounters();
         }
         _wasOnFloor = onFloor;
@@ -250,7 +261,8 @@ public partial class ParkourMotor : Node
         _hopSpeed = _slideBuffer = _zipCooldown = _fastTime = 0f;
         _runAge = 10f;
         IsBracing = IsSkidding = _runningJump = false;
-        _steadyRun = 0f;
+        _steadyRun = _recover = 0f;
+        _airAge = _jumpAge = _slideAge = 1f;
         EndSqueeze();
         ReleaseZip();
         ReleasePipe();

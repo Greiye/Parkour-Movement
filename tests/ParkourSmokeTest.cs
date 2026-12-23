@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -81,6 +82,13 @@ public partial class ParkourSmokeTest : Node
             await WallStops();
             await Skids();
             await TurnsInPlace();
+        }
+        if (Runs(6))
+        {
+            await Forgiveness();
+            await StartsAndLandings();
+            await FeetFit();
+            await SteadyAim();
         }
         if (Runs(3))
         {
@@ -507,7 +515,7 @@ public partial class ParkourSmokeTest : Node
         }
         await Expect(() => Mantle(2.0f, 8), "jump_start", "mantle");
         await Expect(async () => { await Dash(12); await Frames(90); }, "dash", "idle");
-        await Expect(async () => { await WallKick(10); await Frames(120); }, "wall_kick", "wall_kick_air", "land");
+        await Expect(async () => { await WallKick(10); await Frames(120); }, "wall_kick", "wall_kick_air");
         await Expect(() => Roll(10), "jump_air", "roll", "jog");
         await Expect(Sprint, "sprint");
         await Expect(() => RunSpeed(1), "jog");
@@ -682,7 +690,7 @@ public partial class ParkourSmokeTest : Node
         kicks = 0;
         await Place(new Vector3(10.65f, 4f, -10f), 18, Mathf.Pi / 2f);
         Input.ActionPress("forward");
-        for (int i = 0; i < 100 && !_player.IsOnFloor(); i++) { await Tap("jump"); await Frames(1); }
+        for (int i = 0; i < 100 && _player.GlobalPosition.Y > 0.5f; i++) { await Tap("jump"); await Frames(1); } // lower, the mashing jumps again on landing
         Input.ActionRelease("forward");
         Check("Facing walls can be kicked in turn", kicks == 3, $"{kicks} kicks");
         _player.Motor.WallKicked -= onKick;
@@ -1153,6 +1161,202 @@ public partial class ParkourSmokeTest : Node
         Input.ActionRelease("forward");
         Check("Runs up and over a 2 m wall", _player.GlobalPosition.Y > 1.9f || _player.GlobalPosition.Z < -9f, $"{_player.GlobalPosition}");
         motor.AllowMagic = true;
+    }
+
+    private StaticBody3D Slab(Vector3 size, Vector3 at, float pitch = 0f)
+    {
+        var body = new StaticBody3D();
+        body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
+        AddChild(body);
+        body.GlobalPosition = at;
+        body.Rotation = new Vector3(pitch, 0f, 0f);
+        return body;
+    }
+
+    private async Task Forgiveness()
+    {
+        var motor = _player.Motor;
+        int jumps = 0;
+        Action onJump = () => jumps++;
+        _player.Jumped += onJump;
+        var slab = Slab(new Vector3(3f, 1f, 8f), new Vector3(0f, 29.5f, 0f));
+        // Runs off the edge and presses jump this many frames later
+        async Task<int> Late(int frames)
+        {
+            await Place(new Vector3(0f, 30.05f, 3f), 8);
+            await Frames(8);
+            Input.ActionPress("forward");
+            await Until(() => !_player.IsOnFloor(), 200);
+            await Frames(frames);
+            jumps = 0;
+            await Tap("jump");
+            await Frames(3);
+            await Tap("jump");
+            await Frames(6);
+            Input.ActionRelease("forward");
+            return jumps;
+        }
+        int soon = await Late(3), late = await Late(14);
+        Check("Jump just after an edge still counts, once", soon == 1 && late == 0, $"{soon} after 3 frames, {late} after 14");
+        // Falls straight down and presses jump at this height above the ground
+        async Task<int> Early(float height)
+        {
+            await Place(new Vector3(0f, 31.5f, 0f), 8);
+            await Until(() => _player.GlobalPosition.Y < 30f + height, 100);
+            jumps = 0;
+            await Tap("jump");
+            await Frames(40);
+            return jumps;
+        }
+        int near = await Early(0.35f), high = await Early(1.3f);
+        Check("Jump just before landing happens on landing", near == 1 && high == 0, $"{near} from 0.35 m, {high} from 1.3 m");
+        await Place(new Vector3(0f, 30.05f, 0f), 8);
+        await Frames(10);
+        jumps = 0;
+        await Tap("jump");
+        await Frames(4);
+        await Tap("jump");
+        await Frames(8);
+        Check("No second jump in the air", jumps == 1, $"{jumps}");
+        slab.QueueFree();
+        await Frames(1);
+        // A slide pressed in the air just before touching down at a run
+        await Place(new Vector3(-16f, 0.05f, -24f), 10);
+        await Frames(8);
+        Input.ActionPress("forward");
+        await Frames(40);
+        await Tap("jump");
+        await Frames(20);
+        await Until(() => _player.Velocity.Y < 0f && _player.GlobalPosition.Y < 0.4f, 100);
+        await Tap("slide");
+        bool slid = false;
+        for (int i = 0; i < 15; i++) { await Frames(1); slid |= motor.IsSliding; }
+        Input.ActionRelease("forward");
+        Check("Slide just before landing happens on landing", slid, $"{slid}");
+        _player.Jumped -= onJump;
+    }
+
+    private async Task StartsAndLandings()
+    {
+        var motor = _player.Motor;
+        int starts = 0;
+        float hard = -1f;
+        Action onStart = () => starts++;
+        Action<float> onLand = h => hard = h;
+        motor.PushedOff += onStart;
+        motor.Landed += onLand;
+        var speeds = new List<float>();
+        foreach (int rating in new[] { 1, 8, 20 })
+        {
+            await Place(new Vector3(-16f, 0.05f, -24f), rating);
+            await Frames(10);
+            Input.ActionPress("forward");
+            await Frames(6);
+            speeds.Add(-_player.Velocity.Z / motor.ScaleGroundSpeed(5.5f));
+            await Frames(40);
+            speeds.Add(-_player.Velocity.Z / motor.ScaleGroundSpeed(5.5f));
+            Input.ActionRelease("forward");
+            await Frames(50);
+        }
+        Check("Starts push off, quicker with agility", starts == 3 && speeds[0] < speeds[2] && speeds[2] < speeds[4] && speeds[1] > 0.8f && speeds[3] > 0.95f && speeds[5] > 0.95f, string.Join(", ", speeds.Select(s => s.ToString("0.00"))));
+
+        var lands = new List<float>();
+        string slow = "";
+        motor.NeverAllow.Add(Maneuver.Roll);
+        foreach (float drop in new[] { 0.4f, 1.2f, 3.5f })
+        {
+            hard = -1f;
+            await Place(new Vector3(-16f, drop, -24f), 8);
+            Input.ActionPress("forward");
+            await Until(() => hard >= 0f, 120);
+            await Frames(3);
+            slow += $" {-_player.Velocity.Z:0.0}";
+            lands.Add(hard);
+            await Frames(40);
+            Input.ActionRelease("forward");
+            await Frames(30);
+        }
+        bool recovering = motor.LandingRecovery > 0f;
+        motor.NeverAllow.Remove(Maneuver.Roll);
+        Check("Landings are harder from higher", lands[0] < lands[1] && lands[1] < lands[2] && lands[0] < 0.2f && lands[2] > 0.5f && !recovering, string.Join(", ", lands.Select(h => h.ToString("0.00"))) + ";" + slow + " m/s after");
+        motor.PushedOff -= onStart;
+        motor.Landed -= onLand;
+    }
+
+    private async Task FeetFit()
+    {
+        var skeleton = (Skeleton3D)_player.Visual.FindChildren("*", "Skeleton3D", true, false)[0];
+        BoneAttachment3D Foot(string side)
+        {
+            var at = new BoneAttachment3D { BoneName = Enumerable.Range(0, skeleton.GetBoneCount()).Select(i => skeleton.GetBoneName(i)).First(n => n.EndsWith(side + "Foot")) };
+            skeleton.AddChild(at);
+            return at;
+        }
+        BoneAttachment3D left = Foot("Left"), right = Foot("Right");
+        async Task<(float Left, float Right)> Heights(Func<Vector3, float> ground)
+        {
+            await Frames(50);
+            return (left.GlobalPosition.Y - ground(left.GlobalPosition), right.GlobalPosition.Y - ground(right.GlobalPosition));
+        }
+        await Place(new Vector3(-16f, 0.05f, -24f), 8);
+        var flat = await Heights(_ => 0f);
+        string bad = "";
+        foreach (float yaw in new[] { 0f, 1.57f, 3.14f })
+        {
+            var slope = Slab(new Vector3(8f, 1f, 8f), new Vector3(0f, 30f, 0f), 0.45f);
+            await Place(new Vector3(0f, 30.8f, 0f), 8, yaw);
+            var on = await Heights(p => slope.GlobalPosition.Y + 0.5f / Mathf.Cos(0.45f) - Mathf.Tan(0.45f) * p.Z);
+            if (Mathf.Abs(on.Left - flat.Left) > 0.04f || Mathf.Abs(on.Right - flat.Right) > 0.04f) bad += $" {yaw:0.0}: {on.Left - flat.Left:0.00}, {on.Right - flat.Right:0.00};";
+            slope.QueueFree();
+            await Frames(1);
+        }
+        Check("Feet stand on a slope, whichever way it faces", bad == "", bad == "" ? $"ankles {flat.Left:0.00} m up, as on the flat" : bad);
+        // One foot on a kerb
+        Slab(new Vector3(8f, 1f, 8f), new Vector3(0f, 29.5f, 0f));
+        Slab(new Vector3(2f, 0.2f, 4f), new Vector3(1.02f, 30.1f, 0f));
+        await Place(new Vector3(0f, 30.3f, 0f), 8);
+        var kerb = await Heights(p => p.X > 0.02f ? 30.2f : 30f);
+        Check("Feet find a kerb on one side", Mathf.Abs(kerb.Left - flat.Left) < 0.04f && Mathf.Abs(kerb.Right - flat.Right) < 0.04f, $"{kerb.Left - flat.Left:0.00}, {kerb.Right - flat.Right:0.00} m off");
+        foreach (var slab in GetChildren().OfType<StaticBody3D>().Where(b => b.GlobalPosition.Y > 25f)) slab.QueueFree();
+        left.QueueFree();
+        right.QueueFree();
+        await Frames(1);
+    }
+
+    private async Task SteadyAim()
+    {
+        var weapons = _player.Weapons;
+        var camera = weapons.Camera;
+        var view = _player.Camera.View;
+        _player.Camera.View = CameraView.FirstPerson;
+        string bad = "";
+        float worst = 0f, sway = 0f;
+        foreach (var weapon in new[] { ParkourWeapons.Weapon.Pistol, ParkourWeapons.Weapon.Knife })
+            foreach (string move in new[] { "", "forward", "backward", "left", "right" })
+            {
+                await Place(new Vector3(-16f, 0.05f, -30f), 8);
+                weapons.Draw(weapon);
+                Input.ActionPress("aim");
+                if (move != "") Input.ActionPress(move);
+                await Frames(50);
+                var held = (Node3D)_player.Visual.FindChildren(weapon.ToString(), "Node3D", true, false)[0];
+                Vector3 low = Vector3.One * 9f, high = -low, eyeLow = low, eyeHigh = high;
+                for (int i = 0; i < 45; i++)
+                {
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    Vector3 at = camera.GlobalTransform.AffineInverse() * held.GlobalPosition, eye = _player.GlobalTransform.AffineInverse() * camera.GlobalPosition;
+                    (low, high, eyeLow, eyeHigh) = (low.Min(at), high.Max(at), eyeLow.Min(eye), eyeHigh.Max(eye));
+                }
+                float gun = (high - low).Length(), eyes = (eyeHigh - eyeLow).Length();
+                (worst, sway) = (Mathf.Max(worst, gun), Mathf.Max(sway, eyes));
+                if (gun > 0.01f || eyes > 0.03f) bad += $" {weapon} {move}: held {gun * 100f:0.0} cm, eyes {eyes * 100f:0.0} cm;";
+                Input.ActionRelease("aim");
+                if (move != "") Input.ActionRelease(move);
+            }
+        weapons.Draw(ParkourWeapons.Weapon.None);
+        _player.Camera.View = view;
+        await Frames(30);
+        Check("Aiming in first person holds steady on the move", bad == "", bad == "" ? $"weapon within {worst * 100f:0.0} cm, eyes {sway * 100f:0.0} cm" : bad);
     }
 
     private async Task Skids()

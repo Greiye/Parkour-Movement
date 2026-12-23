@@ -24,7 +24,7 @@ public partial class ParkourMotor
 
     private bool TryStartPrecision(AgilityRow row, Vector3 wishDir, ref StepResult result)
     {
-        if (!row.Has(Maneuver.PrecisionJump) || !Input.IsActionJustPressed(JumpAction)) return false;
+        if (!row.Has(Maneuver.PrecisionJump) || !JumpPressed) return false;
         Vector3 dir = Flat(wishDir.LengthSquared() > 0.01f ? wishDir : -Body.GlobalBasis.Z).Normalized();
         float speed = Flat(result.Velocity).Length();
         float fastest = Mathf.Max(PrecisionSpeed * row.MoveSpeed, Mathf.Min(speed, FlipMaxSpeed * row.MoveSpeed));
@@ -91,7 +91,7 @@ public partial class ParkourMotor
         {
             _stickTimer -= dt;
             result.Velocity = new Vector3(0f, result.Velocity.Y, 0f);
-            return onFloor && !Input.IsActionJustPressed(JumpAction); // a jump cuts it short
+            return onFloor && !JumpPressed; // a jump cuts it short
         }
 
         _precisionTime += dt;

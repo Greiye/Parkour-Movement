@@ -22,7 +22,7 @@ public partial class ParkourMotor
     private bool TryStartWallClimb(bool onFloor, AgilityRow row, Vector3 wishDir, ref StepResult result)
     {
         if (!row.Has(Maneuver.WallClimb)) return false;
-        bool pressed = Input.IsActionJustPressed(JumpAction);
+        bool pressed = JumpPressed;
         Vector3 flat = Flat(result.Velocity), wish = Flat(wishDir), feet = Body.GlobalPosition;
         float speed = flat.Length(), gained = 0f, reach;
         if (wish.LengthSquared() < 0.01f) return false;
@@ -76,7 +76,7 @@ public partial class ParkourMotor
         // Goes on until the top is low enough to pull up onto
         float pull = Row.Has(Maneuver.Mantle) ? Row.MantleMaxHeight - 0.1f : 1f;
         bool top = _climbTime > 0.1f && !Hit(Body.GlobalPosition + Vector3.Up * pull, -WallNormal, 2.4f, out _);
-        bool pressed = Input.IsActionJustPressed(JumpAction) || Input.IsActionJustPressed(FlipAction);
+        bool pressed = JumpPressed || Input.IsActionJustPressed(FlipAction);
         if (t >= 1f || top || pressed || wishDir.Dot(-WallNormal) < 0.3f || Body.IsOnCeiling())
         {
             EndWallClimb();

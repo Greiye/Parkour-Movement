@@ -64,7 +64,7 @@ public partial class ParkourMotor
     private void StepZip(float dt, ref StepResult result)
     {
         result.JumpConsumed = true;
-        bool jump = Input.IsActionJustPressed(JumpAction);
+        bool jump = JumpPressed;
         ZipSpeed = Mathf.Min(ZipSpeed + (-LineDirection.Y * Gravity - 0.12f * ZipSpeed) * dt, ZipMaxSpeed);
         float next = LineDistance + ZipSpeed * dt;
         Vector3 to = _lineStart + LineDirection * next + Vector3.Down * HangReach;
@@ -153,7 +153,7 @@ public partial class ParkourMotor
             result.Velocity = Vector3.Zero;
             return;
         }
-        if (Input.IsActionJustPressed(JumpAction))
+        if (JumpPressed)
         {
             if (Mathf.Abs(along) < 0.3f && Fits(BarPoint + Vector3.Up * (_pipeRadius + 0.02f))) { _pipeUp = 0.001f; _pipeFrom = Body.GlobalPosition; }
             else

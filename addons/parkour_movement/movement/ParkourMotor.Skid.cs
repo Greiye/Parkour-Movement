@@ -34,7 +34,7 @@ public partial class ParkourMotor
     {
         Vector3 wish = Flat(wishDir);
         bool let = wish.LengthSquared() < 0.01f;
-        if (!SkidToStop || !onFloor || FaceView || IsDashing || IsBracing || IsBalancing || IsStumbling || result.JumpConsumed || Input.IsActionJustPressed(JumpAction)) return;
+        if (!SkidToStop || !onFloor || FaceView || IsDashing || IsBracing || IsBalancing || IsStumbling || result.JumpConsumed || JumpPressed) return;
         if (!wasSkidding)
         {
             Vector3 flat = Flat(result.Velocity);

@@ -128,7 +128,7 @@ public partial class ParkourMotor
         Vector3 along = Along(WallNormal, new Vector3(result.Velocity.X, 0f, result.Velocity.Z));
 
         if (TryStartRunAerial(row, along, ref result)) return true;
-        if (Input.IsActionJustPressed(JumpAction))
+        if (JumpPressed)
         {
             EndWallRun();
             StartWallJump(WallNormal, along * _wallRunSpeed + WallNormal * WallKickOut, WallKickUp, ref result);

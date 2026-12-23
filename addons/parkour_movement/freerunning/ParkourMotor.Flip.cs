@@ -52,7 +52,7 @@ public partial class ParkourMotor
         if (InputMap.HasAction(FreerunAction) && Input.IsActionJustPressed(FreerunAction)) _freerunning = !_freerunning;
     }
 
-    private bool FreerunJump => IsFreerunning && Input.IsActionJustPressed(JumpAction);
+    private bool FreerunJump => IsFreerunning && JumpPressed;
     private bool FlipPressed => Input.IsActionJustPressed(FlipAction) || FreerunJump;
 
     public Vector3 SpinHandPoint { get; private set; }          // where the hands meet the wall in a wallspin

@@ -2,7 +2,8 @@ using Godot;
 
 namespace ParkourMovement;
 
-// Plants the feet: on top of the block during a step up, dug in ahead during a skid, and one after the other in a turn on the spot. Ik is a second HandIK, given the leg bones.
+// Plants the feet: on top of the block during a step up, dug in ahead during a skid, one after the other in a turn on the spot,
+// and fitted to slopes, stairs and rubble the rest of the time. Ik is a second HandIK, given the leg bones.
 public partial class StepFeet : Node
 {
     public ParkourMotor Motor { get; set; }
@@ -10,6 +11,69 @@ public partial class StepFeet : Node
     public float AnkleHeight { get; set; } = 0.1f;
 
     public static HandIK LegIk() => new() { LeftBones = new[] { "LeftUpLeg", "LeftLeg", "LeftFoot" }, RightBones = new[] { "RightUpLeg", "RightLeg", "RightFoot" } };
+
+    [Export] public bool FitGround { get; set; } = true;
+    [Export] public float FitRange { get; set; } = 0.4f;        // the most a foot is raised or lowered, metres
+
+    public float HipDrop { get; private set; }  // lower the model by this, so the lower foot can reach
+    public float Dropped { get; set; }          // how far the host has lowered the model altogether, landings included
+
+    private float _fitLeft, _fitRight, _push;
+    private Quaternion _tiltLeft = Quaternion.Identity, _tiltRight = Quaternion.Identity;
+    private Vector3 _pushFrom;
+    private PhysicsRayQueryParameters3D _ray;
+
+    private bool CanFit => FitGround && Motor.Body.IsOnFloor() && !(Motor.IsCrawling || Motor.IsSliding || Motor.IsRolling || Motor.IsFlipping || Motor.IsVaulting || Motor.IsRagdolling
+        || Motor.IsFallen || Motor.IsBalancing || Motor.IsOnLedge || Motor.IsHolding || Motor.IsMantling || Motor.IsLunging || Motor.IsWallClimbing || Motor.IsWallRunning);
+
+    // Height of the ground under a foot compared with the body's, and its slope
+    private float Ground(Vector3 ankle, out Vector3 normal)
+    {
+        normal = Vector3.Up;
+        Vector3 at = ankle with { Y = Motor.Body.GlobalPosition.Y };
+        _ray ??= new PhysicsRayQueryParameters3D { Exclude = new Godot.Collections.Array<Rid> { Motor.Body.GetRid() } };
+        (_ray.From, _ray.To, _ray.CollisionMask) = (at + Vector3.Up * (FitRange + 0.05f), at + Vector3.Down * FitRange, Motor.WorldMask);
+        using var hit = Motor.Body.GetWorld3D().DirectSpaceState.IntersectRay(_ray);
+        if (hit.Count == 0) return 0f; // over an edge: stays level
+        Vector3 n = hit["normal"].AsVector3();
+        if (n.Y < 0.6f) return 0f;
+        normal = n;
+        return hit["position"].AsVector3().Y - at.Y;
+    }
+
+    private void Fit(float dt)
+    {
+        bool on = CanFit;
+        float left = 0f, right = 0f;
+        Quaternion tiltLeft = Quaternion.Identity, tiltRight = Quaternion.Identity;
+        if (on)
+        {
+            float Side(string name, out Quaternion tilt)
+            {
+                Vector3 ankle = Ankle(name);
+                float off = Ground(ankle, out Vector3 normal), high = ankle.Y - Ik.GetSkeleton().GlobalPosition.Y;
+                // A foot in the air points as the animation has it
+                tilt = Quaternion.Identity.Slerp(new Quaternion(Vector3.Up, normal), 1f - Mathf.SmoothStep(0.14f, 0.3f, high));
+                return off;
+            }
+            left = Side("LeftFoot", out tiltLeft);
+            right = Side("RightFoot", out tiltRight);
+        }
+        float quick = 1f - Mathf.Exp(-(on ? 18f : 30f) * dt);
+        (_fitLeft, _fitRight) = (Mathf.Lerp(_fitLeft, left, quick), Mathf.Lerp(_fitRight, right, quick));
+        (_tiltLeft, _tiltRight) = (_tiltLeft.Slerp(tiltLeft, quick), _tiltRight.Slerp(tiltRight, quick));
+        HipDrop = Mathf.Lerp(HipDrop, Mathf.Clamp(-Mathf.Min(left, right), 0f, FitRange), 1f - Mathf.Exp(-12f * dt));
+        if (!on && HipDrop < 0.001f) HipDrop = 0f;
+    }
+
+    // Moves the animated foot with the ground, and back down by what the hips have dropped
+    private HandIK.Hand Fitted(HandIK.Hand foot, float fit, Quaternion tilt)
+    {
+        if (!Motor.Body.IsOnFloor()) return foot;
+        foot.Shift = Vector3.Up * (fit + Dropped);
+        foot.Tilt = tilt.IsEqualApprox(Quaternion.Identity) ? null : tilt;
+        return foot;
+    }
 
     private bool _left;
     private float _plant, _skid;
@@ -50,7 +114,13 @@ public partial class StepFeet : Node
         return new HandIK.Hand { Target = Motor.Body.GlobalPosition + off + Vector3.Up * AnkleHeight, Weight = _skid };
     }
 
-    public override void _Ready() => Motor.SteppedUp += () =>
+    public override void _Ready()
+    {
+        Motor.SteppedUp += Lead;
+        Motor.PushedOff += () => (_pushFrom, _push) = (Ankle("RightFoot"), 1f);
+    }
+
+    private void Lead()
     {
         // Whichever foot is already further forward leads
         var sk = Ik.GetSkeleton();
@@ -62,10 +132,11 @@ public partial class StepFeet : Node
             return 0f;
         }
         _left = Reach("LeftFoot") > Reach("RightFoot");
-    };
+    }
 
     public override void _Process(double delta)
     {
+        Fit((float)delta);
         float t = Motor.StepProgress;
         float weight = Motor.IsSteppingUp && Motor.IsHighStep ? Mathf.SmoothStep(0.05f, 0.35f, t) * (1f - Mathf.SmoothStep(0.8f, 1f, t)) : 0f;
         if (Motor.IsTicTac || (Motor.IsVaulting && Motor.Vault == VaultKind.Step))
@@ -90,8 +161,22 @@ public partial class StepFeet : Node
         {
             _turn = Mathf.Min(_turn + (float)delta / _turnTime, 1f);
             float first = _turn / 0.55f, second = (_turn - 0.45f) / 0.55f;
-            Ik.Left = Stepping(_leftFrom, "LeftFoot", _leftFirst ? first : second);
-            Ik.Right = Stepping(_rightFrom, "RightFoot", _leftFirst ? second : first);
+            Ik.Left = Fitted(Stepping(_leftFrom, "LeftFoot", _leftFirst ? first : second), _fitLeft, _tiltLeft);
+            Ik.Right = Fitted(Stepping(_rightFrom, "RightFoot", _leftFirst ? second : first), _fitRight, _tiltRight);
+            return;
+        }
+        if (_push > 0f && weight <= 0f)
+        {
+            // The back foot stays down a moment and shoves off
+            float gone = (Motor.Body.GlobalPosition - _pushFrom).Length();
+            _push = Motor.IsStarting && Motor.Body.IsOnFloor() ? Mathf.Min(_push, 1f - Mathf.SmoothStep(0.25f, 0.55f, gone)) : Mathf.MoveToward(_push, 0f, (float)delta * 10f);
+            Ik.Left = Fitted(default, _fitLeft, _tiltLeft);
+            Ik.Right = Fitted(new HandIK.Hand { Target = _pushFrom, Weight = _push }, _fitRight, _tiltRight);
+            return;
+        }
+        if (weight <= 0f)
+        {
+            (Ik.Left, Ik.Right) = (Fitted(default, _fitLeft, _tiltLeft), Fitted(default, _fitRight, _tiltRight));
             return;
         }
         var foot = new HandIK.Hand { Target = Motor.StepPoint + Vector3.Up * AnkleHeight, Weight = weight };

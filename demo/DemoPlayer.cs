@@ -145,6 +145,8 @@ public partial class DemoPlayer : CharacterBody3D
         Vector3 v = Velocity;
         float speed = GaitSpeed(input);
         Camera.Aiming = Weapons.IsAiming;
+        Camera.Steady = Weapons.IsRaised;
+        Weapons.FirstPerson = Camera.Inside;
         Camera.Sprinting = IsSprinting && new Vector2(v.X, v.Z).Length() > Motor.ScaleGroundSpeed(BaseRunSpeed) * 1.05f;
         float lerp = IsOnFloor() ? GroundLerp : Motor.ScaleAirControl(BaseAirLerp);
         Vector3 target = wishDir * speed;
@@ -157,7 +159,7 @@ public partial class DemoPlayer : CharacterBody3D
         if (!step.TookOver)
         {
             v = step.Velocity;
-            if (!step.JumpConsumed && Input.IsActionJustPressed("jump") && IsOnFloor())
+            if (step.Jump)
             {
                 v.Y = JumpVelocity * Motor.JumpScale();
                 Jumped?.Invoke();

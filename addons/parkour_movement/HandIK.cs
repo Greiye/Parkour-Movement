@@ -15,6 +15,9 @@ public partial class HandIK : SkeletonModifier3D
         public Vector3 Aim;     // where the hand points, world space, and which way its thumb is up
         public Vector3 Up;
         public float AimWeight; // 0 = the hand just follows the forearm
+        public float Reach;     // how far the shoulder may give, in metres, to get a target the arm is too short for
+        public Vector3 Shift;   // moves the animated pose by this much, world space, on top of any target
+        public Quaternion? Tilt;    // turns the hand or foot by this, world space, e.g. onto a slope
     }
 
     public Hand Left, Right;
@@ -51,15 +54,22 @@ public partial class HandIK : SkeletonModifier3D
 
     private void Solve(int[] bones, Hand hand)
     {
-        if (hand.Weight <= 0.001f || Array.IndexOf(bones, -1) >= 0) return;
+        if ((hand.Weight <= 0.001f && hand.Shift == Vector3.Zero && hand.Tilt == null) || Array.IndexOf(bones, -1) >= 0) return;
         var sk = GetSkeleton();
         Transform3D upper = sk.GetBoneGlobalPose(bones[0]), lower = sk.GetBoneGlobalPose(bones[1]), wrist = sk.GetBoneGlobalPose(bones[2]);
         Vector3 a = upper.Origin, b = lower.Origin, c = wrist.Origin;
-        Vector3 target = c.Lerp(sk.GlobalTransform.AffineInverse() * hand.Target, Mathf.Min(hand.Weight, 1f));
+        Vector3 target = c.Lerp(sk.GlobalTransform.AffineInverse() * hand.Target, Mathf.Min(hand.Weight, 1f)) + sk.GlobalTransform.AffineInverse().Basis * hand.Shift;
 
         float ab = a.DistanceTo(b), bc = b.DistanceTo(c);
         Vector3 to = target - a;
         if (to.LengthSquared() < 1e-6f) return;
+        float over = to.Length() - (ab + bc) * 0.98f;
+        if (over > 0f && hand.Reach > 0f)
+        {
+            Vector3 give = to.Normalized() * Mathf.Min(over, hand.Reach / sk.GlobalBasis.Scale.X) * Mathf.Min(hand.Weight, 1f);
+            (a, b, c, to) = (a + give, b + give, c + give, to - give);
+            upper.Origin = a;
+        }
         float dist = Mathf.Clamp(to.Length(), Mathf.Abs(ab - bc) * 1.01f, (ab + bc) * 0.999f);
         Vector3 dir = to.Normalized();
         Vector3 bend = (b - a) - dir * (b - a).Dot(dir);
@@ -81,6 +91,11 @@ public partial class HandIK : SkeletonModifier3D
             Basis turn = new Basis(aim.Cross(up), up, -aim) * new Basis(axis.Cross(Thumb(axis)), Thumb(axis), -axis).Transposed();
             Quaternion wanted = (turn * rest.Basis.Orthonormalized()).GetRotationQuaternion();
             wrist.Basis = new Basis(wrist.Basis.GetRotationQuaternion().Slerp(wanted, Mathf.Min(hand.AimWeight, 1f)));
+        }
+        if (hand.Tilt is { } tilt)
+        {
+            Quaternion world = sk.GlobalBasis.GetRotationQuaternion();
+            wrist.Basis = new Basis(world.Inverse() * tilt * world) * wrist.Basis;
         }
         sk.SetBoneGlobalPose(bones[0], upper);
         sk.SetBoneGlobalPose(bones[1], lower);

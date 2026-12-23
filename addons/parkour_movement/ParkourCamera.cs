@@ -25,6 +25,7 @@ public partial class ParkourCamera : Node3D
     [Export] public bool SpeedEffects { get; set; } = true;     // off: the view keeps its width and shape, for anyone it makes sick
     [Export] public bool ShowBodyInFirstPerson { get; set; } = true;    // hides only the head, and carries the camera on the upper body
     [Export] public bool FirstPersonTilt { get; set; }          // turn the view with the body in flips, rolls and ragdolls
+    [Export] public float HeadBob { get; set; } = 0.25f;        // first person: how much of the body's bobbing reaches the eyes, 0..1
     [Export] public float MorphTime { get; set; } = 0.35f;
     [Export(PropertyHint.Layers3DPhysics)] public uint WorldMask { get; set; } = 1;
 
@@ -52,13 +53,16 @@ public partial class ParkourCamera : Node3D
     private enum Hidden { Nothing, Head, Everything }
     private Hidden _hidden;
     private FirstPersonBody _inside;
-    private Vector3 _eye;
+    private Vector3 _eye, _calm;
+    private float _bob = 1f, _still;
     private float _tilt, _tiltYaw;
     private Quaternion _lastTilt = Quaternion.Identity;
     private float _sprint, _aim;
     private SpeedLens _lens;
 
     public bool Aiming { get; set; }        // likewise
+    public bool Steady { get; set; }        // likewise: no bobbing at all, e.g. while a weapon is up
+    public float Inside { get; private set; }   // 1 = fully in first person
     public bool Sprinting { get; set; }     // set by the host every frame
     public float Lens => _lens.Amount;
 
@@ -96,6 +100,7 @@ public partial class ParkourCamera : Node3D
         Position = Vector3.Up * (_now.Height - _drop) + Body.GlobalBasis.Inverse() * (Smoother?.Offset ?? Vector3.Zero);
 
         float inside = _inside == null || !ShowBodyInFirstPerson ? 0f : 1f - Mathf.Clamp(_now.Distance / 1.6f, 0f, 1f);
+        Inside = 1f - Mathf.Clamp(_now.Distance / 1.6f, 0f, 1f);
         RideBody(dt, inside);
 
         // Pull the shoulder offset in when a wall is beside the body
@@ -128,11 +133,18 @@ public partial class ParkourCamera : Node3D
     // In first person the eyes go where the upper body carries them.
     private void RideBody(float dt, float inside)
     {
-        if (inside <= 0f) { _eye = Vector3.Zero; _tilt = 0f; return; }
+        if (inside <= 0f) { _eye = _calm = Vector3.Zero; _bob = 1f; _tilt = 0f; return; }
         Vector3 eye = KeepOutOfWalls(_inside.Eye);
         Vector3 local = Body.GlobalTransform.AffineInverse() * eye;
         _eye = _eye == Vector3.Zero ? local : _eye.Lerp(local, 1f - Mathf.Exp(-25f * dt)); // takes the jolts out of each step
-        Position = Position.Lerp(_eye, inside);
+        // On foot the eyes follow where the head is on average, as people's do; in a move they go with the body
+        bool afoot = Motor is not ({ IsFlipping: true } or { IsRolling: true } or { IsRagdolling: true } or { IsFallen: true } or { IsVaulting: true } or { IsMantling: true }
+            or { IsOnLedge: true } or { IsHolding: true } or { IsSliding: true } or { IsWallRunning: true } or { IsWallClimbing: true });
+        _calm = _calm == Vector3.Zero ? _eye : _calm.Lerp(_eye, 1f - Mathf.Exp(-(afoot ? 2.5f : 25f) * dt));
+        _bob = Mathf.MoveToward(_bob, !afoot ? 1f : Steady || Aiming ? 0f : HeadBob, dt * 5f);
+        // With a weapon up they stay level and dead centre
+        _still = Mathf.MoveToward(_still, afoot && (Steady || Aiming) ? 1f : 0f, dt * 5f);
+        Position = Position.Lerp(_calm.Lerp(_eye, _bob).Lerp(new Vector3(0f, Position.Y, -0.22f), _still * _still * (3f - 2f * _still)), inside);
 
         bool turning = Motor is { IsFlipping: true } or { IsRolling: true } or { IsRagdolling: true } or { IsVaultFlip: true, IsVaulting: true };
         Quaternion turn = _inside.Turn;

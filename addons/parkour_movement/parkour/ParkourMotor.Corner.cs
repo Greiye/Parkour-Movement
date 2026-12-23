@@ -29,7 +29,7 @@ public partial class ParkourMotor
 
     private bool TryStartCornerSwing(AgilityRow row, Vector3 wishDir, ref StepResult result)
     {
-        if (!row.Has(Maneuver.CornerSwing) || !Input.IsActionJustPressed(JumpAction)) return false;
+        if (!row.Has(Maneuver.CornerSwing) || !JumpPressed) return false;
         Vector3 flat = Flat(result.Velocity), wish = Flat(wishDir), feet = Body.GlobalPosition + Vector3.Up * 1.3f;
         if (flat.Length() < LeapMinSpeed || wish.LengthSquared() < 0.01f) return false;
         // The wall being pushed toward, whichever side it is on

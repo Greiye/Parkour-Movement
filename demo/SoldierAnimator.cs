@@ -106,6 +106,11 @@ public partial class SoldierAnimator : Node
             _airTime = Player.IsOnFloor() ? 0f : 1f;
         };
         motor.GotUp += () => { _lock = 0f; _wasAirborne = false; };
+        motor.Landed += hard =>
+        {
+            (_landing, _landClock, _landTime) = (hard, 0f, 0.25f + 0.4f * hard);
+            if (!motor.IsMantling && Current is "jump_air" or "wall_kick_air" or "jump_start") _lock = 0f;
+        };
         Player.Jumped += () => OneShot("jump_start", 0.2f, 0.9f, 0.45f);
     }
 
@@ -221,7 +226,6 @@ public partial class SoldierAnimator : Node
         if (!onFloor) return;
 
         _airClip = "jump_air";
-        bool landed = _wasAirborne;
         _wasAirborne = false;
 
         // Each gait holds on a little past its threshold, so it doesn't flicker at the edge
@@ -232,7 +236,6 @@ public partial class SoldierAnimator : Node
         else if (motor.Clumsiness > 0.4f && speed > 0.15f) Play("drunk_walk", Mathf.Max(speed / 0.9f, 0.4f), 0.25f);
         else if (Above(1.1f, "walk", "jog", "sprint")) Play("walk", speed / 1.3f, 0.2f);
         else if (speed > 0.15f) Play("slow_walk", Mathf.Max(speed / 0.9f, 0.4f), 0.25f);
-        else if (landed) OneShot("land", 0.15f, 1.3f, 0.6f);
         else Play("idle", 1f, 0.25f);
     }
 
@@ -389,9 +392,14 @@ public partial class SoldierAnimator : Node
         _climbLean = Mathf.Lerp(_climbLean, motor.IsWallClimbing ? -0.75f : 0f, 1f - Mathf.Exp(-14f * dt)); // feet on the wall
         _brace = Mathf.Lerp(_brace, motor.IsBracing ? 0.3f * Mathf.Sin(motor.BraceProgress * Mathf.Pi) : 0f, 1f - Mathf.Exp(-18f * dt)); // falls into the hands
         _skidLean = Mathf.Lerp(_skidLean, motor.IsSkidding ? -0.38f * (1f - motor.SkidProgress) : 0f, 1f - Mathf.Exp(-16f * dt)); // weight back over the heels
+        // Knees give on landing, by how hard it was, then straighten; the first steps of a run lean into it
+        _landClock = Mathf.Min(_landClock + dt, 10f);
+        float give = _landClock < _landTime && Player.IsOnFloor() && !motor.IsRolling && !motor.IsFlipping ? Mathf.Sin(Mathf.Pi * Mathf.Sqrt(_landClock / _landTime)) : 0f;
+        _landDip = Mathf.Lerp(_landDip, give * (0.05f + 0.4f * _landing), 1f - Mathf.Exp(-30f * dt));
+        _startLean = Mathf.Lerp(_startLean, motor.IsStarting && speed > 1f ? 0.24f : 0f, 1f - Mathf.Exp(-(motor.IsStarting ? 20f : 6f) * dt));
         _dip = Mathf.Lerp(_dip, motor.IsSkidding ? 0.17f * (1f - 0.7f * motor.SkidProgress) : 0f, 1f - Mathf.Exp(-14f * dt)); // knees bent; StepFeet keeps the feet on the ground
         _lunge = Mathf.Lerp(_lunge, motor.IsLunging && !_backward ? 0.45f : 0f, 1f - Mathf.Exp(-14f * dt));
-        pitch = 0.5f * Mathf.Sin(_lurch * Mathf.Pi) + _climbLean + _lunge + dive + _brace + _skidLean;
+        pitch = 0.5f * Mathf.Sin(_lurch * Mathf.Pi) + _climbLean + _lunge + dive + _brace + _skidLean + _startLean + _landDip * 1.1f;
 
         if (motor.IsFlipping && motor.Flip == FlipKind.RoundOff)
         {
@@ -426,11 +434,12 @@ public partial class SoldierAnimator : Node
         }
         Vector3 up = Player.Visual.Basis.Y.Normalized();
         _tiltOffset = (Vector3.Up - up) * pivot;
-        Player.Visual.Position = _wallLean + _tiltOffset + Vector3.Down * _dip + Player.GlobalBasis.Inverse() * Player.Smoother.Offset;
+        _feet.Dropped = _dip + _landDip + _feet.HipDrop;
+        Player.Visual.Position = _wallLean + _tiltOffset + Vector3.Down * _feet.Dropped + Player.GlobalBasis.Inverse() * Player.Smoother.Offset;
     }
 
     private Vector3 _wallLean, _tiltOffset;
-    private float _roll, _climbLean, _lunge, _brace, _skidLean, _dip, _oneHand;
+    private float _roll, _climbLean, _lunge, _brace, _skidLean, _dip, _oneHand, _landing, _landClock = 10f, _landTime = 1f, _landDip, _startLean;
     private Quaternion _tip = Quaternion.Identity;
 
     private void Play(string clip, float rate, float blend)
