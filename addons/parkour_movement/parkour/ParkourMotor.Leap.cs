@@ -34,6 +34,7 @@ public partial class ParkourMotor
         {
             Vector3 dir = flat.Normalized().Rotated(Vector3.Up, Mathf.DegToRad(degrees));
             if (!FindCatch(dir, speed * 1.1f, CatLeapUp, true, out Vector3 edge, out Vector3 normal, out float air)) continue;
+            if (_peeking) return Peeked(Maneuver.CatLeap, edge);
             Leap(edge, normal, air, CatLeapUp, false, ref result);
             CatLeaped?.Invoke();
             return true;
@@ -125,6 +126,7 @@ public partial class ParkourMotor
         if (!Hit(feet + Vector3.Up * 1.5f, dir, reach, out Vector3 normal) || !Cast(feet + Vector3.Up * 0.8f, feet + Vector3.Up * 0.8f + dir * reach, out Vector3 point, out _, out _)) return false;
         normal = Flat(normal).Normalized();
         if (dir.Dot(normal) is > -0.35f or < -0.8f) return false; // along it is a wall-run, straight at it a wall climb
+        if (_peeking) return Peeked(Maneuver.TicTac, point);
         IsTicTac = true;
         _ticTime = 0f;
         (_ticNormal, _ticDir, _ticSpeed) = (normal, dir, speed);

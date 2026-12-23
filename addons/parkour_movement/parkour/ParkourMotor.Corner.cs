@@ -45,6 +45,7 @@ public partial class ParkourMotor
         // There has to be somewhere to go round there
         if (Hit(last + dir * 0.6f, -normal, 1.2f, out _)) return false;
 
+        if (_peeking) return Peeked(Maneuver.CornerSwing, last);
         IsCornerSwinging = true;
         CornerPoint = last;
         CornerSide = side;

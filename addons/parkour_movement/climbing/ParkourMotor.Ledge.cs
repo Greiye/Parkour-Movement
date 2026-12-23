@@ -234,6 +234,7 @@ public partial class ParkourMotor
             if (Hit(LedgePoint + LedgeNormal * 0.1f + Vector3.Up * height, -LedgeNormal, 0.7f, out _)) return false;
         floor += Vector3.Up * 0.02f;
         if (!Fits(floor)) return false;
+        if (_peeking) return Peeked(Maneuver.LedgeGrab, LedgePoint);
         _ledge = LedgeState.Climbing;
         HeldHandhold = null;
         _ledgeFrom = Body.GlobalPosition;
@@ -287,6 +288,7 @@ public partial class ParkourMotor
             (best, bestEdge, bestNormal, bestHold) = (cost, hold.Point, hold.Normal, hold);
         }
         if (best == float.MaxValue) return false;
+        if (_peeking) return Peeked(Maneuver.LedgeJump, bestEdge);
         Vector3 leap = bestEdge - LedgePoint;
         if (FarBeyond(Maneuver.LedgeJump))
         {

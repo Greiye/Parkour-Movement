@@ -32,6 +32,7 @@ public partial class ParkourMotor
         {
             if (!FindTarget(dir.Rotated(Vector3.Up, Mathf.DegToRad(degrees)), fastest, speed < 1.5f, out Vector3 target, out float up, out float air)) continue;
             Vector3 flat = Flat(target - Body.GlobalPosition);
+            if (_peeking) return Peeked(Maneuver.PrecisionJump, target);
             PrecisionTarget = target;
             _precisionFrom = Body.GlobalPosition;
             _precisionAir = air;

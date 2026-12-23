@@ -71,6 +71,9 @@ public partial class ParkourSmokeTest : Node
             await WallJumpRules();
             await RollRules();
             await Ledges();
+            await MoveHints();
+            await PlantedFeet();
+            NewPoses();
         }
         if (Runs(2))
         {
@@ -528,13 +531,119 @@ public partial class ParkourSmokeTest : Node
         await Expect(() => Slide(8, 6f), "slide_start", "slide");
         await Expect(() => WallRun(15, true), "wall_run_right", "wall_run_left", "wall_kick");
         await Expect(Ledges, "ledge_hang", "ledge_jump", "ledge_climb");
-        await Expect(Flips, "backflip", "aerial");
-        await Expect(async () => await Vault(8, -25f), "slide", "jog");
+        await Expect(Flips, "backflip", "side_aerial_right");
+        await Expect(async () => await Vault(8, -25f), "vault_speed_right", "jog");
         await Expect(Crouch, "crouch_walk", "crouch_idle", "crawl");
         await Expect(Balance, "beam_walk");
         await Expect(Pole, "pole_climb");
         await Expect(Clumsy, "drunk_walk", "fall_front", "fall_back", "get_up");
         GetTree().PhysicsFrame -= Watch;
+    }
+
+    // The marker names a move and where; pressing jump then does that move, and looking alone never does.
+    private async Task MoveHints()
+    {
+        var motor = _player.Motor;
+        const float east = -Mathf.Pi / 2f;
+        string wrong = "";
+        async Task Try(string name, Maneuver move, Vector3 at, float yaw, int rating, Func<bool> doing, Vector3 near, params string[] held)
+        {
+            await Place(at, rating, yaw);
+            await Frames(12);
+            foreach (var a in held) Input.ActionPress(a);
+            ParkourMotor.NextMove? next = null;
+            for (int i = 0; i < 150 && next?.Move != move; i++) { next = motor.Peek(); if (next?.Move != move) await Frames(1); }
+            if (next?.Move != move) { wrong += $"{name} never shown at {_player.GlobalPosition}; "; return; }
+            if (next.Value.Point.DistanceTo(near) > 0.6f) wrong += $"{name} marked at {next.Value.Point}; ";
+            if (doing()) wrong += $"{name} began by itself; ";
+            await Tap("jump");
+            bool did = false;
+            for (int i = 0; i < 90 && !did; i++) { did = doing(); await Frames(1); }
+            if (!did) wrong += $"{name} did not happen; ";
+        }
+        await Try("mantle", Maneuver.Mantle, new Vector3(-4f, 0.05f, -6.3f), 0f, 8, () => motor.IsMantling, new Vector3(-4f, 1.5f, -7f), "forward");
+        await Try("vault", Maneuver.Vault, new Vector3(-23f, 0.05f, 26f), east, 8, () => motor.IsVaulting, new Vector3(-19f, 0.8f, 26f), "forward");
+        await Try("wall climb", Maneuver.WallClimb, new Vector3(-16f, 0.05f, -21f), Mathf.Pi, 16, () => motor.IsWallClimbing, new Vector3(-16f, 1.5f, -15.5f), "forward");
+        await Try("precision", Maneuver.PrecisionJump, new Vector3(-35.3f, 1.05f, -34f), east, 10, () => motor.IsPrecisionJumping, new Vector3(-33.2f, 1f, -34f));
+        Check("Hints show what the jump button would do", wrong == "", wrong == "" ? "mantle, vault, wall climb, precision jump" : wrong);
+
+        motor.AttemptBeyondSkill = true;
+        await Place(new Vector3(-4f, 0.05f, -5f), 8);
+        await Frames(12);
+        Input.ActionPress("forward");
+        await Frames(28);
+        var easy = motor.Peek();
+        Check("A ledge in reach is not marked as risky", easy is { Move: Maneuver.Mantle, Sure: true }, $"{easy}");
+        await Place(new Vector3(-16f, 0.05f, -21f), 8, Mathf.Pi);
+        await Frames(12);
+        Input.ActionPress("forward");
+        ParkourMotor.NextMove? hard = null;
+        for (int i = 0; i < 90 && hard == null; i++) { await Frames(1); hard = motor.Peek(); }
+        Check("A wall climb beyond the character is", hard is { Move: Maneuver.WallClimb, Sure: false }, $"{hard}");
+        motor.AttemptBeyondSkill = false;
+
+        await Place(new Vector3(20f, 0.05f, 28f), 14);
+        await Frames(12);
+        Input.ActionPress("forward");
+        await Frames(20);
+        Check("No hint in the open", motor.Peek() == null, $"{motor.Peek()}");
+        bool vaulted = false;
+        Action onVault = () => vaulted = true;
+        motor.VaultStarted += onVault;
+        await Place(new Vector3(-23f, 0.05f, 26f), 8, east);
+        await Frames(12);
+        Input.ActionPress("forward");
+        for (int i = 0; i < 90; i++) { motor.Peek(); await Frames(1); }
+        motor.VaultStarted -= onVault;
+        Check("Hints never start a move", !vaulted && _player.GlobalPosition.X < -19f, $"stopped at x {_player.GlobalPosition.X:0.0}");
+        await Place(new Vector3(20f, 0.05f, 20f), 8);
+    }
+
+    // How fast the feet slide over the ground while they are down, after all IK
+    private async Task PlantedFeet()
+    {
+        var sk = (Skeleton3D)_player.Visual.FindChildren("*", "Skeleton3D", true, false)[0];
+        var feet = new int[2];
+        for (int i = 0; i < sk.GetBoneCount(); i++) { string n = sk.GetBoneName(i); if (n.EndsWith("LeftFoot")) feet[0] = i; if (n.EndsWith("RightFoot")) feet[1] = i; }
+        var now = new Vector3[2];
+        void Final() { for (int k = 0; k < 2; k++) now[k] = (sk.GlobalTransform * sk.GetBoneGlobalPose(feet[k])).Origin; }
+        sk.SkeletonUpdated += Final;
+        foreach (var (name, strength, sprint) in new[] { ("walking", 0.5f, false), ("running", 1f, false), ("sprinting", 1f, true) })
+        {
+            await Place(new Vector3(-16f, 0.05f, -24f), 8);
+            await Frames(12);
+            Input.ActionPress("forward", strength);
+            if (sprint) Input.ActionPress("sprint");
+            await Frames(30);
+            var last = new Vector3[2];
+            float slip = 0f, speed = 0f;
+            int down = 0;
+            for (int i = 0; i < 60; i++)
+            {
+                await Frames(1);
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                speed += _player.Velocity.Length() / 60f;
+                for (int k = 0; k < 2; k++)
+                {
+                    float floor = _player.GlobalPosition.Y + 0.16f;
+                    if (i > 0 && now[k].Y < floor && last[k].Y < floor) { slip += (now[k] - last[k] with { Y = now[k].Y }).Length() * 60f; down++; }
+                    last[k] = now[k];
+                }
+            }
+            slip /= Mathf.Max(down, 1);
+            Check($"Feet stay planted while {name}", down > 5 && slip < 0.05f * speed, $"slide {slip:0.00} m/s at {speed:0.0} m/s");
+        }
+        sk.SkeletonUpdated -= Final;
+        await Place(new Vector3(20f, 0.05f, 20f), 8);
+    }
+
+    private void NewPoses()
+    {
+        var anim = (AnimationPlayer)_player.Visual.FindChildren("*", "AnimationPlayer", true, false)[0];
+        string missing = "";
+        foreach (var clip in new[] { "vault_speed_right", "vault_speed_left", "vault_lazy_right", "vault_lazy_left", "vault_kong", "vault_step", "wall_climb", "side_aerial_right", "side_aerial_left", "round_off", "wall_spin" })
+            if (!anim.HasAnimation(clip) || anim.GetAnimation(clip).GetTrackCount() < 20) missing += clip + " ";
+        Check("Vaults, wall climbs and aerials have their own clips", missing == "", missing == "" ? "11 clips" : "missing " + missing);
     }
 
     private async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
@@ -1963,7 +2072,7 @@ public partial class ParkourSmokeTest : Node
         var third = TestStations.All[3];
         Check("Picks a test station in the menu", !menu.Visible && _player.Motor.Row.Rating == third.Rating && _player.GlobalPosition.DistanceTo(third.Position) < 0.3f, third.Title);
         await Button(JoyButton.Start);
-        for (int i = 0; i < 8; i++) await Button(JoyButton.DpadDown);
+        for (int i = 0; i < 9; i++) await Button(JoyButton.DpadDown);
         for (int i = 0; i < 3; i++) await Button(JoyButton.DpadRight);
         await Button(JoyButton.B);
         await Tap("slowmo");

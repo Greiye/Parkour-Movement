@@ -12,6 +12,13 @@ public partial class SoldierAnimator : Node
     public UpperBody Upper { get; private set; }
     public MoveSounds Sounds { get; private set; }
     public ImpactFx Impacts { get; private set; }
+    public MoveHint Hints { get; private set; }
+
+    private readonly System.Collections.Generic.Dictionary<string, float> _gaits = new();
+    private Skeleton3D _skeleton;
+
+    // The rate at which a gait's feet keep pace with the ground
+    private float Pace(string gait, float speed) => _gaits[gait] > 0f ? speed / (_gaits[gait] * _skeleton.GlobalBasis.Scale.X) : 1f;
 
     public bool IsTurningInPlace => _feet.IsTurning;
 
@@ -39,6 +46,7 @@ public partial class SoldierAnimator : Node
             _anim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
 
         var motor = Player.Motor;
+        PoseClips.AddTo(_anim, (Skeleton3D)Player.Visual.FindChildren("*", "Skeleton3D", true, false)[0]);
         SetUpHands(motor);
         motor.Dashed += () => OneShot("dash", 0.35f, 1.1f, motor.ScaleDuration(0.4f));
         motor.Lunged += () => OneShot("dash", 0.55f, 0.95f, motor.ScaleDuration(motor.LungeBaseDuration));
@@ -73,8 +81,7 @@ public partial class SoldierAnimator : Node
         {
             if (kind == FlipKind.Front) OneShot("backflip", 1.12f, 0f, motor.FlipDuration); // reversed; from the very last frame it wouldn't play
             else if (kind == FlipKind.Back) OneShot("backflip", 0f, 1.15f, motor.FlipDuration);
-            else if (kind == FlipKind.RoundOff) OneShot("aerial", 0f, 0.2f, motor.FlipDuration);
-            else OneShot("aerial", 0f, 0.2f, motor.FlipDuration);
+            else OneShot(kind switch { FlipKind.RoundOff => "round_off", FlipKind.WallSpin => "wall_spin", FlipKind.SideLeft => "side_aerial_left", _ => "side_aerial_right" }, 0f, 0.99f, motor.FlipDuration);
             _wasAirborne = true;
         };
         motor.VaultStarted += () => { _lock = 0f; if (motor.IsVaultFlip) OneShot("backflip", 1.12f, 0f, motor.VaultDuration); };
@@ -120,7 +127,8 @@ public partial class SoldierAnimator : Node
 
     private void SetUpHands(ParkourMotor motor)
     {
-        var skeleton = (Skeleton3D)Player.Visual.FindChildren("*", "Skeleton3D", true, false)[0];
+        var skeleton = _skeleton = (Skeleton3D)Player.Visual.FindChildren("*", "Skeleton3D", true, false)[0];
+        foreach (var gait in new[] { "slow_walk", "walk", "jog", "sprint", "crouch_walk" }) _gaits[gait] = PoseClips.GaitSpeed(_anim, skeleton, gait);
         skeleton.AddChild(Upper = new UpperBody { Motor = motor });
         var ik = new HandIK();
         skeleton.AddChild(ik);
@@ -132,6 +140,7 @@ public partial class SoldierAnimator : Node
         AddChild(Sounds = new MoveSounds { Motor = motor, Skeleton = skeleton });
         AddChild(Impacts = new ImpactFx { Motor = motor, Camera = Player.Camera });
         AddChild(new StaminaMeter { Motor = motor });
+        AddChild(Hints = new MoveHint { Motor = motor });
         var hands = new LedgeHands { Motor = motor, Ik = ik };
         AddChild(hands);
         AddChild(Player.Weapons = new ParkourWeapons.ParkourWeapons { Motor = motor, Ik = ik, Hands = hands, Skeleton = skeleton, Camera = Player.Camera.GetNode<Camera3D>("SpringArm/Camera") });
@@ -177,13 +186,17 @@ public partial class SoldierAnimator : Node
             _crawlTime = motor.IsCrawling ? _crawlTime + dt : 0f;
             // Lying still holds the pose, but only once it has blended in: at rate 0 the blend would never finish
             if (motor.IsCrawling) Play("crawl", speed > 0.1f || _crawlTime > 0.35f ? speed : 0.7f, 0.25f);
-            else if (speed > 0.2f) Play("crouch_walk", speed / 1.1f, 0.2f);
+            else if (speed > 0.2f) Play("crouch_walk", Pace("crouch_walk", speed), 0.2f);
             else Play("crouch_idle", 1f, 0.2f);
             return;
         }
         if (motor.IsVaulting)
         {
-            if (!motor.IsVaultFlip) Play(motor.Vault switch { VaultKind.Kong => "crouch_idle", VaultKind.Step => "walk", _ => "slide" }, 1f, 0.12f);
+            if (!motor.IsVaultFlip) 
+            {
+                string side = Player.Weapons.IsRaised || motor.VaultSide < 0f ? "_left" : "_right"; // the hand that goes down
+                Play(motor.Vault switch { VaultKind.Kong => "vault_kong", VaultKind.Step => "vault_step", VaultKind.Speed => "vault_speed" + side, _ => "vault_lazy" + side }, 1f / motor.VaultDuration, 0.09f);
+            }
             return;
         }
         if (motor.IsOnLedge)
@@ -208,7 +221,8 @@ public partial class SoldierAnimator : Node
         if (motor.IsWallClimbing)
         {
             _wasAirborne = true;
-            Play("sprint", 1.2f, 0.08f);
+            Play("wall_climb", 1.9f, 0.08f);
+            _feet.ClimbPhase = Current == "wall_climb" ? (float)_anim.CurrentAnimationPosition : 0f;
             return;
         }
         if (motor.IsWallRunning)
@@ -241,12 +255,12 @@ public partial class SoldierAnimator : Node
 
         // Each gait holds on a little past its threshold, so it doesn't flicker at the edge
         bool Above(float limit, params string[] faster) => speed > limit - (System.Array.IndexOf(faster, Current) >= 0 ? 0.15f : 0f);
-        if (speed > 4f && (Player.IsSprinting || Above(6.8f, "sprint"))) Play("sprint", speed / 6.5f, 0.15f);
-        else if (Above(2.4f, "jog", "sprint")) Play("jog", speed / 4.7f, 0.2f);
+        if (speed > 4f && (Player.IsSprinting || Above(6.8f, "sprint"))) Play("sprint", Pace("sprint", speed), 0.15f);
+        else if (Above(2.4f, "jog", "sprint")) Play("jog", Pace("jog", speed), 0.2f);
         else if (motor.IsBalancing && _lock <= 0f && speed < 2.4f) Play("beam_walk", speed / 0.8f, 0.25f);
         else if (motor.Clumsiness > 0.4f && speed > 0.15f) Play("drunk_walk", Mathf.Max(speed / 0.9f, 0.4f), 0.25f);
-        else if (Above(1.1f, "walk", "jog", "sprint")) Play("walk", speed / 1.3f, 0.2f);
-        else if (speed > 0.15f) Play("slow_walk", Mathf.Max(speed / 0.9f, 0.4f), 0.25f);
+        else if (Above(1.1f, "walk", "jog", "sprint")) Play("walk", Pace("walk", speed), 0.2f);
+        else if (speed > 0.15f) Play("slow_walk", Mathf.Max(Pace("slow_walk", speed), 0.4f), 0.25f);
         else Play("idle", 1f, 0.25f);
     }
 
@@ -379,9 +393,9 @@ public partial class SoldierAnimator : Node
         float arc = motor.IsVaulting ? Mathf.Sin(motor.VaultProgress * Mathf.Pi) : 0f, spin = 0f, dive = 0f;
         if (motor.IsVaulting)
         {
-            if (motor.Vault == VaultKind.Speed) roll = -0.5f * arc;
-            else if (motor.Vault is VaultKind.Lazy or VaultKind.Spin) roll = -0.6f * arc * motor.VaultSide;
-            else if (motor.Vault == VaultKind.Kong) { dive = 1f * Mathf.Sin(Mathf.Pow(motor.VaultProgress, 0.7f) * Mathf.Pi); pivot = 0.8f; }
+            if (motor.Vault == VaultKind.Speed) roll = -0.32f * arc * (Player.Weapons.IsRaised ? -1f : motor.VaultSide);
+            else if (motor.Vault is VaultKind.Lazy or VaultKind.Spin) roll = -0.28f * arc * motor.VaultSide;
+            else if (motor.Vault == VaultKind.Kong) { dive = 0.95f * Mathf.Sin(Mathf.Pow(motor.VaultProgress, 0.7f) * Mathf.Pi); pivot = 0.8f; }
             if (motor.Vault == VaultKind.Spin) spin = Mathf.Tau * Mathf.SmoothStep(0.1f, 0.95f, motor.VaultProgress) * motor.VaultSide;
         }
         else if (motor.IsCornerSwinging) roll = -0.35f * motor.CornerSide;
@@ -400,7 +414,7 @@ public partial class SoldierAnimator : Node
         // A flip that lands or meets a wall early finishes its turn quickly instead of snapping upright
         _roll = motor.IsFlipping || motor.IsRolling ? roll : Mathf.LerpAngle(Mathf.Wrap(_roll, -Mathf.Pi, Mathf.Pi), roll, 1f - Mathf.Exp(-16f * dt));
         _lurch = Mathf.MoveToward(_lurch, 0f, dt * 1.6f);
-        _climbLean = Mathf.Lerp(_climbLean, motor.IsWallClimbing ? -0.75f : 0f, 1f - Mathf.Exp(-14f * dt)); // feet on the wall
+        _climbLean = Mathf.Lerp(_climbLean, motor.IsWallClimbing ? -0.45f : 0f, 1f - Mathf.Exp(-14f * dt)); // feet on the wall
         _brace = Mathf.Lerp(_brace, motor.IsBracing ? 0.3f * Mathf.Sin(motor.BraceProgress * Mathf.Pi) : 0f, 1f - Mathf.Exp(-18f * dt)); // falls into the hands
         _skidLean = Mathf.Lerp(_skidLean, motor.IsSkidding ? -0.38f * (1f - motor.SkidProgress) : 0f, 1f - Mathf.Exp(-16f * dt)); // weight back over the heels
         // Knees give on landing, by how hard it was, then straighten; the first steps of a run lean into it
