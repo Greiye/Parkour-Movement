@@ -124,6 +124,13 @@ public partial class ParkourMotor
             {
                 ReleaseLedge();
                 result.TookOver = false;
+                if (IsFreerunning && row.Has(Maneuver.Backflip))
+                {
+                    _lastKickNormal = _lastRunNormal = LedgeNormal;
+                    StartFlip(FlipKind.Back, LedgeNormal * WallFlipOut * row.MoveSpeed, WallFlipUp, -LedgeNormal, true, ref result);
+                    FlipStarted?.Invoke(Flip);
+                    return;
+                }
                 StartWallJump(LedgeNormal, LimitAngle(LedgeNormal, wish.Normalized()) * WallKickOut, WallKickUp, ref result);
             }
             else if (Mathf.Abs(side) > 0.6f) TryLedgeJump(row, right * Mathf.Sign(side));

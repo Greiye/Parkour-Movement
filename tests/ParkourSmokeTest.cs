@@ -51,6 +51,11 @@ public partial class ParkourSmokeTest : Node
         await RollRules();
         await Ledges();
         await Flips();
+        await WallFlips();
+        await FlipChain();
+        await Vaults();
+        await Freerun();
+        await WallSpinAndClimb();
         await Magic();
         await Clumsy();
         await Stations();
@@ -94,6 +99,7 @@ public partial class ParkourSmokeTest : Node
         await Expect(() => WallRun(15, true), "wall_run_right", "wall_run_left", "wall_kick");
         await Expect(Ledges, "ledge_hang", "ledge_jump", "ledge_climb");
         await Expect(Flips, "backflip", "aerial");
+        await Expect(async () => await Vault(8, -25f), "slide", "jog");
         await Expect(Clumsy, "drunk_walk", "fall_front", "fall_back", "get_up");
         GetTree().PhysicsFrame -= Watch;
     }
@@ -102,7 +108,7 @@ public partial class ParkourSmokeTest : Node
 
     private async Task Place(Vector3 pos, int rating, float yaw = 0f)
     {
-        foreach (var a in new[] { "forward", "backward", "left", "right", "jump", "dash", "slide", "sprint", "flip" }) Input.ActionRelease(a);
+        foreach (var a in new[] { "forward", "backward", "left", "right", "jump", "dash", "slide", "sprint", "flip", "freerun" }) Input.ActionRelease(a);
         _player.Motor.Agility.Rating = rating;
         _player.Rotation = new Vector3(0f, yaw, 0f);
         _player.GlobalPosition = pos;
@@ -390,7 +396,7 @@ public partial class ParkourSmokeTest : Node
     private async Task Flips()
     {
         var (back, peak, _) = await DoFlip(13, "");
-        Check("Backflip at agility 13", back.Z > 1.8f && Mathf.Abs(back.X) < 0.1f && peak > 1.2f, $"{back.Z:0.0} m back, {peak:0.0} m high");
+        Check("Backflip at agility 13", back.Z > 1.5f && Mathf.Abs(back.X) < 0.1f && peak is > 0.8f and < 1.1f, $"{back.Z:0.0} m back, {peak:0.0} m high");
         Check("No backflip at agility 12", !(await DoFlip(12, "")).flipped, "stays");
         var (right, _, _) = await DoFlip(14, "right");
         var (left, _, _) = await DoFlip(14, "left");
@@ -398,6 +404,300 @@ public partial class ParkourSmokeTest : Node
         Check("No side aerial at agility 13", !(await DoFlip(13, "right")).flipped, "stays");
         await Frames(10);
         Check("Stands level after flips", Mathf.Abs(_player.Visual.Rotation.Z) < 0.05f, $"{_player.Visual.Rotation.Z:0.00} rad");
+    }
+
+    // Flips while facing RunWall_A (face x = 31.75), from the floor or in the air.
+    private async Task<(bool flipped, float outward, float rise)> WallBackflip(int rating, float height)
+    {
+        await Place(new Vector3(31.3f, height, 10f), rating, -Mathf.Pi / 2f);
+        await Frames(height < 1f ? 20 : 3);
+        Vector3 start = _player.GlobalPosition;
+        await Tap("flip");
+        await Frames(1);
+        bool flipped = _player.Motor.IsFlipping && _player.Motor.IsWallFlip && _player.Motor.Flip == FlipKind.Back;
+        float peak = start.Y;
+        for (int i = 0; i < 100 && _player.Motor.IsFlipping; i++) { await Frames(1); peak = Mathf.Max(peak, _player.GlobalPosition.Y); }
+        return (flipped, start.X - _player.GlobalPosition.X, peak - start.Y);
+    }
+
+    // Runs along wall A, then flips. Returns the flip, and whether it caught wall B.
+    private async Task<(bool flipped, FlipKind kind, float outward, float ahead, int runs)> RunAerial(int rating, float startZ, float flipZ)
+    {
+        var motor = _player.Motor;
+        int runs = 0;
+        Action onRun = () => runs++;
+        motor.WallRunStarted += onRun;
+        await Place(new Vector3(31.3f, 1.5f, startZ), rating);
+        _player.Velocity = new Vector3(0f, 2f, -7f);
+        Input.ActionPress("forward");
+        for (int i = 0; i < 100 && !(motor.IsWallRunning && _player.GlobalPosition.Z < flipZ); i++) await Frames(1);
+        Vector3 start = _player.GlobalPosition;
+        await Tap("flip");
+        await Frames(1);
+        bool flipped = motor.IsFlipping && motor.IsWallFlip;
+        FlipKind kind = motor.Flip;
+        for (int i = 0; i < 100 && motor.IsFlipping; i++) await Frames(1);
+        Vector3 end = _player.GlobalPosition;
+        await Frames(5);
+        Input.ActionRelease("forward");
+        motor.WallRunStarted -= onRun;
+        return (flipped, kind, start.X - end.X, start.Z - end.Z, runs);
+    }
+
+    private async Task WallFlips()
+    {
+        var (floor, floorOut, floorRise) = await WallBackflip(13, 0.1f);
+        Check("Backflip off a wall from the ground", floor && floorOut > 2.5f && floorRise > 0.8f, $"{floorOut:0.0} m out, {floorRise:0.0} m up");
+        var (air, airOut, airRise) = await WallBackflip(13, 3f);
+        Check("Backflip off a wall in the air", air && airOut > 2.5f && airRise > 0.7f, $"{airOut:0.0} m out, {airRise:0.0} m up");
+        Check("No wall backflip at agility 12", !(await WallBackflip(12, 3f)).flipped, "falls");
+
+        // Steering back into one wall and mashing flip must not climb it
+        int flips = 0;
+        Action<FlipKind> onFlip = _ => flips++;
+        _player.Motor.FlipStarted += onFlip;
+        await Place(new Vector3(31.3f, 4.5f, 10f), 20, -Mathf.Pi / 2f);
+        Input.ActionPress("forward");
+        for (int i = 0; i < 100 && !_player.IsOnFloor(); i++) { await Tap("flip"); await Frames(1); }
+        _player.Motor.FlipStarted -= onFlip;
+        Check("One wall can't be flipped off repeatedly", flips == 1, $"{flips} flips");
+
+        var run = await RunAerial(14, 14f, 11f);
+        Check("Side aerial from a wall-run", run.flipped && run.kind == FlipKind.SideLeft && run.outward > 2.5f && run.ahead is > 3f and < 7f, $"{run.outward:0.0} m out, {run.ahead:0.0} m along");
+        Check("No wall-run aerial at agility 13", !(await RunAerial(13, 14f, 11f)).flipped, "keeps running");
+        var chain = await RunAerial(15, 4f, 0f);
+        Check("Aerial lands in a run on the far wall", chain.flipped && chain.runs == 2, $"{chain.runs} wall-runs");
+        await Frames(60);
+        Check("Stands level after wall flips", Mathf.Abs(_player.Visual.Rotation.Z) < 0.05f, $"{_player.Visual.Rotation.Z:0.00} rad");
+    }
+
+    // Runs, does a round-off, then presses flip a set time before each landing (negative: after touchdown).
+    private async Task<(int chain, bool stumbled, float travel, bool roundOff)> Chain(int rating, float pressAt, int presses)
+    {
+        var motor = _player.Motor;
+        int best = 0;
+        bool stumbled = false, roundOff = false;
+        Action<FlipKind> onFlip = kind => { best = Mathf.Max(best, motor.FlipChain); roundOff |= kind == FlipKind.RoundOff; };
+        Action onBotch = () => stumbled = true;
+        motor.FlipStarted += onFlip; motor.FlipBotched += onBotch;
+        await Place(new Vector3(20f, 0.05f, 34f), rating);
+        Input.ActionPress("forward");
+        await Frames(40);
+        Vector3 start = _player.GlobalPosition;
+        await Tap("flip");
+        await Frames(4);
+        Input.ActionRelease("forward");
+        for (int n = 0; n < presses; n++)
+        {
+            for (int i = 0; i < 100 && motor.IsFlipping; i++)
+            {
+                float h = _player.GlobalPosition.Y, vy = _player.Velocity.Y;
+                if (pressAt > 0f && (vy + Mathf.Sqrt(vy * vy + 19.6f * h)) / 9.8f <= pressAt) break;
+                await Frames(1);
+            }
+            if (pressAt < 0f) await Frames(Mathf.RoundToInt(-pressAt * 60f));
+            await Tap("flip");
+            for (int i = 0; i < 30 && _player.GlobalPosition.Y > 0.3f && _player.Velocity.Y < 0f; i++) await Frames(1);
+            await Frames(12);
+        }
+        for (int i = 0; i < 100 && motor.IsFlipping; i++) await Frames(1);
+        await Frames(3);
+        motor.FlipStarted -= onFlip; motor.FlipBotched -= onBotch;
+        return (best, stumbled, start.Z - _player.GlobalPosition.Z, roundOff);
+    }
+
+    private async Task FlipChain()
+    {
+        var alone = await Chain(12, 0f, 0);
+        Check("Round-off at agility 12", alone.roundOff && alone.travel > 2f && !alone.stumbled, $"{alone.travel:0.0} m");
+        Check("No round-off at agility 11", !(await Chain(11, 0f, 0)).roundOff, "runs on");
+        Check("Standing flip is still a backflip", (await DoFlip(13, "")).moved.Z > 1.5f, "backwards");
+        var timed = await Chain(13, 0.08f, 5);
+        Check("Timed presses chain backflips", timed.chain == 5 && !timed.stumbled && timed.travel > 12f, $"x{timed.chain}, {timed.travel:0.0} m");
+        var late = await Chain(13, -0.03f, 1);
+        Check("A press just after touchdown counts", late.chain == 1 && !late.stumbled, $"x{late.chain}");
+        var early = await Chain(13, 0.4f, 1);
+        Check("Pressing too early stumbles", early.chain == 0 && early.stumbled, "mistimed");
+        var none = await Chain(13, 0f, 0);
+        Check("Not pressing lands normally", none.chain == 0 && !none.stumbled, "stops");
+        var tooLate = await Chain(13, -0.25f, 1);
+        Check("A late press starts a new flip, not a chain", tooLate.chain <= 1 && !tooLate.stumbled, $"x{tooLate.chain}");
+        await Frames(90);
+    }
+
+    // Vault walls at z = 26: 0.6, 0.8 and 1.0 m high at x = -25, -19, -13 (0.3 m thick); 0.9 m high, 1 m thick at x = -7.
+    private async Task<(bool vaulted, bool passed, float speed)> Vault(int rating, float x)
+    {
+        var motor = _player.Motor;
+        bool vaulted = false;
+        Action onVault = () => vaulted = true;
+        motor.VaultStarted += onVault;
+        await Place(new Vector3(x - 4f, 0.05f, 26f), rating, -Mathf.Pi / 2f);
+        Input.ActionPress("forward");
+        for (int i = 0; i < 120 && _player.GlobalPosition.X < x - 1.3f; i++) await Frames(1);
+        await Tap("jump");
+        await Frames(1);
+        _inverted = false;
+        for (int i = 0; i < 60 && motor.IsVaulting; i++) { await Frames(1); _inverted |= UpsideDown(); }
+        await Frames(2);
+        float speed = FlatSpeed();
+        bool passed = _player.GlobalPosition.X > x + 0.5f;
+        Input.ActionRelease("forward");
+        motor.VaultStarted -= onVault;
+        await Frames(10);
+        return (vaulted, passed && _player.IsOnFloor(), speed);
+    }
+
+    private async Task Vaults()
+    {
+        var low = await Vault(8, -25f);
+        Check("Vaults a low wall at full speed", low.vaulted && low.passed && low.speed > 5f, $"{low.speed:0.0} m/s after");
+        var deep = await Vault(8, -7.35f);
+        Check("Vaults a 1 m thick block", deep.vaulted && deep.passed, "over");
+        var one = await Vault(1, -25f);
+        Check("Agility 1 can vault 0.6 m", one.vaulted && one.passed, "over");
+        Check("Agility 1 can't vault 1 m", !(await Vault(1, -13f)).vaulted, "too high");
+        var high = await Vault(8, -13f);
+        Check("Agility 8 vaults 1 m", high.vaulted && high.passed, "over");
+        await Place(new Vector3(-8f, 0.05f, -3f), 8);
+        Input.ActionPress("forward");
+        await Frames(28);
+        await Tap("jump");
+        await Frames(2);
+        Input.ActionRelease("forward");
+        Check("A 2.5 m deep box isn't vaulted", !_player.Motor.IsVaulting, "jumps");
+        await Frames(60);
+    }
+
+    // Whether the model's head is well below its hips
+    private bool UpsideDown()
+    {
+        var skeleton = (Skeleton3D)_player.Visual.FindChildren("*", "Skeleton3D", true, false)[0];
+        float Y(string bone)
+        {
+            for (int i = 0; i < skeleton.GetBoneCount(); i++)
+                if (skeleton.GetBoneName(i).EndsWith(bone)) return (skeleton.GlobalTransform * skeleton.GetBoneGlobalPose(i)).Origin.Y;
+            return 0f;
+        }
+        return Y("Head") < Y("Hips") - 0.2f;
+    }
+
+    private bool _inverted; // during the last StuntJump or Vault
+
+    // Jumps from the open floor with free-running held; returns the stunt, if any.
+    private async Task<FlipKind?> StuntJump(int rating, string direction, int runFrames)
+    {
+        await Place(new Vector3(20f, 0.05f, 30f), rating);
+        await Frames(5);
+        Input.ActionPress("freerun");
+        if (direction != "") Input.ActionPress(direction);
+        await Frames(runFrames);
+        await Tap("jump");
+        await Frames(1);
+        FlipKind? kind = _player.Motor.IsFlipping ? _player.Motor.Flip : null;
+        if (direction != "") Input.ActionRelease(direction);
+        _inverted = false;
+        for (int i = 0; i < 100 && _player.Motor.IsFlipping; i++) { await Frames(1); _inverted |= UpsideDown(); }
+        Input.ActionRelease("freerun");
+        await Frames(15);
+        return kind;
+    }
+
+    private async Task Freerun()
+    {
+        var motor = _player.Motor;
+        Check("Free-run jump, standing: backflip", await StuntJump(14, "", 2) == FlipKind.Back && _inverted, "backflip");
+        float z = 30f;
+        Check("Free-run jump, running: front flip", await StuntJump(14, "forward", 30) == FlipKind.Front && _inverted && z - _player.GlobalPosition.Z > 5f, $"{z - _player.GlobalPosition.Z:0.0} m");
+        Check("Free-run jump, sideways: aerial", await StuntJump(14, "left", 20) == FlipKind.SideLeft && _inverted, "aerial");
+        Check("Free-run jump at agility 8 is a plain jump", await StuntJump(8, "forward", 30) == null, "jump");
+
+        await Place(new Vector3(20f, 0.05f, 30f), 14);
+        Input.ActionPress("forward");
+        await Frames(20);
+        await Tap("jump");
+        await Frames(1);
+        Check("Without the button, jumps stay plain", !motor.IsFlipping && !_player.IsOnFloor(), "jump");
+
+        bool flipped = false;
+        Action onVault = () => flipped = motor.IsVaultFlip;
+        motor.VaultStarted += onVault;
+        Task<(bool, bool passed, float)> run = Vault(14, -19f);
+        Input.ActionPress("freerun");
+        bool passed = (await run).passed;
+        bool styled = flipped && _inverted;
+        Input.ActionRelease("freerun");
+        await Vault(14, -19f);
+        motor.VaultStarted -= onVault;
+        Check("Free-run vault flips over", styled && passed, "over");
+        Check("Normal vault stays efficient", !flipped && !_inverted, "plain vault");
+
+        // Off a wall-run, with jump instead of the flip button
+        await Place(new Vector3(31.3f, 1.5f, 14f), 14);
+        _player.Velocity = new Vector3(0f, 2f, -7f);
+        Input.ActionPress("forward");
+        for (int i = 0; i < 60 && !motor.IsWallRunning; i++) await Frames(1);
+        Input.ActionPress("freerun");
+        await Tap("jump");
+        await Frames(1);
+        Check("Free-run jump off a wall-run: aerial", motor.IsFlipping && motor.Flip == FlipKind.SideLeft, "aerial");
+
+        await Grab(-3f, 14);
+        Input.ActionPress("freerun");
+        Input.ActionPress("backward");
+        await Tap("jump");
+        await Frames(1);
+        Check("Free-run leap off a ledge: backflip", motor.IsFlipping && motor.Flip == FlipKind.Back, "backflip");
+        Input.ActionRelease("backward");
+        Input.ActionRelease("freerun");
+        await Frames(90);
+    }
+
+    // Runs straight at the back of the 4 m drop tower (face z = -16). Returns the highest point and whether it got on top.
+    private async Task<(float peak, bool climbed, bool onTop)> RunUpWall(int rating)
+    {
+        bool climbed = false;
+        Action onClimb = () => climbed = true;
+        _player.Motor.WallClimbStarted += onClimb;
+        await Place(new Vector3(-16f, 0.05f, -21f), rating, Mathf.Pi);
+        Input.ActionPress("forward");
+        for (int i = 0; i < 120 && _player.GlobalPosition.Z < -17f; i++) await Frames(1);
+        await Tap("jump");
+        float peak = 0f;
+        for (int i = 0; i < 80; i++) { await Frames(1); peak = Mathf.Max(peak, _player.GlobalPosition.Y); }
+        if (_player.Motor.IsHanging) { await Tap("jump"); await Frames(80); }
+        Input.ActionRelease("forward");
+        _player.Motor.WallClimbStarted -= onClimb;
+        return (peak, climbed, _player.GlobalPosition.Y > 3.9f);
+    }
+
+    private async Task WallSpinAndClimb()
+    {
+        var motor = _player.Motor;
+        var plain = await RunUpWall(8);
+        Check("No wall climb at agility 8", !plain.climbed && !plain.onTop, $"{plain.peak:0.0} m");
+        var climb = await RunUpWall(16);
+        Check("Runs up a 4 m wall at agility 16", climb.climbed && climb.onTop, $"rose {climb.peak:0.0} m, on top");
+
+        async Task<bool> Spin(int rating)
+        {
+            await Place(new Vector3(31.25f, 0.05f, 16f), rating);
+            Input.ActionPress("forward");
+            Input.ActionPress("freerun");
+            await Frames(25);
+            await Tap("jump");
+            await Frames(1);
+            Input.ActionRelease("forward");
+            Input.ActionRelease("freerun");
+            return motor.IsFlipping && motor.Flip == FlipKind.WallSpin;
+        }
+        bool spun = await Spin(12);
+        for (int i = 0; i < 100 && motor.IsFlipping; i++) await Frames(1);
+        await Frames(30);
+        Check("Wallspin at agility 12", spun && _player.IsOnFloor() && Mathf.Abs(_player.GlobalPosition.X - 31.3f) < 0.3f, "along the wall");
+        Check("No wallspin at agility 11", !await Spin(11), "jumps");
+        Check("Stands level after a wallspin", Mathf.Abs(_player.Visual.Rotation.Z) < 0.1f, $"{_player.Visual.Rotation.Z:0.00} rad");
+        await Frames(60);
     }
 
     private async Task Magic()
@@ -572,6 +872,12 @@ public partial class ParkourSmokeTest : Node
         Check("Right stick turns the view", _player.Rotation.Y < yaw - 0.5f, $"{yaw - _player.Rotation.Y:0.0} rad right");
 
         await Button(JoyButton.A);
+        Stick(JoyAxis.TriggerLeft, 1f);
+        await Frames(2);
+        bool styled = _player.Motor.IsFreerunning;
+        Stick(JoyAxis.TriggerLeft, 0f);
+        await Frames(2);
+        Check("Left trigger holds free-running", styled && !_player.Motor.IsFreerunning, "on, then off");
         Check("A jumps", !_player.IsOnFloor() && _player.Velocity.Y > 0f, $"{_player.Velocity.Y:0.0} m/s up");
     }
 

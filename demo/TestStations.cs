@@ -13,7 +13,9 @@ public partial class TestStations : Node3D
     {
         new("Walk, run, sprint", "Tilt the stick or hold Alt / Shift", 8, new(0f, 0.1f, 0f), 0f),
         new("Mantle", "Jump at the 1 to 2 m boxes", 8, new(0f, 0.1f, -4f), 0f),
+        new("Vault", "Run at the low walls and jump just before each one", 8, new(-31f, 0.1f, 26f), -Mathf.Pi / 2f),
         new("Ledges", "Grab, shimmy, jump across and up, climb over", 10, new(-2f, 0.1f, -20f), 0f),
+        new("Run up a wall", "Run straight at the wall and jump: two steps up, then grab the top", 10, new(-16f, 0.1f, -24f), Mathf.Pi),
         new("Weak grip", "Hang on: a clumsy climber slips and falls", 5, new(-4.5f, 0.1f, -20f), 0f),
         new("Long ledge jump (magic)", "Hang at the left end, jump left", 16, new(-6.5f, 0.1f, -31f), Mathf.Pi),
         new("Wall kicks", "Jump into one wall, kick to the other. The third kick is magic", 18, new(11.75f, 0.1f, -3f), 0f),
@@ -23,6 +25,11 @@ public partial class TestStations : Node3D
         new("Landing roll", "Run off the edge", 10, new(-16f, 4.1f, -14f), -Mathf.Pi / 2f),
         new("Air dash (magic)", "Jump the gap, dash in mid-air", 14, new(0f, 2.1f, 9f), Mathf.Pi),
         new("Backflip and side aerial", "Flip on its own, or while holding left or right", 14, new(19f, 0.1f, 6f), 0f),
+        new("Round-off and backflip chain", "Run, flip, then flip again as the ring on the ground closes. Too early stumbles", 14, new(20f, 0.1f, 28f), 0f),
+        new("Free-running: vault flips", "Hold Q or LT, run and jump at the walls. In the open, jump for front flips", 14, new(-32f, 0.1f, 26f), -Mathf.Pi / 2f),
+        new("Free-running: walls", "Hold Q or LT and run beside the wall: jump for a wallspin. In a wall-run, jump for an aerial, flip for a wallspin", 15, new(31.1f, 0.1f, 17f), 0f),
+        new("Wall backflip", "Flip facing the wall, standing or after jumping at it", 14, new(31.1f, 0.1f, 14f), -Mathf.Pi / 2f),
+        new("Wall-run side aerial", "Run, jump beside the wall, then flip. Hold forward to land running on the far wall", 15, new(31.2f, 0.1f, 20f), 0f),
         new("Clumsy running", "Rating 1: run or sprint and try to stay up", 1, new(-10f, 0.1f, 32f), -Mathf.Pi / 2f),
         new("Clumsy landing", "Rating 1: step off the edge", 1, new(-16f, 4.1f, -14f), Mathf.Pi / 2f),
     };

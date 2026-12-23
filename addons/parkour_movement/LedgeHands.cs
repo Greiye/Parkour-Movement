@@ -2,7 +2,8 @@ using Godot;
 
 namespace ParkourMovement;
 
-// Plants the hands on the ledge while the motor hangs, stepping them one at a time during a shimmy.
+// Plants the hands on the ledge while the motor hangs, stepping them one at a time during a shimmy,
+// and the right hand on the obstacle during a vault.
 public partial class LedgeHands : Node
 {
     public ParkourMotor Motor { get; set; }
@@ -10,6 +11,8 @@ public partial class LedgeHands : Node
     public float HandSpacing { get; set; } = 0.19f;     // each hand from the body's centre line
     public float StepLength { get; set; } = 0.15f;
     public Vector2 WristOffset { get; set; } = new(0.03f, 0.03f); // out from the wall, up from the ledge
+
+    public float VaultHandSide { get; set; } = 0.35f;   // how far beside the body the vaulting hand lands
 
     private readonly Vector3[] _from = new Vector3[2], _to = new Vector3[2], _at = new Vector3[2];
     private readonly float[] _t = { 1f, 1f };
@@ -38,6 +41,25 @@ public partial class LedgeHands : Node
             for (int i = 0; i < 2; i++) { _at[i] = _from[i].Lerp(_to[i], Mathf.SmoothStep(0.1f, 0.8f, Motor.LedgeProgress)); _t[i] = 1f; }
         }
         else if (Motor.IsHanging) StepHands(dt);
+
+        if (Motor.IsVaulting)
+        {
+            Vector3 side = Motor.VaultDirection.Cross(Vector3.Up);
+            float hold = Mathf.SmoothStep(0.05f, 0.25f, Motor.VaultProgress) * (1f - Mathf.SmoothStep(0.55f, 0.75f, Motor.VaultProgress));
+            Ik.Left = default;
+            Ik.Right = new HandIK.Hand { Target = Motor.VaultHandPoint + side * VaultHandSide + Vector3.Up * 0.05f, Weight = Motor.IsVaultFlip ? 0f : hold };
+            return;
+        }
+
+        if (Motor.IsFlipping && Motor.Flip == FlipKind.WallSpin)
+        {
+            // Upside down and facing the wall, so left and right are swapped
+            Vector3 side = Motor.WallNormal.Cross(Vector3.Up) * HandSpacing;
+            float hold = Mathf.SmoothStep(0.15f, 0.35f, Motor.FlipProgress) * (1f - Mathf.SmoothStep(0.6f, 0.8f, Motor.FlipProgress));
+            Ik.Left = new HandIK.Hand { Target = Motor.SpinHandPoint - side, Weight = hold };
+            Ik.Right = new HandIK.Hand { Target = Motor.SpinHandPoint + side, Weight = hold };
+            return;
+        }
 
         Ik.Left = new HandIK.Hand { Target = _at[0], Weight = _weight };
         Ik.Right = new HandIK.Hand { Target = _at[1], Weight = _weight };

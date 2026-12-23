@@ -19,6 +19,10 @@ public enum Maneuver
     LedgeJump,
     Backflip,
     SideAerial,
+    RoundOff,
+    FrontFlip,
+    WallSpin,
+    WallClimb,
 }
 
 public sealed record AgilityRow(
@@ -28,7 +32,9 @@ public sealed record AgilityRow(
     float SprintSpeed,      // extra multiplier on ground speed while sprinting
     float AirControl,       // multiplier on air steering
     float ManeuverTime,     // multiplier on maneuver durations (below 1 = faster)
+    float VaultHeight,      // tallest obstacle that can be vaulted, metres
     float MantleMaxHeight,  // reach: ledge height above the feet at the moment of the grab; 0 = cannot mantle
+    float WallClimbHeight,  // metres gained by running up a wall
     float RollMomentum,     // fraction of landing speed kept as forward boost when rolling
     float DashCooldown,     // seconds between dashes
     int WallKicks,          // wall jumps allowed per airtime (each on a different wall)
@@ -72,6 +78,10 @@ public static class AgilityTable
             if (r >= 10) unlocked.Add(Maneuver.LedgeJump);
             if (r >= 11) unlocked.Add(Maneuver.WallRun);
             if (r >= 12) unlocked.Add(Maneuver.Dash);
+            if (r >= 9) unlocked.Add(Maneuver.WallClimb);
+            if (r >= 12) unlocked.Add(Maneuver.RoundOff);
+            if (r >= 12) unlocked.Add(Maneuver.WallSpin);
+            if (r >= 13) unlocked.Add(Maneuver.FrontFlip);
             if (r >= 13) unlocked.Add(Maneuver.Backflip);
             if (r >= 14) unlocked.Add(Maneuver.SideAerial);
 
@@ -82,7 +92,9 @@ public static class AgilityTable
                 SprintSpeed: 1.4f + 0.01f * d,                          // 1.33 .. 1.52
                 AirControl: 1f + 0.06f * d,                             // 0.58 .. 1.72
                 ManeuverTime: Math.Max(0.4f, 1f - 0.04f * d),           // 1.28 .. 0.52
+                VaultHeight: 0.8f + 0.03f * (r - 1),                    // 0.80 .. 1.37 m
                 MantleMaxHeight: r >= 6 ? 0.9f + 0.05f * (r - 6) : 0f,  // 0.90 .. 1.60 m
+                WallClimbHeight: r >= 9 ? 1.5f + 0.06f * (r - 9) : 0f,  // 1.50 .. 2.16 m
                 RollMomentum: r >= 9 ? 0.02f * (r - 8) : 0f,            // 0.02 .. 0.24
                 DashCooldown: r >= 12 ? 1.5f - 0.1f * (r - 12) : 0f,    // 1.5 .. 0.7 s
                 WallKicks: r >= 18 ? 3 : r >= 14 ? 2 : r >= 10 ? 1 : 0,

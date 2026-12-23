@@ -7,7 +7,7 @@ namespace ParkourMovement;
 //
 // Each physics frame, the host controller calls Step() after computing its own velocity
 // and before MoveAndSlide(). Step() may change the velocity (dash, wall jump, roll, slide,
-// wall-run), consume the jump press (wall kick, wall-run jump), or take over the body entirely (mantle).
+// wall-run), consume the jump press (wall kick, wall-run jump), or take over the body entirely (mantle, vault, ledge).
 [GlobalClass]
 public partial class ParkourMotor : Node
 {
@@ -148,6 +148,13 @@ public partial class ParkourMotor : Node
             return result;
         }
 
+        if (IsVaulting)
+        {
+            StepVault(dt, ref result);
+            return result;
+        }
+
+        if (_landGrace > 0f) _landGrace -= dt;
         bool onFloor = Body.IsOnFloor();
         HandleLanding(onFloor, result.Velocity, wishDir, row);
 
@@ -156,7 +163,7 @@ public partial class ParkourMotor : Node
             StepFallen(dt, onFloor, ref result);
             return result;
         }
-        if (IsFlipping && StepFlip(dt, onFloor, ref result)) return result;
+        if (IsFlipping && StepFlip(dt, onFloor, row, wishDir, ref result)) return result;
         if (IsStumbling)
         {
             StepStumble(dt, ref result);
@@ -165,7 +172,10 @@ public partial class ParkourMotor : Node
 
         if (IsRolling && StepRoll(dt, onFloor, ref result)) return result;
         if (IsSliding && StepSlide(dt, onFloor, row, ref result)) return result;
+        if (IsWallClimbing && StepWallClimb(dt, wishDir, ref result)) return result;
         if (IsWallRunning && StepWallRun(dt, onFloor, row, wishDir, ref result)) return result;
+
+        if (!IsDashing && TryStartWallFlip(onFloor, row, wishDir, ref result)) return result;
 
         // Wall kick first, so one press can't also trigger the host's jump
         TrackWallContact(dt, onFloor);
@@ -181,6 +191,8 @@ public partial class ParkourMotor : Node
         else if (IsWallJumping) StepWallJump(dt, onFloor, ref result);
         if (IsWallJumping) wishDir = _jumpVelocity.Normalized();
 
+        if (onFloor && !IsDashing && TryStartVault(row, wishDir, ref result)) return result;
+        if (onFloor && !IsDashing && TryStartWallClimb(row, wishDir, ref result)) return result;
         if (onFloor && TryStartSlide(row, ref result)) return result;
         if (onFloor && TryStartFlip(row, wishDir, ref result)) return result;
         if (onFloor && !IsDashing) TryStumble(dt, result.Velocity, wishDir);
@@ -345,6 +357,9 @@ public partial class ParkourMotor : Node
         _contactTimer = 0f;
         EndRoll();
         EndFlip();
+        _landGrace = 0f;
+        EndVault();
+        EndWallClimb();
         StandUp();
         _stumbleTimer = _mantleCooldown = 0f;
         _fallOnLanding = false;
@@ -473,6 +488,7 @@ public partial class ParkourMotor : Node
         _wallRunTimer += dt;
         Vector3 along = Along(WallNormal, new Vector3(result.Velocity.X, 0f, result.Velocity.Z));
 
+        if (TryStartRunAerial(row, along, ref result)) return true;
         if (Input.IsActionJustPressed(JumpAction))
         {
             EndWallRun();

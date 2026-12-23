@@ -42,10 +42,15 @@ public partial class SoldierAnimator : Node
         motor.LedgeReleased += () => { _lock = 0f; _airClip = "jump_air"; };
         motor.FlipStarted += kind =>
         {
-            if (kind == FlipKind.Back) OneShot("backflip", 0f, 1.15f, 1.1f);
-            else OneShot("aerial", 0f, 0.2f, 1.1f);
+            if (kind == FlipKind.Front) OneShot("backflip", 1.12f, 0f, motor.FlipDuration); // reversed; from the very last frame it wouldn't play
+            else if (kind == FlipKind.Back) OneShot("backflip", 0f, 1.15f, motor.FlipDuration);
+            else if (kind == FlipKind.RoundOff) OneShot("aerial", 0f, 0.2f, motor.FlipDuration);
+            else OneShot("aerial", 0f, 0.2f, motor.FlipDuration);
             _wasAirborne = true;
         };
+        motor.VaultStarted += () => { _lock = 0f; if (motor.IsVaultFlip) OneShot("backflip", 1.12f, 0f, motor.VaultDuration); };
+        motor.WallClimbStarted += () => _lock = 0f;
+        motor.VaultEnded += () => { _lock = 0f; _wasAirborne = false; _airTime = 0f; };
         motor.FlipEnded += () => _lock = 0f;
         motor.Stumbled += () => { OneShot("drunk_walk", 0f, 1.5f, 0.55f); _lurch = 1f; };
         motor.Fell += front => { _fellFront = front; if (front) OneShot("fall_front", 1.7f, 3.85f, 0.75f); else OneShot("fall_back", 0.06f, 0.56f, 0.6f); };
@@ -74,14 +79,25 @@ public partial class SoldierAnimator : Node
         Tilt(dt, motor, speed);
 
         bool onFloor = Player.IsOnFloor();
-        _airTime = onFloor || motor.IsMantling || motor.IsOnLedge ? 0f : _airTime + dt;
+        _airTime = onFloor || motor.IsMantling || motor.IsVaulting || motor.IsOnLedge ? 0f : _airTime + dt;
         if (_lock > 0f) _lock -= dt;
 
         if (motor.IsFallen || motor.IsFlipping) return;
+        if (motor.IsVaulting)
+        {
+            if (!motor.IsVaultFlip) Play("slide", 1f, 0.15f);
+            return;
+        }
         if (motor.IsOnLedge)
         {
             if (motor.IsHanging) Play("ledge_hang", 1f, 0.15f);
             _wasAirborne = true;
+            return;
+        }
+        if (motor.IsWallClimbing)
+        {
+            _wasAirborne = true;
+            Play("sprint", 1.2f, 0.08f);
             return;
         }
         if (motor.IsWallRunning)
@@ -141,8 +157,9 @@ public partial class SoldierAnimator : Node
     {
         bool mantling = motor.IsMantling || motor.IsOnLedge;
         if (motor.IsFallen) return;
+        if (motor.IsFlipping && motor.Flip == FlipKind.WallSpin) return; // turned in Tilt
         if (!mantling && !motor.IsFlipping && speed < 0.5f) return;
-        Vector3 local = motor.IsFlipping ? Vector3.Forward : motor.IsOnLedge ? Player.GlobalBasis.Inverse() * -motor.LedgeNormal : mantling ? Vector3.Forward : Player.GlobalBasis.Inverse() * velocity;
+        Vector3 local = motor.IsFlipping ? Player.GlobalBasis.Inverse() * motor.FlipFacing : motor.IsOnLedge ? Player.GlobalBasis.Inverse() * -motor.LedgeNormal : mantling ? Vector3.Forward : Player.GlobalBasis.Inverse() * velocity;
         float yaw = Mathf.Atan2(local.X, local.Z);
         _yaw = Mathf.LerpAngle(_yaw, yaw, 1f - Mathf.Exp(-TurnSpeed * dt));
     }
@@ -151,23 +168,48 @@ public partial class SoldierAnimator : Node
     private void Tilt(float dt, ParkourMotor motor, float speed)
     {
         float roll = 0f, pitch = 0f, pivot = 0f;
-        if (motor.IsFlipping && motor.Flip != FlipKind.Back)
+        if (motor.IsVaulting) roll = motor.IsVaultFlip ? 0f : -0.5f * Mathf.Sin(motor.VaultProgress * Mathf.Pi);
+        else if (motor.IsFlipping && motor.Flip is FlipKind.SideLeft or FlipKind.SideRight)
         {
             float t = motor.FlipProgress;
             roll = Mathf.Tau * t * t * (3f - 2f * t) * (motor.Flip == FlipKind.SideRight ? 1f : -1f);
             pivot = 0.95f; // turn around the hips
         }
         else if (!motor.IsFallen && !motor.IsOnLedge) roll = motor.Sway * 0.16f * Mathf.Min(speed / 2f, 1f);
+        // A flip that lands or meets a wall early finishes its turn quickly instead of snapping upright
+        _roll = motor.IsFlipping ? roll : Mathf.LerpAngle(Mathf.Wrap(_roll, -Mathf.Pi, Mathf.Pi), roll, 1f - Mathf.Exp(-16f * dt));
         _lurch = Mathf.MoveToward(_lurch, 0f, dt * 1.6f);
-        pitch = 0.5f * Mathf.Sin(_lurch * Mathf.Pi);
+        _climbLean = Mathf.Lerp(_climbLean, motor.IsWallClimbing ? -0.75f : 0f, 1f - Mathf.Exp(-14f * dt)); // feet on the wall
+        pitch = 0.5f * Mathf.Sin(_lurch * Mathf.Pi) + _climbLean;
 
-        Player.Visual.Rotation = new Vector3(pitch, _yaw, roll);
+        if (motor.IsFlipping && motor.Flip == FlipKind.RoundOff)
+        {
+            // A cartwheel that also turns half round, so it lands facing back the way it came
+            float t = motor.FlipProgress;
+            Vector3 heading = (Player.GlobalBasis.Inverse() * motor.FlipFacing).Normalized();
+            _yaw = Mathf.Atan2(heading.X, heading.Z) + Mathf.Pi * Mathf.SmoothStep(0f, 1f, t);
+            _roll = 0f;
+            pivot = 0.95f;
+            Player.Visual.Quaternion = new Quaternion(Vector3.Up.Cross(heading).Normalized(), Mathf.Tau * t) * new Quaternion(Vector3.Up, _yaw);
+        }
+        else if (motor.IsFlipping && motor.Flip == FlipKind.WallSpin)
+        {
+            // Flat against the wall, facing it, head leading along it
+            Vector3 heading = (Player.GlobalBasis.Inverse() * motor.FlipFacing).Normalized();
+            Vector3 wall = Player.GlobalBasis.Inverse() * -motor.WallNormal;
+            _yaw = Mathf.LerpAngle(_yaw, Mathf.Atan2(wall.X, wall.Z), 1f - Mathf.Exp(-20f * dt));
+            _roll = 0f;
+            pivot = 0.95f;
+            Player.Visual.Quaternion = new Quaternion(Vector3.Up.Cross(heading).Normalized(), Mathf.Tau * motor.FlipProgress) * new Quaternion(Vector3.Up, _yaw);
+        }
+        else Player.Visual.Rotation = new Vector3(pitch, _yaw, _roll);
         Vector3 up = Player.Visual.Basis.Y.Normalized();
         _tiltOffset = (Vector3.Up - up) * pivot;
         Player.Visual.Position = _wallLean + _tiltOffset;
     }
 
     private Vector3 _wallLean, _tiltOffset;
+    private float _roll, _climbLean;
 
     private void Play(string clip, float rate, float blend)
     {

@@ -64,7 +64,18 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.LedgeGrabbed += () => Flash("Ledge grab");
         Motor.LedgeJumped += () => Flash("Ledge jump");
         Motor.LedgeClimbStarted += () => Flash("Ledge climb");
-        Motor.FlipStarted += kind => Flash(kind == FlipKind.Back ? "Backflip" : "Side aerial");
+        Motor.FlipStarted += kind => Flash(kind switch
+        {
+            FlipKind.RoundOff => "Round-off",
+            FlipKind.WallSpin => "Wallspin",
+            FlipKind.Front => Motor.FlipChain > 1 ? $"Front flip x{Motor.FlipChain}" : "Front flip",
+            FlipKind.Back when Motor.FlipChain > 1 => $"Backflip x{Motor.FlipChain}",
+            FlipKind.Back => Motor.IsWallFlip ? "Wall backflip" : "Backflip",
+            _ => Motor.IsWallFlip ? "Wall aerial" : "Side aerial",
+        });
+        Motor.WallClimbStarted += () => Flash("Wall climb");
+        Motor.FlipBotched += () => Flash("Mistimed landing");
+        Motor.VaultStarted += () => Flash(Motor.IsVaultFlip ? "Vault flip" : "Vault");
         Motor.Stumbled += () => Flash("Stumble");
         Motor.Fell += _ => Flash("Fall");
         Motor.JumpBotched += () => Flash("Weak jump");
@@ -181,18 +192,18 @@ public partial class DemoPlayer : CharacterBody3D
         var row = Motor.Row;
         Vector3 flat = new Vector3(Velocity.X, 0f, Velocity.Z);
         Hud.Text =
-            $"Agility {row.Rating} ({row.Label})\n" +
+            $"Agility {row.Rating} ({row.Label}){(Motor.IsFreerunning ? "   FREE-RUNNING" : "")}\n" +
             $"Unlocked: {string.Join(", ", row.Unlocked)}\n" +
-            $"Speed {flat.Length():0.0} m/s   Mantle reach {row.MantleMaxHeight:0.00} m above feet\n" +
+            $"Speed {flat.Length():0.0} m/s   Vault {row.VaultHeight:0.00} m   Mantle reach {row.MantleMaxHeight:0.00} m above feet\n" +
             $"Wall kicks {row.WallKicks}   Air dashes {row.AirDashes}   Dash cooldown {row.DashCooldown:0.0}s\n" +
             $"Slide {row.SlideTime:0.00}s   Wall runs {row.WallRuns} x {row.WallRunTime:0.0}s\n" +
             (Motor.IsHanging ? (_usingPad ? "On ledge: stick to shimmy, A up / to the side / away, B drop\n" : "On ledge: move to shimmy, Space up / to the side / away, C drop\n") : "") +
             $"Last: {(_eventTimer > 0f ? _lastEvent : "-")}\n" +
             (Task != "" ? "\n" + Task : "");
         _help.Text = _usingPad
-            ? "Left stick move (tilt sets pace), L3 sprint, A jump, B slide, X dash, RB flip, Y camera\n" +
+            ? "Left stick move (tilt sets pace), L3 sprint, A jump, B slide, X dash, RB flip, hold LT free-run, Y camera\n" +
               "LB next station, D-pad left/right agility, up photo, down record, Back reset"
-            : "WASD move, Shift sprint, Alt walk, Space jump, E dash, C or Ctrl slide (while running), F flip, T camera\n" +
+            : "WASD move, Shift sprint, Alt walk, Space jump, E dash, C or Ctrl slide (while running), F flip, hold Q free-run, T camera\n" +
               "N next station, [ / ] agility, R reset, Esc free mouse, P photo, V record, H hide this";
     }
 
