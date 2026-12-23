@@ -158,7 +158,7 @@ public partial class ParkourMotor
         float side = wish.Dot(right), away = wish.Dot(LedgeNormal);
         ShimmyDirection = 0f;
 
-        if (Input.IsActionJustPressed(SlideAction)) { ReleaseLedge(); return; }
+        if (Input.IsActionJustPressed(SlideAction)) { ReleaseLedge(); Drop(-LedgeNormal); return; }
         if (Input.IsActionJustPressed(JumpAction))
         {
             if (away > 0.5f)
@@ -190,7 +190,7 @@ public partial class ParkourMotor
 
     private void Shimmy(float dt, Vector3 dir, float sign)
     {
-        float step = ShimmySpeed / Row.ManeuverTime * dt;
+        float step = ShimmySpeed / Row.ManeuverTime * (OneHanded ? 0.5f : 1f) * dt;
         // The leading hand needs ledge too, so check ahead of the body as well as under it
         if (!EdgeAt(LedgePoint + dir * (step + 0.22f), LedgeNormal, out _, out _)) return;
         if (!EdgeAt(LedgePoint + dir * step, LedgeNormal, out Vector3 edge, out Vector3 normal)) return;
@@ -296,6 +296,24 @@ public partial class ParkourMotor
     {
         Vector3 chest = Vector3.Up * 1f, move = to - from;
         return !Hit(from + chest, move.Normalized(), move.Length(), out _);
+    }
+
+    // Letting go falls straight down, facing the wall. Steering waits for the ground or the next move.
+    public bool IsDropping { get; private set; }
+    private Vector3 _dropFacing;
+
+    private void Drop(Vector3 facing)
+    {
+        IsDropping = true;
+        _dropFacing = Flat(facing).Normalized();
+    }
+
+    private void KeepDropping(bool onFloor, ref StepResult result)
+    {
+        if (!IsDropping) return;
+        if (onFloor || IsFlipping || IsWallJumping || IsWallRunning || IsDashing || IsFallen) { IsDropping = false; return; }
+        result.Velocity = new Vector3(0f, result.Velocity.Y, 0f);
+        AirFacing = _dropFacing;
     }
 
     private void ReleaseLedge()

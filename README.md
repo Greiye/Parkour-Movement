@@ -7,7 +7,7 @@ Rating 8 is normal movement. Rating 1 is a ponderous character: unfit and in hea
 ## Maneuvers
 | Maneuver | Unlocks at | Scales with rating |
 |---|---|---|
-| Vault | 1 | Obstacles 0.4 m up to 0.80–1.37 m high and 1.2 m thick, with no loss of speed. Automatic from 12 |
+| Vault | 1 | Obstacles 0.4 m up to 0.80–1.37 m high and 1.2 m thick, with no loss of speed |
 | Ledge grab, hang, shimmy, climb up, drop | 5 | Shimmy and climb speed. Hands give out after 2 s at 1, 10 s at 8, 139 s at 20 |
 | Step up, stairs | 1 | Blocks up to 0.28–0.80 m (0.47 m at 8), automatic and without slowing |
 | Beam balance | 1 | Walking speed 0.7–5 m/s. Below 8 you tip over unless you steer against the lean |
@@ -18,7 +18,7 @@ Rating 8 is normal movement. Rating 1 is a ponderous character: unfit and in hea
 | Precision jump | 8 | Reach |
 | Bar swing | 8 | – |
 | Sprint | 1 | ×1.43–1.62 on top of move speed |
-| Roll (landing) | 9 | Momentum kept from a fall. Forward along the landing momentum, or back or sideways if held that way |
+| Roll (landing) | 9 | Momentum kept from a fall. Goes the way the body is falling: forward, back or sideways |
 | Run up a wall | 9 | Gains 1.5–2.2 m |
 | Wall kick | 10 | 1 kick at 10, 2 at 14, 3 at 18, each on a different wall. Direction and view are forced for 0.41–0.23 s |
 | Ledge jump (up or sideways) | 10 | Reach 1.6–2.4 m |
@@ -43,25 +43,25 @@ Rating 8 is normal movement. Rating 1 is a ponderous character: unfit and in hea
 | 6 | Sluggish | ×0.94 | ×1.48 | ×0.88 | ×1.08 | 0.90 m | – | – | 0 | 0 | – | – | 0 | – | 6 s | 29% | Vault, Ledge grab, Mantle |
 | 7 | Normal | ×0.97 | ×1.49 | ×0.94 | ×1.04 | 0.95 m | – | – | 0 | 0 | 0.70 s | – | 0 | – | 8 s | 14% | Vault, Ledge grab, Mantle, Slide, Pole climb |
 | 8 | Normal | ×1.00 | ×1.50 | ×1.00 | ×1.00 | 1.00 m | – | – | 0 | 0 | 0.73 s | – | 0 | – | 10 s | 0% | Vault, Ledge grab, Mantle, Slide, Pole climb, Precision jump, Bar swing |
-| 9 | Normal | ×1.03 | ×1.51 | ×1.06 | ×0.96 | 1.05 m | 0.02 | – | 0 | 0 | 0.76 s | – | 0 | – | 12 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Pole climb, Precision jump, Bar swing |
-| 10 | Agile | ×1.06 | ×1.52 | ×1.12 | ×0.92 | 1.10 m | 0.04 | – | 1 | 0 | 0.79 s | – | 0 | 1.6 m | 15 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Pole climb, Precision jump, Bar swing |
-| 11 | Agile | ×1.09 | ×1.53 | ×1.18 | ×0.88 | 1.15 m | 0.06 | – | 1 | 0 | 0.82 s | 0.8 s | 1 | 1.7 m | 19 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Pole climb, Precision jump, Bar swing |
-| 12 | Agile | ×1.12 | ×1.54 | ×1.24 | ×0.84 | 1.20 m | 0.08 | 1.50 s | 1 | 1 | 0.85 s | 0.9 s | 1 | 1.8 m | 23 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Pole climb, Precision jump, Bar swing |
-| 13 | Agile | ×1.15 | ×1.55 | ×1.30 | ×0.80 | 1.25 m | 0.10 | 1.40 s | 1 | 1 | 0.88 s | 1.0 s | 1 | 1.8 m | 29 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Pole climb, Precision jump, Bar swing |
-| 14 | Acrobatic | ×1.18 | ×1.56 | ×1.36 | ×0.76 | 1.30 m | 0.12 | 1.30 s | 2 | 1 | 0.91 s | 1.1 s | 1 | 1.9 m | 36 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing |
-| 15 | Acrobatic | ×1.21 | ×1.57 | ×1.42 | ×0.72 | 1.35 m | 0.14 | 1.20 s | 2 | 1 | 0.94 s | 1.2 s | 2 | 2.0 m | 45 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing |
-| 16 | Acrobatic | ×1.24 | ×1.58 | ×1.48 | ×0.68 | 1.40 m | 0.16 | 1.10 s | 2 | 2 | 0.97 s | 1.3 s | 2 | 2.1 m | 57 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing |
-| 17 | Acrobatic | ×1.27 | ×1.59 | ×1.54 | ×0.64 | 1.45 m | 0.18 | 1.00 s | 2 | 2 | 1.00 s | 1.4 s | 2 | 2.2 m | 71 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing |
-| 18 | Phantom | ×1.30 | ×1.60 | ×1.60 | ×0.60 | 1.50 m | 0.20 | 0.90 s | 3 | 2 | 1.03 s | 1.5 s | 2 | 2.2 m | 89 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing |
-| 19 | Phantom | ×1.33 | ×1.61 | ×1.66 | ×0.56 | 1.55 m | 0.22 | 0.80 s | 3 | 2 | 1.06 s | 1.6 s | 3 | 2.3 m | 111 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing |
-| 20 | Phantom | ×1.36 | ×1.62 | ×1.72 | ×0.52 | 1.60 m | 0.24 | 0.70 s | 3 | 3 | 1.09 s | 1.7 s | 3 | 2.4 m | 139 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing |
+| 9 | Normal | ×1.03 | ×1.48 | ×1.06 | ×0.96 | 1.05 m | 0.02 | – | 0 | 0 | 0.76 s | – | 0 | – | 12 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Pole climb, Precision jump, Bar swing |
+| 10 | Agile | ×1.06 | ×1.46 | ×1.12 | ×0.92 | 1.10 m | 0.04 | – | 1 | 0 | 0.79 s | – | 0 | 1.6 m | 15 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Pole climb, Precision jump, Bar swing |
+| 11 | Agile | ×1.09 | ×1.44 | ×1.18 | ×0.88 | 1.15 m | 0.06 | – | 1 | 0 | 0.82 s | 0.8 s | 1 | 1.7 m | 19 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Pole climb, Precision jump, Bar swing |
+| 12 | Agile | ×1.12 | ×1.42 | ×1.24 | ×0.84 | 1.20 m | 0.08 | 1.50 s | 1 | 1 | 0.85 s | 0.9 s | 1 | 1.8 m | 23 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Pole climb, Precision jump, Bar swing |
+| 13 | Agile | ×1.15 | ×1.41 | ×1.30 | ×0.80 | 1.25 m | 0.10 | 1.40 s | 1 | 1 | 0.88 s | 1.0 s | 1 | 1.8 m | 29 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Pole climb, Precision jump, Bar swing |
+| 14 | Acrobatic | ×1.18 | ×1.39 | ×1.36 | ×0.76 | 1.30 m | 0.12 | 1.30 s | 2 | 1 | 0.91 s | 1.1 s | 1 | 1.9 m | 36 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing |
+| 15 | Acrobatic | ×1.21 | ×1.37 | ×1.42 | ×0.72 | 1.35 m | 0.14 | 1.20 s | 2 | 1 | 0.94 s | 1.2 s | 2 | 2.0 m | 45 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing |
+| 16 | Acrobatic | ×1.24 | ×1.35 | ×1.48 | ×0.68 | 1.40 m | 0.16 | 1.10 s | 2 | 2 | 0.97 s | 1.3 s | 2 | 2.1 m | 57 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing |
+| 17 | Acrobatic | ×1.27 | ×1.33 | ×1.54 | ×0.64 | 1.45 m | 0.18 | 1.00 s | 2 | 2 | 1.00 s | 1.4 s | 2 | 2.2 m | 71 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing |
+| 18 | Phantom | ×1.30 | ×1.31 | ×1.60 | ×0.60 | 1.50 m | 0.20 | 0.90 s | 3 | 2 | 1.03 s | 1.5 s | 2 | 2.2 m | 89 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing |
+| 19 | Phantom | ×1.33 | ×1.29 | ×1.66 | ×0.56 | 1.55 m | 0.22 | 0.80 s | 3 | 2 | 1.06 s | 1.6 s | 3 | 2.3 m | 111 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing |
+| 20 | Phantom | ×1.36 | ×1.27 | ×1.72 | ×0.52 | 1.60 m | 0.24 | 0.70 s | 3 | 3 | 1.09 s | 1.7 s | 3 | 2.4 m | 139 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing |
 
 Source of truth: `addons/parkour_movement/AgilityTable.cs`.
 
 ## Try the demo
 Open this folder in Godot 4.8 **.NET** (with the .NET 10 SDK) and press Play (F5). `demo/parkour_test.tscn` loads with a third-person soldier and a test course:
 
-Press **N** (gamepad LB) to go to the next of 39 test stations. Each has a sign, sets the agility rating it needs, and shows what to try: running, mantling, vaulting, ledges, running up a wall, weak grip, long ledge jump, wall kicks, wall-runs, sliding, landing roll, air dash, flips, round-off and backflip chain, free-running, wall backflip, wall-run side aerial, precision jumps, beams, crouching and crawling, bars, a pole, prone, back and side rolls, the ragdoll, automatic vaulting, the pistol, the knife, climbing on knives, steps and stairs, a log and a sloped block, a curved ledge, moves beyond your ability, clumsy running and clumsy landing. R returns to the current station.
+Pick one of 42 test stations in the pause menu (Esc or Start). Each has a sign, sets the agility rating it needs, and shows what to try: running, mantling, vaulting, ledges, running up a wall, weak grip, long ledge jump, wall kicks, wall-runs, sliding, landing roll, air dash, flips, round-off and backflip chain, free-running, wall backflip, wall-run side aerial, precision jumps, beams, crouching and crawling, bars, a pole, prone, back and side rolls, the ragdoll, a lunge into a roll and prone, automatic vaulting, the pistol, moving targets, shooting from a ledge, the knife, climbing on knives, steps and stairs, a log and a sloped block, a curved ledge, moves beyond your ability, clumsy running and clumsy landing. R returns to the current station.
 
 | Action | Keyboard and mouse | Gamepad (Xbox names) |
 |---|---|---|
@@ -70,17 +70,16 @@ Press **N** (gamepad LB) to go to the next of 39 test stations. Each has a sign,
 | Sprint | Hold Shift | Click left stick, until you slow down |
 | Jump, wall kick, wall-run leap | Space | A |
 | Slide (while running), crouch (when slow), drop from a ledge, bar or pole | C or Ctrl | B |
-| Dash | E | X |
+| Dash; hold to lunge, keep holding to roll, hold slide to end prone | E | X |
 | Backflip; round-off while running; side aerial while holding left or right, or during a wall-run | F | RB |
-| Free-running mode (hold) | Q | LT (no weapon drawn) |
-| Prone | Z, or hold C | R3, or hold B |
-| Ragdoll while held, recover on release | G | RT (no weapon drawn) |
+| Free-running mode on and off | Q | Y |
+| Prone | Z, or hold C | Hold B |
+| Ragdoll while held, recover on release | G | LB |
 | Pistol / knife (again to put away) | 1 / 2 | D-pad right cycles |
-| Attack / aim | Left / right mouse | RT / LT (weapon drawn) |
+| Attack / aim | Left / right mouse | RT / LT |
 | Slow motion on and off | X | D-pad left |
 | Pause menu and moves list | Esc | Start |
-| Next test station | N | LB |
-| Camera: third person, over the shoulder, first person | T | Y |
+| Camera: third person, over the shoulder, first person | T | R3 |
 | Agility down / up | `[` / `]` | Slider in the pause menu |
 | Photo / start or stop recording | P / V | D-pad up / down |
 | Reset | R | Back |
@@ -91,7 +90,7 @@ Wall runs start on their own: jump alongside a wall while holding forward, then 
 The soldier is animated with CC0 clips from Mesh2Motion (see `demo/models/CREDITS.md`). `demo/SoldierAnimator.cs` shows how to drive clips from the motor's events. `tools/retarget.py` bakes more clips onto any Mixamo-rigged GLB.
 
 ## Pause menu
-Esc or Start lists every move with its button, the rating it needs and its current limits. Switches turn off magic moves, the slow motion button, automatic vaulting, attempts beyond your agility, motion smoothing, speed effects and first-person tilt. The list comes from `MoveList` in the addon, so your own menu can use it.
+Esc or Start lists every move with its button, the rating it needs and its current limits. Pick a test station and set the slow motion speed (10–90%) there too. Switches turn on infinite knives, and turn on automatic vaulting (off by default), and turn off magic moves, the slow motion button, attempts beyond your agility, motion smoothing, speed effects and first-person tilt. The list comes from `MoveList` in the addon, so your own menu can use it.
 
 ## Attempts and grip
 - **Attempts:** `AttemptBeyondSkill` lets a character try moves that aren't unlocked. `NearlyThere` (3) is how many ratings short still only stumbles. `MoveFailed` says which move went wrong. Turned off, locked moves do nothing. A landing roll is never attempted, since it is automatic.
@@ -101,11 +100,11 @@ Esc or Start lists every move with its button, the rating it needs and its curre
 ## Weapons
 `addons/parkour_weapons/` is optional and needs `parkour_movement`. `demo/SoldierAnimator.cs` shows the setup. The right arm is posed over whatever the body is doing, so no weapon animations are needed.
 
-- **Pistol:** 12 rounds, reloads itself. Works while running, jumping, sliding, wall-running, flipping, prone and limp, and one-handed from a ledge or pole. It is put away while climbing up, on bars and in wallspins.
-- **Knife:** attack slashes twice, then stabs. Aim and attack throws it; you carry three.
+- **Pistol:** 12 rounds, reloads itself. Works in every move, limp included: where a move needs a hand, the left one does it. From a ledge you hang by the left hand and turn out to aim, which tires you faster (`OneHandedDrain`, 1.6). Only lying knocked down stops it.
+- **Knife:** attack slashes twice, then stabs. Aim and attack throws it; you carry three, or any number with `InfiniteKnives` (the last `MostKnivesOut`, 20, stay in the world). A knife drops out of a target after 3 seconds.
 - **Knife as a handhold:** a knife stuck in a wall can be grabbed like a ledge. Jump again to reach the next knife or ledge, or to spring up. Attack beside it, or while hanging from it, pulls it out. Knives on the ground are picked up by walking over them.
 
-Implement `IDamageable` on whatever can be hurt, as in `demo/Target.cs`. For other handholds, call `AddHandhold(point, normal)` and `RemoveHandhold()` on the motor.
+Implement `IDamageable` on whatever can be hurt, as in `demo/Target.cs` (which can slide on a rail with `Travel`) and `demo/SpinnerTarget.cs` (two turning wheels of paddles that count hits). Physics layer 2 (`TargetLayers`) is for things that can be hit but not bumped into or climbed. For other handholds, call `AddHandhold(point, normal)` and `RemoveHandhold()` on the motor.
 
 ## Slow motion
 Add a `SlowMotion` node. Its action eases the game to 35% speed and back. Set `Allowed` to false to disable it.
@@ -116,12 +115,18 @@ Jump at a ledge while holding toward it to grab it. Then left or right shimmies,
 Ledges are found from the level's geometry, so nothing needs marking up. To allow only some, set `ClimbableGroup` and put those colliders in that group. `HandIK` (a `SkeletonModifier3D`) and `LedgeHands` plant the hands; `demo/SoldierAnimator.cs` shows the setup. `HandIK` can also reach for pickups or doors.
 
 ## Vaulting and running up walls
-From rating 12, running at a low obstacle is enough to vault it (`AutoVault`, `AutoVaultRating`). Free-running still waits for the jump. Jump while running at a low, thin obstacle to vault it. Jump while running straight at a tall wall to take a few steps up it, then grab the top, or press jump again to kick off.
+With `AutoVault` on (off by default), running at a low obstacle is enough to vault it from rating 12 (`AutoVaultRating`). Jump while running at a low, thin obstacle to vault it. Jump while running straight at a tall wall to take a few steps up it, then grab the top, or press jump again to kick off.
 
 Round and sloped obstacles work too: logs, slanted blocks, and curved ledges you can shimmy around. Slopes under 45° are simply walked up.
 
 ## Steps and stairs
 Moving into a low block steps onto it, leading foot planted on top. It needs no jump and keeps your speed, stairs included. Height is `StepUpHeight` in the agility table; `AutoStepUp` turns it off. `StepFeet` places the foot.
+
+## Lunge and rolls
+Holding the dash past its end becomes a low lunge (`LungeSpeed`, `LungeBaseDuration`). Still held, it goes into a roll; with slide held, a lunge or any roll ends prone. Rolls follow the way the body falls. Set `FaceView` while your character faces the view (aiming, first person), so backing off an edge gives a back roll.
+
+## Loose legs
+`LooseLegs` lets the legs swing from ledges and bars: they carry on after a catch, trail a shimmy and bump the wall. `Stiffness` and `Damping` tune it. Add it under the skeleton after any leg IK.
 
 ## Motion smoothing
 The motor moves the body exactly where each move needs it. Two things keep that from looking mechanical:
@@ -168,7 +173,7 @@ Flip while running does a round-off that lands facing backwards. Press flip agai
 Change the timing with `LandingWindow` and `LandingGrace`.
 
 ## Free-running mode
-Hold the `freerun` action and movement becomes about style. Let go to return to normal parkour.
+Press the `freerun` action and jumps become stunts; press it again to return to normal parkour. Set `FreerunToggle` to false to have it only while held.
 
 | Where | Normal jump | Free-running jump |
 |---|---|---|
@@ -218,7 +223,7 @@ While `IsWallJumping` is true, ignore look input in your controller, as `demo/De
 ```
 godot --headless --fixed-fps 60 --path . res://tests/smoke_test.tscn
 ```
-Drives the demo player through mantle, dash, slide, wall run, wall kick, ledges, flips, backflip chains, vaults, free-running, wallspin, wall climb, precision jumps, balance, crouch and crawl, bars, poles, momentum, the ragdoll, clumsiness, magic, attempts, grip, weapons, steps, round and sloped obstacles, motion smoothing, slow motion, the pause menu, test stations, roll, sprint, gamepad input, camera views and speed at several ratings, checks that the matching animations play, and prints PASS/FAIL. It exits with code 1 on any failure. Add `-- --part=1` to `5` to run one part; the five can run at the same time.
+Drives the demo player through mantle, dash, slide, wall run, wall kick, ledges, flips, backflip chains, vaults, free-running, wallspin, wall climb, precision jumps, balance, crouch and crawl, bars, poles, momentum, the ragdoll, clumsiness, magic, attempts, grip, weapons, steps, round and sloped obstacles, motion smoothing, rolls by direction of fall, lunges, loose legs, one-handed shooting, moving targets, slow motion, the pause menu, test stations, roll, sprint, gamepad input, camera views and speed at several ratings, checks that the matching animations play, and prints PASS/FAIL. It exits with code 1 on any failure. Add `-- --part=1` to `5` to run one part; the five can run at the same time.
 
 ## Install
 Copy `addons/parkour_movement/` (and `addons/parkour_weapons/` if wanted) into your Godot C# project, or add this repo as a git submodule at that path. The `.csproj` in this repo exists only to build-check the module.
@@ -258,7 +263,7 @@ public override void _PhysicsProcess(double delta)
 
 Call `CancelAll()` after teleporting or respawning the body.
 
-Hook animation, sound or camera shake to the events `Dashed`, `WallKicked`, `MantleStarted`, `MantleEnded`, `SlideStarted`, `SlideEnded`, `WallRunStarted`, `WallRunEnded`, `Rolled`, `RollEnded`, `LedgeGrabbed`, `LedgeJumped`, `LedgeClimbStarted`, `LedgeClimbEnded`, `LedgeReleased`, `LedgeSlipped`, `FlipStarted`, `FlipEnded`, `FlipTimed`, `FlipBotched`, `VaultStarted`, `VaultEnded`, `WallClimbStarted`, `WallClimbEnded`, `Stumbled`, `Fell`, `GettingUp`, `GotUp`, `JumpBotched`, `CrouchStarted`, `CrouchEnded`, `BarGrabbed`, `BarReleased`, `PoleGrabbed`, `PoleReleased`, `RagdollStarted`, `RagdollEnded`, `RagdollRecovered`, `ProneStarted`, `MoveFailed`, `SteppedUp` and `MagicBurst`. `IsSliding`, `IsRolling`, `IsWallJumping`, `IsWallRunning`, `WallNormal`, `IsFlipping`, `Flip` and `IsWallFlip` give the current state.
+Hook animation, sound or camera shake to the events `Dashed`, `Lunged`, `LungeEnded`, `WallKicked`, `MantleStarted`, `MantleEnded`, `SlideStarted`, `SlideEnded`, `WallRunStarted`, `WallRunEnded`, `Rolled`, `RollEnded`, `LedgeGrabbed`, `LedgeJumped`, `LedgeClimbStarted`, `LedgeClimbEnded`, `LedgeReleased`, `LedgeSlipped`, `FlipStarted`, `FlipEnded`, `FlipTimed`, `FlipBotched`, `VaultStarted`, `VaultEnded`, `WallClimbStarted`, `WallClimbEnded`, `Stumbled`, `Fell`, `GettingUp`, `GotUp`, `JumpBotched`, `CrouchStarted`, `CrouchEnded`, `BarGrabbed`, `BarReleased`, `PoleGrabbed`, `PoleReleased`, `RagdollStarted`, `RagdollEnded`, `RagdollRecovered`, `ProneStarted`, `MoveFailed`, `SteppedUp` and `MagicBurst`. `IsSliding`, `IsRolling`, `IsWallJumping`, `IsWallRunning`, `WallNormal`, `IsFlipping`, `Flip` and `IsWallFlip` give the current state.
 
 Assumptions: the body's origin is at its feet, and `WorldMask` covers the climbable geometry.
 

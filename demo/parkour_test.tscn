@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://addons/parkour_movement/FlipCue.cs" id="10_cue"]
 [ext_resource type="Script" path="res://demo/PauseMenu.cs" id="11_pause"]
 [ext_resource type="Script" path="res://demo/Target.cs" id="12_target"]
+[ext_resource type="Script" path="res://demo/SpinnerTarget.cs" id="18_spin"]
 [ext_resource type="Script" path="res://addons/parkour_movement/SlowMotion.cs" id="13_slow"]
 [ext_resource type="Script" path="res://addons/parkour_movement/GripMeter.cs" id="14_grip"]
 [ext_resource type="Script" path="res://addons/parkour_movement/MotionSmoother.cs" id="15_smooth"]
@@ -459,6 +460,21 @@ script = ExtResource("12_target")
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 24, 0, 38)
 script = ExtResource("12_target")
 
+[node name="Spinner" type="Node3D" parent="Course"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -26, 0, 34.5)
+script = ExtResource("18_spin")
+
+[node name="Slider_1" type="StaticBody3D" parent="Course"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -25, 0, 37.5)
+script = ExtResource("12_target")
+Travel = 1.0
+
+[node name="Slider_2" type="StaticBody3D" parent="Course"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -21, 0, 36)
+script = ExtResource("12_target")
+Travel = 2.5
+Period = 5.0
+
 [node name="StepUp_1" type="CSGBox3D" parent="Course"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0.15, -28)
 use_collision = true
@@ -612,10 +628,11 @@ script = ExtResource("9_stations")
 Player = NodePath("../Player")
 Hud = NodePath("../HUD")
 
-[node name="PauseMenu" type="CanvasLayer" parent="." node_paths=PackedStringArray("Player", "Hud")]
+[node name="PauseMenu" type="CanvasLayer" parent="." node_paths=PackedStringArray("Player", "Hud", "Stations")]
 script = ExtResource("11_pause")
 Player = NodePath("../Player")
 Hud = NodePath("../HUD")
+Stations = NodePath("../Stations")
 
 [node name="SlowMotion" type="Node" parent="."]
 script = ExtResource("13_slow")

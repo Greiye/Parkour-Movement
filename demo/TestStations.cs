@@ -1,6 +1,6 @@
 using Godot;
 
-// Signs around the test map, one per feature. The station_next action moves the player to the next one,
+// Signs around the test map, one per feature. The pause menu sends the player to any of them,
 // with the agility rating it is meant for.
 public partial class TestStations : Node3D
 {
@@ -23,26 +23,29 @@ public partial class TestStations : Node3D
         new("Long wall-run (magic)", "Past one second, magic carries you", 20, new(31.2f, 0.1f, 26f), 0f),
         new("Slide", "Run, then slide under the bar and the tunnel", 8, new(-28f, 0.1f, 12f), 0f),
         new("Landing roll", "Run off the edge", 10, new(-16f, 4.1f, -14f), -Mathf.Pi / 2f),
-        new("Back and side rolls", "Run off the edge, then hold back or sideways just before landing", 10, new(-16f, 4.1f, -14f), -Mathf.Pi / 2f),
+        new("Back and side rolls", "Run off the edge and steer back or sideways as you fall: the roll follows the way you are going", 10, new(-16f, 4.1f, -14f), -Mathf.Pi / 2f),
+        new("Lunge, roll, prone", "Hold dash to lunge, keep holding to roll. Hold slide during either to end up prone", 14, new(20f, 0.1f, 28f), 0f),
         new("Air dash", "Jump the gap, dash in mid-air. From agility 16 a second dash is magic", 16, new(0f, 2.1f, 9f), Mathf.Pi),
         new("Backflip and side aerial", "Flip on its own, or while holding left or right", 14, new(19f, 0.1f, 6f), 0f),
         new("Round-off and backflip chain", "Run, flip, then flip again as the ring on the ground closes. Too early and you crash", 14, new(20f, 0.1f, 28f), 0f),
-        new("Free-running: vault flips", "Hold Q or LT, run and jump at the walls. In the open, jump for front flips", 14, new(-32f, 0.1f, 26f), -Mathf.Pi / 2f),
-        new("Free-running: walls", "Hold Q or LT and run beside the wall: jump for a wallspin. In a wall-run, jump for an aerial, flip for a wallspin", 15, new(31.1f, 0.1f, 17f), 0f),
+        new("Free-running: vault flips", "Press Q or Y to switch it on, run and jump at the walls. In the open, jump for front flips", 14, new(-32f, 0.1f, 26f), -Mathf.Pi / 2f),
+        new("Free-running: walls", "Press Q or Y, then run beside the wall: jump for a wallspin. In a wall-run, jump for an aerial, flip for a wallspin", 15, new(31.1f, 0.1f, 17f), 0f),
         new("Wall backflip", "Flip facing the wall, standing or after jumping at it", 14, new(31.1f, 0.1f, 14f), -Mathf.Pi / 2f),
         new("Wall-run side aerial", "Run, jump beside the wall, then flip. Hold forward to land running on the far wall", 15, new(31.2f, 0.1f, 20f), 0f),
         new("Precision jumps", "Jump at each post, then onto the end of the beam. No run-up needed", 10, new(-36f, 1.1f, -34f), -Mathf.Pi / 2f),
         new("Beam balance", "Walk along. Holding left or right steps off", 10, new(-34.6f, 1.1f, -37.5f), -Mathf.Pi / 2f),
         new("Beam balance, clumsy", "Tap left and right against the lean to stay on", 3, new(-34.6f, 1.1f, -37.5f), -Mathf.Pi / 2f),
         new("Crouch and crawl", "Press slide while standing or walking, then go through both gaps", 8, new(-35f, 0.1f, -28f), -Mathf.Pi / 2f),
-        new("Prone", "Press Z / R3, or hold slide. Slide rises to a crouch, jump stands up", 8, new(-29f, 0.1f, -28f), -Mathf.Pi / 2f),
+        new("Prone", "Hold slide, or press Z. Slide rises to a crouch, jump stands up", 8, new(-29f, 0.1f, -28f), -Mathf.Pi / 2f),
         new("Swinging bars", "Run and jump at the bar, push with the swing, let go at the front to reach the next", 12, new(-1.5f, 1.1f, -34f), -Mathf.Pi / 2f),
         new("Pole", "Jump at it, climb, go round, then leap to the platform", 10, new(18f, 0.1f, -34f), -Mathf.Pi / 2f),
         new("Momentum", "Vault every wall without stopping and watch the bar fill", 12, new(-32f, 0.1f, 26f), -Mathf.Pi / 2f),
-        new("Ragdoll", "Run off the edge, or hold G / RT to go limp and let go to recover. Hold slide to tuck and spin faster, jump to spread out, a direction to reach", 10, new(-36f, 12.1f, 16f), -Mathf.Pi / 2f),
-        new("Automatic vault", "From agility 12, just run at the walls", 12, new(-32f, 0.1f, 26f), -Mathf.Pi / 2f),
+        new("Ragdoll", "Run off the edge, or hold G / LB to go limp and let go to recover. Hold slide to tuck and spin faster, jump to spread out, a direction to reach", 10, new(-36f, 12.1f, 16f), -Mathf.Pi / 2f),
+        new("Automatic vault", "Turn on auto vault in the pause menu, then just run at the walls (agility 12 and up)", 12, new(-32f, 0.1f, 26f), -Mathf.Pi / 2f),
         new("Pistol", "Draw with 1 or D-pad right. Shoot the targets, then try it while sliding, jumping and flipping past", 14, new(12f, 0.1f, 36f), -Mathf.Pi / 2f),
         new("Knife", "Draw with 2 or D-pad right. Slash the target, or aim and attack to throw", 14, new(19f, 0.1f, 36f), -Mathf.Pi / 2f),
+        new("Moving targets", "Fold back all five paddles on a wheel to reset it. The pause menu has infinite knives", 14, new(-32f, 0.1f, 36f), -Mathf.Pi / 2f),
+        new("Shooting from a ledge", "Hang, draw the pistol and aim: one hand holds on, and tires faster", 14, new(-3f, 0.1f, -21.6f), 0f),
         new("Knife climb", "Throw one just above your reach and one higher, then jump at them. Attack pulls one out", 14, new(29.5f, 0.1f, 36f), -Mathf.Pi / 2f),
         new("Step up and stairs", "Just run at the blocks", 8, new(8.8f, 0.1f, -28f), -Mathf.Pi / 2f),
         new("Log and sloped block", "Vault the round log, then the sloped block", 8, new(15.8f, 0.1f, -28f), -Mathf.Pi / 2f),
@@ -76,11 +79,6 @@ public partial class TestStations : Node3D
     public override void _Process(double delta)
     {
         if (Hud != null) Visible = Hud.Visible;
-    }
-
-    public override void _UnhandledInput(InputEvent e)
-    {
-        if (e.IsActionPressed("station_next")) Go((Current + 1) % All.Length);
     }
 
     public void Go(int index)

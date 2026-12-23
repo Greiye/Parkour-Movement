@@ -6,7 +6,13 @@ namespace ParkourMovement;
 public partial class SlowMotion : Node
 {
     [Export] public StringName Action { get; set; } = "slowmo";
-    [Export] public float Scale { get; set; } = 0.35f;
+    // How fast the game runs in slow motion: 0.35 = 35% speed. Takes effect at once.
+    [Export]
+    public float Scale
+    {
+        get => _scale;
+        set { _scale = Mathf.Clamp(value, 0.05f, 1f); if (_blend > 0f) Apply(); }
+    }
     [Export] public float EaseTime { get; set; } = 0.25f;       // real seconds
 
     // Turn off to disable the button; also ends slow motion that is running
@@ -21,6 +27,7 @@ public partial class SlowMotion : Node
 
     private bool _allowed = true;
     private float _blend;
+    private float _scale = 0.35f;
 
     public override void _Process(double delta)
     {
@@ -28,8 +35,10 @@ public partial class SlowMotion : Node
         if (_blend == (IsSlow ? 1f : 0f)) return;
         float real = (float)(delta / Engine.TimeScale);
         _blend = Mathf.MoveToward(_blend, IsSlow ? 1f : 0f, real / Mathf.Max(EaseTime, 0.01f));
-        Engine.TimeScale = Mathf.Lerp(1f, Scale, _blend * _blend * (3f - 2f * _blend));
+        Apply();
     }
+
+    private void Apply() => Engine.TimeScale = Mathf.Lerp(1f, Scale, _blend * _blend * (3f - 2f * _blend));
 
     public override void _ExitTree() => Engine.TimeScale = 1f;
 }

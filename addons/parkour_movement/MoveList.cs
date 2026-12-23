@@ -13,16 +13,18 @@ public static class MoveList
     {
         new("Ground", "Sprint", null, "Hold {sprint}"),
         new("Ground", "Crouch", null, "{slide} while standing or walking"),
-        new("Ground", "Prone", null, "{prone}, or hold {slide}. {slide} rises to a crouch, {jump} stands up"),
+        new("Ground", "Prone", null, "Hold {slide}, or {prone}. {slide} rises to a crouch, {jump} stands up"),
         new("Ground", "Slide", Maneuver.Slide, "{slide} while running"),
         new("Ground", "Landing roll", Maneuver.Roll, "Automatic when landing from a height"),
-        new("Ground", "Back and side rolls", Maneuver.Roll, "Hold the other way, or sideways, just as you land"),
+        new("Ground", "Back and side rolls", Maneuver.Roll, "Automatic when you fall backward or sideways: steer that way in the air"),
         new("Ground", "Beam balance", null, "Walk onto anything narrow. Below agility 8, steer against the lean"),
         new("Ground", "Precision jump", Maneuver.PrecisionJump, "{jump} toward a post, rail or beam end"),
         new("Ground", "Dash", Maneuver.Dash, "{dash}, on the ground or once in the air"),
+        new("Ground", "Lunge", Maneuver.Dash, "Hold {dash}. Keep holding to roll out of it"),
+        new("Ground", "Lunge or roll to prone", Maneuver.Dash, "Hold {slide} during either"),
         new("Ground", "Second air dash", Maneuver.Dash, "{dash} again before landing", true, 16),
         new("Obstacles", "Step up", null, "Walk or run onto low blocks and stairs"),
-        new("Obstacles", "Vault", Maneuver.Vault, "{jump} while running at a low obstacle. Automatic from agility 12"),
+        new("Obstacles", "Vault", Maneuver.Vault, "{jump} while running at a low obstacle"),
         new("Obstacles", "Mantle", Maneuver.Mantle, "{jump} at a ledge within reach"),
         new("Obstacles", "Ledge grab", Maneuver.LedgeGrab, "{jump} at a higher ledge. Sideways shimmies, {jump} climbs, {slide} drops. The ring shows your grip"),
         new("Obstacles", "Ledge jump", Maneuver.LedgeJump, "{jump} with left or right while hanging, or up to a ledge above"),
@@ -33,12 +35,13 @@ public static class MoveList
         new("Walls", "Wall run", Maneuver.WallRun, "{jump} beside a wall while running. {jump} again leaps off"),
         new("Walls", "Wall backflip", Maneuver.Backflip, "{flip} facing a wall"),
         new("Walls", "Wall side aerial", Maneuver.SideAerial, "{flip} during a wall run, or beside a wall in the air"),
-        new("Walls", "Wallspin", Maneuver.WallSpin, "Hold {freerun} and {jump} while running beside a wall"),
+        new("Walls", "Wallspin", Maneuver.WallSpin, "Free-running on ({freerun}): {jump} while running beside a wall"),
+        new("Flips", "Free-running", null, "{freerun} on and off: jumps become stunts"),
         new("Flips", "Round-off", Maneuver.RoundOff, "{flip} while running"),
         new("Flips", "Backflip", Maneuver.Backflip, "{flip} while standing. {flip} again on landing chains them"),
         new("Flips", "Side aerial", Maneuver.SideAerial, "{flip} while holding left or right"),
-        new("Flips", "Front flip", Maneuver.FrontFlip, "Hold {freerun} and {jump} while running"),
-        new("Flips", "Vault flip", Maneuver.FrontFlip, "Hold {freerun} and {jump} at a low obstacle"),
+        new("Flips", "Front flip", Maneuver.FrontFlip, "Free-running on ({freerun}): {jump} while running"),
+        new("Flips", "Vault flip", Maneuver.FrontFlip, "Free-running on ({freerun}): {jump} at a low obstacle"),
         new("Falling", "Ragdoll", null, "Hold {ragdoll} to go limp, let go to recover"),
         new("Falling", "Tuck, spread, reach", null, "While limp: {slide} tucks, {jump} spreads out, a direction reaches out"),
     };
@@ -54,6 +57,7 @@ public static class MoveList
     public static string HowTo(MoveInfo move, bool gamepad)
     {
         string text = move.How;
+        if (ButtonFor("prone", gamepad) == "(not bound)") text = text.Replace(", or {prone}", "");
         foreach (string action in Actions(text)) text = text.Replace("{" + action + "}", ButtonFor(action, gamepad));
         return text;
     }
@@ -65,6 +69,8 @@ public static class MoveList
     {
         if (gamepad && action == "sprint" && InputMap.HasAction("sprint_toggle")) action = "sprint_toggle";
         if (!InputMap.HasAction(action)) return "(not bound)";
+        // A gamepad steps through the weapons with one button
+        if (gamepad && action is ("pistol" or "knife") && InputMap.HasAction("weapon_next") && !InputMap.ActionGetEvents(action).Any(e => e is InputEventJoypadButton)) action = "weapon_next";
         foreach (var e in InputMap.ActionGetEvents(action))
         {
             if (gamepad && e is InputEventJoypadButton b) return PadButton(b.ButtonIndex);

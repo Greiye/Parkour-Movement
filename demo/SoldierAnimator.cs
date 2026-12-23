@@ -30,6 +30,8 @@ public partial class SoldierAnimator : Node
         var motor = Player.Motor;
         SetUpHands(motor);
         motor.Dashed += () => OneShot("dash", 0.35f, 1.1f, motor.ScaleDuration(0.4f));
+        motor.Lunged += () => OneShot("dash", 0.55f, 0.95f, motor.ScaleDuration(motor.LungeBaseDuration));
+        motor.LungeEnded += () => _lock = 0f;
         motor.WallKicked += () => { OneShot("wall_kick", 0.12f, 0.96f, 0.5f); _airClip = "wall_kick_air"; };
         motor.SlideStarted += () => OneShot("slide_start", 0.2f, 0.45f, 0.18f);
         motor.SlideEnded += () => _lock = 0f;
@@ -101,6 +103,7 @@ public partial class SoldierAnimator : Node
         var legs = StepFeet.LegIk();
         skeleton.AddChild(legs);
         AddChild(new StepFeet { Motor = motor, Ik = legs });
+        skeleton.AddChild(new LooseLegs { Motor = motor });
         skeleton.AddChild(new ParkourRagdoll { Motor = motor });
         var hands = new LedgeHands { Motor = motor, Ik = ik };
         AddChild(hands);
@@ -178,7 +181,7 @@ public partial class SoldierAnimator : Node
         if (_airTime > 0.1f)
         {
             _wasAirborne = true;
-            Play(_airClip, 1f, 0.2f);
+            Play(motor.IsDropping && _airTime < 0.7f ? "idle" : _airClip, 1f, 0.2f); // a drop hangs straight, a jump doesn't
             return;
         }
         if (!onFloor) return;
@@ -208,7 +211,24 @@ public partial class SoldierAnimator : Node
             float close = motor.IsLedgeClimbing ? 1f - motor.LedgeProgress : 1f;
             goal = Player.GlobalBasis.Inverse() * -motor.LedgeNormal * (motor.HangDistance - 0.17f) * close;
         }
+        // One-handed, the body hangs under the hand that holds on, and swings out as it turns to aim
+        _oneHand = Mathf.MoveToward(_oneHand, motor.OneHanded ? 1f : 0f, dt * 5f);
+        if (motor.IsHanging && _oneHand > 0f)
+        {
+            Vector3 right = Vector3.Up.Cross(motor.LedgeNormal);
+            float open = Mathf.Clamp(-OpenAngle(motor) / 1.9f, 0f, 1f);
+            goal += Player.GlobalBasis.Inverse() * (right * -0.17f * open + motor.LedgeNormal * 0.06f * open + Vector3.Up * 0.05f) * _oneHand;
+        }
         _wallLean = _wallLean.Lerp(goal, 1f - Mathf.Exp(-18f * dt));
+    }
+
+    // How far the body turns from the wall toward the aim. It opens to the right, away from the hand that holds on.
+    private float OpenAngle(ParkourMotor motor)
+    {
+        Vector3 aim = Player.Weapons.AimPoint - Player.GlobalPosition;
+        float angle = (-motor.LedgeNormal).SignedAngleTo(new Vector3(aim.X, 0f, aim.Z).Normalized(), Vector3.Up);
+        if (angle > 1.9f) angle -= Mathf.Tau;
+        return Mathf.Clamp(angle, -1.9f, 0.35f);
     }
 
     // Face the direction of travel; face the ledge while mantling or hanging.
@@ -240,6 +260,7 @@ public partial class SoldierAnimator : Node
         else if (!mantling && !motor.IsFlipping && !motor.IsRolling && speed < 0.5f) return;
         Vector3 local = motor.IsFlipping ? Player.GlobalBasis.Inverse() * motor.FlipFacing : motor.IsRolling ? Player.GlobalBasis.Inverse() * motor.RollFacing : motor.IsOnLedge ? Player.GlobalBasis.Inverse() * -motor.LedgeNormal : mantling ? Player.GlobalBasis.Inverse() * -motor.MantleNormal : Player.GlobalBasis.Inverse() * velocity;
         float yaw = Mathf.Atan2(local.X, local.Z);
+        if (motor.IsHanging && motor.OneHanded) yaw += OpenAngle(motor);
         _yaw = Mathf.LerpAngle(_yaw, yaw, 1f - Mathf.Exp(-TurnSpeed * dt));
     }
 
@@ -264,7 +285,8 @@ public partial class SoldierAnimator : Node
         _roll = motor.IsFlipping || motor.IsRolling ? roll : Mathf.LerpAngle(Mathf.Wrap(_roll, -Mathf.Pi, Mathf.Pi), roll, 1f - Mathf.Exp(-16f * dt));
         _lurch = Mathf.MoveToward(_lurch, 0f, dt * 1.6f);
         _climbLean = Mathf.Lerp(_climbLean, motor.IsWallClimbing ? -0.75f : 0f, 1f - Mathf.Exp(-14f * dt)); // feet on the wall
-        pitch = 0.5f * Mathf.Sin(_lurch * Mathf.Pi) + _climbLean;
+        _lunge = Mathf.Lerp(_lunge, motor.IsLunging && !_backward ? 0.45f : 0f, 1f - Mathf.Exp(-14f * dt));
+        pitch = 0.5f * Mathf.Sin(_lurch * Mathf.Pi) + _climbLean + _lunge;
 
         if (motor.IsFlipping && motor.Flip == FlipKind.RoundOff)
         {
@@ -303,7 +325,7 @@ public partial class SoldierAnimator : Node
     }
 
     private Vector3 _wallLean, _tiltOffset;
-    private float _roll, _climbLean;
+    private float _roll, _climbLean, _lunge, _oneHand;
     private Quaternion _tip = Quaternion.Identity;
 
     private void Play(string clip, float rate, float blend)

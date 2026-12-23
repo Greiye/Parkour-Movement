@@ -58,6 +58,7 @@ public partial class ParkourMotor : Node
     [Export] public float RollMinFallSpeed { get; set; } = 6f;
     [Export] public float RollSpeed { get; set; } = 5f;         // slowest a roll travels
     [Export] public float RollBaseDuration { get; set; } = 0.6f;
+    [Export] public float RollFollowSpeed { get; set; } = 2.5f;  // slower than this, the held direction picks the roll
 
     public event Action Dashed;
     public event Action WallKicked;
@@ -80,6 +81,7 @@ public partial class ParkourMotor : Node
     public bool IsDashing => _dashTimer > 0f;
     public bool IsSliding { get; private set; }
     public bool IsWallRunning { get; private set; }
+    public bool FaceView { get; set; }                          // set by the host while the character faces the view, e.g. aiming: then backing off an edge falls backward
     public bool IsRolling { get; private set; }
     public RollKind Roll { get; private set; }
     public Vector3 AirFacing { get; private set; }              // the way they were heading when they left the ground; air steering doesn't turn it
@@ -142,6 +144,7 @@ public partial class ParkourMotor : Node
         float dt = (float)delta;
         var result = new StepResult { Velocity = velocity };
         var row = AttemptRow();
+        UpdateFreerun();
 
         if (IsRagdolling)
         {
@@ -157,6 +160,7 @@ public partial class ParkourMotor : Node
         if (UpdateGrip(dt, ref result)) return result;
 
         _wish = wishDir;
+        if (IsMantling || IsOnLedge || IsVaulting || IsOnBar || IsOnPole) IsDropping = false;
         if (IsMantling || IsOnLedge || IsVaulting || IsOnBar || IsOnPole) AirFacing = Vector3.Zero; // taken afresh on leaving
         if (IsMantling)
         {
@@ -207,6 +211,7 @@ public partial class ParkourMotor : Node
             StepFallen(dt, onFloor, ref result);
             return result;
         }
+        KeepDropping(onFloor, ref result);
         if (IsFlipping && StepFlip(dt, onFloor, row, wishDir, ref result)) return result;
         if ((IsPrecisionJumping || IsPrecisionLanding) && StepPrecision(dt, onFloor, ref result)) return result;
         if (IsCrouching)
@@ -220,6 +225,7 @@ public partial class ParkourMotor : Node
             return result;
         }
 
+        if (IsLunging && StepLunge(dt, onFloor, ref result)) return result;
         if (IsRolling && StepRoll(dt, onFloor, ref result)) return result;
         if (IsSliding && StepSlide(dt, onFloor, row, ref result)) return result;
         if (IsWallClimbing && StepWallClimb(dt, wishDir, ref result)) return result;
@@ -256,7 +262,7 @@ public partial class ParkourMotor : Node
         if (onFloor && !IsDashing && TryStepUp(dt, row, wishDir, ref result)) return result;
         if (onFloor && !IsDashing && !IsFreerunning && TryStartPrecision(row, wishDir, ref result)) return result;
         if (onFloor && !IsDashing && TryStartWallClimb(row, wishDir, ref result)) return result;
-        if (onFloor && TryStartSlide(row, ref result)) return result;
+        if (onFloor && !(IsDashing && DashHeld) && TryStartSlide(row, ref result)) return result;
         if (onFloor && TryStartFlip(row, wishDir, ref result)) return result;
         if (onFloor && !IsDashing && TryStartCrouch(ref result)) return result;
         if (!IsDashing && !IsWallJumping && StepBalance(dt, onFloor, row, wishDir, ref result)) return result;
@@ -287,7 +293,11 @@ public partial class ParkourMotor : Node
             result.Velocity.X = _dashDir.X * DashSpeed;
             result.Velocity.Z = _dashDir.Z * DashSpeed;
             if (_magicDash) result.Velocity.Y = Mathf.Max(result.Velocity.Y, 0f); // only magic holds the body up
-            if (_dashTimer <= 0f && onFloor) StumbleIfDue(result.Velocity);
+            if (_dashTimer <= 0f && onFloor)
+            {
+                TryStartLunge();
+                if (!IsLunging) StumbleIfDue(result.Velocity);
+            }
         }
 
         // Mantle when falling or at the top of a jump into a ledge
@@ -311,7 +321,8 @@ public partial class ParkourMotor : Node
 
     private void HandleLanding(bool onFloor, Vector3 velocity, Vector3 wishDir, AgilityRow row)
     {
-        if ((onFloor && _wasOnFloor) || IsWallJumping || IsWallRunning || IsDashing || AirFacing == Vector3.Zero)
+        if (FaceView && !IsWallJumping && !IsWallRunning) AirFacing = Flat(-Body.GlobalBasis.Z).Normalized();
+        else if ((onFloor && _wasOnFloor) || IsWallJumping || IsWallRunning || IsDashing || AirFacing == Vector3.Zero)
             AirFacing = Flat(velocity).Length() > 1.5f ? Flat(velocity).Normalized() : Flat(-Body.GlobalBasis.Z).Normalized();
         if (onFloor && !_wasOnFloor)
         {
@@ -322,32 +333,30 @@ public partial class ParkourMotor : Node
         _wasOnFloor = onFloor;
     }
 
-    // A roll always travels. It goes forward along the landing momentum (else the held direction, else straight ahead),
-    // unless the player is holding back or sideways to the way they left the ground: then it goes that way without turning round.
+    // A roll always travels the way the body is falling: over the shoulder when that is backward, sideways when it is to
+    // the side. Coming down nearly straight, the held direction decides; with none it goes forward, or back from a wall.
     private void TryStartRoll(Vector3 velocity, Vector3 wishDir, AgilityRow row)
     {
-        Vector3 dir = Flat(velocity), wish = Flat(wishDir);
-        float speed = dir.Length();
-        Vector3 facing = AirFacing;
-        dir = speed < 1.5f ? facing : dir.Normalized();
-        var kind = RollKind.Forward;
-        if (wish.LengthSquared() > 0.01f)
-        {
-            wish = wish.Normalized();
-            Vector3 right = facing.Cross(Vector3.Up);
-            float ahead = wish.Dot(facing);
-            if (ahead < -0.7f) (kind, dir) = (RollKind.Back, -facing);
-            else if (ahead < 0.5f) (kind, dir) = wish.Dot(right) > 0f ? (RollKind.Right, right) : (RollKind.Left, -right);
-            else if (speed < 1.5f) dir = wish;
-            if (kind == RollKind.Forward) facing = dir;
-            else speed = Mathf.Max(0f, Flat(velocity).Dot(dir));
-        }
-        else facing = dir;
-        if (Hit(Body.GlobalPosition + Vector3.Up * ChestHeight, dir, 1.2f, out _)) return; // no room: land normally
+        Vector3 move = Flat(velocity), wish = Flat(wishDir), facing = AirFacing, dir;
+        if (move.Length() >= RollFollowSpeed) dir = move.Normalized();
+        else if (wish.LengthSquared() > 0.01f) dir = wish.Normalized();
+        else if (move.Length() >= 1.5f) dir = move.Normalized();
+        else dir = RoomToRoll(facing) ? facing : -facing;
+        StartRoll(dir, facing, Mathf.Max(0f, move.Dot(dir)), row);
+    }
+
+    private bool RoomToRoll(Vector3 dir) => !Hit(Body.GlobalPosition + Vector3.Up * ChestHeight, dir, 1.2f, out _);
+
+    private void StartRoll(Vector3 dir, Vector3 facing, float speed, AgilityRow row)
+    {
+        if (!RoomToRoll(dir)) return; // land normally
+        float ahead = dir.Dot(facing);
+        Vector3 side = Vector3.Up.Cross(dir);
+        if (ahead < -0.7f) (Roll, RollFacing) = (RollKind.Back, -dir);
+        else if (ahead < 0.5f) (Roll, RollFacing) = dir.Dot(facing.Cross(Vector3.Up)) > 0f ? (RollKind.Right, side) : (RollKind.Left, -side);
+        else (Roll, RollFacing) = (RollKind.Forward, dir);
 
         IsRolling = true;
-        Roll = kind;
-        RollFacing = facing;
         _rollTimer = ScaleDuration(RollBaseDuration);
         _rollAirTime = 0f;
         _rollVelocity = dir * (Mathf.Max(speed, RollSpeed * row.MoveSpeed) + _lastFallSpeed * row.RollMomentum);
@@ -364,8 +373,10 @@ public partial class ParkourMotor : Node
         bool blocked = Body.IsOnWall() && _rollVelocity.Normalized().Dot(Body.GetWallNormal()) < -0.7f;
         if (_rollTimer <= 0f || _rollAirTime > 0.1f || blocked)
         {
+            bool prone = _rollTimer <= 0f && onFloor && Input.IsActionPressed(SlideAction);
             EndRoll();
-            return false;
+            if (prone) StartCrouch(true, ref result);
+            return prone;
         }
         result.Velocity = new Vector3(_rollVelocity.X, result.Velocity.Y, _rollVelocity.Z);
         result.JumpConsumed = Input.IsActionJustPressed(JumpAction);
@@ -443,10 +454,11 @@ public partial class ParkourMotor : Node
         _jumpLock = 0f;
         _contactTimer = 0f;
         EndRoll();
+        EndLunge();
         EndFlip();
         _landGrace = 0f;
         EndVault();
-        IsSteppingUp = false;
+        IsSteppingUp = IsDropping = false;
         EndWallClimb();
         EndCrouch();
         EndBalance();

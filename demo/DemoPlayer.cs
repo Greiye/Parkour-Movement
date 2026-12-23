@@ -62,6 +62,7 @@ public partial class DemoPlayer : CharacterBody3D
             Capture.Tag = () => $"agility{Motor.Row.Rating}" + (_eventTimer > 0f ? "-" + _lastEvent.ToLower().Replace(' ', '-') : "");
 
         Motor.Dashed += () => Flash("Dash");
+        Motor.Lunged += () => Flash("Lunge");
         Weapons.Fired += () => Camera.AddPitch(0.012f);
         Weapons.Slashed += kind => Flash(kind == 3 ? "Stab" : "Slash");
         Weapons.KnifeThrown += () => Flash("Knife throw");
@@ -133,10 +134,6 @@ public partial class DemoPlayer : CharacterBody3D
         Vector3 v = Velocity;
         float speed = GaitSpeed(input);
         Camera.Aiming = Weapons.IsAiming;
-        // On a gamepad the triggers belong to the weapon while one is out
-        bool triggers = _usingPad && Weapons.Current != Weapon.None;
-        Motor.FreerunAction = triggers ? "" : "freerun";
-        Motor.RagdollAction = triggers ? "" : "ragdoll";
         Camera.Sprinting = IsSprinting && new Vector2(v.X, v.Z).Length() > Motor.ScaleGroundSpeed(BaseRunSpeed) * 1.05f;
         float lerp = IsOnFloor() ? GroundLerp : Motor.ScaleAirControl(BaseAirLerp);
         Vector3 target = wishDir * speed;
@@ -144,6 +141,7 @@ public partial class DemoPlayer : CharacterBody3D
         v.Z = Mathf.Lerp(v.Z, target.Z, 1f - Mathf.Exp(-lerp * dt));
         if (!IsOnFloor()) v.Y -= _gravity * dt;
 
+        Motor.FaceView = Camera.View == CameraView.FirstPerson || Weapons.IsRaised;
         var step = Motor.Step(delta, v, wishDir);
         if (!step.TookOver)
         {
@@ -234,19 +232,19 @@ public partial class DemoPlayer : CharacterBody3D
             (Motor.IsOnBar ? $"On bar: push with the swing, {(_usingPad ? "A lets go, B drops" : "Space lets go, C drops")}\n" : "") +
             (Motor.IsOnPole ? $"On pole: push toward it to climb, sideways to go round, {(_usingPad ? "A leaps, B slides down" : "Space leaps, C slides down")}\n" : "") +
             (Motor.IsBalancing ? $"Balance [{Meter(Motor.Lean)}]\n" : "") +
-            (Motor.IsRagdolling ? $"Falling: {(_usingPad ? "B tuck, A spread, stick" : "C tuck, Space spread, WASD")} to reach out. Hold {(_usingPad ? "RT" : "G")} to stay limp, let go to recover. Spin {Motor.Ragdoll.SpinSpeed / Mathf.Tau:0.0} turns/s\n" : "") +
-            (Weapons.Current == Weapon.Pistol ? $"Pistol {(Weapons.IsReloading ? "reloading" : $"{Weapons.Ammo} / {Weapons.MagazineSize}")}\n" : Weapons.Current == Weapon.Knife ? $"Knives {Weapons.Knives}\n" : "") +
+            (Motor.IsRagdolling ? $"Falling: {(_usingPad ? "B tuck, A spread, stick" : "C tuck, Space spread, WASD")} to reach out. Hold {(_usingPad ? "LB" : "G")} to stay limp, let go to recover. Spin {Motor.Ragdoll.SpinSpeed / Mathf.Tau:0.0} turns/s\n" : "") +
+            (Weapons.Current == Weapon.Pistol ? $"Pistol {(Weapons.IsReloading ? "reloading" : $"{Weapons.Ammo} / {Weapons.MagazineSize}")}\n" : Weapons.Current == Weapon.Knife ? $"Knives {(Weapons.InfiniteKnives ? "unlimited" : Weapons.Knives)}\n" : "") +
             (SlowMotion.IsSlow ? "SLOW MOTION\n" : "") +
             $"Momentum {new string('|', Mathf.RoundToInt(Motor.Momentum * 20f))}\n" +
             $"Last: {(_eventTimer > 0f ? _lastEvent : "-")}\n" +
             (Task != "" ? "\n" + Task : "");
         _help.Text = _usingPad
-            ? "Left stick move (tilt sets pace), L3 sprint, A jump, B slide or crouch, X dash, RB flip, hold LT free-run, hold RT ragdoll, R3 prone, Y camera\n" +
-              "D-pad right weapon (RT attack, LT aim), left slow motion, up photo, down record\n" +
-              "LB next station, Back reset, Start moves list"
-            : "WASD move, Shift sprint, Alt walk, Space jump, E dash, C or Ctrl slide (crouch when slow), F flip, Z prone, hold Q free-run, hold G ragdoll, T camera\n" +
+            ? "Left stick move (tilt sets pace), L3 sprint, A jump, B slide or crouch, X dash (hold to lunge), RB flip, Y free-running on/off, hold LB ragdoll, hold B prone, R3 camera\n" +
+              "LT aim, RT attack, D-pad right next weapon, left slow motion, up photo, down record\n" +
+              "Back reset, Start pause, moves list and test stations"
+            : "WASD move, Shift sprint, Alt walk, Space jump, E dash (hold to lunge), C or Ctrl slide (crouch when slow), F flip, Z prone, Q free-running on/off, hold G ragdoll, T camera\n" +
               "1 pistol, 2 knife, left mouse attack, right mouse aim, X slow motion\n" +
-              "N next station, [ / ] agility, R reset, Esc pause and moves list, P photo, V record, H hide this";
+              "[ / ] agility, R reset, Esc pause, moves list and test stations, P photo, V record, H hide this";
     }
 
     // A dot sliding between the two ends

@@ -37,7 +37,20 @@ public partial class ParkourMotor
     public float FlipProgress => Mathf.Clamp(_flipTime / _flipAirTime, 0f, 1f); // reaches 1 on landing level with the takeoff
 
     // Free-running mode: while the button is held, jumps become stunts wherever one is unlocked, and vaults become flips.
-    public bool IsFreerunning => InputMap.HasAction(FreerunAction) && Input.IsActionPressed(FreerunAction);
+    [Export] public bool FreerunToggle { get; set; } = true;           // press to switch it on and off; false: only while held
+
+    public bool IsFreerunning
+    {
+        get => FreerunToggle ? _freerunning : InputMap.HasAction(FreerunAction) && Input.IsActionPressed(FreerunAction);
+        set => _freerunning = value;
+    }
+
+    private bool _freerunning;
+
+    private void UpdateFreerun()
+    {
+        if (InputMap.HasAction(FreerunAction) && Input.IsActionJustPressed(FreerunAction)) _freerunning = !_freerunning;
+    }
 
     private bool FreerunJump => IsFreerunning && Input.IsActionJustPressed(JumpAction);
     private bool FlipPressed => Input.IsActionJustPressed(FlipAction) || FreerunJump;

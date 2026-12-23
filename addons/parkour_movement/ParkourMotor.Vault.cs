@@ -4,7 +4,7 @@ using Godot;
 namespace ParkourMovement;
 
 // Vaulting: jump while running at a low, thin obstacle carries the body over it without losing speed.
-// Agile characters do it without the jump.
+// With AutoVault on, agile characters do it without the jump.
 public partial class ParkourMotor
 {
     [ExportGroup("Vault")]
@@ -13,7 +13,7 @@ public partial class ParkourMotor
     [Export] public float VaultMaxDepth { get; set; } = 1.2f;       // thicker obstacles are jumped or mantled instead
     [Export] public float VaultBaseDuration { get; set; } = 0.6f;   // shortest, before agility
 
-    [Export] public bool AutoVault { get; set; } = true;
+    [Export] public bool AutoVault { get; set; }              // off: a vault always takes a press
     [Export] public int AutoVaultRating { get; set; } = 12;         // from this agility, running at an obstacle is enough
     [Export] public float AutoVaultSpeed { get; set; } = 3.5f;
 

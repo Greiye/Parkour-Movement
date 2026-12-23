@@ -7,15 +7,17 @@ using ParkourMovement;
 public partial class PauseMenu : CanvasLayer
 {
     [Export] public DemoPlayer Player { get; set; }
+    [Export] public TestStations Stations { get; set; }
     [Export] public CanvasLayer Hud { get; set; }
 
     public string MovesText => _moves.GetParsedText();
 
     private RichTextLabel _moves;
     private Button _resume;
-    private CheckButton _magic, _speed, _tilt, _slow, _vault, _attempt, _smooth;
-    private HSlider _agility;
-    private Label _agilityLabel;
+    private CheckButton _magic, _speed, _tilt, _slow, _vault, _attempt, _smooth, _knives;
+    private HSlider _agility, _station, _slowSpeed;
+    private Label _agilityLabel, _stationLabel, _slowLabel;
+    private Button _go;
     private bool _usingPad;
     private bool _hudWasVisible;
 
@@ -43,24 +45,42 @@ public partial class PauseMenu : CanvasLayer
         columns.AddThemeConstantOverride("separation", 40);
         margin.AddChild(columns);
 
-        var left = new VBoxContainer { CustomMinimumSize = new Vector2(230f, 0f) };
-        left.AddThemeConstantOverride("separation", 14);
-        columns.AddChild(left);
+        var scroll = new ScrollContainer { FollowFocus = true, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, CustomMinimumSize = new Vector2(265f, 0f) };
+        columns.AddChild(scroll);
+        var left = new VBoxContainer { CustomMinimumSize = new Vector2(250f, 0f) };
+        left.AddThemeConstantOverride("separation", 7);
+        scroll.AddChild(left);
         var title = new Label { Text = "Paused" };
         title.AddThemeFontSizeOverride("font_size", 30);
         left.AddChild(title);
         _resume = new Button { Text = "Resume" };
         _resume.Pressed += Close;
         left.AddChild(_resume);
+        _stationLabel = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        left.AddChild(_stationLabel);
+        _station = new HSlider { MinValue = 0, MaxValue = TestStations.All.Length - 1, Step = 1 };
+        _station.ValueChanged += _ => ShowStation();
+        left.AddChild(_station);
+        _go = new Button { Text = "Go to this station" };
+        _go.Pressed += () => { Close(); Stations.Go((int)_station.Value); };
+        left.AddChild(_go);
         _magic = new CheckButton { Text = "Magic moves" };
         _magic.Toggled += on => { Player.Motor.AllowMagic = on; Refresh(); };
         left.AddChild(_magic);
         _slow = new CheckButton { Text = "Slow motion button" };
         _slow.Toggled += on => Player.SlowMotion.Allowed = on;
         left.AddChild(_slow);
+        _slowLabel = new Label();
+        left.AddChild(_slowLabel);
+        _slowSpeed = new HSlider { MinValue = 10, MaxValue = 90, Step = 5 };
+        _slowSpeed.ValueChanged += value => { Player.SlowMotion.Scale = (float)value / 100f; ShowSlowSpeed(); };
+        left.AddChild(_slowSpeed);
         _vault = new CheckButton { Text = $"Auto vault (agility {Player.Motor.AutoVaultRating}+)" };
         _vault.Toggled += on => Player.Motor.AutoVault = on;
         left.AddChild(_vault);
+        _knives = new CheckButton { Text = "Infinite knives" };
+        _knives.Toggled += on => Player.Weapons.InfiniteKnives = on;
+        left.AddChild(_knives);
         _attempt = new CheckButton { Text = "Attempt moves you may fail" };
         _attempt.Toggled += on => { Player.Motor.AttemptBeyondSkill = on; Refresh(); };
         left.AddChild(_attempt);
@@ -120,9 +140,14 @@ public partial class PauseMenu : CanvasLayer
         _speed.SetPressedNoSignal(Player.Camera.SpeedEffects);
         _slow.SetPressedNoSignal(Player.SlowMotion.Allowed);
         _vault.SetPressedNoSignal(Player.Motor.AutoVault);
+        _knives.SetPressedNoSignal(Player.Weapons.InfiniteKnives);
         _attempt.SetPressedNoSignal(Player.Motor.AttemptBeyondSkill);
         _smooth.SetPressedNoSignal(Player.Smoother.Enabled);
         _tilt.SetPressedNoSignal(Player.Camera.FirstPersonTilt);
+        _slowSpeed.SetValueNoSignal(Mathf.Round(Player.SlowMotion.Scale * 100f));
+        ShowSlowSpeed();
+        _station.SetValueNoSignal(Stations.Current);
+        ShowStation();
         _agility.SetValueNoSignal(Player.Motor.Row.Rating);
         Refresh();
         _moves.ScrollToLine(0);
@@ -137,6 +162,14 @@ public partial class PauseMenu : CanvasLayer
         GetTree().Paused = false;
         Input.MouseMode = Input.MouseModeEnum.Captured;
     }
+
+    private void ShowStation()
+    {
+        var station = TestStations.All[(int)_station.Value];
+        _stationLabel.Text = $"Station {(int)_station.Value + 1} of {TestStations.All.Length}: {station.Title}";
+    }
+
+    private void ShowSlowSpeed() => _slowLabel.Text = $"Slow motion speed: {_slowSpeed.Value:0}%";
 
     private void Refresh()
     {

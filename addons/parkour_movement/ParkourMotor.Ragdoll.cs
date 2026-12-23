@@ -74,7 +74,7 @@ public partial class ParkourMotor
         StopRagdoll();
         GetUpFacing = facing;
         Body.Velocity = velocity;
-        AirFacing = Flat(velocity).Length() > 1.5f ? Flat(velocity).Normalized() : facing;
+        AirFacing = !roll && Flat(velocity).Length() > 1.5f ? Flat(velocity).Normalized() : facing;
         _wasOnFloor = Body.IsOnFloor();
         (_wallKicksUsed, _airDashesUsed, _wallRunsUsed, _lastKickNormal, _lastRunNormal) = _airUsed; // going limp doesn't refresh them
         RagdollRecovered?.Invoke();

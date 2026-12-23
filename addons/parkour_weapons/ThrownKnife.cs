@@ -24,8 +24,9 @@ public partial class ThrownKnife : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
-        if (IsStuck || IsLying) return;
         float dt = (float)delta;
+        if (_loosens > 0f && (_loosens -= dt) <= 0f) DropOut();
+        if (IsStuck || IsLying) return;
         if ((_age += dt) > 8f) { Owner_.Lost(this); return; }
         Velocity += Vector3.Down * _gravity * dt;
         Vector3 from = GlobalPosition, step = Velocity * dt;
@@ -51,6 +52,8 @@ public partial class ThrownKnife : Node3D
             {
                 target.TakeHit(Owner_.ThrowDamage, point, way);
                 if (what is Node3D body) Reparent(body);
+                _loosens = 3f; // targets move and fall over, so it doesn't stay out of reach
+                _out = normal;
             }
             else if (what is not PhysicsBody3D or StaticBody3D or AnimatableBody3D && Mathf.Abs(normal.Y) < 0.3f)
                 Hold = Owner_.Motor.AddHandhold(point + Vector3.Up * 0.02f, normal);
@@ -66,6 +69,17 @@ public partial class ThrownKnife : Node3D
         GlobalPosition = point + Vector3.Up * 0.015f;
         Owner_.KnifeLanded(this);
     }
+
+    private void DropOut()
+    {
+        IsStuck = false;
+        Reparent(Owner_.Motor.Body.GetParent());
+        Velocity = _out;
+        _age = 0f;
+    }
+
+    private float _loosens;
+    private Vector3 _out;
 
     private void Face(Vector3 way)
     {

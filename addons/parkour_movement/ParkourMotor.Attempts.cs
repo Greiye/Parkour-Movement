@@ -18,6 +18,8 @@ public partial class ParkourMotor
     public event Action<Maneuver> MoveFailed;
 
     public float Grip { get; private set; } = 1f;                   // 1 = fresh, 0 = slips off
+    [Export] public float OneHandedDrain { get; set; } = 1.6f;     // how much faster one hand tires
+    public bool OneHanded { get; set; }                             // set while the other hand is busy, e.g. aiming
     public bool IsGripping => IsHanging || IsLedgeJumping || IsOnBar || IsOnPole;
 
     private bool _stumbleOnLanding;
@@ -78,7 +80,7 @@ public partial class ParkourMotor
             if (!IsLedgeClimbing && Body.IsOnFloor()) Grip = Mathf.Min(1f, Grip + dt / GripRecovery);
             return false;
         }
-        Grip -= dt / Row.GripTime;
+        Grip -= dt * (OneHanded ? OneHandedDrain : 1f) / Row.GripTime;
         if (Grip > 0f) return false;
         Grip = 0f;
         Vector3 away = IsOnLedge ? LedgeNormal : IsOnBar ? Vector3.Zero : -SwingForward, forward = IsOnLedge ? -LedgeNormal : SwingForward;

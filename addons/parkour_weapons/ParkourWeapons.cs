@@ -15,7 +15,7 @@ public interface IDamageable
 }
 
 // A pistol and throwing knives that work alongside every ParkourMotor move. The right arm is posed by HandIK over
-// whatever the body is doing, so no weapon animations are needed. Moves that need both hands holster the weapon.
+// whatever the body is doing, so no weapon animations are needed. Where a move needs a hand, the left one does it.
 public partial class ParkourWeapons : Node3D
 {
     public ParkourMotor Motor { get; set; }
@@ -52,15 +52,23 @@ public partial class ParkourWeapons : Node3D
     public Weapon Current { get; private set; }
     public int Ammo { get; private set; }
     public int Knives { get; private set; }
+    public int MostKnivesOut { get; set; } = 20;        // with InfiniteKnives, the oldest thrown one goes when there are more
+    public uint TargetLayers { get; set; } = 2;         // physics layers that can be hit besides the motor's WorldMask
+
+    public bool InfiniteKnives
+    {
+        get => _infinite;
+        set { _infinite = value; if (value) Knives = KnivesCarried; }
+    }
+    private bool _infinite;
     public bool IsReloading => _reload > 0f;
     public bool IsAiming => Current != Weapon.None && CanUse && Input.IsActionPressed(AimAction);
     public bool IsRaised => _raise > 0f || _swing > 0;  // the arm is up, or swinging
     public bool IsShown => Current != Weapon.None && CanUse;
     public Vector3 AimPoint { get; private set; }
 
-    // Hands are needed elsewhere, or the body is getting up
-    public bool CanUse => !(Motor.IsMantling || Motor.IsLedgeJumping || Motor.IsLedgeClimbing || Motor.IsOnBar || Motor.IsFallen
-        || (Motor.IsFlipping && Motor.Flip == FlipKind.WallSpin));
+    // One hand is enough for every move here: the other holds on. Only lying flat out stops it.
+    public bool CanUse => !Motor.IsFallen;
 
     public static readonly MoveInfo[] Moves =
     {
@@ -199,7 +207,7 @@ public partial class ParkourWeapons : Node3D
     internal bool Cast(Vector3 from, Vector3 to, out Vector3 point, out Vector3 normal, out GodotObject what)
     {
         _ray ??= new PhysicsRayQueryParameters3D { Exclude = new Godot.Collections.Array<Rid> { Motor.Body.GetRid() } };
-        (_ray.From, _ray.To, _ray.CollisionMask) = (from, to, Motor.WorldMask);
+        (_ray.From, _ray.To, _ray.CollisionMask) = (from, to, Motor.WorldMask | TargetLayers);
         using var hit = GetWorld3D().DirectSpaceState.IntersectRay(_ray);
         (point, normal, what) = (default, default, null);
         if (hit.Count == 0) return false;
@@ -222,6 +230,7 @@ public partial class ParkourWeapons : Node3D
         _raise = Mathf.MoveToward(_raise, up ? 1f : 0f, dt * 9f);
         _kick = Mathf.MoveToward(_kick, 0f, dt * 7f);
         Hands.RightHandBusy = shown && IsRaised;
+        Motor.OneHanded = Hands.RightHandBusy && Motor.IsHanging;
         if (Motor.Ragdoll != null) Motor.Ragdoll.AimAt = Motor.IsRagdolling && shown && IsRaised ? AimPoint : null;
         if (Motor.IsRagdolling || !shown || !IsRaised) return;
 
@@ -385,7 +394,8 @@ public partial class ParkourWeapons : Node3D
     private void Throw()
     {
         _released = true;
-        Knives--;
+        if (!InfiniteKnives) Knives--;
+        else if (_thrown.Count >= MostKnivesOut && _thrown.Find(k => IsInstanceValid(k) && (k.Hold == null || k.Hold != Motor.HeldHandhold)) is { } oldest) Lost(oldest);
         Vector3 from = Shoulder + (AimPoint - Shoulder).Normalized() * 0.35f, way = AimPoint - from;
         float time = Mathf.Min(way.Length() / ThrowSpeed, 1f);
         var knife = new ThrownKnife
@@ -406,10 +416,12 @@ public partial class ParkourWeapons : Node3D
         if (knife.IsStuck) KnifeStuck?.Invoke();
     }
 
+    private void GainKnife() => Knives = Mathf.Min(Knives + 1, KnivesCarried);
+
     internal void Lost(ThrownKnife knife)
     {
         _thrown.Remove(knife);
-        Knives++;
+        GainKnife();
         knife.Take();
     }
 
@@ -443,7 +455,7 @@ public partial class ParkourWeapons : Node3D
         for (int i = _thrown.Count - 1; i >= 0; i--)
         {
             var knife = _thrown[i];
-            if (!IsInstanceValid(knife)) { _thrown.RemoveAt(i); Knives++; continue; }
+            if (!IsInstanceValid(knife)) { _thrown.RemoveAt(i); GainKnife(); continue; }
             if ((knife.IsLying || (knife.IsStuck && knife.Hold == null)) && knife.GlobalPosition.DistanceTo(Motor.Body.GlobalPosition) < 0.9f) Take(knife);
         }
     }

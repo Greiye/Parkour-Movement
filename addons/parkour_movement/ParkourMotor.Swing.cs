@@ -160,6 +160,7 @@ public partial class ParkourMotor
         if (jump || Input.IsActionJustPressed(SlideAction))
         {
             ReleaseBar();
+            if (!jump) Drop(SwingForward);
             result.Velocity = jump ? tangent * _swingSpeed * SwingLength + Vector3.Up * SwingReleaseUp : Vector3.Zero;
             return;
         }
