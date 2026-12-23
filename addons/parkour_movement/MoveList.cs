@@ -21,6 +21,7 @@ public static class MoveList
         new("Ground", "Precision jump", Maneuver.PrecisionJump, "{jump} toward a post, rail or beam end"),
         new("Ground", "Dash", Maneuver.Dash, "{dash}, on the ground or once in the air"),
         new("Ground", "Second air dash", Maneuver.Dash, "{dash} again before landing", true, 16),
+        new("Obstacles", "Step up", null, "Walk or run onto low blocks and stairs"),
         new("Obstacles", "Vault", Maneuver.Vault, "{jump} while running at a low obstacle. Automatic from agility 12"),
         new("Obstacles", "Mantle", Maneuver.Mantle, "{jump} at a ledge within reach"),
         new("Obstacles", "Ledge grab", Maneuver.LedgeGrab, "{jump} at a higher ledge. Sideways shimmies, {jump} climbs, {slide} drops. The ring shows your grip"),

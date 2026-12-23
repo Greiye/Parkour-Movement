@@ -16,6 +16,7 @@ public partial class ParkourCamera : Node3D
     [Export] public Node3D Visual { get; set; }                 // hidden (shadow kept) when the camera is inside it
     [Export] public SpringArm3D Arm { get; set; }
     [Export] public Camera3D Camera { get; set; }
+    [Export] public MotionSmoother Smoother { get; set; }       // optional
     [Export] public CameraView View { get; set; } = CameraView.ThirdPerson;
     [Export] public float MomentumFov { get; set; } = 6f;       // degrees added at full momentum
     [Export] public float SprintFov { get; set; } = 10f;        // degrees added while sprinting
@@ -92,7 +93,7 @@ public partial class ParkourCamera : Node3D
         float low = Motor is { IsSliding: true } or { IsRolling: true } or { IsFallen: true } or { IsRagdolling: true } ? 0.9f
             : Motor is { IsCrawling: true } ? 1.1f : Motor is { IsCrouching: true } ? 0.7f : 0f;
         _drop = Mathf.Lerp(_drop, low, 1f - Mathf.Exp(-12f * dt));
-        Position = Vector3.Up * (_now.Height - _drop);
+        Position = Vector3.Up * (_now.Height - _drop) + Body.GlobalBasis.Inverse() * (Smoother?.Offset ?? Vector3.Zero);
 
         float inside = _inside == null || !ShowBodyInFirstPerson ? 0f : 1f - Mathf.Clamp(_now.Distance / 1.6f, 0f, 1f);
         RideBody(dt, inside);

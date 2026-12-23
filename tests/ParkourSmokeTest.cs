@@ -102,6 +102,9 @@ public partial class ParkourSmokeTest : Node
             await Slow();
             await Attempts();
             await GripRules();
+            await StepUps();
+            await RoundAndSloped();
+            await Smoothing();
         }
         if (Runs(4)) await CheckAnimations();
 
@@ -1264,6 +1267,128 @@ public partial class ParkourSmokeTest : Node
         Check("Grip runs out on a pole too", on && !motor.IsOnPole, "falls off");
         await Place(new Vector3(20f, 0.05f, 20f), 8);
         motor.LimitedGrip = motor.AttemptBeyondSkill = false;
+    }
+
+    private async Task<(float x, float y, float slowest, int steps)> RunLane(int rating, Vector3 from, float toX)
+    {
+        var motor = _player.Motor;
+        int steps = 0;
+        Action onStep = () => steps++;
+        motor.SteppedUp += onStep;
+        await Place(from, rating, -Mathf.Pi / 2f);
+        Input.ActionPress("forward");
+        await Frames(25);
+        float slowest = 99f, top = 0f;
+        for (int i = 0; i < 240 && _player.GlobalPosition.X < toX; i++)
+        {
+            float x = _player.GlobalPosition.X;
+            await Frames(3);
+            slowest = Mathf.Min(slowest, (_player.GlobalPosition.X - x) * 20f);
+            top = Mathf.Max(top, _player.GlobalPosition.Y);
+        }
+        Input.ActionRelease("forward");
+        motor.SteppedUp -= onStep;
+        return (_player.GlobalPosition.X, top, slowest, steps);
+    }
+
+    private async Task StepUps()
+    {
+        var run = await RunLane(8, new Vector3(8.5f, 0.05f, -28f), 14f);
+        Check("Steps up two blocks without slowing", run.steps == 2 && run.y > 0.68f && run.slowest > 3.5f, $"{run.steps} steps, {run.y:0.0} m up, never under {run.slowest:0.0} m/s");
+        var low = await RunLane(2, new Vector3(8.5f, 0.05f, -28f), 14f);
+        Check("Too high a step at agility 2", low.steps == 1 && low.y is > 0.25f and < 0.4f || low.steps == 0 && low.x < 11f, $"{low.steps} steps, x {low.x:0.0}");
+        var stairs = await RunLane(8, new Vector3(15.5f, 0.05f, -22f), 21.3f);
+        Check("Runs up stairs", stairs.x >= 21.2f && stairs.y > 0.83f && stairs.slowest > 3f, $"{stairs.y:0.00} m up, never under {stairs.slowest:0.0} m/s");
+    }
+
+    private async Task RoundAndSloped()
+    {
+        var motor = _player.Motor;
+        async Task<bool> Over(float x)
+        {
+            int vaults = 0;
+            Action onVault = () => vaults++;
+            motor.VaultStarted += onVault;
+            await Place(new Vector3(x - 3.6f, 0.05f, -28f), 8, -Mathf.Pi / 2f);
+            Input.ActionPress("forward");
+            for (int i = 0; i < 120 && _player.GlobalPosition.X < x - 1.4f; i++) await Frames(1);
+            await Tap("jump");
+            for (int i = 0; i < 90 && _player.GlobalPosition.X < x + 1.2f; i++) await Frames(1);
+            Input.ActionRelease("forward");
+            motor.VaultStarted -= onVault;
+            return vaults == 1 && _player.GlobalPosition.X > x + 1.1f;
+        }
+        Check("Vaults a round log", await Over(19f), "over");
+        Check("Vaults a sloped block", await Over(23f), "over");
+
+        await Place(new Vector3(13f, 0.05f, -18.6f), 12);
+        await Frames(10);
+        Input.ActionPress("forward");
+        await Tap("jump");
+        for (int i = 0; i < 70 && !motor.IsHanging; i++) await Frames(1);
+        Input.ActionRelease("forward");
+        await Frames(15);
+        bool hung = motor.IsHanging;
+        float worst = 0f;
+        for (int i = 0; i < 400; i++)
+        {
+            // Keep facing the wall, as a player following the curve would
+            _player.Rotation = new Vector3(0f, Mathf.Atan2(motor.LedgeNormal.X, motor.LedgeNormal.Z), 0f);
+            Input.ActionPress("right");
+            await Frames(1);
+            worst = Mathf.Max(worst, Mathf.Abs(new Vector2(motor.LedgePoint.X - 13f, motor.LedgePoint.Z + 21.5f).Length() - 2f));
+        }
+        Input.ActionRelease("right");
+        float turned = Mathf.RadToDeg(Mathf.Abs(Vector3.Back.SignedAngleTo(motor.LedgeNormal, Vector3.Up)));
+        Check("Shimmies round a curved ledge", hung && motor.IsHanging && turned > 90f && worst < 0.03f, $"{turned:0} degrees round, within {worst * 100f:0.0} cm of the edge");
+    }
+
+    // The drawn model must not jerk where one move joins the next
+    private async Task Smoothing()
+    {
+        var (motor, smoother) = (_player.Motor, _player.Smoother);
+        // Largest change of the drawn speed within a few ticks of a join
+        async Task<(float jerk, float off, float rest)> Measure(bool smooth, Func<Task> run)
+        {
+            smoother.Enabled = smooth;
+            float jerk = 0f, off = 0f;
+            Vector3 last = default, speed = default;
+            int near = 0, ticks = 0;
+            bool was = false;
+            void Look()
+            {
+                bool held = motor.IsMantling || motor.IsOnLedge || motor.IsVaulting;
+                Vector3 at = _player.GlobalPosition + smoother.Offset, v = (at - last) * 60f;
+                if (held != was) near = 4;
+                if (near-- > 0 && ticks > 2) jerk = Mathf.Max(jerk, (v - speed).Length());
+                ticks++;
+                (was, last, speed) = (held, at, v);
+                off = Mathf.Max(off, smoother.Offset.Length());
+            }
+            var probe = new FrameEnd { Run = Look };
+            AddChild(probe);
+            await run();
+            probe.QueueFree();
+            await Frames(90);
+            return (jerk, off, smoother.Offset.Length());
+        }
+        foreach (var (name, run) in new (string, Func<Task>)[] { ("ledge grab", () => Grab(-3f, 8)), ("mantle", () => Mantle(2f, 8)), ("vault", () => Vault(8, -25f)) })
+        {
+            var raw = await Measure(false, run);
+            var soft = await Measure(true, run);
+            float most = name == "vault" ? 0.9f : 0.7f; // a vault already keeps most of its speed
+            Check($"Smooth join: {name}", soft.jerk < raw.jerk * most && raw.off == 0f && soft.off < 0.36f && soft.rest < 0.005f,
+                $"speed jumps by {raw.jerk:0.0} m/s without, {soft.jerk:0.0} with; at most {soft.off * 100f:0} cm from the body, {soft.rest * 100f:0.0} at rest");
+        }
+        smoother.Enabled = true;
+    }
+
+    // Runs after everything else has been placed for the frame, so it sees what is drawn
+    private partial class FrameEnd : Node
+    {
+        public Action Run;
+        public override void _Ready() => ProcessPriority = 1000;
+        public override void _Process(double delta) => Run();
     }
 
     private async Task Slow()

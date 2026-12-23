@@ -32,7 +32,7 @@ public partial class ParkourMotor
     private float _vaultFront, _vaultBack;                          // progress at which the obstacle's faces are reached
     private bool _vaultTrips;
 
-    private bool TryStartVault(AgilityRow row, Vector3 wishDir, ref StepResult result)
+    private bool TryStartVault(float dt, AgilityRow row, Vector3 wishDir, ref StepResult result)
     {
         if (!row.Has(Maneuver.Vault)) return false;
         Vector3 flat = Flat(result.Velocity);
@@ -60,9 +60,8 @@ public partial class ParkourMotor
         _vaultDuration = Mathf.Max(length / speed, ScaleDuration(VaultBaseDuration) * (IsVaultFlip ? 1.4f : 1f));
         _vaultTrips = Rng.Randf() < Clumsiness * 0.4f;
         _dashTimer = 0f;
-        result.Velocity = Vector3.Zero;
-        result.TookOver = true;
         VaultStarted?.Invoke();
+        StepVault(dt, ref result);
         return true;
     }
 
@@ -72,7 +71,7 @@ public partial class ParkourMotor
         front = back = height = 0f;
         landing = default;
         if (!Cast(feet + Vector3.Up * 0.35f, feet + Vector3.Up * 0.35f + dir * reach, out Vector3 face, out Vector3 normal, out _)) return false;
-        if (Mathf.Abs(normal.Y) > 0.3f || dir.Dot(normal) > -0.6f) return false;
+        if (normal.Y is < -0.3f or > 0.7f || dir.Dot(Flat(normal).Normalized()) > -0.6f) return false; // sloping and rounded faces count, ramps don't
         front = Flat(face - feet).Length();
 
         // Walk along the top until it drops away

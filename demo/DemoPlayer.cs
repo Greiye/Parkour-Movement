@@ -28,6 +28,7 @@ public partial class DemoPlayer : CharacterBody3D
     public string Task { get; set; } = ""; // what to try at the current test station
 
     public ParkourWeapons.ParkourWeapons Weapons { get; set; }
+    [Export] public MotionSmoother Smoother { get; set; }
     [Export] public SlowMotion SlowMotion { get; set; }
 
     public bool IsSprinting { get; private set; }
@@ -92,6 +93,7 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.RagdollStarted += () => { if (!_lastEvent.StartsWith("Failed") || _eventTimer < 1.1f) Flash("Ragdoll"); };
         Motor.RagdollRecovered += () => Flash("Recovered");
         Motor.FlipBotched += () => Flash("Mistimed landing");
+        Motor.SteppedUp += () => Flash("Step up");
         Motor.VaultStarted += () => Flash(Motor.IsVaultFlip ? "Vault flip" : "Vault");
         Motor.Stumbled += () => Flash("Stumble");
         Motor.Fell += _ => Flash("Fall");

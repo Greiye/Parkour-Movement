@@ -13,7 +13,7 @@ public partial class PauseMenu : CanvasLayer
 
     private RichTextLabel _moves;
     private Button _resume;
-    private CheckButton _magic, _speed, _tilt, _slow, _vault, _attempt;
+    private CheckButton _magic, _speed, _tilt, _slow, _vault, _attempt, _smooth;
     private HSlider _agility;
     private Label _agilityLabel;
     private bool _usingPad;
@@ -64,6 +64,9 @@ public partial class PauseMenu : CanvasLayer
         _attempt = new CheckButton { Text = "Attempt moves you may fail" };
         _attempt.Toggled += on => { Player.Motor.AttemptBeyondSkill = on; Refresh(); };
         left.AddChild(_attempt);
+        _smooth = new CheckButton { Text = "Motion smoothing" };
+        _smooth.Toggled += on => Player.Smoother.Enabled = on;
+        left.AddChild(_smooth);
         _speed = new CheckButton { Text = "Speed effects" };
         _speed.Toggled += on => Player.Camera.SpeedEffects = on;
         left.AddChild(_speed);
@@ -118,6 +121,7 @@ public partial class PauseMenu : CanvasLayer
         _slow.SetPressedNoSignal(Player.SlowMotion.Allowed);
         _vault.SetPressedNoSignal(Player.Motor.AutoVault);
         _attempt.SetPressedNoSignal(Player.Motor.AttemptBeyondSkill);
+        _smooth.SetPressedNoSignal(Player.Smoother.Enabled);
         _tilt.SetPressedNoSignal(Player.Camera.FirstPersonTilt);
         _agility.SetValueNoSignal(Player.Motor.Row.Rating);
         Refresh();
@@ -169,6 +173,7 @@ public partial class PauseMenu : CanvasLayer
         "Second air dash" => $"{row.AirDashes} in the air",
         "Ledge grab" or "Bar swing" or "Pole climb" => $"grip {row.GripTime:0} s",
         "Mantle" => $"up to {row.MantleMaxHeight:0.0} m",
+        "Step up" => $"up to {row.StepUpHeight:0.0} m",
         "Vault" => $"up to {row.VaultHeight:0.0} m",
         "Ledge jump" => $"{row.LedgeJumpReach:0.0} m",
         _ => "",

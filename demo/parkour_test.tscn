@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://demo/DemoPlayer.cs" id="1_player"]
 [ext_resource type="Script" path="res://addons/parkour_movement/ParkourMotor.cs" id="2_motor"]
@@ -14,6 +14,7 @@
 [ext_resource type="Script" path="res://demo/Target.cs" id="12_target"]
 [ext_resource type="Script" path="res://addons/parkour_movement/SlowMotion.cs" id="13_slow"]
 [ext_resource type="Script" path="res://addons/parkour_movement/GripMeter.cs" id="14_grip"]
+[ext_resource type="Script" path="res://addons/parkour_movement/MotionSmoother.cs" id="15_smooth"]
 
 [sub_resource type="Resource" id="agility"]
 script = ExtResource("3_agility")
@@ -458,7 +459,78 @@ script = ExtResource("12_target")
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 24, 0, 38)
 script = ExtResource("12_target")
 
-[node name="Player" type="CharacterBody3D" parent="." node_paths=PackedStringArray("Motor", "Camera", "Visual", "Hud", "Capture", "SlowMotion")]
+[node name="StepUp_1" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0.15, -28)
+use_collision = true
+size = Vector3(2, 0.3, 3)
+material = SubResource("orange")
+
+[node name="StepUp_2" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0.35, -28)
+use_collision = true
+size = Vector3(2, 0.7, 3)
+material = SubResource("grey")
+
+[node name="Log" type="CSGCylinder3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 19, 0.4, -28)
+use_collision = true
+radius = 0.4
+height = 3.0
+sides = 32
+material = SubResource("orange")
+
+[node name="SlopedBlock" type="CSGPolygon3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 0, -26.5)
+use_collision = true
+polygon = PackedVector2Array(-0.7, 0, -0.25, 0.9, 0.25, 0.9, 0.7, 0)
+depth = 3.0
+material = SubResource("grey")
+
+[node name="RoundTower" type="CSGCylinder3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 1.5, -21.5)
+use_collision = true
+radius = 2.0
+height = 3.0
+sides = 48
+material = SubResource("grey")
+
+[node name="Stair_1" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.15, 0.085, -22)
+use_collision = true
+size = Vector3(0.3, 0.17, 2.5)
+material = SubResource("orange")
+
+[node name="Stair_2" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.45, 0.17, -22)
+use_collision = true
+size = Vector3(0.3, 0.34, 2.5)
+material = SubResource("orange")
+
+[node name="Stair_3" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.75, 0.255, -22)
+use_collision = true
+size = Vector3(0.3, 0.51, 2.5)
+material = SubResource("orange")
+
+[node name="Stair_4" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.05, 0.34, -22)
+use_collision = true
+size = Vector3(0.3, 0.68, 2.5)
+material = SubResource("orange")
+
+[node name="Stair_5" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.35, 0.425, -22)
+use_collision = true
+size = Vector3(0.3, 0.85, 2.5)
+material = SubResource("orange")
+
+[node name="StairTop" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21.5, 0.425, -22)
+use_collision = true
+size = Vector3(2, 0.85, 2.5)
+material = SubResource("grey")
+
+[node name="Player" type="CharacterBody3D" parent="." node_paths=PackedStringArray("Motor", "Camera", "Visual", "Hud", "Capture", "SlowMotion", "Smoother")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
 script = ExtResource("1_player")
 Motor = NodePath("ParkourMotor")
@@ -466,6 +538,7 @@ Camera = NodePath("CameraPivot")
 Visual = NodePath("Visual")
 Hud = NodePath("../HUD/Label")
 SlowMotion = NodePath("../SlowMotion")
+Smoother = NodePath("MotionSmoother")
 Capture = NodePath("../CaptureTool")
 
 [node name="Collision" type="CollisionShape3D" parent="Player"]
@@ -487,7 +560,7 @@ Collider = NodePath("../Collision")
 script = ExtResource("5_anim")
 Player = NodePath("..")
 
-[node name="CameraPivot" type="Node3D" parent="Player" node_paths=PackedStringArray("Body", "Motor", "Visual", "Arm", "Camera")]
+[node name="CameraPivot" type="Node3D" parent="Player" node_paths=PackedStringArray("Smoother", "Body", "Motor", "Visual", "Arm", "Camera")]
 script = ExtResource("7_camera")
 Body = NodePath("..")
 Motor = NodePath("../ParkourMotor")
@@ -495,6 +568,7 @@ Visual = NodePath("../Visual")
 Arm = NodePath("SpringArm")
 Camera = NodePath("SpringArm/Camera")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+Smoother = NodePath("../MotionSmoother")
 
 [node name="SpringArm" type="SpringArm3D" parent="Player/CameraPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0, 0)
@@ -519,6 +593,10 @@ Prefix = "parkour"
 
 [node name="MagicVfx" type="Node3D" parent="Player" node_paths=PackedStringArray("Motor")]
 script = ExtResource("8_magic")
+Motor = NodePath("../ParkourMotor")
+
+[node name="MotionSmoother" type="Node" parent="Player" node_paths=PackedStringArray("Motor")]
+script = ExtResource("15_smooth")
 Motor = NodePath("../ParkourMotor")
 
 [node name="GripMeter" type="CanvasLayer" parent="Player" node_paths=PackedStringArray("Motor")]

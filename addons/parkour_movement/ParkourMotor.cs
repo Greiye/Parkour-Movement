@@ -25,6 +25,7 @@ public partial class ParkourMotor : Node
     [Export] public float ChestHeight { get; set; } = 0.6f;   // wall probe height above feet
     [Export] public float WallReach { get; set; } = 0.8f;
     [Export] public float MinLedgeHeight { get; set; } = 0.6f;
+    [Export] public float ClimbExitSpeed { get; set; } = 2.5f;  // carried out of a mantle or ledge climb while pushing on
     [Export] public float MantleBaseDuration { get; set; } = 0.45f;
     [Export(PropertyHint.Layers3DPhysics)] public uint WorldMask { get; set; } = 1;
 
@@ -73,6 +74,9 @@ public partial class ParkourMotor : Node
     private AgilityRow FullRow => Agility?.Row ?? AgilityTable.Default;
 
     public bool IsMantling { get; private set; }
+    public float MantleProgress => Mathf.Clamp(_mantleElapsed / Mathf.Max(_mantleDuration, 0.01f), 0f, 1f);
+    public Vector3 MantleEdge { get; private set; }             // where the hands go
+    public Vector3 MantleNormal { get; private set; }
     public bool IsDashing => _dashTimer > 0f;
     public bool IsSliding { get; private set; }
     public bool IsWallRunning { get; private set; }
@@ -116,6 +120,7 @@ public partial class ParkourMotor : Node
     private Vector3 _mantleStart;
     private Vector3 _mantleEnd;
     private float _mantleElapsed;
+    private Vector3 _mantleEdge, _mantleNormal, _wish;
     private float _mantleDuration;
 
     // Scale a controller's base speed by agility. Pass the unscaled value every time.
@@ -151,6 +156,7 @@ public partial class ParkourMotor : Node
         UpdateClumsiness(dt);
         if (UpdateGrip(dt, ref result)) return result;
 
+        _wish = wishDir;
         if (IsMantling || IsOnLedge || IsVaulting || IsOnBar || IsOnPole) AirFacing = Vector3.Zero; // taken afresh on leaving
         if (IsMantling)
         {
@@ -169,6 +175,12 @@ public partial class ParkourMotor : Node
         if (IsVaulting)
         {
             StepVault(dt, ref result);
+            return result;
+        }
+
+        if (IsSteppingUp)
+        {
+            StepStepUp(dt, ref result);
             return result;
         }
 
@@ -240,7 +252,8 @@ public partial class ParkourMotor : Node
         else if (IsWallJumping) StepWallJump(dt, onFloor, ref result);
         if (IsWallJumping) wishDir = _jumpVelocity.Normalized();
 
-        if (onFloor && !IsDashing && TryStartVault(row, wishDir, ref result)) return result;
+        if (onFloor && !IsDashing && TryStartVault(dt, row, wishDir, ref result)) return result;
+        if (onFloor && !IsDashing && TryStepUp(dt, row, wishDir, ref result)) return result;
         if (onFloor && !IsDashing && !IsFreerunning && TryStartPrecision(row, wishDir, ref result)) return result;
         if (onFloor && !IsDashing && TryStartWallClimb(row, wishDir, ref result)) return result;
         if (onFloor && TryStartSlide(row, ref result)) return result;
@@ -433,6 +446,7 @@ public partial class ParkourMotor : Node
         EndFlip();
         _landGrace = 0f;
         EndVault();
+        IsSteppingUp = false;
         EndWallClimb();
         EndCrouch();
         EndBalance();
@@ -653,22 +667,30 @@ public partial class ParkourMotor : Node
 
         // 1) Wall at chest height
         Vector3 chest = feet + Vector3.Up * ChestHeight;
-        if (!Cast(chest, chest + fwd * WallReach, out Vector3 wallPoint, out _, out _)) return false;
+        if (!Cast(chest, chest + fwd * WallReach, out Vector3 wallPoint, out Vector3 face, out _)) return false;
 
         // 2) Top surface just past the wall face, within reach
         float maxH = row.MantleMaxHeight;
-        Vector3 from = new Vector3(wallPoint.X, feet.Y + maxH + 0.3f, wallPoint.Z) + fwd * 0.25f;
-        Vector3 to = new Vector3(from.X, feet.Y + MinLedgeHeight, from.Z);
-        if (!Cast(from, to, out Vector3 surface, out _, out _)) return false;
-
-        float h = surface.Y - feet.Y;
-        if (h < MinLedgeHeight || h > maxH) return false;
+        // (a sloping or rounded face has its top further in)
+        Vector3 surface = default;
+        bool found = false;
+        for (float d = 0.25f; d < 0.8f && !found; d += 0.2f)
+        {
+            Vector3 from = new Vector3(wallPoint.X, feet.Y + maxH + 0.3f, wallPoint.Z) + fwd * d;
+            found = Cast(from, new Vector3(from.X, feet.Y + MinLedgeHeight, from.Z), out surface, out Vector3 up, out _)
+                && up.Y > 0.7f && surface.Y - feet.Y >= MinLedgeHeight && surface.Y - feet.Y <= maxH;
+            if (face.Y < 0.1f) break;
+        }
+        if (!found) return false;
 
         // 3) Headroom above the ledge
         Vector3 head = surface + Vector3.Up * 0.05f;
         if (Cast(head, head + Vector3.Up * 1.8f, out _, out _, out _)) return false;
 
         top = surface + Vector3.Up * 0.02f;
+        _mantleNormal = Flat(face).Normalized();
+        _mantleEdge = new Vector3(wallPoint.X, surface.Y, wallPoint.Z);
+        if (face.Y >= 0.1f) _mantleEdge = surface + _mantleNormal * 0.1f;
         return true;
     }
 
@@ -677,6 +699,7 @@ public partial class ParkourMotor : Node
         IsMantling = true;
         _mantleStart = Body.GlobalPosition;
         _mantleEnd = top;
+        (MantleEdge, MantleNormal) = (_mantleEdge, _mantleNormal);
         _mantleElapsed = 0f;
         _mantleDuration = MantleBaseDuration * row.ManeuverTime;
         _dashTimer = 0f;
@@ -684,6 +707,9 @@ public partial class ParkourMotor : Node
         Body.Velocity = Vector3.Zero;
         MantleStarted?.Invoke();
     }
+
+    // Pushing forward through a climb comes out of it already moving
+    private Vector3 ClimbExit() => Flat(_wish) * ScaleGroundSpeed(ClimbExitSpeed);
 
     private void StepMantle(float dt)
     {
@@ -696,6 +722,7 @@ public partial class ParkourMotor : Node
         if (t >= 1f)
         {
             IsMantling = false;
+            Body.Velocity = ClimbExit();
             _wasOnFloor = true;
             ResetAirCounters();
             MantleEnded?.Invoke();

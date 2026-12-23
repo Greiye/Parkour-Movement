@@ -36,6 +36,7 @@ public sealed record AgilityRow(
     float AirControl,       // multiplier on air steering
     float ManeuverTime,     // multiplier on maneuver durations (below 1 = faster)
     float VaultHeight,      // tallest obstacle that can be vaulted, metres
+    float StepUpHeight,     // tallest block stepped onto without a jump, metres
     float MantleMaxHeight,  // reach: ledge height above the feet at the moment of the grab; 0 = cannot mantle
     float WallClimbHeight,  // metres gained by running up a wall
     float BalanceSpeed,     // fastest pace along a beam, m/s
@@ -108,6 +109,7 @@ public static class AgilityTable
                 AirControl: 1f + 0.06f * d,                             // 0.58 .. 1.72
                 ManeuverTime: Math.Max(0.4f, 1f - 0.04f * d),           // 1.28 .. 0.52
                 VaultHeight: 0.8f + 0.03f * (r - 1),                    // 0.80 .. 1.37 m
+                StepUpHeight: 0.28f + 0.0275f * (r - 1),                // 0.28 .. 0.80 m
                 MantleMaxHeight: r >= 6 ? 0.9f + 0.05f * (r - 6) : 0f,  // 0.90 .. 1.60 m
                 WallClimbHeight: r >= 9 ? 1.5f + 0.06f * (r - 9) : 0f,  // 1.50 .. 2.16 m
                 BalanceSpeed: r <= 8 ? 0.7f + 0.1f * (r - 1) : 1.4f + 0.3f * (r - 8), // 0.7 .. 5.0 m/s

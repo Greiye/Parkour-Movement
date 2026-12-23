@@ -75,7 +75,7 @@ public partial class ParkourMotor
     {
         _dashTimer = _jumpLock = 0f;
         ResetAirCounters();
-        MoveToLedge(LedgeState.Grabbing, edge, normal, 0.12f, hold);
+        MoveToLedge(LedgeState.Grabbing, edge, normal, 0.16f, hold);
         LedgeGrabbed?.Invoke();
     }
 
@@ -144,6 +144,7 @@ public partial class ParkourMotor
             if (_ledge == LedgeState.Climbing)
             {
                 _ledge = LedgeState.None;
+                Body.Velocity = result.Velocity = ClimbExit();
                 _wasOnFloor = true;
                 ResetAirCounters();
                 LedgeClimbEnded?.Invoke();

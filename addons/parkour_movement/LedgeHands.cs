@@ -23,19 +23,22 @@ public partial class LedgeHands : Node
     public override void _Ready()
     {
         Motor.LedgeGrabbed += () => { for (int i = 0; i < 2; i++) { _at[i] = _from[i] = _to[i] = Ideal(i); _t[i] = 1f; } };
+        Motor.MantleStarted += () => { for (int i = 0; i < 2; i++) { _at[i] = _from[i] = _to[i] = Ideal(i); _t[i] = 1f; } };
         Motor.LedgeJumped += () => { for (int i = 0; i < 2; i++) { _from[i] = _at[i]; _to[i] = Ideal(i); } };
     }
 
-    private Vector3 Right => Vector3.Up.Cross(Motor.LedgeNormal).Normalized();
+    private Vector3 Edge => Motor.IsMantling ? Motor.MantleEdge : Motor.LedgePoint;
+    private Vector3 Normal => Motor.IsMantling ? Motor.MantleNormal : Motor.LedgeNormal;
+    private Vector3 Right => Vector3.Up.Cross(Normal).Normalized();
 
-    private Vector3 Ideal(int hand) => Motor.LedgePoint + Right * (hand == 0 ? -1f : 1f) * (Motor.HeldHandhold != null ? 0.05f : HandSpacing)
-        + Motor.LedgeNormal * (Motor.HeldHandhold != null ? 0.1f : WristOffset.X) + Vector3.Up * WristOffset.Y;
+    private Vector3 Ideal(int hand) => Edge + Right * (hand == 0 ? -1f : 1f) * (Motor.HeldHandhold != null ? 0.05f : HandSpacing)
+        + Normal * (Motor.HeldHandhold != null ? 0.1f : WristOffset.X) + Vector3.Up * WristOffset.Y;
 
     public override void _Process(double delta)
     {
         float dt = (float)delta;
-        float goal = Motor.IsLedgeClimbing ? Mathf.Clamp(1f - Motor.LedgeProgress / 0.3f, 0f, 1f) : Motor.IsOnLedge ? 1f : 0f;
-        _weight = Mathf.MoveToward(_weight, goal, dt * 9f);
+        float goal = Motor.IsMantling ? 1f - Mathf.SmoothStep(0.45f, 0.7f, Motor.MantleProgress) : Motor.IsLedgeClimbing ? Mathf.Clamp(1f - Motor.LedgeProgress / 0.3f, 0f, 1f) : Motor.IsOnLedge ? 1f : 0f;
+        _weight = Mathf.MoveToward(_weight, goal, dt * (Motor.IsMantling ? 16f : 9f));
 
         if (Motor.IsLedgeJumping)
         {

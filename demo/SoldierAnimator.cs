@@ -98,6 +98,9 @@ public partial class SoldierAnimator : Node
         var skeleton = (Skeleton3D)Player.Visual.FindChildren("*", "Skeleton3D", true, false)[0];
         var ik = new HandIK();
         skeleton.AddChild(ik);
+        var legs = StepFeet.LegIk();
+        skeleton.AddChild(legs);
+        AddChild(new StepFeet { Motor = motor, Ik = legs });
         skeleton.AddChild(new ParkourRagdoll { Motor = motor });
         var hands = new LedgeHands { Motor = motor, Ik = ik };
         AddChild(hands);
@@ -116,7 +119,7 @@ public partial class SoldierAnimator : Node
         Tilt(dt, motor, speed);
 
         bool onFloor = Player.IsOnFloor();
-        _airTime = onFloor || motor.IsMantling || motor.IsVaulting || motor.IsOnLedge || motor.IsOnBar || motor.IsOnPole ? 0f : _airTime + dt;
+        _airTime = onFloor || motor.IsMantling || motor.IsVaulting || motor.IsSteppingUp || motor.IsOnLedge || motor.IsOnBar || motor.IsOnPole ? 0f : _airTime + dt;
         if (_lock > 0f) _lock -= dt;
 
         if (motor.IsFallen || motor.IsFlipping || motor.IsRagdolling) return;
@@ -235,7 +238,7 @@ public partial class SoldierAnimator : Node
         bool drifting = !Player.IsOnFloor() && !mantling && !motor.IsFlipping && !motor.IsWallRunning && !motor.IsWallJumping && !motor.IsVaulting && motor.AirFacing != Vector3.Zero;
         if (drifting) velocity = motor.AirFacing; // steering in the air doesn't turn the body
         else if (!mantling && !motor.IsFlipping && !motor.IsRolling && speed < 0.5f) return;
-        Vector3 local = motor.IsFlipping ? Player.GlobalBasis.Inverse() * motor.FlipFacing : motor.IsRolling ? Player.GlobalBasis.Inverse() * motor.RollFacing : motor.IsOnLedge ? Player.GlobalBasis.Inverse() * -motor.LedgeNormal : mantling ? Vector3.Forward : Player.GlobalBasis.Inverse() * velocity;
+        Vector3 local = motor.IsFlipping ? Player.GlobalBasis.Inverse() * motor.FlipFacing : motor.IsRolling ? Player.GlobalBasis.Inverse() * motor.RollFacing : motor.IsOnLedge ? Player.GlobalBasis.Inverse() * -motor.LedgeNormal : mantling ? Player.GlobalBasis.Inverse() * -motor.MantleNormal : Player.GlobalBasis.Inverse() * velocity;
         float yaw = Mathf.Atan2(local.X, local.Z);
         _yaw = Mathf.LerpAngle(_yaw, yaw, 1f - Mathf.Exp(-TurnSpeed * dt));
     }
@@ -296,7 +299,7 @@ public partial class SoldierAnimator : Node
         }
         Vector3 up = Player.Visual.Basis.Y.Normalized();
         _tiltOffset = (Vector3.Up - up) * pivot;
-        Player.Visual.Position = _wallLean + _tiltOffset;
+        Player.Visual.Position = _wallLean + _tiltOffset + Player.GlobalBasis.Inverse() * Player.Smoother.Offset;
     }
 
     private Vector3 _wallLean, _tiltOffset;

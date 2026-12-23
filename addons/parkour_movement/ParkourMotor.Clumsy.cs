@@ -93,7 +93,7 @@ public partial class ParkourMotor
         EndSlide();
         EndCrouch();
         EndBalance();
-        IsPrecisionJumping = false;
+        IsPrecisionJumping = IsSteppingUp = false;
         EndRoll();
         EndFlip();
         EndWallClimb();
