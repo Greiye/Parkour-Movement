@@ -169,6 +169,12 @@ public partial class SoldierAnimator : Node
             _wasAirborne = true;
             return;
         }
+        if (motor.IsBracing)
+        {
+            _lock = 0f;
+            Play(motor.BraceProgress < 0.25f ? "walk" : "idle", 1f, 0.12f);
+            return;
+        }
         if (motor.IsWallClimbing)
         {
             _wasAirborne = true;
@@ -314,8 +320,9 @@ public partial class SoldierAnimator : Node
         _roll = motor.IsFlipping || motor.IsRolling ? roll : Mathf.LerpAngle(Mathf.Wrap(_roll, -Mathf.Pi, Mathf.Pi), roll, 1f - Mathf.Exp(-16f * dt));
         _lurch = Mathf.MoveToward(_lurch, 0f, dt * 1.6f);
         _climbLean = Mathf.Lerp(_climbLean, motor.IsWallClimbing ? -0.75f : 0f, 1f - Mathf.Exp(-14f * dt)); // feet on the wall
+        _brace = Mathf.Lerp(_brace, motor.IsBracing ? 0.3f * Mathf.Sin(motor.BraceProgress * Mathf.Pi) : 0f, 1f - Mathf.Exp(-18f * dt)); // falls into the hands
         _lunge = Mathf.Lerp(_lunge, motor.IsLunging && !_backward ? 0.45f : 0f, 1f - Mathf.Exp(-14f * dt));
-        pitch = 0.5f * Mathf.Sin(_lurch * Mathf.Pi) + _climbLean + _lunge + dive;
+        pitch = 0.5f * Mathf.Sin(_lurch * Mathf.Pi) + _climbLean + _lunge + dive + _brace;
 
         if (motor.IsFlipping && motor.Flip == FlipKind.RoundOff)
         {
@@ -354,7 +361,7 @@ public partial class SoldierAnimator : Node
     }
 
     private Vector3 _wallLean, _tiltOffset;
-    private float _roll, _climbLean, _lunge, _oneHand;
+    private float _roll, _climbLean, _lunge, _brace, _oneHand;
     private Quaternion _tip = Quaternion.Identity;
 
     private void Play(string clip, float rate, float blend)

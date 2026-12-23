@@ -20,7 +20,7 @@ Rating 8 is normal movement. Rating 1 is a ponderous character: unfit and in hea
 | Bar swing, pipe hang | 8 | Speed along a pipe |
 | Sprint | 1 | ×1.27–1.50 on top of move speed |
 | Roll (landing) | 9 | Momentum kept from a fall. Goes the way the body is falling: forward, back or sideways |
-| Run up a wall | 9 | Gains 1.5–2.2 m |
+| Run up a wall | 9 | Gains 2.1–2.65 m, then the hands catch a top up to 1.9 m higher |
 | Wall kick | 10 | 1 kick at 10, 2 at 14, 3 at 18, each on a different wall. Direction and view are forced for 0.41–0.23 s |
 | Cat leap | 10 | Carries as far as you run fast |
 | Tic-tac | 10 | Distance |
@@ -85,7 +85,7 @@ The motor's code is in one folder per layer (`movement`, `climbing`, `parkour`, 
 ## Try the demo
 Open this folder in Godot 4.8 **.NET** (with the .NET 10 SDK) and press Play (F5). `demo/parkour_test.tscn` loads with a third-person soldier and a test course:
 
-Pick one of 51 test stations in the pause menu (Esc or Start). Each has a sign, sets the agility rating it needs, and shows what to try: running, mantling, vaulting, ledges, running up a wall, weak grip, long ledge jump, wall kicks, wall-runs, sliding, landing roll, air dash, flips, round-off and backflip chain, free-running, wall backflip, wall-run side aerial, precision jumps, beams, crouching and crawling, bars, a pole, prone, back and side rolls, the ragdoll, a lunge into a roll and prone, automatic vaulting, the pistol, moving targets, shooting from a ledge, the knife, climbing on knives, a cat leap, a tic-tac, a zip line, a pipe, a corner swing, a tight gap, a window, slide-hops, dropping to hang, steps and stairs, a log and a sloped block, a curved ledge, moves beyond your ability, clumsy running and clumsy landing. R returns to the current station.
+Pick one of 52 test stations in the pause menu (Esc or Start). Each has a sign, sets the agility rating it needs, and shows what to try: running, mantling, vaulting, ledges, running up a wall, stopping at a wall, weak grip, long ledge jump, wall kicks, wall-runs, sliding, landing roll, air dash, flips, round-off and backflip chain, free-running, wall backflip, wall-run side aerial, precision jumps, beams, crouching and crawling, bars, a pole, prone, back and side rolls, the ragdoll, a lunge into a roll and prone, automatic vaulting, the pistol, moving targets, shooting from a ledge, the knife, climbing on knives, a cat leap, a tic-tac, a zip line, a pipe, a corner swing, a tight gap, a window, slide-hops, dropping to hang, steps and stairs, a log and a sloped block, a curved ledge, moves beyond your ability, clumsy running and clumsy landing. R returns to the current station.
 
 | Action | Keyboard and mouse | Gamepad (Xbox names) |
 |---|---|---|
@@ -117,7 +117,7 @@ The soldier is animated with CC0 clips from Mesh2Motion (see `demo/models/CREDIT
 **New random course** in the pause menu puts every obstacle once, in random order, on one long track beside the map, at the agility you have. The same seed gives the same order (`RandomCourse.Go(seed)`). R returns to its start.
 
 ## Pause menu
-Esc or Start lists every move with its button, the rating it needs and its current limits. Pick a test station and set the slow motion speed (10–90%) there too. Switches turn the climbing, parkour and free-running layers on and off, turn on infinite knives, and turn on automatic vaulting (off by default), and turn off magic moves, the slow motion button, attempts beyond your agility, motion smoothing, speed effects and first-person tilt. The list comes from `MoveList` in the addon, so your own menu can use it.
+Esc or Start lists every move with its button, the rating it needs and its current limits. Pick a test station and set the slow motion speed (10–90%) there too. Switches turn the climbing, parkour and free-running layers on and off, turn on infinite knives, magic moves and automatic vaulting (these last two are off by default), and turn off the slow motion button, attempts beyond your agility, motion smoothing, speed effects and first-person tilt. The list comes from `MoveList` in the addon, so your own menu can use it.
 
 ## Attempts and grip
 - **Attempts:** `AttemptBeyondSkill` lets a character try moves that aren't unlocked. `NearlyThere` (3) is how many ratings short still only stumbles. `MoveFailed` says which move went wrong. Turned off, locked moves do nothing. A landing roll is never attempted, since it is automatic.
@@ -157,6 +157,9 @@ The vault suits the approach (`motor.Vault`): a foot on top at a walk, one hand 
 With `AutoVault` on (off by default), running at a low obstacle is enough to vault it from rating 12 (`AutoVaultRating`). Jump while running at a low, thin obstacle to vault it. Jump while running straight at a tall wall to take a few steps up it, then grab the top, or press jump again to kick off.
 
 Round and sloped obstacles work too: logs, slanted blocks, and curved ledges you can shimmy around. Slopes under 45° are simply walked up.
+
+## Meeting a wall
+Running straight into a wall, the character stops themselves with their hands (`BraceAtWalls`). Sprinting into one is a crash and a ragdoll (`CrashIntoWalls`, `CrashSpeed`). Hitting it at a slant slides along it. To go up it instead, press jump at any point from the run-up to just after stopping, and keep holding forward.
 
 ## Steps and stairs
 Moving into a low block steps onto it, leading foot planted on top. It needs no jump and keeps your speed, stairs included. Height is `StepUpHeight` in the agility table; `AutoStepUp` turns it off. `StepFeet` places the foot.
@@ -246,6 +249,8 @@ In the air, the first and last count as wall kicks: they share that limit and ne
 From rating 7 down to 1, a character drifts off course, stumbles, falls over, makes weak jumps and fumbles mantles. Landing hard knocks them down: from about 2 m at rating 1. Set `ClumsyMovement` to false to turn it off. In your controller, pass the input direction through `Stagger()` and multiply jump speed by `JumpScale()`. Call `FallOver()` yourself for hits and explosions.
 
 ## Magic
+**Off by default.** Turn it on with **Magic moves** in the pause menu, or `AllowMagic`. While it is off, each move stops at the human limit, so the table's higher counts of wall kicks, air dashes and wall-runs only apply with it on.
+
 Moves no human could do are treated as magic and show it: the second and third air dash in one airtime (the first dash is an ordinary burst), the third wall kick in one airtime, a wall-run past 1 second or a second one in a row, and ledge jumps over 1.9 m. Add a `MagicVfx` node for the built-in sparks, ring and light (colors are exported), or use the `MagicBurst` event and `IsMagicActive` for your own. The limits are under Magic on the motor. Set `AllowMagic` to false to keep every move to what a person could do.
 
 ## Wall kicks
@@ -268,7 +273,7 @@ While `IsWallJumping` is true, ignore look input in your controller, as `demo/De
 ```
 godot --headless --fixed-fps 60 --path . res://tests/smoke_test.tscn
 ```
-Drives the demo player through mantle, dash, slide, wall run, wall kick, ledges, flips, backflip chains, vaults, free-running, wallspin, wall climb, precision jumps, balance, crouch and crawl, bars, poles, momentum, the ragdoll, clumsiness, magic, attempts, grip, weapons, steps, round and sloped obstacles, motion smoothing, rolls by direction of fall, lunges, loose legs, one-handed shooting, moving targets, cat leaps, tic-tacs, zip lines, pipes, corner swings, tight gaps, vault styles, dropping to hang, slide-hops, move sets, the random course, slow motion, the pause menu, test stations, roll, sprint, gamepad input, camera views and speed at several ratings, checks that the matching animations play, and prints PASS/FAIL. It exits with code 1 on any failure. Add `-- --part=1` to `6` to run one part; the six can run at the same time.
+Drives the demo player through mantle, dash, slide, wall run, wall kick, ledges, flips, backflip chains, vaults, free-running, wallspin, wall climb at any timing, stopping at and crashing into walls, precision jumps, balance, crouch and crawl, bars, poles, momentum, the ragdoll, clumsiness, magic, attempts, grip, weapons, steps, round and sloped obstacles, motion smoothing, rolls by direction of fall, lunges, loose legs, one-handed shooting, moving targets, cat leaps, tic-tacs, zip lines, pipes, corner swings, tight gaps, vault styles, dropping to hang, slide-hops, move sets, the random course, slow motion, the pause menu, test stations, roll, sprint, gamepad input, camera views and speed at several ratings, checks that the matching animations play, and prints PASS/FAIL. It exits with code 1 on any failure. Add `-- --part=1` to `6` to run one part; the six can run at the same time.
 
 ## Install
 Copy `addons/parkour_movement/` (and `addons/parkour_weapons/` if wanted) into your Godot C# project, or add this repo as a git submodule at that path. The `.csproj` in this repo exists only to build-check the module.
@@ -308,7 +313,7 @@ public override void _PhysicsProcess(double delta)
 
 Call `CancelAll()` after teleporting or respawning the body.
 
-Hook animation, sound or camera shake to the events `Dashed`, `Lunged`, `LungeEnded`, `WallKicked`, `MantleStarted`, `MantleEnded`, `SlideStarted`, `SlideEnded`, `WallRunStarted`, `WallRunEnded`, `Rolled`, `RollEnded`, `LedgeGrabbed`, `LedgeJumped`, `LedgeClimbStarted`, `LedgeClimbEnded`, `LedgeReleased`, `LedgeSlipped`, `FlipStarted`, `FlipEnded`, `FlipTimed`, `FlipBotched`, `VaultStarted`, `VaultEnded`, `WallClimbStarted`, `WallClimbEnded`, `Stumbled`, `Fell`, `GettingUp`, `GotUp`, `JumpBotched`, `CrouchStarted`, `CrouchEnded`, `BarGrabbed`, `BarReleased`, `PoleGrabbed`, `PoleReleased`, `RagdollStarted`, `RagdollEnded`, `RagdollRecovered`, `ProneStarted`, `MoveFailed`, `CatLeaped`, `TicTacked`, `CornerSwung`, `SqueezeStarted`, `SqueezeEnded`, `ZipStarted`, `ZipEnded`, `PipeGrabbed`, `PipeReleased`, `LedgeLowered`, `SlideHopped`, `SteppedUp` and `MagicBurst`. `IsSliding`, `IsRolling`, `IsWallJumping`, `IsWallRunning`, `WallNormal`, `IsFlipping`, `Flip` and `IsWallFlip` give the current state.
+Hook animation, sound or camera shake to the events `Dashed`, `Lunged`, `LungeEnded`, `WallKicked`, `MantleStarted`, `MantleEnded`, `SlideStarted`, `SlideEnded`, `WallRunStarted`, `WallRunEnded`, `Rolled`, `RollEnded`, `LedgeGrabbed`, `LedgeJumped`, `LedgeClimbStarted`, `LedgeClimbEnded`, `LedgeReleased`, `LedgeSlipped`, `FlipStarted`, `FlipEnded`, `FlipTimed`, `FlipBotched`, `VaultStarted`, `VaultEnded`, `WallClimbStarted`, `WallClimbEnded`, `Stumbled`, `Fell`, `GettingUp`, `GotUp`, `JumpBotched`, `CrouchStarted`, `CrouchEnded`, `BarGrabbed`, `BarReleased`, `PoleGrabbed`, `PoleReleased`, `RagdollStarted`, `RagdollEnded`, `RagdollRecovered`, `ProneStarted`, `MoveFailed`, `Braced`, `Crashed`, `CatLeaped`, `TicTacked`, `CornerSwung`, `SqueezeStarted`, `SqueezeEnded`, `ZipStarted`, `ZipEnded`, `PipeGrabbed`, `PipeReleased`, `LedgeLowered`, `SlideHopped`, `SteppedUp` and `MagicBurst`. `IsSliding`, `IsRolling`, `IsWallJumping`, `IsWallRunning`, `WallNormal`, `IsFlipping`, `Flip` and `IsWallFlip` give the current state.
 
 Assumptions: the body's origin is at its feet, and `WorldMask` covers the climbable geometry.
 

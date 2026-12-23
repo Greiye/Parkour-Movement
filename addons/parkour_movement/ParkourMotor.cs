@@ -52,6 +52,8 @@ public partial class ParkourMotor : Node
         float dt = (float)delta;
         var result = new StepResult { Velocity = velocity };
         RefreshAllowed();
+        bool wasBracing = IsBracing;
+        IsBracing = false;
         var row = AttemptRow();
         UpdateFreerun();
 
@@ -122,6 +124,7 @@ public partial class ParkourMotor : Node
             StepFallen(dt, onFloor, ref result);
             return result;
         }
+        TrackRun(dt, onFloor, result.Velocity);
         KeepDropping(onFloor, ref result);
         if (IsSqueezing && StepSqueeze(dt, wishDir, ref result)) return result;
         if (IsCatLeaping && StepCatLeap(dt, onFloor, ref result)) return result;
@@ -182,7 +185,7 @@ public partial class ParkourMotor : Node
         if (onFloor && !IsDashing && !IsFreerunning && TryStartCatLeap(row, wishDir, ref result)) return result;
         if (onFloor && !IsDashing && Allows(MoveSet.Parkour) && TryStartSqueeze(wishDir)) return result;
         if (onFloor && !IsDashing && (TrySwingUnder(row, ref result) || TryDropDown(row, wishDir, ref result))) return result;
-        if (onFloor && !IsDashing && TryStartWallClimb(row, wishDir, ref result)) return result;
+        if (!IsDashing && !IsWallJumping && TryStartWallClimb(onFloor, row, wishDir, ref result)) return result;
         if (onFloor && !(IsDashing && DashHeld) && TryStartSlide(row, ref result)) return result;
         if (onFloor && TryStartFlip(row, wishDir, ref result)) return result;
         if (onFloor && !IsDashing && TryStartCrouch(ref result)) return result;
@@ -190,6 +193,7 @@ public partial class ParkourMotor : Node
         if (onFloor && !IsDashing) TryStumble(dt, result.Velocity, wishDir);
         if (!onFloor && !IsDashing && !result.JumpConsumed && TryStartWallRun(row, wishDir, ref result)) return result;
 
+        if (onFloor && !IsDashing && MeetWall(dt, wasBracing, wishDir, ref result)) return result;
         if (StepDash(dt, onFloor, row, wishDir, ref result)) return result;
 
         // Mantle when falling or at the top of a jump into a ledge
@@ -241,7 +245,9 @@ public partial class ParkourMotor : Node
         _landGrace = 0f;
         EndVault();
         IsSteppingUp = IsDropping = IsCatLeaping = IsTicTac = IsCornerSwinging = false;
-        _hopSpeed = _slideBuffer = _zipCooldown = 0f;
+        _hopSpeed = _slideBuffer = _zipCooldown = _fastTime = 0f;
+        _runAge = 10f;
+        IsBracing = _runningJump = false;
         EndSqueeze();
         ReleaseZip();
         ReleasePipe();

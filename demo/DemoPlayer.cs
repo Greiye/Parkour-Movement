@@ -91,9 +91,11 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.ProneStarted += () => Flash("Prone");
         Motor.BarGrabbed += () => Flash("Bar swing");
         Motor.PoleGrabbed += () => Flash("Pole");
-        Motor.RagdollStarted += () => { if (!_lastEvent.StartsWith("Failed") || _eventTimer < 1.1f) Flash("Ragdoll"); };
+        Motor.RagdollStarted += () => { if (!(_lastEvent.StartsWith("Failed") || _lastEvent == "Crash") || _eventTimer < 1.1f) Flash("Ragdoll"); };
         Motor.RagdollRecovered += () => Flash("Recovered");
         Motor.FlipBotched += () => Flash("Mistimed landing");
+        Motor.Braced += () => Flash("Stopped at the wall");
+        Motor.Crashed += () => Flash("Crash");
         Motor.CatLeaped += () => Flash("Cat leap");
         Motor.TicTacked += () => Flash("Tic-tac");
         Motor.CornerSwung += () => Flash("Corner swing");
@@ -230,7 +232,7 @@ public partial class DemoPlayer : CharacterBody3D
         var row = Motor.Row;
         Vector3 flat = new Vector3(Velocity.X, 0f, Velocity.Z);
         Hud.Text =
-            $"Agility {row.Rating} ({row.Label}){(Motor.AllowMagic ? "" : "   NO MAGIC")}{(Motor.IsFreerunning ? "   FREE-RUNNING" : "")}\n" +
+            $"Agility {row.Rating} ({row.Label}){(Motor.AllowMagic ? "   MAGIC" : "")}{(Motor.IsFreerunning ? "   FREE-RUNNING" : "")}\n" +
             $"Unlocked: {string.Join(", ", row.Unlocked)}\n" +
             $"Speed {flat.Length():0.0} m/s   Vault {row.VaultHeight:0.00} m   Mantle reach {row.MantleMaxHeight:0.00} m above feet\n" +
             $"Wall kicks {row.WallKicks}   Air dashes {row.AirDashes}   Dash cooldown {row.DashCooldown:0.0}s\n" +

@@ -18,6 +18,8 @@ public partial class ParkourSmokeTest : Node
         AddChild(scene);
         _player = scene.GetNode<DemoPlayer>("Player");
         await Frames(2);
+        Check("Magic is off by default", !_player.Motor.AllowMagic, "off");
+        _player.Motor.AllowMagic = true; // most of these tests go up to the full table
         _player.Motor.ClumsyMovement = false; // random stumbles are tested on their own
         _player.Motor.AttemptBeyondSkill = _player.Motor.LimitedGrip = false; // likewise attempts and grip
         _player.Motor.FreerunToggle = false; // held in these tests; the toggle has its own
@@ -75,6 +77,8 @@ public partial class ParkourSmokeTest : Node
             await Vaults();
             await Freerun();
             await WallSpinAndClimb();
+            await ClimbTiming();
+            await WallStops();
         }
         if (Runs(3))
         {
@@ -1111,6 +1115,86 @@ public partial class ParkourSmokeTest : Node
         Input.ActionRelease("forward");
         _player.Motor.WallClimbStarted -= onClimb;
         return (peak, climbed, _player.GlobalPosition.Y > 3.9f);
+    }
+
+    // Jumping early, late or at a sprint all has to work, with magic off too
+    private async Task ClimbTiming()
+    {
+        var motor = _player.Motor;
+        motor.AllowMagic = false;
+        string bad = "";
+        int tried = 0;
+        foreach (string pace in new[] { "", "sprint" })
+            foreach (float gap in new[] { 1.9f, 1.3f, 0.9f, 0.6f, 0.36f })
+            {
+                if (pace == "sprint" && gap < 0.4f) continue; // that is a crash
+                tried++;
+                await Place(new Vector3(-16f, 0.05f, -24f), 10, Mathf.Pi);
+                Input.ActionPress("forward");
+                if (pace != "") Input.ActionPress(pace);
+                await Until(() => _player.GlobalPosition.Z > -16f - gap || motor.BraceProgress > 0.5f && motor.IsBracing, 200);
+                await Tap("jump");
+                await Until(() => motor.IsHanging, 90);
+                bool hung = motor.IsHanging;
+                await Frames(20);
+                await Tap("jump");
+                await Frames(80);
+                Input.ActionRelease("forward"); Input.ActionRelease("sprint");
+                if (!hung || _player.GlobalPosition.Y < 3.9f) bad += $" {pace} {gap:0.0} m: {(hung ? "hung" : "missed")}, {_player.GlobalPosition.Y:0.0} m;";
+            }
+        Check("Runs up a 4 m wall at agility 10, however it is timed", bad == "", bad == "" ? $"{tried} of {tried}" : bad);
+        await Place(new Vector3(0f, 0.05f, -2.5f), 10);
+        Input.ActionPress("forward");
+        await Until(() => _player.GlobalPosition.Z < -5.8f, 200);
+        await Tap("jump");
+        await Frames(90);
+        Input.ActionRelease("forward");
+        Check("Runs up and over a 2 m wall", _player.GlobalPosition.Y > 1.9f || _player.GlobalPosition.Z < -9f, $"{_player.GlobalPosition}");
+        motor.AllowMagic = true;
+    }
+
+    private async Task WallStops()
+    {
+        var motor = _player.Motor;
+        int braced = 0, crashed = 0;
+        Action onBrace = () => braced++, onCrash = () => crashed++;
+        motor.Braced += onBrace;
+        motor.Crashed += onCrash;
+        async Task<float> At(Vector3 from, float yaw, int rating, int frames, params string[] held)
+        {
+            (braced, crashed) = (0, 0);
+            await Place(from, rating, yaw);
+            await Frames(8);
+            float nearest = 9f;
+            foreach (var a in held) Input.ActionPress(a);
+            for (int i = 0; i < frames; i++) { await Frames(1); if (motor.IsBracing) nearest = Mathf.Min(nearest, -16f - _player.GlobalPosition.Z); }
+            foreach (var a in held) Input.ActionRelease(a);
+            return nearest;
+        }
+        Vector3 start = new(-16f, 0.05f, -24f);
+        string runs = "", sprints = "";
+        foreach (int rating in new[] { 1, 8, 14, 20 })
+        {
+            float gap = await At(start, Mathf.Pi, rating, 200, "forward");
+            if (braced != 1 || crashed != 0 || gap is < 0.3f or > 0.6f) runs += $" {rating}: {braced} stops, {crashed} crashes, {gap:0.00} m;";
+            await At(start, Mathf.Pi, rating, 170, "forward", "sprint");
+            bool down = motor.IsRagdolling || motor.IsFallen;
+            if (crashed != 1 || !down) sprints += $" {rating}: {crashed} crashes, down {down};";
+            await Until(() => !motor.IsRagdolling && !motor.IsFallen, 500);
+            if (motor.IsRagdolling || motor.IsFallen) sprints += $" {rating} stays down;";
+        }
+        Check("Running into a wall stops at arm's length", runs == "", runs == "" ? "agility 1 to 20" : runs);
+        Check("Sprinting into a wall crashes, then gets up", sprints == "", sprints == "" ? "agility 1 to 20" : sprints);
+        await At(start, Mathf.Pi, 8, 110, "forward", "walk");
+        Check("Walking up to a wall does neither", braced == 0 && crashed == 0, "nothing");
+        await At(new Vector3(31f, 0.05f, 16f), -0.35f, 8, 90, "forward", "sprint");
+        Check("Sprinting along a wall at a slant does neither", braced == 0 && crashed == 0 && !motor.IsRagdolling, "slides along");
+        motor.CrashIntoWalls = false;
+        await At(start, Mathf.Pi, 8, 120, "forward", "sprint");
+        motor.CrashIntoWalls = true;
+        Check("Crashing can be turned off", crashed == 0 && !motor.IsRagdolling, "stands");
+        motor.Braced -= onBrace;
+        motor.Crashed -= onCrash;
     }
 
     private async Task WallSpinAndClimb()
