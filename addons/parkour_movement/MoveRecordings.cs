@@ -1,0 +1,59 @@
+using System.Collections.Generic;
+using Godot;
+
+namespace ParkourMovement;
+
+// Finds the recorded takes for MoveSounds: numbered files such as land/roll_01.wav, roll_02.wav and so on. Add or remove
+// takes freely. Each sound picks one at random, never the same one twice in a row.
+public static class MoveRecordings
+{
+    // Sound, file without its number, and decibels that set it level with the others
+    private static readonly (string Name, string File, float Trim)[] Takes =
+    {
+        ("cloth", "cloth/cloth", 4f), ("whoosh", "wind/air_whoosh", 0f),
+        ("jump", "jump/jump", -2f), ("wall_jump", "jump/wall_jump", -4f),
+        ("land_soft", "land/land_soft", 2f), ("land_hard", "land/land_hard", -3f), ("roll", "land/roll", 3f),
+        ("grab", "traversal/ledge_grab", 0f), ("vault", "traversal/vault", 1f), ("climb", "traversal/climb_up", 0f), ("wall_step", "traversal/wall_run_step", 4f),
+        ("effort", "voice/effort", -4f), ("grunt", "voice/grunt", -2f), ("jump_grunt", "voice/jump_grunt", -4f), ("breath", "voice/breath", 7f),
+    };
+    private static readonly (string Name, string File, float Trim)[] Loops =
+    {
+        ("wind_run", "wind/wind_run_loop", 0f), ("wind_fast", "wind/wind_fast_loop", 0f), ("wind_fall", "wind/wind_fall_loop", 0f),
+    };
+    private static readonly (string Surface, string File)[] Grounds =
+        { ("stone", "concrete"), ("grass", "grass_dirt"), ("gravel", "gravel"), ("metal", "metal"), ("wood", "wood"), ("wet", "wet") };
+
+    public static Dictionary<string, (AudioStream Stream, float Trim)> Load(string folder)
+    {
+        var found = new Dictionary<string, (AudioStream, float)>();
+        if (string.IsNullOrEmpty(folder)) return found;
+        foreach (var (name, file, trim) in Takes) AddTakes(name, file, trim);
+        foreach (var (name, file, trim) in Loops) AddLoop(name, file, trim);
+        foreach (var (surface, file) in Grounds)
+        {
+            AddTakes("step_" + surface, $"footsteps/{file}/step_{file}", 4f);
+            AddTakes("sprint_" + surface, $"footsteps/{file}/sprint_{file}", 0f);
+            string slide = surface switch { "grass" => "gravel", "wet" => "concrete", _ => file }; // no slides were recorded on these
+            AddTakes("slide_start_" + surface, "slide/slide_start_" + slide, -1f);
+            AddTakes("slide_end_" + surface, "slide/slide_end_" + slide, 0f);
+            AddLoop("slide_loop_" + surface, "slide/slide_loop_" + slide, 0f);
+        }
+        return found;
+
+        void AddTakes(string name, string file, float trim)
+        {
+            var takes = new AudioStreamRandomizer { RandomVolumeOffsetDb = 1f };
+            for (int i = 1; ResourceLoader.Exists(Take(i)); i++) takes.AddStream(-1, GD.Load<AudioStream>(Take(i)));
+            if (takes.StreamsCount > 0) found[name] = (takes, trim);
+            string Take(int i) => $"{folder.TrimEnd('/')}/{file}_{i:00}.wav";
+        }
+
+        void AddLoop(string name, string file, float trim)
+        {
+            string path = $"{folder.TrimEnd('/')}/{file}.wav";
+            if (!ResourceLoader.Exists(path) || GD.Load(path) is not AudioStreamWav loop) return;
+            (loop.LoopMode, loop.LoopBegin, loop.LoopEnd) = (AudioStreamWav.LoopModeEnum.Forward, 0, (int)(loop.GetLength() * loop.MixRate));
+            found[name] = (loop, trim);
+        }
+    }
+}

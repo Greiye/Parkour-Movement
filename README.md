@@ -180,7 +180,9 @@ Turn it off with **Stamina** in the pause menu, or `UseStamina`. `StaminaUse`, `
 
 ## Looking, breathing, sound and impact
 - **`UpperBody`** turns the head, neck and chest toward `ViewDirection`, glances up at a wall ahead, and breathes harder the more tired they are. Add it to the skeleton before any `HandIK`. Set `Attention` to 0 while aiming or in first person.
-- **`MoveSounds`** plays footsteps when a foot really comes down, landings, scrapes, cloth, grabs and tired breathing. The sounds are simple synthesised ones: put recordings in `Replace` to use your own. Set metadata `surface` on a collider or its parent to `stone`, `metal`, `wood`, `grass` or `gravel`. `Played` gives each sound's name and place, e.g. for guards to hear.
+- **`MoveSounds`** plays footsteps when a foot really comes down, landings, slides, cloth, grabs, wind, effort and tired breathing. Set metadata `surface` on a collider or its parent to `stone`, `metal`, `wood`, `grass`, `gravel` or `wet`. `Played` gives each sound's name and place, e.g. for guards to hear. `Voice` and `Wind` turn those two off. The motor doesn't make the jump itself, so call `Play("jump")` when your controller does.
+  - The recordings are in `addons/parkour_movement/sounds`, all CC0 (see its `CREDITS.md`). Each sound picks from numbered takes (`roll_01.wav`, `roll_02.wav`…), so add or delete takes freely. `MoveRecordings.cs` lists them with their levels.
+  - Put a stream in `Replace` to override one sound. Clear `Recordings` or delete the folder to go back to simple synthesised sounds.
 - **`ImpactFx`** adds dust, a small camera knock and controller rumble to landings, skids and crashes. `Dust` and `Shake` turn them off.
 
 The pause menu has switches for sounds, and for shake and rumble.

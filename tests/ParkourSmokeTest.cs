@@ -1420,6 +1420,54 @@ public partial class ParkourSmokeTest : Node
         sounds.Play("grab");
         Check("Sounds can be turned off", heard.Count == 0, "silent");
         sounds.Enabled = true;
+
+        // Every sound has a recording
+        var recorded = MoveRecordings.Load(sounds.Recordings);
+        int takes = recorded.Values.Select(r => r.Stream).OfType<AudioStreamRandomizer>().Sum(r => r.StreamsCount);
+        Check("Recordings are found", recorded.Count == 48 && takes > recorded.Count, $"{recorded.Count} sounds, {takes} takes");
+        Check("Without the folder nothing is recorded", MoveRecordings.Load("res://nowhere").Count == 0, "falls back to synthesised");
+
+        // The slide goes on for as long as the character slides
+        bool looped = false, metal = false;
+        int agility = _player.Motor.Agility.Rating;
+        var strip = Slab(new Vector3(6f, 1f, 40f), new Vector3(-16f, 29.5f, 0f));
+        strip.SetMeta("surface", "metal");
+        await Place(new Vector3(-16f, 30.05f, 16f), 12);
+        heard.Clear();
+        Input.ActionPress("forward");
+        await Frames(50);
+        Input.ActionPress("slide");
+        for (int i = 0; i < 40; i++)
+        {
+            await Frames(1);
+            if (!motor.IsSliding) continue;
+            looped = true;
+            metal |= sounds.IsLooping("slide_loop_metal");
+        }
+        Input.ActionRelease("slide");
+        Input.ActionRelease("forward");
+        await Until(() => !motor.IsSliding, 120);
+        await Frames(20);
+        Check("Slides scrape until they end", looped && metal && !sounds.IsLooping("slide_loop_metal") && heard.Contains("skid") && heard.Contains("slide_end_metal"), string.Join(", ", heard.Distinct()));
+        heard.Clear();
+        Input.ActionPress("jump");
+        await Frames(3);
+        Input.ActionRelease("jump");
+        await Frames(50);
+        Check("Jumps are heard", heard.Contains("jump"), string.Join(", ", heard));
+        strip.QueueFree();
+
+        // A limp body is heard hitting the ground, as hard as it hits
+        float loudest = -99f;
+        Action<string, Vector3> onCrash = (name, _) => { if (name == "crash") loudest = Mathf.Max(loudest, sounds.LastVolumeDb - sounds.VolumeDb); };
+        sounds.Played += onCrash;
+        await Place(new Vector3(-16f, 12f, -24f), 10);
+        bool limp = false;
+        await Until(() => { limp |= motor.IsRagdolling; return limp && !motor.IsRagdolling; }, 600);
+        sounds.Played -= onCrash;
+        Check("A hard fall is loud", limp && loudest > -4f, $"{loudest:0.0} dB");
+        await Until(() => !motor.IsFallen, 300);
+        _player.Motor.Agility.Rating = agility;
         sounds.Played -= onPlay;
         await Frames(60);
     }
