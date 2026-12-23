@@ -58,7 +58,7 @@ public partial class ParkourMotor
             result.JumpConsumed = true;
             return true;
         }
-        if (!onFloor || _balanceCooldown > 0f || !FindBeam(out Vector3 along, out Vector3 center)) { EndBalance(); return false; }
+        if (!onFloor || !Allows(MoveSet.Parkour) || _balanceCooldown > 0f || !FindBeam(out Vector3 along, out Vector3 center)) { EndBalance(); return false; }
 
         if (!IsBalancing)
         {

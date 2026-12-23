@@ -30,12 +30,17 @@ public partial class ParkourMotor
         FlipStarted += kind => Gain(kind.ToString());
         PrecisionLanded += () => Gain("precision");
         BarReleased += () => Gain("swing");
+        ZipEnded += () => Gain("zip");
+        CatLeaped += () => Gain("leap");
+        TicTacked += () => Gain("tictac");
+        CornerSwung += () => Gain("corner");
         Stumbled += () => LoseMomentum(1f);
         Fell += _ => LoseMomentum(1f);
     }
 
     private void Gain(string move)
     {
+        if (!Allows(MoveSet.Parkour)) return;
         Momentum = Mathf.Min(1f, Momentum + MomentumPerMove * (move == _lastMove ? 0.5f : 1f) * (1f - Clumsiness));
         _lastMove = move;
         _slowTime = 0f;
@@ -46,7 +51,7 @@ public partial class ParkourMotor
 
     private void UpdateMomentum(float dt, bool onFloor)
     {
-        bool busy = !onFloor || IsMantling || IsVaulting || IsOnLedge || IsOnBar || IsOnPole || IsPrecisionLanding || IsBalancing;
+        bool busy = !onFloor || IsMantling || IsVaulting || IsOnLedge || IsHolding || IsPrecisionLanding || IsBalancing;
         if (busy) { _slowTime = 0f; return; }
         float speed = Flat(Body.Velocity).Length();
         if (speed > 4f) { _slowTime = 0f; Momentum = Mathf.Min(1f, Momentum + MomentumPerSecond * (1f - Clumsiness) * dt); return; }

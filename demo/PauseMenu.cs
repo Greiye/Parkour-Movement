@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Godot;
@@ -8,6 +9,7 @@ public partial class PauseMenu : CanvasLayer
 {
     [Export] public DemoPlayer Player { get; set; }
     [Export] public TestStations Stations { get; set; }
+    [Export] public RandomCourse Course { get; set; }
     [Export] public CanvasLayer Hud { get; set; }
 
     public string MovesText => _moves.GetParsedText();
@@ -18,6 +20,7 @@ public partial class PauseMenu : CanvasLayer
     private HSlider _agility, _station, _slowSpeed;
     private Label _agilityLabel, _stationLabel, _slowLabel;
     private Button _go;
+    private readonly List<(CheckButton Button, MoveSet Set)> _sets = new();
     private bool _usingPad;
     private bool _hudWasVisible;
 
@@ -93,6 +96,16 @@ public partial class PauseMenu : CanvasLayer
         _tilt = new CheckButton { Text = "First-person tilt" };
         _tilt.Toggled += on => Player.Camera.FirstPersonTilt = on;
         left.AddChild(_tilt);
+        foreach (var (name, set) in new[] { ("Climbing moves", MoveSet.Climbing), ("Parkour moves", MoveSet.Parkour), ("Free-running moves", MoveSet.Freerunning) })
+        {
+            var layer = new CheckButton { Text = name };
+            layer.Toggled += on => { Player.Motor.Moves = on ? Player.Motor.Moves | set : Player.Motor.Moves & ~set; Refresh(); };
+            left.AddChild(layer);
+            _sets.Add((layer, set));
+        }
+        var random = new Button { Text = "New random course" };
+        random.Pressed += () => { Close(); Course.Go(GD.Randi() % 10000); };
+        left.AddChild(random);
         _agilityLabel = new Label();
         left.AddChild(_agilityLabel);
         _agility = new HSlider { MinValue = AgilityTable.Min, MaxValue = AgilityTable.Max, Step = 1 };
@@ -136,6 +149,7 @@ public partial class PauseMenu : CanvasLayer
         Hud.Visible = false;
         GetTree().Paused = true;
         Input.MouseMode = Input.MouseModeEnum.Visible;
+        foreach (var (button, set) in _sets) button.SetPressedNoSignal(Player.Motor.Allows(set));
         _magic.SetPressedNoSignal(Player.Motor.AllowMagic);
         _speed.SetPressedNoSignal(Player.Camera.SpeedEffects);
         _slow.SetPressedNoSignal(Player.SlowMotion.Allowed);
@@ -179,7 +193,7 @@ public partial class PauseMenu : CanvasLayer
 
         var text = new StringBuilder("[table=3]");
         string group = "";
-        foreach (var move in MoveList.All.Append(SlowMove).Concat(ParkourWeapons.ParkourWeapons.Moves))
+        foreach (var move in MoveList.All.Append(SlowMove).Where(m => MoveList.Included(m, motor)).Concat(ParkourWeapons.ParkourWeapons.Moves))
         {
             if (move.Group != group)
             {

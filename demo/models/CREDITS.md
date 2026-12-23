@@ -9,6 +9,7 @@ The clips in `soldier.glb` come from [Mesh2Motion](https://github.com/Mesh2Motio
 | roll | roll |
 | mantle | climbup-1m-rm |
 | dash | sword-dash-rm |
+| strafe_left, strafe_right | strafe-left, strafe-right |
 | wall_kick, wall_kick_air | ninjajump-start, ninjajump-idle |
 | slide_start, slide | slide-start, slide |
 | wall_run_right, wall_run_left | wall-run (mirrored for left) |

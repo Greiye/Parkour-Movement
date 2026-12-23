@@ -26,6 +26,10 @@ public enum Maneuver
     PrecisionJump,
     BarSwing,
     PoleClimb,
+    ZipLine,
+    CatLeap,
+    TicTac,
+    CornerSwing,
 }
 
 public sealed record AgilityRow(
@@ -83,6 +87,7 @@ public static class AgilityTable
             int d = r - Normal; // -7 .. +12
 
             var unlocked = new HashSet<Maneuver> { Maneuver.Vault };
+            if (r >= 4) unlocked.Add(Maneuver.ZipLine);
             if (r >= 5) unlocked.Add(Maneuver.LedgeGrab);
             if (r >= 6) unlocked.Add(Maneuver.Mantle);
             if (r >= 7) unlocked.Add(Maneuver.Slide);
@@ -92,6 +97,9 @@ public static class AgilityTable
             if (r >= 9) unlocked.Add(Maneuver.Roll);
             if (r >= 10) unlocked.Add(Maneuver.WallKick);
             if (r >= 10) unlocked.Add(Maneuver.LedgeJump);
+            if (r >= 10) unlocked.Add(Maneuver.CatLeap);
+            if (r >= 10) unlocked.Add(Maneuver.TicTac);
+            if (r >= 11) unlocked.Add(Maneuver.CornerSwing);
             if (r >= 11) unlocked.Add(Maneuver.WallRun);
             if (r >= 12) unlocked.Add(Maneuver.Dash);
             if (r >= 9) unlocked.Add(Maneuver.WallClimb);

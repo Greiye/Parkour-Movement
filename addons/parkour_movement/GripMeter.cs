@@ -33,7 +33,7 @@ public partial class GripMeter : CanvasLayer
         if (on)
         {
             var camera = GetViewport().GetCamera3D();
-            Vector3 hands = Motor.IsOnBar || Motor.IsOnPole ? Motor.Body.GlobalPosition + Vector3.Up * 1.7f : Motor.LedgePoint;
+            Vector3 hands = Motor.IsHolding ? Motor.Body.GlobalPosition + Vector3.Up * 1.7f : Motor.LedgePoint;
             Vector2 view = GetViewport().GetVisibleRect().Size, at = view * 0.5f;
             if (camera != null && !camera.IsPositionBehind(hands)) at = camera.UnprojectPosition(hands + camera.GlobalBasis.X * 0.5f);
             Vector2 edge = (Vector2.One * 60f).Min(view * 0.5f);

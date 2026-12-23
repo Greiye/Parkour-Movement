@@ -27,7 +27,7 @@ public partial class MotionSmoother : Node
     }
 
     private int State() => Motor.IsMantling ? 1 : Motor.IsLedgeJumping ? 2 : Motor.IsLedgeClimbing ? 3 : Motor.IsOnLedge ? 4
-        : Motor.IsVaulting ? 5 : Motor.IsSteppingUp ? 6 : Motor.IsOnBar ? 7 : Motor.IsOnPole ? 8 : 0;
+        : Motor.IsVaulting ? 5 : Motor.IsSteppingUp ? 6 : Motor.IsOnBar ? 7 : Motor.IsOnPole ? 8 : Motor.IsOnZip ? 9 : Motor.IsClimbingPipe ? 10 : Motor.IsOnPipe ? 11 : Motor.IsCornerSwinging ? 12 : 0;
 
     public override void _PhysicsProcess(double delta)
     {

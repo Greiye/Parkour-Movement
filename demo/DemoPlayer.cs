@@ -94,8 +94,16 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.RagdollStarted += () => { if (!_lastEvent.StartsWith("Failed") || _eventTimer < 1.1f) Flash("Ragdoll"); };
         Motor.RagdollRecovered += () => Flash("Recovered");
         Motor.FlipBotched += () => Flash("Mistimed landing");
+        Motor.CatLeaped += () => Flash("Cat leap");
+        Motor.TicTacked += () => Flash("Tic-tac");
+        Motor.CornerSwung += () => Flash("Corner swing");
+        Motor.LedgeLowered += () => Flash("Drop to hang");
+        Motor.ZipStarted += () => Flash("Zip line");
+        Motor.PipeGrabbed += () => Flash("Pipe hang");
+        Motor.SlideHopped += () => Flash("Slide-hop");
+        Motor.SqueezeStarted += () => Flash("Squeeze");
         Motor.SteppedUp += () => Flash("Step up");
-        Motor.VaultStarted += () => Flash(Motor.IsVaultFlip ? "Vault flip" : "Vault");
+        Motor.VaultStarted += () => Flash(Motor.Vault switch { VaultKind.Flip => "Vault flip", VaultKind.Spin => "Spin vault", VaultKind.Kong => "Kong vault", VaultKind.Lazy => "Lazy vault", VaultKind.Step => "Step vault", _ => "Speed vault" });
         Motor.Stumbled += () => Flash("Stumble");
         Motor.Fell += _ => Flash("Fall");
         Motor.JumpBotched += () => Flash("Weak jump");
@@ -186,7 +194,7 @@ public partial class DemoPlayer : CharacterBody3D
     {
         Maneuver.WallKick => "wall kick", Maneuver.WallRun => "wall run", Maneuver.WallClimb => "wall climb", Maneuver.WallSpin => "wallspin",
         Maneuver.SideAerial => "side aerial", Maneuver.RoundOff => "round-off", Maneuver.FrontFlip => "front flip",
-        Maneuver.LedgeJump => "ledge jump", Maneuver.PrecisionJump => "precision jump", _ => move.ToString().ToLower(),
+        Maneuver.LedgeJump => "ledge jump", Maneuver.PrecisionJump => "precision jump", Maneuver.CatLeap => "cat leap", Maneuver.TicTac => "tic-tac", Maneuver.CornerSwing => "corner swing", _ => move.ToString().ToLower(),
     };
 
     private string ViewName() => Camera.View switch
@@ -231,6 +239,8 @@ public partial class DemoPlayer : CharacterBody3D
             (Motor.IsHanging ? (_usingPad ? "On ledge: stick to shimmy, A up / to the side / away, B drop\n" : "On ledge: move to shimmy, Space up / to the side / away, C drop\n") : "") +
             (Motor.IsOnBar ? $"On bar: push with the swing, {(_usingPad ? "A lets go, B drops" : "Space lets go, C drops")}\n" : "") +
             (Motor.IsOnPole ? $"On pole: push toward it to climb, sideways to go round, {(_usingPad ? "A leaps, B slides down" : "Space leaps, C slides down")}\n" : "") +
+            (Motor.IsOnZip ? $"Zip line: {(_usingPad ? "A leaps off, B lets go" : "Space leaps off, C lets go")}\n" : "") +
+            (Motor.IsOnPipe ? $"On pipe: forward and back move, {(_usingPad ? "A climbs on top, or leaps while moving, B drops" : "Space climbs on top, or leaps while moving, C drops")}\n" : "") +
             (Motor.IsBalancing ? $"Balance [{Meter(Motor.Lean)}]\n" : "") +
             (Motor.IsRagdolling ? $"Falling: {(_usingPad ? "B tuck, A spread, stick" : "C tuck, Space spread, WASD")} to reach out. Hold {(_usingPad ? "LB" : "G")} to stay limp, let go to recover. Spin {Motor.Ragdoll.SpinSpeed / Mathf.Tau:0.0} turns/s\n" : "") +
             (Weapons.Current == Weapon.Pistol ? $"Pistol {(Weapons.IsReloading ? "reloading" : $"{Weapons.Ammo} / {Weapons.MagazineSize}")}\n" : Weapons.Current == Weapon.Knife ? $"Knives {(Weapons.InfiniteKnives ? "unlimited" : Weapons.Knives)}\n" : "") +

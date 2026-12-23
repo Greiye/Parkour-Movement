@@ -44,7 +44,7 @@ public partial class LooseLegs : SkeletonModifier3D
     {
         float dt = Mathf.Min((float)delta, 0.05f);
         if (dt <= 0f || _legs[0].Foot < 0 || _legs[1].Foot < 0) return;
-        bool loose = Motor.IsHanging || Motor.IsLedgeJumping || Motor.IsOnBar;
+        bool loose = Motor.IsHanging || Motor.IsLedgeJumping || Motor.IsOnBar || Motor.IsOnZip || (Motor.IsOnPipe && !Motor.IsClimbingPipe);
         _weight = Mathf.MoveToward(_weight, loose ? 1f : 0f, dt * (loose ? 12f : 5f));
         var sk = GetSkeleton();
         Transform3D world = sk.GlobalTransform, local = world.AffineInverse();

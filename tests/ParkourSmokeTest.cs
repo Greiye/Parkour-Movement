@@ -28,7 +28,7 @@ public partial class ParkourSmokeTest : Node
         float height = (skeleton.GlobalTransform * skeleton.GetBoneGlobalRest(head)).Origin.Y - _player.GlobalPosition.Y;
         Check("Soldier is human sized", height > 1.7f && height < 1.9f, $"{height:0.00} m");
 
-        // "-- --part=N" runs one of five parts, so they can run at the same time
+        // "-- --part=N" runs one of six parts, so they can run at the same time
         int part = 0;
         foreach (var arg in OS.GetCmdlineUserArgs()) if (arg.StartsWith("--part=")) part = arg[7..].ToInt();
         bool Runs(int n) => part == 0 || part == n;
@@ -116,6 +116,17 @@ public partial class ParkourSmokeTest : Node
             await MovingTargets();
             await Smoothing();
         }
+        if (Runs(6))
+        {
+            await Leaps();
+            await Lines();
+            await CornersAndGaps();
+            await VaultKinds();
+            await DropToHang();
+            await Flow();
+            await Layers();
+            await Shuffled();
+        }
         if (Runs(4)) await CheckAnimations();
 
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
@@ -126,6 +137,353 @@ public partial class ParkourSmokeTest : Node
     {
         GD.Print($"{(ok ? "PASS" : "FAIL")}  {name} ({detail})");
         if (!ok) _failures++;
+    }
+
+    // Runs with the given buttons held until x is passed
+    private async Task RunTo(float x, params string[] held)
+    {
+        foreach (var a in held) Input.ActionPress(a);
+        for (int i = 0; i < 300 && _player.GlobalPosition.X < x; i++) await Frames(1);
+    }
+
+    private async Task<bool> Until(Func<bool> done, int frames)
+    {
+        for (int i = 0; i < frames && !done(); i++) await Frames(1);
+        return done();
+    }
+
+    private const float ToEast = -Mathf.Pi / 2f;
+
+    private async Task Leaps()
+    {
+        var motor = _player.Motor;
+        async Task<(bool leapt, bool caught)> Cat(int rating)
+        {
+            await Place(new Vector3(44f, 2.05f, -34f), rating, ToEast);
+            await RunTo(52.3f, "forward", "sprint");
+            await Tap("jump");
+            bool leapt = await Until(() => motor.IsCatLeaping, 3), caught = await Until(() => motor.IsOnLedge, 90);
+            Input.ActionRelease("forward"); Input.ActionRelease("sprint");
+            return (leapt, caught);
+        }
+        var good = await Cat(12);
+        await Frames(20);
+        float edge = motor.LedgePoint.Y;
+        await Tap("jump");
+        await Frames(100);
+        Check("Cat leap catches the far edge and climbs up", good == (true, true) && Mathf.Abs(edge - 3.2f) < 0.05f && _player.GlobalPosition.Y > 3.1f, $"edge {edge:0.0} m, up at {_player.GlobalPosition.Y:0.0} m");
+        Check("No cat leap at agility 9", !(await Cat(9)).leapt, "ordinary jump");
+
+        async Task<(bool stepped, bool caught)> Tic(int rating)
+        {
+            bool pushed = false;
+            Action onTic = () => pushed = true;
+            motor.TicTacked += onTic;
+            await Place(new Vector3(45f, 0.05f, -26f), rating, ToEast);
+            await RunTo(50.7f, "forward");
+            await Tap("jump");
+            await Until(() => motor.IsOnLedge, 90);
+            motor.TicTacked -= onTic;
+            Input.ActionRelease("forward");
+            return (pushed, motor.IsOnLedge);
+        }
+        var tic = await Tic(11);
+        Check("Tic-tac off the wall onto the high ledge", tic == (true, true) && Mathf.Abs(motor.LedgePoint.Y - 3.4f) < 0.05f && motor.LedgePoint.Z < -29f, $"{tic}, edge at {motor.LedgePoint}");
+        Check("No tic-tac at agility 9", (await Tic(9)) == (false, false), "stays down");
+    }
+
+    private async Task Lines()
+    {
+        var motor = _player.Motor;
+        async Task<bool> Zip()
+        {
+            await Place(new Vector3(43f, 4.05f, -18f), 8, ToEast);
+            await RunTo(45f, "forward");
+            await Tap("jump");
+            bool on = await Until(() => motor.IsOnZip, 40);
+            Input.ActionRelease("forward");
+            return on;
+        }
+        bool caught = await Zip();
+        float off = 0f, top = 0f;
+        while (motor.IsOnZip && _player.GlobalPosition.X < 70f)
+        {
+            Vector3 cable = new Vector3(45f, 6.25f, -18f), hands = _player.GlobalPosition + Vector3.Up * motor.HangReach;
+            Vector3 way = new Vector3(17f, -3.75f, 0f).Normalized(), away = hands - cable;
+            if (motor.LineDistance > 3f) off = Mathf.Max(off, (away - way * away.Dot(way)).Length());
+            top = Mathf.Max(top, motor.ZipSpeed);
+            await Frames(1);
+        }
+        await Frames(40);
+        Check("Zip line carries you to its end", caught && _player.GlobalPosition.X > 60f && off < 0.03f && top is > 4f and < 11.1f && _player.IsOnFloor() && !motor.IsFallen, $"to x {_player.GlobalPosition.X:0}, {top:0.0} m/s, {off * 100f:0} cm off the cable");
+        await Zip();
+        await Frames(40);
+        await Tap("slide");
+        await Frames(2);
+        Check("Slide lets go of the zip line", !motor.IsOnZip && _player.GlobalPosition.X < 60f, $"x {_player.GlobalPosition.X:0}");
+
+        await Place(new Vector3(48f, 0.05f, -10f), 10, ToEast);
+        Input.ActionPress("forward");
+        await Frames(4);
+        await Tap("jump");
+        bool hung = await Until(() => motor.IsOnPipe, 50);
+        float from = _player.GlobalPosition.X;
+        await Frames(90);
+        float moved = _player.GlobalPosition.X - from;
+        Input.ActionRelease("forward");
+        await Frames(5);
+        Check("Hangs from a pipe and goes along it", hung && motor.IsOnPipe && moved is > 1f and < 3f, $"{moved:0.0} m in 1.5 s");
+        await Tap("jump");
+        await Until(() => !motor.IsOnPipe, 90);
+        await Frames(20);
+        bool up = motor.IsBalancing && Mathf.Abs(_player.GlobalPosition.Y - 2.6f) < 0.06f;
+        Check("Climbs on top of the pipe and balances", up, $"feet at {_player.GlobalPosition.Y:0.00} m");
+        Input.ActionPress("forward");
+        await Frames(30);
+        Input.ActionRelease("forward");
+        await Frames(10);
+        await Tap("slide");
+        await Frames(40);
+        bool under = motor.IsOnPipe && _player.GlobalPosition.Y < 0.8f;
+        await Tap("slide");
+        await Frames(40);
+        Check("Swings under it again, then drops", up && under && !motor.IsOnPipe && _player.IsOnFloor(), "under, then down");
+        await Place(new Vector3(1.6f, 1.05f, -34f), 12, ToEast);
+        Input.ActionPress("forward");
+        await Tap("jump");
+        Check("A bar taken across is still swung on", await Until(() => motor.IsOnBar, 60) && !motor.IsOnPipe, "bar");
+        Input.ActionRelease("forward");
+    }
+
+    private async Task CornersAndGaps()
+    {
+        var motor = _player.Motor;
+        async Task<(bool swung, float x, float z, float speed)> Corner(int rating, bool pressed = false)
+        {
+            bool swung = false;
+            Action onSwing = () => swung = true;
+            motor.CornerSwung += onSwing;
+            await Place(new Vector3(pressed ? 49f : 47f, 0.05f, -3f), rating, ToEast);
+            if (pressed) Input.ActionPress("right");
+            await RunTo(55f, "forward");
+            float before = FlatSpeed();
+            Input.ActionPress("right");
+            await Tap("jump");
+            await Frames(2);
+            Input.ActionRelease("right");
+            await Until(() => swung && !motor.IsCornerSwinging, 60);
+            float speed = FlatSpeed() / before;
+            await Frames(15);
+            Input.ActionRelease("forward");
+            motor.CornerSwung -= onSwing;
+            return (swung, _player.GlobalPosition.X, _player.GlobalPosition.Z, speed);
+        }
+        var (went, x, z, kept) = await Corner(12);
+        float facing = Mathf.Abs(Mathf.AngleDifference(_player.Rotation.Y, Mathf.Pi));
+        Check("Corner swing goes round without slowing", went && x is > 56f and < 57.2f && z > -1.5f && kept > 0.9f && facing < 0.1f, $"to {x:0.0}, {z:0.0}, {kept * 100f:0}% speed, {Mathf.RadToDeg(facing):0} degrees off");
+        Check("Also while pressed against the wall", (await Corner(12, true)).swung, "swung");
+        Check("No corner swing at agility 10", !(await Corner(10)).swung, "plain jump");
+
+        await Place(new Vector3(47f, 0.05f, 8.1f), 8, ToEast);
+        Input.ActionPress("forward");
+        bool squeezed = await Until(() => motor.IsSqueezing, 120);
+        await Until(() => _player.GlobalPosition.X > 53.5f, 400);
+        Input.ActionRelease("forward");
+        Check("Squeezes through a 0.5 m gap", squeezed && !motor.IsSqueezing && _player.GlobalPosition.X > 53.4f && ((CapsuleShape3D)motor.Collider.Shape).Radius > 0.3f, $"out at {_player.GlobalPosition.X:0.0}");
+        await Place(new Vector3(47f, 0.05f, 8.1f), 8, ToEast);
+        Input.ActionPress("forward");
+        await Until(() => _player.GlobalPosition.X > 50f, 300);
+        Input.ActionRelease("forward");
+        Input.ActionPress("backward");
+        await Until(() => _player.GlobalPosition.X < 48f, 300);
+        Input.ActionRelease("backward");
+        Check("Backs out of the gap", !motor.IsSqueezing && _player.GlobalPosition.X < 48.1f, $"{_player.GlobalPosition.X:0.0}");
+    }
+
+    private async Task VaultKinds()
+    {
+        var motor = _player.Motor;
+        async Task<(VaultKind? kind, bool over)> Try(Vector3 from, float yaw, int rating, float past, params string[] held)
+        {
+            VaultKind? kind = null;
+            Action onVault = () => kind = motor.Vault;
+            motor.VaultStarted += onVault;
+            await Place(from, rating, yaw);
+            foreach (var a in held) Input.ActionPress(a);
+            for (int i = 0; i < 200 && kind == null; i++) { if (i > 6 && _player.GlobalPosition.X > past - (held.Contains("walk") ? 0.95f : 1.3f)) await Tap("jump"); await Frames(1); }
+            await Until(() => !motor.IsVaulting, 90);
+            foreach (var a in held) Input.ActionRelease(a);
+            motor.VaultStarted -= onVault;
+            return (kind, _player.GlobalPosition.X > past);
+        }
+        var walk = await Try(new Vector3(-22f, 0.05f, 26f), ToEast, 8, -19f, "forward", "walk");
+        var run = await Try(new Vector3(-23f, 0.05f, 26f), ToEast, 8, -19f, "forward");
+        var fast = await Try(new Vector3(-12.5f, 0.05f, 26f), ToEast, 14, -7f, "forward", "sprint");
+        var slant = await Try(new Vector3(-22.5f, 0.05f, 28f), ToEast - 0.6f + 1.2f * 1f, 12, -19f, "forward");
+        var spin = await Try(new Vector3(-22.5f, 0.05f, 28f), ToEast - 0.6f + 1.2f * 1f, 14, -19f, "forward", "freerun");
+        Check("Vault style follows speed and angle", walk == (VaultKind.Step, true) && run == (VaultKind.Speed, true) && fast == (VaultKind.Kong, true) && slant == (VaultKind.Lazy, true) && spin == (VaultKind.Spin, true),
+            $"walking {walk}, running {run}, sprinting {fast}, slanted {slant}, free-running {spin}");
+        var window = await Try(new Vector3(45f, 0.05f, 14f), ToEast, 10, 50f, "forward");
+        Check("Dives through a window", window == (VaultKind.Kong, true), $"{window}");
+    }
+
+    private async Task DropToHang()
+    {
+        var motor = _player.Motor;
+        await Place(new Vector3(-15.4f, 4.05f, -14f), 10, ToEast);
+        Input.ActionPress("forward");
+        await Frames(12);
+        await Tap("slide");
+        bool lowering = await Until(() => motor.IsLowering, 3);
+        Input.ActionRelease("forward");
+        bool hung = await Until(() => motor.IsHanging, 120);
+        Check("Climbs down over an edge to hang", lowering && hung && Mathf.Abs(motor.LedgePoint.Y - 4f) < 0.05f && _player.GlobalPosition.Y < 2.3f, $"{lowering}, {hung}, feet at {_player.GlobalPosition.Y:0.0} m");
+        await Place(new Vector3(-17f, 4.05f, -14f), 10, ToEast);
+        Input.ActionPress("forward");
+        await Frames(3);
+        await Tap("slide");
+        Input.ActionRelease("forward");
+        await Frames(3);
+        Check("Away from an edge it crouches", !motor.IsOnLedge && motor.IsCrouching, "crouch");
+    }
+
+    private async Task Flow()
+    {
+        var motor = _player.Motor;
+        await Place(new Vector3(35f, 0.05f, 20f), 12, ToEast);
+        Input.ActionPress("forward");
+        Input.ActionPress("sprint");
+        await Frames(40);
+        float sprint = FlatSpeed();
+        var slides = new System.Collections.Generic.List<float>();
+        Action onSlide = () => slides.Add(0f);
+        motor.SlideStarted += onSlide;
+        await Tap("slide");
+        for (int hop = 0; hop < 3; hop++)
+        {
+            await Frames(4);
+            slides[^1] = FlatSpeed();
+            await Tap("jump");
+            await Until(() => !_player.IsOnFloor(), 5);
+            await Until(() => _player.Velocity.Y < 0f && _player.GlobalPosition.Y < 0.4f, 90);
+            await Tap("slide");
+            await Until(() => motor.IsSliding, 15);
+        }
+        await Frames(4);
+        slides[^1] = FlatSpeed();
+        motor.SlideStarted -= onSlide;
+        Input.ActionRelease("forward"); Input.ActionRelease("sprint");
+        bool faster = slides.Count == 4;
+        for (int i = 1; i < slides.Count; i++) faster &= slides[i] > slides[i - 1];
+        Check("Slide-hops build speed, up to a limit", faster && slides[^1] > sprint && slides[^1] <= motor.SlideHopMaxSpeed + 0.1f, $"sprint {sprint:0.0}, slides {string.Join(", ", slides.Select(v => v.ToString("0.0")))} m/s");
+        await Place(new Vector3(20f, 0.05f, 20f), 12);
+        await Frames(30);
+        Input.ActionPress("forward");
+        await Frames(60);
+        float run = FlatSpeed();
+        Input.ActionRelease("forward");
+        Check("Speed is ordinary again afterwards", Mathf.Abs(run - 5.5f * motor.Row.MoveSpeed) < 0.6f, $"{run:0.0} m/s");
+    }
+
+    // Climbing only, as a more traditional game would use it
+    private async Task Layers()
+    {
+        var motor = _player.Motor;
+        motor.Moves = MoveSet.Climbing;
+        motor.AttemptBeyondSkill = true;
+        var seen = new System.Collections.Generic.HashSet<string>();
+        void Watch()
+        {
+            if (motor.IsVaulting) seen.Add("vault");
+            if (motor.IsSliding) seen.Add("slide");
+            if (motor.IsDashing || motor.IsLunging) seen.Add("dash");
+            if (motor.IsFlipping || motor.IsFreerunning) seen.Add("flip");
+            if (motor.IsWallRunning || motor.IsWallJumping || motor.IsWallClimbing || motor.IsTicTac) seen.Add("wall move");
+            if (motor.IsCatLeaping || motor.IsPrecisionJumping || motor.IsCornerSwinging || motor.IsSqueezing) seen.Add("leap");
+            if (motor.IsRolling) seen.Add("roll");
+            if (motor.IsRagdolling || motor.IsFallen || motor.IsStumbling) seen.Add("fall");
+        }
+        GetTree().PhysicsFrame += Watch;
+        await Place(new Vector3(20f, 0.05f, 26f), 14);
+        await Frames(5);
+        Input.ActionPress("freerun");
+        Input.ActionPress("forward");
+        await Frames(20);
+        foreach (var a in new[] { "dash", "flip", "jump", "slide" }) { await Tap(a); await Frames(25); }
+        Input.ActionRelease("freerun");
+        await Vault(14, -19f);
+        await WallRun(15, true);
+        await WallKick(14);
+        await Roll(14);
+        await Place(new Vector3(45f, 0.05f, -26f), 14, ToEast);
+        await RunTo(50.7f, "forward");
+        await Tap("jump");
+        await Frames(30);
+        await Place(new Vector3(47f, 0.05f, 8.1f), 14, ToEast);
+        Input.ActionPress("forward");
+        await Frames(60);
+        Input.ActionRelease("forward");
+        GetTree().PhysicsFrame -= Watch;
+        Check("With only climbing on, no other move can happen", seen.Count == 0, seen.Count == 0 ? "none seen" : "saw " + string.Join(", ", seen));
+        Check("Climbing still works on its own", await Mantle(2.0f, 14), "mantled");
+        await Place(new Vector3(20f, 0.05f, 26f), 14);
+        await Frames(5);
+        await Tap("jump");
+        await Frames(8);
+        bool jumped = _player.GlobalPosition.Y > 0.4f;
+        await Frames(60);
+        await Tap("slide");
+        await Frames(3);
+        Check("So do jumping and crouching", jumped && motor.IsCrouching, "both");
+        motor.AlsoAllow.Add(Maneuver.Vault);
+        bool vaults = (await Vault(14, -19f)).vaulted;
+        motor.AlsoAllow.Clear();
+        motor.Moves = MoveSet.All;
+        motor.NeverAllow.Add(Maneuver.Dash);
+        bool dashes = await Dash(14) > 12f;
+        motor.NeverAllow.Clear();
+        Check("Single moves can be added or left out", vaults && !dashes, "vault added, dash removed");
+        motor.Moves = MoveSet.Movement;
+        Check("No climbing with everything off", !await Mantle(2.0f, 14), "stays down");
+        motor.Moves = MoveSet.All;
+        motor.AttemptBeyondSkill = false;
+        Check("All back on", (await Vault(14, -19f)).vaulted && await Dash(14) > 12f, "vault and dash");
+    }
+
+    private async Task Shuffled()
+    {
+        var course = GetNode<RandomCourse>("ParkourTest/RandomCourse");
+        course.Go(1);
+        var first = course.Order.ToArray();
+        await Frames(20);
+        bool stands = _player.IsOnFloor() && _player.GlobalPosition.Z > 80f;
+        string bad = "";
+        for (int i = 1; i < course.Placed.Count; i++)
+        {
+            Aabb Box(Node3D g) => g.GlobalTransform * g.GetMeta("bounds").AsAabb();
+            Aabb a = Box(course.Placed[i - 1]), b = Box(course.Placed[i]);
+            if (a.Intersects(b)) bad += $" {course.Order[i - 1]} and {course.Order[i]};";
+            if (b.Position.Z < course.Start.Z - course.Width / 2f || b.End.Z > course.Start.Z + course.Width / 2f) bad += $" {course.Order[i]} off the track;";
+        }
+        // Everything on the map is there but the floors
+        int pieces = GetNode("ParkourTest/Course").GetChildren().Count(n => !n.Name.ToString().StartsWith("Floor")), placed = course.Placed.Sum(g => g.GetChildCount() - 1);
+        Check("Random course has every obstacle once", stands && first.Distinct().Count() == RandomCourse.All.Length && first.Length == RandomCourse.All.Length && placed == pieces, $"{first.Length} obstacles, {placed} of {pieces} pieces, {course.Length:0} m");
+        Check("None overlap or leave the track", bad == "", bad == "" ? "clear" : bad);
+        // The start of each is free to stand on
+        string blocked = "";
+        foreach (var group in course.Placed)
+        {
+            await Place(group.GlobalPosition + Vector3.Up * 0.05f, 10, ToEast);
+            await Frames(12);
+            if (!_player.IsOnFloor() || Mathf.Abs(_player.GlobalPosition.Y) > 0.1f || _player.GlobalPosition.DistanceTo(group.GlobalPosition) > 0.2f) blocked += " " + group.Name;
+        }
+        Check("Every obstacle can be reached", blocked == "", blocked == "" ? "clear" : blocked);
+        course.Build(2);
+        var other = course.Order.ToArray();
+        course.Build(1);
+        Check("Seeds give their own order, always the same", !first.SequenceEqual(other) && first.SequenceEqual(course.Order), string.Join(", ", first.Take(4)));
+        foreach (var child in course.GetChildren()) child.Free();
+        await Frames(2);
     }
 
     // Clips seen by the animator while the maneuvers above run again.

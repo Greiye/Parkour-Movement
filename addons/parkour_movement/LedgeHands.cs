@@ -19,10 +19,12 @@ public partial class LedgeHands : Node
     private readonly float[] _t = { 1f, 1f };
     private float _weight, _barWeight, _shake;
     private readonly float[] _poleHand = new float[2];
+    private float _lineWas;
 
     public override void _Ready()
     {
         Motor.LedgeGrabbed += () => { for (int i = 0; i < 2; i++) { _at[i] = _from[i] = _to[i] = Ideal(i); _t[i] = 1f; } };
+        Motor.LedgeLowered += () => { for (int i = 0; i < 2; i++) { _at[i] = _from[i] = _to[i] = Ideal(i); _t[i] = 1f; } };
         Motor.MantleStarted += () => { for (int i = 0; i < 2; i++) { _at[i] = _from[i] = _to[i] = Ideal(i); _t[i] = 1f; } };
         Motor.LedgeJumped += () => { for (int i = 0; i < 2; i++) { _from[i] = _at[i]; _to[i] = Ideal(i); } };
     }
@@ -37,7 +39,7 @@ public partial class LedgeHands : Node
     public override void _Process(double delta)
     {
         float dt = (float)delta;
-        float goal = Motor.IsMantling ? 1f - Mathf.SmoothStep(0.45f, 0.7f, Motor.MantleProgress) : Motor.IsLedgeClimbing ? Mathf.Clamp(1f - Motor.LedgeProgress / 0.3f, 0f, 1f) : Motor.IsOnLedge ? 1f : 0f;
+        float goal = Motor.IsMantling ? 1f - Mathf.SmoothStep(0.45f, 0.7f, Motor.MantleProgress) : Motor.IsLedgeClimbing ? Mathf.Clamp(1f - Motor.LedgeProgress / 0.3f, 0f, 1f) : Motor.IsLowering ? Mathf.SmoothStep(0.4f, 0.65f, Motor.LedgeProgress) : Motor.IsOnLedge ? 1f : 0f;
         _weight = Mathf.MoveToward(_weight, goal, dt * (Motor.IsMantling ? 16f : 9f));
 
         if (Motor.IsLedgeJumping)
@@ -47,6 +49,28 @@ public partial class LedgeHands : Node
         }
         else if (Motor.IsHanging) StepHands(dt);
 
+        if (Motor.IsOnZip || Motor.IsOnPipe)
+        {
+            // In line along it: still on a zip line, hand over hand along a pipe
+            _barWeight = Mathf.MoveToward(_barWeight, Motor.IsClimbingPipe ? 0f : 1f, dt * 10f);
+            for (int i = 0; i < 2; i++)
+            {
+                float goalAt = Motor.IsOnZip ? (i == 0 ? 0.14f : -0.1f) : Mathf.Floor((Motor.LineDistance - i * 0.22f) / 0.44f + 0.5f) * 0.44f + i * 0.22f - Motor.LineDistance;
+                float held = _poleHand[i] - (Motor.LineDistance - _lineWas);
+                _poleHand[i] = _barWeight < 0.2f || Motor.IsOnZip ? goalAt : Mathf.MoveToward(held, goalAt, dt * 3f);
+            }
+            _lineWas = Motor.LineDistance;
+            Ik.Left = new HandIK.Hand { Target = Motor.BarPoint + Motor.LineDirection * _poleHand[0], Weight = _barWeight };
+            Ik.Right = new HandIK.Hand { Target = Motor.BarPoint + Motor.LineDirection * _poleHand[1], Weight = _barWeight };
+            return;
+        }
+        if (Motor.IsCornerSwinging)
+        {
+            _barWeight = Mathf.MoveToward(_barWeight, 1f, dt * 9f);
+            var hook = new HandIK.Hand { Target = Motor.CornerPoint, Weight = _barWeight };
+            (Ik.Left, Ik.Right) = Motor.CornerSide > 0f ? (default(HandIK.Hand), hook) : (hook, default);
+            return;
+        }
         if (Motor.IsOnBar)
         {
             Vector3 right = Motor.SwingForward.Cross(Vector3.Up) * HandSpacing;
@@ -76,9 +100,16 @@ public partial class LedgeHands : Node
         if (Motor.IsVaulting)
         {
             Vector3 side = Motor.VaultDirection.Cross(Vector3.Up);
+            bool left = RightHandBusy || Motor.VaultSide < 0f;
             float hold = Mathf.SmoothStep(0.05f, 0.25f, Motor.VaultProgress) * (1f - Mathf.SmoothStep(0.55f, 0.75f, Motor.VaultProgress));
-            var plant = new HandIK.Hand { Target = Motor.VaultHandPoint + side * (RightHandBusy ? -VaultHandSide : VaultHandSide) + Vector3.Up * 0.05f, Weight = Motor.IsVaultFlip ? 0f : hold };
-            (Ik.Left, Ik.Right) = RightHandBusy ? (plant, default) : (default(HandIK.Hand), plant);
+            var plant = new HandIK.Hand { Target = Motor.VaultHandPoint + side * (left ? -VaultHandSide : VaultHandSide) + Vector3.Up * 0.05f, Weight = Motor.IsVaultFlip ? 0f : hold };
+            if (Motor.Vault == VaultKind.Kong)
+            {
+                Vector3 apart = side * 0.2f, on = Motor.VaultHandPoint + Vector3.Up * 0.05f;
+                (Ik.Left, Ik.Right) = (plant with { Target = on - apart }, RightHandBusy ? default : plant with { Target = on + apart });
+                return;
+            }
+            (Ik.Left, Ik.Right) = left ? (plant, default) : (default(HandIK.Hand), plant);
             return;
         }
 

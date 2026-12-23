@@ -5,10 +5,14 @@ namespace ParkourMovement;
 
 // Vaulting: jump while running at a low, thin obstacle carries the body over it without losing speed.
 // With AutoVault on, agile characters do it without the jump.
+// Picked to suit the approach: a foot on top when slow, both hands and a dive when fast at something big, sideways when
+// coming in at an angle. Free-running turns them into a front flip, or a spin at an angle.
+public enum VaultKind { Speed, Step, Kong, Lazy, Flip, Spin }
+
 public partial class ParkourMotor
 {
     [ExportGroup("Vault")]
-    [Export] public float VaultMinSpeed { get; set; } = 2f;
+    [Export] public float VaultMinSpeed { get; set; } = 1.5f;
     [Export] public float VaultMinHeight { get; set; } = 0.4f;
     [Export] public float VaultMaxDepth { get; set; } = 1.2f;       // thicker obstacles are jumped or mantled instead
     [Export] public float VaultBaseDuration { get; set; } = 0.6f;   // shortest, before agility
@@ -21,7 +25,10 @@ public partial class ParkourMotor
     public event Action VaultEnded;
 
     public bool IsVaulting { get; private set; }
-    public bool IsVaultFlip { get; private set; }                   // free-running: a front flip over the obstacle
+    public VaultKind Vault { get; private set; }
+    public bool IsVaultFlip => Vault == VaultKind.Flip;
+    public float VaultSide { get; private set; } = 1f;              // the hand that goes down: 1 right, -1 left
+    [Export] public float KongSpeed { get; set; } = 6f;
     public float VaultDuration => _vaultDuration;
     public float VaultProgress => Mathf.Clamp(_vaultTime / _vaultDuration, 0f, 1f);
     public Vector3 VaultDirection { get; private set; }
@@ -45,8 +52,17 @@ public partial class ParkourMotor
         if (!FindVault(row, feet, dir, 0.6f + speed * 0.15f, out float front, out float back, out float height, out Vector3 landing)) return false;
 
         IsVaulting = true;
-        IsVaultFlip = IsFreerunning && !Beyond(Maneuver.FrontFlip)
-            && !Hit(feet + Vector3.Up * (height + 0.5f), dir + Vector3.Up, 2.2f, out _);
+        Cast(feet + Vector3.Up * 0.35f, feet + Vector3.Up * 0.35f + dir * (front + 0.5f), out _, out Vector3 face, out _);
+        face = Flat(face).Normalized();
+        bool angled = dir.Dot(-face) < 0.92f;
+        VaultSide = angled && dir.Cross(Vector3.Up).Dot(-face) < 0f ? -1f : 1f;
+        // Through a window: a dive, whatever the speed
+        bool window = Hit(feet + dir * (front + back) * 0.5f + Vector3.Up * (height + 0.1f), Vector3.Up, 1.6f, out _);
+        Vault = window ? VaultKind.Kong : IsFreerunning && angled && !Beyond(Maneuver.RoundOff) ? VaultKind.Spin
+            : IsFreerunning && !Beyond(Maneuver.FrontFlip) && !Hit(feet + Vector3.Up * (height + 0.5f), dir + Vector3.Up, 2.2f, out _) ? VaultKind.Flip
+            : angled ? VaultKind.Lazy
+            : speed < 3.5f ? VaultKind.Step
+            : speed > KongSpeed && row.Rating >= AgilityTable.Normal + 1 && (height > 0.7f || back - front > 0.5f) ? VaultKind.Kong : VaultKind.Speed;
         VaultDirection = dir;
         VaultHandPoint = feet + dir * (front + Mathf.Min(0.2f, (back - front) * 0.5f)) + Vector3.Up * height;
         _vaultStart = feet;

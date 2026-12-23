@@ -13,7 +13,7 @@ public sealed record Handhold(Vector3 Point, Vector3 Normal);
 // relative to the wall, so the player can look around freely.
 public partial class ParkourMotor
 {
-    private enum LedgeState { None, Grabbing, Hanging, Jumping, Climbing }
+    private enum LedgeState { None, Grabbing, Hanging, Jumping, Climbing, Lowering }
 
     [ExportGroup("Ledge")]
     [Export] public float HangReach { get; set; } = 1.9f;            // ledge height above the feet while hanging
@@ -27,6 +27,7 @@ public partial class ParkourMotor
 
     public event Action LedgeGrabbed;
     public event Action LedgeJumped;
+    public event Action LedgeLowered;
     public event Action LedgeClimbStarted;
     public event Action LedgeClimbEnded;
     public event Action LedgeReleased;      // dropped or jumped off
@@ -34,6 +35,7 @@ public partial class ParkourMotor
     public bool IsOnLedge => _ledge != LedgeState.None;
     public bool IsHanging => _ledge is LedgeState.Hanging or LedgeState.Grabbing;
     public bool IsLedgeJumping => _ledge == LedgeState.Jumping;
+    public bool IsLowering => _ledge == LedgeState.Lowering;        // climbing down from the top to hang
     public bool IsLedgeClimbing => _ledge == LedgeState.Climbing;
     public Vector3 LedgePoint { get; private set; }     // point on the top edge in front of the body (the target, while jumping)
     public Vector3 LedgeNormal { get; private set; }    // points away from the wall
@@ -139,7 +141,8 @@ public partial class ParkourMotor
         if (_ledge != LedgeState.Hanging)
         {
             LedgeProgress = Mathf.Min(1f, LedgeProgress + dt / Mathf.Max(_ledgeDuration, 0.01f));
-            Body.GlobalPosition = _ledge == LedgeState.Climbing ? ClimbPath(_ledgeFrom, _ledgeTo, LedgeProgress) : LedgePath();
+            Body.GlobalPosition = _ledge == LedgeState.Climbing ? ClimbPath(_ledgeFrom, _ledgeTo, LedgeProgress)
+                : _ledge == LedgeState.Lowering ? ClimbPath(_ledgeTo, _ledgeFrom, 1f - LedgeProgress) : LedgePath();
             if (LedgeProgress < 1f) return;
             if (_ledge == LedgeState.Climbing)
             {
@@ -200,6 +203,26 @@ public partial class ParkourMotor
         LedgeNormal = normal;
         Body.GlobalPosition = hang;
         ShimmyDirection = sign;
+    }
+
+    [Export] public float DropDownMaxSpeed { get; set; } = 6f;      // faster than this, slide goes off the edge instead
+
+    // Slide at an edge while pushing over it: turns round and climbs down to hang from it
+    private bool TryDropDown(AgilityRow row, Vector3 wishDir, ref StepResult result)
+    {
+        if (!Input.IsActionJustPressed(SlideAction) || Beyond(Maneuver.LedgeGrab) || wishDir.LengthSquared() < 0.01f || Flat(result.Velocity).Length() > DropDownMaxSpeed * row.MoveSpeed) return false;
+        Vector3 dir = Flat(wishDir).Normalized(), feet = Body.GlobalPosition;
+        for (float d = 0.1f; d < 0.95f; d += 0.1f)
+        {
+            if (Hit(feet + dir * d + Vector3.Up * 0.2f, Vector3.Down, HangReach + 0.5f, out _)) continue;
+            if (!HoldAt(feet + dir * (d - 0.1f), dir, out Vector3 edge, out Vector3 normal) || !Fits(HangPosition(edge, normal))) return false;
+            MoveToLedge(LedgeState.Lowering, edge, normal, ScaleDuration(LedgeClimbBaseDuration * 0.9f), null);
+            result.Velocity = Vector3.Zero;
+            result.JumpConsumed = result.TookOver = true;
+            LedgeLowered?.Invoke();
+            return true;
+        }
+        return false;
     }
 
     private bool TryClimbLedge()

@@ -20,7 +20,7 @@ public partial class ParkourMotor
     public float Grip { get; private set; } = 1f;                   // 1 = fresh, 0 = slips off
     [Export] public float OneHandedDrain { get; set; } = 1.6f;     // how much faster one hand tires
     public bool OneHanded { get; set; }                             // set while the other hand is busy, e.g. aiming
-    public bool IsGripping => IsHanging || IsLedgeJumping || IsOnBar || IsOnPole;
+    public bool IsGripping => IsHanging || IsLedgeJumping || IsHolding;
 
     private bool _stumbleOnLanding;
     private AgilityRow _attemptRow, _attemptRowOf;
@@ -32,7 +32,7 @@ public partial class ParkourMotor
         if (!AttemptBeyondSkill) return row;
         if (_attemptRowOf == row) return _attemptRow;
         _attemptRowOf = row;
-        var all = Enum.GetValues<Maneuver>().Where(m => m != Maneuver.Roll).ToHashSet();
+        var all = Enum.GetValues<Maneuver>().Where(m => m != Maneuver.Roll && Allows(m)).ToHashSet();
         if (row.Has(Maneuver.Roll)) all.Add(Maneuver.Roll);
         return _attemptRow = row with
         {
@@ -83,10 +83,13 @@ public partial class ParkourMotor
         Grip -= dt * (OneHanded ? OneHandedDrain : 1f) / Row.GripTime;
         if (Grip > 0f) return false;
         Grip = 0f;
-        Vector3 away = IsOnLedge ? LedgeNormal : IsOnBar ? Vector3.Zero : -SwingForward, forward = IsOnLedge ? -LedgeNormal : SwingForward;
+        Vector3 away = IsOnLedge ? LedgeNormal : IsOnPole ? -SwingForward : Vector3.Zero, forward = IsOnLedge ? -LedgeNormal : IsOnZip || IsOnPipe ? Flat(LineDirection).Normalized() : SwingForward;
+        if (IsOnZip) away = Flat(LineDirection) * ZipSpeed;
         ReleaseLedge();
         ReleaseBar();
         ReleasePole();
+        ReleaseZip();
+        ReleasePipe();
         _ledgeCooldown = _barCooldown = 1f;
         LedgeSlipped?.Invoke();
         Topple(away * 1.2f, Vector3.Up.Cross(forward) * -1.2f, ref result);

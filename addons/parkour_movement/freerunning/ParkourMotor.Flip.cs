@@ -41,7 +41,7 @@ public partial class ParkourMotor
 
     public bool IsFreerunning
     {
-        get => FreerunToggle ? _freerunning : InputMap.HasAction(FreerunAction) && Input.IsActionPressed(FreerunAction);
+        get => Allows(MoveSet.Freerunning) && (FreerunToggle ? _freerunning : InputMap.HasAction(FreerunAction) && Input.IsActionPressed(FreerunAction));
         set => _freerunning = value;
     }
 

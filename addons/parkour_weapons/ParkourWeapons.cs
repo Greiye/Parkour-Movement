@@ -230,7 +230,7 @@ public partial class ParkourWeapons : Node3D
         _raise = Mathf.MoveToward(_raise, up ? 1f : 0f, dt * 9f);
         _kick = Mathf.MoveToward(_kick, 0f, dt * 7f);
         Hands.RightHandBusy = shown && IsRaised;
-        Motor.OneHanded = Hands.RightHandBusy && Motor.IsHanging;
+        Motor.OneHanded = Hands.RightHandBusy && (Motor.IsHanging || Motor.IsOnZip || Motor.IsOnPipe);
         if (Motor.Ragdoll != null) Motor.Ragdoll.AimAt = Motor.IsRagdolling && shown && IsRaised ? AimPoint : null;
         if (Motor.IsRagdolling || !shown || !IsRaised) return;
 

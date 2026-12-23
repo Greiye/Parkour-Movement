@@ -26,6 +26,7 @@ public partial class ParkourMotor
 
     public bool IsOnBar { get; private set; }
     public bool IsOnPole { get; private set; }
+    public bool IsHolding => IsOnBar || IsOnPole || IsOnZip || IsOnPipe;
     public Vector3 BarPoint { get; private set; }       // where the hands hold the bar, or the pole's axis at the feet
     public Vector3 BarAxis { get; private set; }
     public Vector3 SwingForward { get; private set; }   // the way the character faces
@@ -46,8 +47,15 @@ public partial class ParkourMotor
     {
         if (_barCooldown > 0f && (_barCooldown -= dt) <= 0f) LetPass();
         if (velocity.Y < -GrabMaxFallSpeed || wishDir.LengthSquared() < 0.01f) return false;
-        if (row.Has(Maneuver.BarSwing) && FindBar(HangReach, false, out var bar, out Vector3 point, out Vector3 axis, out _, out _))
+        if (row.Has(Maneuver.BarSwing) && FindBar(HangReach, false, out var bar, out Vector3 point, out Vector3 axis, out float half, out float radius))
         {
+            Vector3 heading = Flat(velocity).Length() > 0.5f ? Flat(velocity).Normalized() : Flat(wishDir).Normalized();
+            if (Mathf.Abs(heading.Dot(axis)) > 0.75f)
+            {
+                if (!Fits(point + Vector3.Down * HangReach)) return false;
+                HoldPipe(bar, point, axis, half, radius, heading, 0.12f);
+                return true;
+            }
             Vector3 forward = Vector3.Up.Cross(axis).Normalized();
             float way = Flat(velocity).Length() > 0.5f ? velocity.Dot(forward) : -Body.GlobalBasis.Z.Dot(forward);
             SwingForward = way < 0f ? -forward : forward;
@@ -62,7 +70,7 @@ public partial class ParkourMotor
             BarGrabbed?.Invoke();
             return true;
         }
-        if (row.Has(Maneuver.PoleClimb) && FindBar(1.2f, true, out bar, out point, out axis, out float half, out float radius))
+        if (row.Has(Maneuver.PoleClimb) && FindBar(1.2f, true, out bar, out point, out axis, out half, out radius))
         {
             Vector3 away = Flat(Body.GlobalPosition - point);
             if (away.LengthSquared() < 0.001f) away = Body.GlobalBasis.Z;
@@ -225,7 +233,7 @@ public partial class ParkourMotor
     // Eases from where the bar was caught onto the path of the hold
     private void MoveHeld(float dt, Vector3 to, ref StepResult result)
     {
-        _barBlend = Mathf.Min(1f, _barBlend + dt / 0.12f);
+        _barBlend = Mathf.Min(1f, _barBlend + dt / _holdTime);
         Body.GlobalPosition = _barStart.Lerp(to, _barBlend);
         Body.Velocity = result.Velocity = Vector3.Zero;
         result.TookOver = true;
