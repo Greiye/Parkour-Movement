@@ -313,13 +313,14 @@ public partial class ParkourMotor
         return true;
     }
 
-    // Room for the standing body with its feet at this position.
-    private bool Fits(Vector3 feet)
+    // Room for the body with its feet at this position, standing unless a height is given.
+    private bool Fits(Vector3 feet, float lowered = 0f)
     {
         var capsule = (_standingShape ?? Collider?.Shape) as CapsuleShape3D;
         Vector3 center = _standingShape != null ? _standingShapePosition : Collider?.Position ?? Vector3.Up * 0.9f;
+        if (lowered > 0f) center = Vector3.Up * lowered * 0.5f;
         // Slightly slimmer and raised, so walls and floor the body is touching don't count
-        float height = (capsule?.Height ?? 1.8f) - 0.1f;
+        float height = (lowered > 0f ? lowered : capsule?.Height ?? 1.8f) - 0.1f;
         _fitShape ??= new CapsuleShape3D();
         _fit ??= new PhysicsShapeQueryParameters3D { Shape = _fitShape, Exclude = new Godot.Collections.Array<Rid> { Body.GetRid() } };
         _fitShape.Radius = Mathf.Min((capsule?.Radius ?? 0.35f) - 0.03f, height * 0.5f);
@@ -327,6 +328,15 @@ public partial class ParkourMotor
         _fit.Transform = new Transform3D(Body.GlobalBasis, feet + Body.GlobalBasis * (center + Vector3.Up * 0.05f));
         _fit.CollisionMask = WorldMask;
         var overlaps = Body.GetWorld3D().DirectSpaceState.IntersectShape(_fit, 1);
-        return overlaps.Count == 0;
+        bool free = overlaps.Count == 0;
+        Free(overlaps);
+        return free;
+    }
+
+    // Query results are released at once rather than left to the garbage collector
+    private static void Free(Godot.Collections.Array<Godot.Collections.Dictionary> hits)
+    {
+        foreach (var hit in hits) hit.Dispose();
+        ((Godot.Collections.Array)hits).Dispose();
     }
 }

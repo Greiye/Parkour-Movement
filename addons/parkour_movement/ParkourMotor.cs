@@ -112,7 +112,7 @@ public partial class ParkourMotor : Node
     private float _mantleDuration;
 
     // Scale a controller's base speed by agility. Pass the unscaled value every time.
-    public float ScaleGroundSpeed(float baseSpeed) => baseSpeed * Row.MoveSpeed;
+    public float ScaleGroundSpeed(float baseSpeed) => baseSpeed * Row.MoveSpeed * (1f + MomentumBonus * Momentum);
     public float ScaleSprintSpeed(float baseSpeed) => ScaleGroundSpeed(baseSpeed) * Row.SprintSpeed;
     public float ScaleAirControl(float baseLerp) => baseLerp * Row.AirControl;
     public float ScaleDuration(float baseSeconds) => baseSeconds * Row.ManeuverTime;
@@ -154,8 +154,16 @@ public partial class ParkourMotor : Node
             return result;
         }
 
+        if (IsOnBar || IsOnPole)
+        {
+            if (IsOnBar) StepBar(dt, wishDir, ref result);
+            else StepPole(dt, row, wishDir, ref result);
+            return result;
+        }
+
         if (_landGrace > 0f) _landGrace -= dt;
         bool onFloor = Body.IsOnFloor();
+        UpdateMomentum(dt, onFloor);
         HandleLanding(onFloor, result.Velocity, wishDir, row);
 
         if (IsFallen)
@@ -164,6 +172,12 @@ public partial class ParkourMotor : Node
             return result;
         }
         if (IsFlipping && StepFlip(dt, onFloor, row, wishDir, ref result)) return result;
+        if ((IsPrecisionJumping || IsPrecisionLanding) && StepPrecision(dt, onFloor, ref result)) return result;
+        if (IsCrouching)
+        {
+            StepCrouch(dt, onFloor, wishDir, ref result);
+            return result;
+        }
         if (IsStumbling)
         {
             StepStumble(dt, ref result);
@@ -175,6 +189,12 @@ public partial class ParkourMotor : Node
         if (IsWallClimbing && StepWallClimb(dt, wishDir, ref result)) return result;
         if (IsWallRunning && StepWallRun(dt, onFloor, row, wishDir, ref result)) return result;
 
+        if (!onFloor && TryGrabBar(dt, row, result.Velocity, wishDir))
+        {
+            result.Velocity = Vector3.Zero;
+            result.TookOver = true;
+            return result;
+        }
         if (!IsDashing && TryStartWallFlip(onFloor, row, wishDir, ref result)) return result;
 
         // Wall kick first, so one press can't also trigger the host's jump
@@ -192,9 +212,12 @@ public partial class ParkourMotor : Node
         if (IsWallJumping) wishDir = _jumpVelocity.Normalized();
 
         if (onFloor && !IsDashing && TryStartVault(row, wishDir, ref result)) return result;
+        if (onFloor && !IsDashing && !IsFreerunning && TryStartPrecision(row, wishDir, ref result)) return result;
         if (onFloor && !IsDashing && TryStartWallClimb(row, wishDir, ref result)) return result;
         if (onFloor && TryStartSlide(row, ref result)) return result;
         if (onFloor && TryStartFlip(row, wishDir, ref result)) return result;
+        if (onFloor && !IsDashing && TryStartCrouch(ref result)) return result;
+        if (!IsDashing && !IsWallJumping && StepBalance(dt, onFloor, row, wishDir, ref result)) return result;
         if (onFloor && !IsDashing) TryStumble(dt, result.Velocity, wishDir);
         if (!onFloor && !IsDashing && !result.JumpConsumed && TryStartWallRun(row, wishDir, ref result)) return result;
 
@@ -360,6 +383,13 @@ public partial class ParkourMotor : Node
         _landGrace = 0f;
         EndVault();
         EndWallClimb();
+        EndCrouch();
+        EndBalance();
+        IsPrecisionJumping = false;
+        _stickTimer = _tipTimer = _balanceCooldown = 0f;
+        ReleaseBar();
+        ReleasePole();
+        LetPass();
         StandUp();
         _stumbleTimer = _mantleCooldown = 0f;
         _fallOnLanding = false;
@@ -374,6 +404,8 @@ public partial class ParkourMotor : Node
         }
         _wasOnFloor = Body?.IsOnFloor() ?? true;
         ResetAirCounters();
+        Momentum = 0f;
+        _lastMove = "";
     }
 
     public void ResetAirCounters()
@@ -397,7 +429,7 @@ public partial class ParkourMotor : Node
         _slideTimer = 0f;
         _slideDir = flat.Normalized();
         _slideStartSpeed = Mathf.Max(flat.Length(), SlideSpeed * row.MoveSpeed);
-        LowerCollider();
+        LowerCollider(SlideHeight);
         SlideStarted?.Invoke();
         result.Velocity = new Vector3(_slideDir.X * _slideStartSpeed, result.Velocity.Y, _slideDir.Z * _slideStartSpeed);
         return true;
@@ -435,21 +467,24 @@ public partial class ParkourMotor : Node
     {
         if (!IsSliding) return;
         IsSliding = false;
-        if (_standingShape != null)
-        {
-            Collider.Shape = _standingShape;
-            Collider.Position = _standingShapePosition;
-            _standingShape = null;
-        }
+        RestoreCollider();
         SlideEnded?.Invoke();
     }
 
-    private void LowerCollider()
+    private void RestoreCollider()
     {
-        if (Collider?.Shape is not CapsuleShape3D capsule) return;
+        if (_standingShape == null) return;
+        Collider.Shape = _standingShape;
+        Collider.Position = _standingShapePosition;
+        _standingShape = null;
+    }
+
+    private void LowerCollider(float to)
+    {
+        if ((_standingShape ?? Collider?.Shape) is not CapsuleShape3D capsule) return;
+        if (_standingShape == null) _standingShapePosition = Collider.Position;
         _standingShape = capsule;
-        _standingShapePosition = Collider.Position;
-        float height = Mathf.Max(SlideHeight, capsule.Radius * 2f);
+        float height = Mathf.Max(to, capsule.Radius * 2f);
         Collider.Shape = new CapsuleShape3D { Radius = capsule.Radius, Height = height };
         // Keep the bottom of the capsule where it was
         Collider.Position = _standingShapePosition - Vector3.Up * (capsule.Height - height) * 0.5f;

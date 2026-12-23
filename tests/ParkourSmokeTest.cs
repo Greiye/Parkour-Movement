@@ -34,7 +34,12 @@ public partial class ParkourSmokeTest : Node
         Check("Roll at agility 10", await Roll(10), "rolled");
         Check("No roll at agility 8", !await Roll(8), "no roll");
         Check("Slide under bar at agility 7", await Slide(7, 6f) < 2f, "passes the 1.1 m gap");
-        Check("No slide at agility 6", await Slide(6, 6f) > 4f, "blocked by the bar");
+        bool slid = false;
+        Action onSlide = () => slid = true;
+        _player.Motor.SlideStarted += onSlide;
+        await Slide(6, 6f);
+        _player.Motor.SlideStarted -= onSlide;
+        Check("No slide at agility 6", !slid && _player.Motor.IsCrouching, "crouches instead");
         Check("Slide through 6 m tunnel", await Slide(8, -3f) < -11.5f, "stays low until clear");
         Check("Stands up after sliding", !_player.Motor.IsSliding && ((CapsuleShape3D)_player.Motor.Collider.Shape).Height > 1.7f, "full height collider");
         var (dist11, runs11) = await WallRun(11, false);
@@ -56,6 +61,12 @@ public partial class ParkourSmokeTest : Node
         await Vaults();
         await Freerun();
         await WallSpinAndClimb();
+        await Precision();
+        await Balance();
+        await Crouch();
+        await Swing();
+        await Pole();
+        await MomentumRules();
         await Magic();
         await Clumsy();
         await Stations();
@@ -100,6 +111,9 @@ public partial class ParkourSmokeTest : Node
         await Expect(Ledges, "ledge_hang", "ledge_jump", "ledge_climb");
         await Expect(Flips, "backflip", "aerial");
         await Expect(async () => await Vault(8, -25f), "slide", "jog");
+        await Expect(Crouch, "crouch_walk", "crouch_idle", "crawl");
+        await Expect(Balance, "beam_walk");
+        await Expect(Pole, "pole_climb");
         await Expect(Clumsy, "drunk_walk", "fall_front", "fall_back", "get_up");
         GetTree().PhysicsFrame -= Watch;
     }
@@ -698,6 +712,212 @@ public partial class ParkourSmokeTest : Node
         Check("No wallspin at agility 11", !await Spin(11), "jumps");
         Check("Stands level after a wallspin", Mathf.Abs(_player.Visual.Rotation.Z) < 0.1f, $"{_player.Visual.Rotation.Z:0.00} rad");
         await Frames(60);
+    }
+
+    private async Task Precision()
+    {
+        var motor = _player.Motor;
+        async Task<bool> JumpTo(Vector3 target)
+        {
+            Input.ActionPress("forward");
+            await Tap("jump");
+            await Frames(1);
+            bool started = motor.IsPrecisionJumping;
+            for (int i = 0; i < 90 && motor.IsPrecisionJumping; i++) await Frames(1);
+            Input.ActionRelease("forward");
+            await Frames(25);
+            return started && _player.IsOnFloor() && _player.GlobalPosition.DistanceTo(target) < 0.15f;
+        }
+        await Place(new Vector3(-35.3f, 1.05f, -34f), 10, -Mathf.Pi / 2f);
+        await Frames(10);
+        bool one = await JumpTo(new Vector3(-33.2f, 1f, -34f));
+        Check("Precision jump to a post, without a run-up", one && motor.IsBalancing, $"{_player.GlobalPosition}");
+        bool two = await JumpTo(new Vector3(-31.2f, 1.2f, -33.6f));
+        Check("Next post, off to the side and higher", two, $"{_player.GlobalPosition}");
+        bool three = await JumpTo(new Vector3(-29.2f, 1f, -34.2f));
+        bool beam = await JumpTo(new Vector3(-27f, 1f, -34f));
+        Check("On to the end of a beam", three && beam && motor.IsBalancing, $"{_player.GlobalPosition}");
+        await Place(new Vector3(-35.3f, 1.05f, -34f), 7, -Mathf.Pi / 2f);
+        await Frames(10);
+        Check("No precision jump at agility 7", !await JumpTo(new Vector3(-33.2f, 1f, -34f)), "plain jump");
+        await Place(new Vector3(20f, 0.05f, 20f), 10);
+        await Frames(10);
+        await Tap("jump");
+        await Frames(1);
+        Check("Jumps stay plain with no small target", !motor.IsPrecisionJumping && !_player.IsOnFloor(), "jump");
+        await Frames(60);
+    }
+
+    // Walks the 10 m beam from x = -34 to -24 at z = -37.5. counter: steer against the lean.
+    private async Task<(bool across, bool lost, float drift)> WalkBeam(int rating, bool counter, ulong seed)
+    {
+        var motor = _player.Motor;
+        bool lost = false;
+        Action onLost = () => lost = true;
+        motor.BalanceLost += onLost;
+        motor.Rng.Seed = seed;
+        await Place(new Vector3(-33.6f, 1.05f, -37.5f), rating, -Mathf.Pi / 2f);
+        Input.ActionPress("forward");
+        float drift = 0f;
+        for (int i = 0; i < 1100 && !lost && _player.GlobalPosition.X < -23.5f; i++)
+        {
+            await Frames(1);
+            if (motor.IsBalancing && _player.GlobalPosition.X > -33f) drift = Mathf.Max(drift, Mathf.Abs(_player.GlobalPosition.Z + 37.5f));
+            if (!counter) continue;
+            float right = motor.Lean * motor.BeamSide.Dot(_player.GlobalBasis.X); // lean toward the player's right
+            Input.ActionRelease("left");
+            Input.ActionRelease("right");
+            if (motor.IsBalancing && Mathf.Abs(right) > 0.25f) Input.ActionPress(right > 0f ? "left" : "right");
+        }
+        foreach (var a in new[] { "forward", "left", "right" }) Input.ActionRelease(a);
+        motor.BalanceLost -= onLost;
+        return (_player.GlobalPosition.X >= -23.6f && _player.GlobalPosition.Y > 0.9f, lost, drift);
+    }
+
+    private async Task Balance()
+    {
+        var motor = _player.Motor;
+        bool clumsy = motor.ClumsyMovement;
+        motor.ClumsyMovement = true;
+        var steady = await WalkBeam(10, false, 1);
+        Check("Agility 10 walks a beam unaided", steady.across && steady.drift < 0.1f, $"{steady.drift:0.00} m off centre");
+        int fell = 0;
+        for (ulong seed = 1; seed <= 4; seed++) { if ((await WalkBeam(2, false, seed)).lost) fell++; }
+        await Frames(20);
+        Check("Agility 2 topples if left alone", fell >= 3, $"{fell} of 4");
+        for (int i = 0; i < 60 && !motor.IsFallen; i++) await Frames(1);
+        Check("and falls over on landing", motor.IsFallen, "down");
+        int kept = 0;
+        for (ulong seed = 1; seed <= 2; seed++) { if ((await WalkBeam(3, true, seed)).across) kept++; }
+        Check("Countering the lean keeps agility 3 on", kept == 2, $"{kept} of 2, ended at {_player.GlobalPosition}");
+        motor.ClumsyMovement = clumsy;
+
+        await Place(new Vector3(-30f, 1.05f, -37.5f), 12, -Mathf.Pi / 2f);
+        await Frames(20);
+        bool on = motor.IsBalancing;
+        await Hold("left", 60);
+        await Frames(30);
+        Check("Holding sideways steps off", on && _player.GlobalPosition.Y < 0.2f && !motor.IsFallen, "stepped down");
+        await Place(new Vector3(20f, 0.05f, 20f), 12);
+        await Frames(10);
+        Check("Open floor isn't a beam", !motor.IsBalancing, "no");
+    }
+
+    private async Task Crouch()
+    {
+        var motor = _player.Motor;
+        await Place(new Vector3(-35f, 0.05f, -28f), 1, -Mathf.Pi / 2f);
+        await Frames(5);
+        await Tap("slide");
+        await Frames(20);
+        bool down = motor.IsCrouching && !motor.IsCrawling;
+        Input.ActionPress("forward");
+        bool crouchedUnder = false, crawled = false, roseAgain = false;
+        for (int i = 0; i < 900 && _player.GlobalPosition.X < -23.4f; i++)
+        {
+            await Frames(1);
+            float x = _player.GlobalPosition.X;
+            if (x is > -31.5f and < -30.5f) crouchedUnder = !motor.IsCrawling;
+            if (x is > -26.5f and < -25.5f)
+            {
+                crawled = motor.IsCrawling;
+                if (i % 10 == 0) await Tap("jump"); // can't stand up in here
+            }
+            if (x > -23.8f) roseAgain = motor.IsCrouching && !motor.IsCrawling;
+        }
+        Input.ActionRelease("forward");
+        Check("Crouches through a 1.2 m gap", down && crouchedUnder, "at agility 1");
+        Check("Crawls through a 0.8 m gap", crawled && roseAgain && _player.GlobalPosition.X > -23.5f, $"x {_player.GlobalPosition.X:0.0}");
+        await Tap("slide");
+        await Frames(5);
+        Check("Stands up again", !motor.IsCrouching && Mathf.IsEqualApprox(((CapsuleShape3D)motor.Collider.Shape).Height, 1.8f), "standing");
+    }
+
+    private async Task Swing()
+    {
+        var motor = _player.Motor;
+        int bars = 0;
+        Action onBar = () => bars++;
+        motor.BarGrabbed += onBar;
+        async Task Run(int rating)
+        {
+            bars = 0;
+            await Place(new Vector3(-1.5f, 1.05f, -34f), rating, -Mathf.Pi / 2f);
+            await Frames(5);
+            Input.ActionPress("forward");
+            for (int i = 0; i < 90 && _player.GlobalPosition.X < 2.1f; i++) await Frames(1);
+            await Tap("jump");
+            float last = 0f;
+            for (int i = 0; i < 900 && !(i > 60 && _player.IsOnFloor()); i++)
+            {
+                await Frames(1);
+                // Let go on the way up in front, once swinging high enough
+                if (motor.IsOnBar && motor.SwingAngle > 0.75f && motor.SwingAngle > last) await Tap("jump");
+                last = motor.SwingAngle;
+            }
+            Input.ActionRelease("forward");
+        }
+        await Run(7);
+        Check("No bar swing at agility 7", bars == 0, "misses");
+        await Run(8);
+        int normal = bars;
+        await Run(12);
+        Check("Swings from bar to bar and lands", bars == 3 && _player.GlobalPosition.X > 12.5f && _player.GlobalPosition.Y > 0.9f, $"{bars} bars, x {_player.GlobalPosition.X:0.0}, {normal} at agility 8");
+        motor.BarGrabbed -= onBar;
+    }
+
+    private async Task Pole()
+    {
+        var motor = _player.Motor;
+        await Place(new Vector3(18.5f, 0.05f, -34f), 10, -Mathf.Pi / 2f);
+        await Frames(5);
+        Input.ActionPress("forward");
+        await Frames(6);
+        await Tap("jump");
+        for (int i = 0; i < 60 && !motor.IsOnPole; i++) await Frames(1);
+        bool on = motor.IsOnPole;
+        await Frames(260);
+        float high = _player.GlobalPosition.Y;
+        Input.ActionRelease("forward");
+        Check("Climbs a pole to the top", on && motor.IsOnPole && high > 4.2f && high < 4.5f, $"{high:0.0} m");
+        await Hold("right", 95);
+        float round = _player.GlobalPosition.X;
+        Input.ActionPress("forward");
+        await Tap("jump");
+        for (int i = 0; i < 90 && !_player.IsOnFloor(); i++) { await Frames(1); if (_player.GlobalPosition.X > 23f) Input.ActionRelease("forward"); }
+        Input.ActionRelease("forward");
+        await Frames(5);
+        Check("Goes round it and leaps to the platform", round > 20.6f && _player.GlobalPosition.Y > 3.9f, $"{_player.GlobalPosition}");
+
+        await Place(new Vector3(20f, 3f, -34f), 10, -Mathf.Pi / 2f);
+        Input.ActionPress("forward");
+        await Frames(4);
+        Input.ActionRelease("forward");
+        on = motor.IsOnPole;
+        await Tap("slide");
+        await Frames(75);
+        Check("Slides down a pole", on && !motor.IsOnPole && _player.IsOnFloor(), "at the bottom");
+    }
+
+    private async Task MomentumRules()
+    {
+        var motor = _player.Motor;
+        await Place(new Vector3(-32f, 0.05f, 26f), 12, -Mathf.Pi / 2f);
+        await Frames(5);
+        Input.ActionPress("forward");
+        await Frames(30);
+        float before = FlatSpeed();
+        foreach (float x in new[] { -25f, -19f, -13f })
+        {
+            for (int i = 0; i < 120 && _player.GlobalPosition.X < x - 1.3f; i++) await Frames(1);
+            await Tap("jump");
+            await Frames(40);
+        }
+        float built = motor.Momentum, after = FlatSpeed();
+        Check("Clean vaults build momentum and speed", built > 0.4f && after > before * 1.03f, $"{built:0.00}, {before:0.0} to {after:0.0} m/s");
+        Input.ActionRelease("forward");
+        await Frames(150);
+        Check("Stopping loses it", motor.Momentum < 0.05f, $"{motor.Momentum:0.00}");
     }
 
     private async Task Magic()

@@ -21,7 +21,7 @@ public partial class SoldierAnimator : Node
     public override void _Ready()
     {
         _anim = (AnimationPlayer)Player.Visual.FindChildren("*", "AnimationPlayer", true, false)[0];
-        foreach (var name in new[] { "idle", "slow_walk", "walk", "jog", "sprint", "jump_air", "wall_kick_air", "slide", "wall_run_left", "wall_run_right", "ledge_hang", "drunk_walk", "aerial" })
+        foreach (var name in new[] { "idle", "slow_walk", "walk", "jog", "sprint", "jump_air", "wall_kick_air", "slide", "wall_run_left", "wall_run_right", "ledge_hang", "drunk_walk", "aerial", "crouch_idle", "crouch_walk", "crawl", "beam_walk", "pole_climb" })
             _anim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
 
         var motor = Player.Motor;
@@ -49,6 +49,12 @@ public partial class SoldierAnimator : Node
             _wasAirborne = true;
         };
         motor.VaultStarted += () => { _lock = 0f; if (motor.IsVaultFlip) OneShot("backflip", 1.12f, 0f, motor.VaultDuration); };
+        motor.PrecisionJumped += () => OneShot("jump_start", 0.2f, 0.9f, 0.45f);
+        motor.PrecisionLanded += () => { OneShot("land", 0.15f, 1f, 0.4f); _wasAirborne = false; };
+        motor.BarGrabbed += () => _lock = 0f;
+        motor.BarReleased += () => { _lock = 0f; _airClip = "jump_air"; };
+        motor.PoleGrabbed += () => _lock = 0f;
+        motor.PoleReleased += () => { _lock = 0f; _airClip = "jump_air"; };
         motor.WallClimbStarted += () => _lock = 0f;
         motor.VaultEnded += () => { _lock = 0f; _wasAirborne = false; _airTime = 0f; };
         motor.FlipEnded += () => _lock = 0f;
@@ -79,10 +85,26 @@ public partial class SoldierAnimator : Node
         Tilt(dt, motor, speed);
 
         bool onFloor = Player.IsOnFloor();
-        _airTime = onFloor || motor.IsMantling || motor.IsVaulting || motor.IsOnLedge ? 0f : _airTime + dt;
+        _airTime = onFloor || motor.IsMantling || motor.IsVaulting || motor.IsOnLedge || motor.IsOnBar || motor.IsOnPole ? 0f : _airTime + dt;
         if (_lock > 0f) _lock -= dt;
 
         if (motor.IsFallen || motor.IsFlipping) return;
+        if (motor.IsOnBar || motor.IsOnPole)
+        {
+            _wasAirborne = true;
+            if (motor.IsOnBar) Play("ledge_hang", 1f, 0.15f);
+            else Play("pole_climb", motor.PoleClimb > -2f ? motor.PoleClimb * 1.2f : 0f, 0.15f);
+            return;
+        }
+        if (motor.IsCrouching)
+        {
+            _lock = 0f;
+            _wasAirborne = false;
+            if (motor.IsCrawling) Play("crawl", speed / 1f, 0.25f);
+            else if (speed > 0.2f) Play("crouch_walk", speed / 1.1f, 0.2f);
+            else Play("crouch_idle", 1f, 0.2f);
+            return;
+        }
         if (motor.IsVaulting)
         {
             if (!motor.IsVaultFlip) Play("slide", 1f, 0.15f);
@@ -133,6 +155,7 @@ public partial class SoldierAnimator : Node
         bool Above(float limit, params string[] faster) => speed > limit - (System.Array.IndexOf(faster, Current) >= 0 ? 0.15f : 0f);
         if (speed > 4f && (Player.IsSprinting || Above(6.8f, "sprint"))) Play("sprint", speed / 6.5f, 0.15f);
         else if (Above(2.4f, "jog", "sprint")) Play("jog", speed / 4.7f, 0.2f);
+        else if (motor.IsBalancing && _lock <= 0f && speed < 2.4f) Play("beam_walk", speed / 0.8f, 0.25f);
         else if (motor.Clumsiness > 0.4f && speed > 0.15f) Play("drunk_walk", Mathf.Max(speed / 0.9f, 0.4f), 0.25f);
         else if (Above(1.1f, "walk", "jog", "sprint")) Play("walk", speed / 1.3f, 0.2f);
         else if (speed > 0.15f) Play("slow_walk", Mathf.Max(speed / 0.9f, 0.4f), 0.25f);
@@ -158,6 +181,12 @@ public partial class SoldierAnimator : Node
         bool mantling = motor.IsMantling || motor.IsOnLedge;
         if (motor.IsFallen) return;
         if (motor.IsFlipping && motor.Flip == FlipKind.WallSpin) return; // turned in Tilt
+        if (motor.IsOnBar || motor.IsOnPole)
+        {
+            Vector3 face = Player.GlobalBasis.Inverse() * motor.SwingForward;
+            _yaw = Mathf.LerpAngle(_yaw, Mathf.Atan2(face.X, face.Z), 1f - Mathf.Exp(-TurnSpeed * dt));
+            return;
+        }
         if (!mantling && !motor.IsFlipping && speed < 0.5f) return;
         Vector3 local = motor.IsFlipping ? Player.GlobalBasis.Inverse() * motor.FlipFacing : motor.IsOnLedge ? Player.GlobalBasis.Inverse() * -motor.LedgeNormal : mantling ? Vector3.Forward : Player.GlobalBasis.Inverse() * velocity;
         float yaw = Mathf.Atan2(local.X, local.Z);
@@ -203,6 +232,16 @@ public partial class SoldierAnimator : Node
             Player.Visual.Quaternion = new Quaternion(Vector3.Up.Cross(heading).Normalized(), Mathf.Tau * motor.FlipProgress) * new Quaternion(Vector3.Up, _yaw);
         }
         else Player.Visual.Rotation = new Vector3(pitch, _yaw, _roll);
+        if (motor.IsOnBar) _tip = new Quaternion(Vector3.Up.Cross(motor.SwingForward).Normalized(), -motor.SwingAngle);
+        else if (motor.IsBalancing) _tip = _tip.Slerp(new Quaternion(Vector3.Up.Cross(motor.BeamSide).Normalized(), 0.45f * motor.Lean), 1f - Mathf.Exp(-12f * dt));
+        else _tip = _tip.Slerp(Quaternion.Identity, 1f - Mathf.Exp(-7f * dt));
+        if (_tip.GetAngle() > 0.001f)
+        {
+            // Tilts that belong to the world rather than the model: a swing, or a wobble on a beam
+            Quaternion body = Player.GlobalBasis.GetRotationQuaternion();
+            Player.Visual.Quaternion = body.Inverse() * _tip * body * Player.Visual.Quaternion;
+            if (!motor.IsBalancing) pivot = 0.9f;
+        }
         Vector3 up = Player.Visual.Basis.Y.Normalized();
         _tiltOffset = (Vector3.Up - up) * pivot;
         Player.Visual.Position = _wallLean + _tiltOffset;
@@ -210,6 +249,7 @@ public partial class SoldierAnimator : Node
 
     private Vector3 _wallLean, _tiltOffset;
     private float _roll, _climbLean;
+    private Quaternion _tip = Quaternion.Identity;
 
     private void Play(string clip, float rate, float blend)
     {

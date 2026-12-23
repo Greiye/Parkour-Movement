@@ -17,6 +17,7 @@ public partial class ParkourCamera : Node3D
     [Export] public SpringArm3D Arm { get; set; }
     [Export] public Camera3D Camera { get; set; }
     [Export] public CameraView View { get; set; } = CameraView.ThirdPerson;
+    [Export] public float MomentumFov { get; set; } = 6f;       // degrees added at full momentum
     [Export] public float MorphTime { get; set; } = 0.35f;
     [Export(PropertyHint.Layers3DPhysics)] public uint WorldMask { get; set; } = 1;
 
@@ -40,6 +41,7 @@ public partial class ParkourCamera : Node3D
     private float _pitch;
     private float _drop;        // how far the eye is lowered by a slide or roll
     private float _side;
+    private float _rush;
     private bool _bodyHidden;
 
     public override void _Ready()
@@ -68,7 +70,8 @@ public partial class ParkourCamera : Node3D
         Rotation = new Vector3(_pitch, 0f, 0f);
 
         // Only a close camera follows the body down, so it doesn't end up in the ceiling of a low gap
-        float low = Motor is { IsSliding: true } or { IsRolling: true } or { IsFallen: true } ? 0.9f : 0f;
+        float low = Motor is { IsSliding: true } or { IsRolling: true } or { IsFallen: true } ? 0.9f
+            : Motor is { IsCrawling: true } ? 1.1f : Motor is { IsCrouching: true } ? 0.7f : 0f;
         _drop = Mathf.Lerp(_drop, low, 1f - Mathf.Exp(-12f * dt));
         Position = Vector3.Up * (_now.Height - _drop);
 
@@ -77,7 +80,9 @@ public partial class ParkourCamera : Node3D
         _side = side < _side ? side : Mathf.Lerp(_side, side, 1f - Mathf.Exp(-8f * dt));
         Arm.Position = Vector3.Right * _side;
         Arm.SpringLength = _now.Distance;
-        Camera.Fov = _now.Fov;
+        // Momentum widens the view a little
+        _rush = Mathf.Lerp(_rush, Motor?.Momentum ?? 0f, 1f - Mathf.Exp(-3f * dt));
+        Camera.Fov = _now.Fov + MomentumFov * _rush;
 
         HideBody(Arm.GetHitLength() < 0.7f);
     }

@@ -3,7 +3,7 @@ using Godot;
 namespace ParkourMovement;
 
 // Plants the hands on the ledge while the motor hangs, stepping them one at a time during a shimmy,
-// and the right hand on the obstacle during a vault.
+// the right hand on the obstacle during a vault, and both on bars and poles.
 public partial class LedgeHands : Node
 {
     public ParkourMotor Motor { get; set; }
@@ -16,7 +16,8 @@ public partial class LedgeHands : Node
 
     private readonly Vector3[] _from = new Vector3[2], _to = new Vector3[2], _at = new Vector3[2];
     private readonly float[] _t = { 1f, 1f };
-    private float _weight;
+    private float _weight, _barWeight;
+    private readonly float[] _poleHand = new float[2];
 
     public override void _Ready()
     {
@@ -41,6 +42,32 @@ public partial class LedgeHands : Node
             for (int i = 0; i < 2; i++) { _at[i] = _from[i].Lerp(_to[i], Mathf.SmoothStep(0.1f, 0.8f, Motor.LedgeProgress)); _t[i] = 1f; }
         }
         else if (Motor.IsHanging) StepHands(dt);
+
+        if (Motor.IsOnBar)
+        {
+            Vector3 right = Motor.SwingForward.Cross(Vector3.Up) * HandSpacing;
+            _barWeight = Mathf.MoveToward(_barWeight, 1f, dt * 10f);
+            Ik.Left = new HandIK.Hand { Target = Motor.BarPoint - right, Weight = _barWeight };
+            Ik.Right = new HandIK.Hand { Target = Motor.BarPoint + right, Weight = _barWeight };
+            return;
+        }
+        if (Motor.IsOnPole)
+        {
+            // Hand over hand: each holds still on the pole until the body has moved past its reach
+            _barWeight = Mathf.MoveToward(_barWeight, 1f, dt * 10f);
+            float reach = Motor.BarPoint.Y + 1.7f;
+            for (int i = 0; i < 2; i++)
+            {
+                float y = Mathf.Floor((reach - i * 0.25f) / 0.5f) * 0.5f + i * 0.25f;
+                if (_barWeight < 0.2f) _poleHand[i] = y;
+                _poleHand[i] = Mathf.MoveToward(_poleHand[i], y, dt * 4f);
+            }
+            Vector3 near = -Motor.SwingForward * 0.05f;
+            Ik.Left = new HandIK.Hand { Target = Motor.BarPoint with { Y = _poleHand[0] } + near, Weight = _barWeight };
+            Ik.Right = new HandIK.Hand { Target = Motor.BarPoint with { Y = _poleHand[1] } + near, Weight = _barWeight };
+            return;
+        }
+        _barWeight = 0f;
 
         if (Motor.IsVaulting)
         {

@@ -23,6 +23,9 @@ public enum Maneuver
     FrontFlip,
     WallSpin,
     WallClimb,
+    PrecisionJump,
+    BarSwing,
+    PoleClimb,
 }
 
 public sealed record AgilityRow(
@@ -35,6 +38,7 @@ public sealed record AgilityRow(
     float VaultHeight,      // tallest obstacle that can be vaulted, metres
     float MantleMaxHeight,  // reach: ledge height above the feet at the moment of the grab; 0 = cannot mantle
     float WallClimbHeight,  // metres gained by running up a wall
+    float BalanceSpeed,     // fastest pace along a beam, m/s
     float RollMomentum,     // fraction of landing speed kept as forward boost when rolling
     float DashCooldown,     // seconds between dashes
     int WallKicks,          // wall jumps allowed per airtime (each on a different wall)
@@ -73,6 +77,9 @@ public static class AgilityTable
             if (r >= 5) unlocked.Add(Maneuver.LedgeGrab);
             if (r >= 6) unlocked.Add(Maneuver.Mantle);
             if (r >= 7) unlocked.Add(Maneuver.Slide);
+            if (r >= 7) unlocked.Add(Maneuver.PoleClimb);
+            if (r >= 8) unlocked.Add(Maneuver.PrecisionJump);
+            if (r >= 8) unlocked.Add(Maneuver.BarSwing);
             if (r >= 9) unlocked.Add(Maneuver.Roll);
             if (r >= 10) unlocked.Add(Maneuver.WallKick);
             if (r >= 10) unlocked.Add(Maneuver.LedgeJump);
@@ -95,6 +102,7 @@ public static class AgilityTable
                 VaultHeight: 0.8f + 0.03f * (r - 1),                    // 0.80 .. 1.37 m
                 MantleMaxHeight: r >= 6 ? 0.9f + 0.05f * (r - 6) : 0f,  // 0.90 .. 1.60 m
                 WallClimbHeight: r >= 9 ? 1.5f + 0.06f * (r - 9) : 0f,  // 1.50 .. 2.16 m
+                BalanceSpeed: r <= 8 ? 0.7f + 0.1f * (r - 1) : 1.4f + 0.3f * (r - 8), // 0.7 .. 5.0 m/s
                 RollMomentum: r >= 9 ? 0.02f * (r - 8) : 0f,            // 0.02 .. 0.24
                 DashCooldown: r >= 12 ? 1.5f - 0.1f * (r - 12) : 0f,    // 1.5 .. 0.7 s
                 WallKicks: r >= 18 ? 3 : r >= 14 ? 2 : r >= 10 ? 1 : 0,

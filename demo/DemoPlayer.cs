@@ -74,6 +74,12 @@ public partial class DemoPlayer : CharacterBody3D
             _ => Motor.IsWallFlip ? "Wall aerial" : "Side aerial",
         });
         Motor.WallClimbStarted += () => Flash("Wall climb");
+        Motor.PrecisionJumped += () => Flash("Precision jump");
+        Motor.BalanceStarted += () => Flash("Balance");
+        Motor.BalanceLost += () => Flash("Lost balance");
+        Motor.CrouchStarted += () => Flash("Crouch");
+        Motor.BarGrabbed += () => Flash("Bar swing");
+        Motor.PoleGrabbed += () => Flash("Pole");
         Motor.FlipBotched += () => Flash("Mistimed landing");
         Motor.VaultStarted += () => Flash(Motor.IsVaultFlip ? "Vault flip" : "Vault");
         Motor.Stumbled += () => Flash("Stumble");
@@ -198,13 +204,25 @@ public partial class DemoPlayer : CharacterBody3D
             $"Wall kicks {row.WallKicks}   Air dashes {row.AirDashes}   Dash cooldown {row.DashCooldown:0.0}s\n" +
             $"Slide {row.SlideTime:0.00}s   Wall runs {row.WallRuns} x {row.WallRunTime:0.0}s\n" +
             (Motor.IsHanging ? (_usingPad ? "On ledge: stick to shimmy, A up / to the side / away, B drop\n" : "On ledge: move to shimmy, Space up / to the side / away, C drop\n") : "") +
+            (Motor.IsOnBar ? $"On bar: push with the swing, {(_usingPad ? "A lets go, B drops" : "Space lets go, C drops")}\n" : "") +
+            (Motor.IsOnPole ? $"On pole: push toward it to climb, sideways to go round, {(_usingPad ? "A leaps, B slides down" : "Space leaps, C slides down")}\n" : "") +
+            (Motor.IsBalancing ? $"Balance [{Meter(Motor.Lean)}]\n" : "") +
+            $"Momentum {new string('|', Mathf.RoundToInt(Motor.Momentum * 20f))}\n" +
             $"Last: {(_eventTimer > 0f ? _lastEvent : "-")}\n" +
             (Task != "" ? "\n" + Task : "");
         _help.Text = _usingPad
-            ? "Left stick move (tilt sets pace), L3 sprint, A jump, B slide, X dash, RB flip, hold LT free-run, Y camera\n" +
+            ? "Left stick move (tilt sets pace), L3 sprint, A jump, B slide or crouch, X dash, RB flip, hold LT free-run, Y camera\n" +
               "LB next station, D-pad left/right agility, up photo, down record, Back reset"
-            : "WASD move, Shift sprint, Alt walk, Space jump, E dash, C or Ctrl slide (while running), F flip, hold Q free-run, T camera\n" +
+            : "WASD move, Shift sprint, Alt walk, Space jump, E dash, C or Ctrl slide (crouch when slow), F flip, hold Q free-run, T camera\n" +
               "N next station, [ / ] agility, R reset, Esc free mouse, P photo, V record, H hide this";
+    }
+
+    // A dot sliding between the two ends
+    private static string Meter(float lean)
+    {
+        var bar = new string('-', 21).ToCharArray();
+        bar[Mathf.Clamp(Mathf.RoundToInt((lean + 1f) * 10f), 0, 20)] = 'O';
+        return new string(bar);
     }
 
     private void Flash(string name) { _lastEvent = name; _eventTimer = 1.2f; }

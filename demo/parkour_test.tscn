@@ -28,6 +28,26 @@ albedo_color = Color(0.6, 0.6, 0.62, 1)
 [sub_resource type="StandardMaterial3D" id="orange"]
 albedo_color = Color(0.9, 0.5, 0.2, 1)
 
+[sub_resource type="CylinderMesh" id="bar_mesh"]
+top_radius = 0.04
+bottom_radius = 0.04
+height = 3.2
+material = SubResource("orange")
+
+[sub_resource type="CylinderShape3D" id="bar_shape"]
+radius = 0.04
+height = 3.2
+
+[sub_resource type="CylinderMesh" id="pole_mesh"]
+top_radius = 0.04
+bottom_radius = 0.04
+height = 6.0
+material = SubResource("orange")
+
+[sub_resource type="CylinderShape3D" id="pole_shape"]
+radius = 0.04
+height = 6.0
+
 [sub_resource type="ProceduralSkyMaterial" id="skymat"]
 
 [sub_resource type="Sky" id="sky"]
@@ -235,6 +255,162 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 0.45, 26)
 use_collision = true
 size = Vector3(1.0, 0.9, 3)
 material = SubResource("orange")
+
+[node name="PrecisionStart" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36, 0.5, -34)
+use_collision = true
+size = Vector3(2, 1, 2)
+material = SubResource("grey")
+
+[node name="Post_1" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -33.2, 0.5, -34)
+use_collision = true
+size = Vector3(0.4, 1, 0.4)
+material = SubResource("orange")
+
+[node name="Post_2" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -31.2, 0.6, -33.6)
+use_collision = true
+size = Vector3(0.4, 1.2, 0.4)
+material = SubResource("orange")
+
+[node name="Post_3" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -29.2, 0.5, -34.2)
+use_collision = true
+size = Vector3(0.4, 1, 0.4)
+material = SubResource("orange")
+
+[node name="PrecisionBeam" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.15, 0.9, -34)
+use_collision = true
+size = Vector3(6.3, 0.2, 0.2)
+material = SubResource("orange")
+
+[node name="PrecisionEnd" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 0.5, -34)
+use_collision = true
+size = Vector3(2, 1, 2)
+material = SubResource("grey")
+
+[node name="BeamStart" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -35, 0.5, -37.5)
+use_collision = true
+size = Vector3(2, 1, 2)
+material = SubResource("grey")
+
+[node name="Beam" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -29, 0.9, -37.5)
+use_collision = true
+size = Vector3(10, 0.2, 0.2)
+material = SubResource("orange")
+
+[node name="BeamEnd" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -23, 0.5, -37.5)
+use_collision = true
+size = Vector3(2, 1, 2)
+material = SubResource("grey")
+
+[node name="CrouchGap" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -31, 1.7, -28)
+use_collision = true
+size = Vector3(3, 1, 2.5)
+material = SubResource("orange")
+
+[node name="CrawlGap" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26, 1.3, -28)
+use_collision = true
+size = Vector3(3, 1, 2.5)
+material = SubResource("orange")
+
+[node name="SwingStart" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -34)
+use_collision = true
+size = Vector3(5, 1, 3)
+material = SubResource("grey")
+
+[node name="SwingEnd" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.6, 0.5, -34)
+use_collision = true
+size = Vector3(4, 1, 3)
+material = SubResource("grey")
+
+[node name="Bar_1" type="StaticBody3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 4.2, 3.2, -34)
+
+[node name="Mesh" type="MeshInstance3D" parent="Course/Bar_1"]
+mesh = SubResource("bar_mesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Course/Bar_1"]
+shape = SubResource("bar_shape")
+
+[node name="BarPostA_1" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 1.6, -32.4)
+use_collision = true
+size = Vector3(0.15, 3.2, 0.15)
+material = SubResource("grey")
+
+[node name="BarPostB_1" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 1.6, -35.6)
+use_collision = true
+size = Vector3(0.15, 3.2, 0.15)
+material = SubResource("grey")
+
+[node name="Bar_2" type="StaticBody3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 7.2, 3.2, -34)
+
+[node name="Mesh" type="MeshInstance3D" parent="Course/Bar_2"]
+mesh = SubResource("bar_mesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Course/Bar_2"]
+shape = SubResource("bar_shape")
+
+[node name="BarPostA_2" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.2, 1.6, -32.4)
+use_collision = true
+size = Vector3(0.15, 3.2, 0.15)
+material = SubResource("grey")
+
+[node name="BarPostB_2" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.2, 1.6, -35.6)
+use_collision = true
+size = Vector3(0.15, 3.2, 0.15)
+material = SubResource("grey")
+
+[node name="Bar_3" type="StaticBody3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 10.2, 3.2, -34)
+
+[node name="Mesh" type="MeshInstance3D" parent="Course/Bar_3"]
+mesh = SubResource("bar_mesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Course/Bar_3"]
+shape = SubResource("bar_shape")
+
+[node name="BarPostA_3" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.2, 1.6, -32.4)
+use_collision = true
+size = Vector3(0.15, 3.2, 0.15)
+material = SubResource("grey")
+
+[node name="BarPostB_3" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.2, 1.6, -35.6)
+use_collision = true
+size = Vector3(0.15, 3.2, 0.15)
+material = SubResource("grey")
+
+[node name="Pole" type="StaticBody3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.5, 3, -34)
+
+[node name="Mesh" type="MeshInstance3D" parent="Course/Pole"]
+mesh = SubResource("pole_mesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Course/Pole"]
+shape = SubResource("pole_shape")
+
+[node name="PolePlatform" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.5, 2, -34)
+use_collision = true
+size = Vector3(3, 4, 3)
+material = SubResource("grey")
 
 [node name="Player" type="CharacterBody3D" parent="." node_paths=PackedStringArray("Motor", "Camera", "Visual", "Hud", "Capture")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)

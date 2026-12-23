@@ -30,6 +30,13 @@ public partial class TestStations : Node3D
         new("Free-running: walls", "Hold Q or LT and run beside the wall: jump for a wallspin. In a wall-run, jump for an aerial, flip for a wallspin", 15, new(31.1f, 0.1f, 17f), 0f),
         new("Wall backflip", "Flip facing the wall, standing or after jumping at it", 14, new(31.1f, 0.1f, 14f), -Mathf.Pi / 2f),
         new("Wall-run side aerial", "Run, jump beside the wall, then flip. Hold forward to land running on the far wall", 15, new(31.2f, 0.1f, 20f), 0f),
+        new("Precision jumps", "Jump at each post, then onto the end of the beam. No run-up needed", 10, new(-36f, 1.1f, -34f), -Mathf.Pi / 2f),
+        new("Beam balance", "Walk along. Holding left or right steps off", 10, new(-34.6f, 1.1f, -37.5f), -Mathf.Pi / 2f),
+        new("Beam balance, clumsy", "Tap left and right against the lean to stay on", 3, new(-34.6f, 1.1f, -37.5f), -Mathf.Pi / 2f),
+        new("Crouch and crawl", "Press slide while standing or walking, then go through both gaps", 8, new(-35f, 0.1f, -28f), -Mathf.Pi / 2f),
+        new("Swinging bars", "Run and jump at the bar, push with the swing, let go at the front to reach the next", 12, new(-1.5f, 1.1f, -34f), -Mathf.Pi / 2f),
+        new("Pole", "Jump at it, climb, go round, then leap to the platform", 10, new(18f, 0.1f, -34f), -Mathf.Pi / 2f),
+        new("Momentum", "Vault every wall without stopping and watch the bar fill", 12, new(-32f, 0.1f, 26f), -Mathf.Pi / 2f),
         new("Clumsy running", "Rating 1: run or sprint and try to stay up", 1, new(-10f, 0.1f, 32f), -Mathf.Pi / 2f),
         new("Clumsy landing", "Rating 1: step off the edge", 1, new(-16f, 4.1f, -14f), Mathf.Pi / 2f),
     };

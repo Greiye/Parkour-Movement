@@ -38,7 +38,7 @@ public partial class ParkourMotor
     private Vector3 _stumbleDir;
 
     // Pass the player's direction through this before using it, so a clumsy character drifts off course.
-    public Vector3 Stagger(Vector3 wishDir) => wishDir.Rotated(Vector3.Up, Mathf.DegToRad(SwayAngle) * Sway);
+    public Vector3 Stagger(Vector3 wishDir) => IsBalancing ? wishDir : wishDir.Rotated(Vector3.Up, Mathf.DegToRad(SwayAngle) * Sway);
 
     // Multiply the jump speed by this once per jump: a clumsy character sometimes barely leaves the ground.
     public float JumpScale()
@@ -90,8 +90,11 @@ public partial class ParkourMotor
     // Knocks the character down; they lie there, then get up. Call it from your own code too, e.g. when hit.
     public void FallOver(bool forward)
     {
-        if (IsFallen || IsMantling || IsVaulting || IsOnLedge) return;
+        if (IsFallen || IsMantling || IsVaulting || IsOnLedge || IsOnBar || IsOnPole) return;
         EndSlide();
+        EndCrouch();
+        EndBalance();
+        IsPrecisionJumping = false;
         EndRoll();
         EndFlip();
         EndWallClimb();
