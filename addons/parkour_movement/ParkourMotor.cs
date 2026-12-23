@@ -132,6 +132,7 @@ public partial class ParkourMotor : Node
         var row = Row;
 
         if (_dashCooldown > 0f) _dashCooldown -= dt;
+        UpdateClumsiness(dt);
 
         if (IsMantling)
         {
@@ -150,6 +151,18 @@ public partial class ParkourMotor : Node
         bool onFloor = Body.IsOnFloor();
         HandleLanding(onFloor, result.Velocity, wishDir, row);
 
+        if (IsFallen)
+        {
+            StepFallen(dt, onFloor, ref result);
+            return result;
+        }
+        if (IsFlipping && StepFlip(dt, onFloor, ref result)) return result;
+        if (IsStumbling)
+        {
+            StepStumble(dt, ref result);
+            return result;
+        }
+
         if (IsRolling && StepRoll(dt, onFloor, ref result)) return result;
         if (IsSliding && StepSlide(dt, onFloor, row, ref result)) return result;
         if (IsWallRunning && StepWallRun(dt, onFloor, row, wishDir, ref result)) return result;
@@ -163,11 +176,14 @@ public partial class ParkourMotor : Node
             float up = WallKickUp * Mathf.Pow(WallKickFade, _wallKicksUsed);
             _wallKicksUsed++;
             StartWallJump(_contactNormal, KickDirection(_contactNormal) * WallKickOut, up, ref result);
+            if (_wallKicksUsed > RealWallKicks) Burst(result.Velocity);
         }
         else if (IsWallJumping) StepWallJump(dt, onFloor, ref result);
         if (IsWallJumping) wishDir = _jumpVelocity.Normalized();
 
         if (onFloor && TryStartSlide(row, ref result)) return result;
+        if (onFloor && TryStartFlip(row, wishDir, ref result)) return result;
+        if (onFloor && !IsDashing) TryStumble(dt, result.Velocity, wishDir);
         if (!onFloor && !IsDashing && !result.JumpConsumed && TryStartWallRun(row, wishDir, ref result)) return result;
 
         // Start a dash
@@ -181,6 +197,7 @@ public partial class ParkourMotor : Node
             _dashCooldown = row.DashCooldown;
             if (!onFloor) _airDashesUsed++;
             Dashed?.Invoke();
+            Burst(_dashDir);
         }
 
         // Dash is a short timed impulse; afterwards the host's own speed applies again
@@ -193,8 +210,9 @@ public partial class ParkourMotor : Node
         }
 
         // Mantle when falling or at the top of a jump into a ledge
-        if (!onFloor && result.Velocity.Y <= 0.5f && TryFindLedge(row, out Vector3 top))
+        if (!onFloor && result.Velocity.Y <= 0.5f && _mantleCooldown <= 0f && TryFindLedge(row, out Vector3 top))
         {
+            if (FumbleMantle(ref result)) return result;
             BeginMantle(top, row);
             result.Velocity = Vector3.Zero;
             result.TookOver = true;
@@ -214,7 +232,8 @@ public partial class ParkourMotor : Node
     {
         if (onFloor && !_wasOnFloor)
         {
-            if (row.Has(Maneuver.Roll) && _lastFallSpeed >= RollMinFallSpeed) TryStartRoll(velocity, wishDir, row);
+            if (ClumsyLanding(velocity)) { }
+            else if (row.Has(Maneuver.Roll) && _lastFallSpeed >= RollMinFallSpeed) TryStartRoll(velocity, wishDir, row);
             ResetAirCounters();
         }
         _wasOnFloor = onFloor;
@@ -325,6 +344,10 @@ public partial class ParkourMotor : Node
         _jumpLock = 0f;
         _contactTimer = 0f;
         EndRoll();
+        EndFlip();
+        StandUp();
+        _stumbleTimer = _mantleCooldown = 0f;
+        _fallOnLanding = false;
         EndSlide();
         EndWallRun();
         ReleaseLedge();
@@ -467,6 +490,7 @@ public partial class ParkourMotor : Node
 
         WallNormal = _lastRunNormal = normal; // follow gently curved walls
         result.Velocity = WallRunVelocity(Along(normal, along), row);
+        CheckWallRunMagic(along);
         _lastFallSpeed = 0f;
         return true;
     }
@@ -482,6 +506,7 @@ public partial class ParkourMotor : Node
     {
         if (!IsWallRunning) return;
         IsWallRunning = false;
+        _magicRun = false;
         WallRunEnded?.Invoke();
     }
 

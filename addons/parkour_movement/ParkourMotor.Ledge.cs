@@ -66,6 +66,7 @@ public partial class ParkourMotor
 
             _dashTimer = _jumpLock = 0f;
             ResetAirCounters();
+            _grip = 6f * (1f - Clumsiness);
             MoveToLedge(LedgeState.Grabbing, edge, normal, 0.12f);
             LedgeGrabbed?.Invoke();
             return true;
@@ -108,6 +109,8 @@ public partial class ParkourMotor
             else _ledge = LedgeState.Hanging;
             return;
         }
+
+        if (LoseGrip(dt)) return;
 
         Vector3 right = Vector3.Up.Cross(LedgeNormal).Normalized(); // the character's right when facing the wall
         Vector3 wish = Flat(wishDir);
@@ -195,8 +198,11 @@ public partial class ParkourMotor
             }
         }
         if (best == float.MaxValue) return false;
+        Vector3 leap = bestEdge - LedgePoint;
+        _magicLeap = leap.Length() > RealLedgeJump;
         MoveToLedge(LedgeState.Jumping, bestEdge, bestNormal, ScaleDuration(LedgeJumpBaseDuration));
         LedgeJumped?.Invoke();
+        if (_magicLeap) Burst(leap);
         return true;
     }
 

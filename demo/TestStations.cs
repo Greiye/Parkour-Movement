@@ -1,0 +1,67 @@
+using Godot;
+
+// Signs around the test map, one per feature. The station_next action moves the player to the next one,
+// with the agility rating it is meant for.
+public partial class TestStations : Node3D
+{
+    [Export] public DemoPlayer Player { get; set; }
+    [Export] public CanvasLayer Hud { get; set; }
+
+    public readonly record struct Station(string Title, string Hint, int Rating, Vector3 Position, float Yaw);
+
+    public static readonly Station[] All =
+    {
+        new("Walk, run, sprint", "Tilt the stick or hold Alt / Shift", 8, new(0f, 0.1f, 0f), 0f),
+        new("Mantle", "Jump at the 1 to 2 m boxes", 8, new(0f, 0.1f, -4f), 0f),
+        new("Ledges", "Grab, shimmy, jump across and up, climb over", 10, new(-2f, 0.1f, -20f), 0f),
+        new("Weak grip", "Hang on: a clumsy climber slips and falls", 5, new(-4.5f, 0.1f, -20f), 0f),
+        new("Long ledge jump (magic)", "Hang at the left end, jump left", 16, new(-6.5f, 0.1f, -31f), Mathf.Pi),
+        new("Wall kicks", "Jump into one wall, kick to the other. The third kick is magic", 18, new(11.75f, 0.1f, -3f), 0f),
+        new("Wall-run and leap", "Run, jump beside the wall, Space to leap across", 15, new(31.2f, 0.1f, 23f), 0f),
+        new("Long wall-run (magic)", "Past one second, magic carries you", 20, new(31.2f, 0.1f, 26f), 0f),
+        new("Slide", "Run, then slide under the bar and the tunnel", 8, new(-28f, 0.1f, 12f), 0f),
+        new("Landing roll", "Run off the edge", 10, new(-16f, 4.1f, -14f), -Mathf.Pi / 2f),
+        new("Air dash (magic)", "Jump the gap, dash in mid-air", 14, new(0f, 2.1f, 9f), Mathf.Pi),
+        new("Backflip and side aerial", "Flip on its own, or while holding left or right", 14, new(19f, 0.1f, 6f), 0f),
+        new("Clumsy running", "Rating 1: run or sprint and try to stay up", 1, new(-10f, 0.1f, 32f), -Mathf.Pi / 2f),
+        new("Clumsy landing", "Rating 1: step off the edge", 1, new(-16f, 4.1f, -14f), Mathf.Pi / 2f),
+    };
+
+    public int Current { get; private set; }
+
+    public override void _Ready()
+    {
+        foreach (var s in All)
+        {
+            Vector3 ahead = Vector3.Forward.Rotated(Vector3.Up, s.Yaw);
+            AddChild(new Label3D
+            {
+                Text = $"{s.Title}\nAgility {s.Rating}", Position = s.Position + ahead * 1.5f + Vector3.Up * 2.9f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+                PixelSize = 0.005f, FontSize = 40, OutlineSize = 12, Modulate = s.Title.Contains("magic") ? new Color(0.7f, 0.85f, 1f) : Colors.White,
+                VisibilityRangeBegin = 4f, VisibilityRangeEnd = 22f,
+            });
+            AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.7f, BottomRadius = 0.7f, Height = 0.02f, Material = new StandardMaterial3D { AlbedoColor = new Color(0.2f, 0.55f, 0.6f) } },
+                Position = s.Position with { Y = s.Position.Y - 0.09f },
+            });
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (Hud != null) Visible = Hud.Visible;
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (e.IsActionPressed("station_next")) Go((Current + 1) % All.Length);
+    }
+
+    public void Go(int index)
+    {
+        Current = index;
+        Player.Task = $"{All[index].Title}: {All[index].Hint}";
+        Player.GoTo(All[index].Position, All[index].Yaw, All[index].Rating);
+    }
+}

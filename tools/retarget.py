@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Bake Mesh2Motion human clips onto a Mixamo-rigged GLB.
 
-Usage: retarget.py soldier.glb out.glb CLIP_DIR name=clip.glb[:LIFT][@END][^][~] [...]
+Usage: retarget.py soldier.glb out.glb CLIP_DIR name=clip.glb[:LIFT][@[START-]END][^|!][~] [...]
 
-LIFT raises the clip by that many metres, @END cuts it at that many seconds, ^ takes out the path
-ParkourMotor moves the body along in a climb, and ~ mirrors it left to right.
+LIFT raises the clip by that many metres, @START-END cuts it to that many seconds, ^ takes out the
+path ParkourMotor moves the body along in a climb, ! takes out a jump's arc, and ~ mirrors it left to right.
 
 Clips must be uncompressed (no EXT_meshopt_compression, float samplers). Root motion is
 dropped, because ParkourMotor moves the body. Existing animations in the input are replaced.
@@ -104,11 +104,11 @@ def main(model, out, clip_dir, specs):
         j["accessors"].append(a); return len(j["accessors"]) - 1
 
     for spec in specs:
-        name, clip = spec.split("="); mirror = clip.endswith("~"); clip = clip.rstrip("~"); climb = clip.endswith("^")
-        clip, _, cut = clip.rstrip("^").partition("@"); clip, _, lift = clip.partition(":")
+        name, clip = spec.split("="); mirror = clip.endswith("~"); clip = clip.rstrip("~"); climb, hop = clip.endswith("^"), clip.endswith("!")
+        clip, _, cut = clip.rstrip("^!").partition("@"); clip, _, lift = clip.partition(":")
         cj, cb = load(os.path.join(clip_dir, clip)); src = Rig(cj); sr, sp = src.fk(1); an = cj["animations"][0]
-        end = max(accessor(cj, cb, s["input"])[-1, 0] for s in an["samplers"]); end = min(end, float(cut or end))
-        times = np.linspace(0, end, max(2, round(end * FPS) + 1)); F = len(times); R, T = {}, {}
+        end = max(accessor(cj, cb, s["input"])[-1, 0] for s in an["samplers"]); start, _, stop = cut.rpartition("-"); start = float(start or 0); end = min(end, float(stop or end))
+        times = np.linspace(start, end, max(2, round((end - start) * FPS) + 1)); F = len(times); R, T = {}, {}
         for c in an["channels"]:
             path = c["target"]["path"]; node = c["target"]["node"]; s = an["samplers"][c["sampler"]]
             if path == "scale" or (path == "translation" and src.n[node]["name"] == "root"): continue
@@ -125,7 +125,7 @@ def main(model, out, clip_dir, specs):
             delta = mul(gr[si], inv(sr[si][0]))
             if mirror: delta = delta * [1, -1, -1, 1]
             goal[ti] = mul(delta, np.tile(q, (F, 1)))
-        samplers, channels = [], []; tin = add(times, "SCALAR"); cur = {}
+        samplers, channels = [], []; tin = add(times - start, "SCALAR"); cur = {}
         def track(node, path, arr, typ):
             samplers.append({"input": tin, "output": add(arr, typ), "interpolation": "LINEAR"})
             channels.append({"sampler": len(samplers) - 1, "target": {"node": node, "path": path}})
@@ -142,8 +142,11 @@ def main(model, out, clip_dir, specs):
         move = gp[pel] - sp[pel] + [0, float(lift or 0), 0]
         if climb: # same curve as ParkourMotor.ClimbPath
             ease = lambda x: (lambda c: c * c * (3 - 2 * c))(np.clip(x, 0, 1))
-            t = times / end; path = np.stack([ease((t - .4) / .6), ease(t / .6), ease((t - .4) / .6)], 1)
+            t = (times - start) / (end - start); path = np.stack([ease((t - .4) / .6), ease(t / .6), ease((t - .4) / .6)], 1)
             move = move - path * (move[-1] - move[0])
+        if hop:
+            t = (times - start) / (end - start); line = move[0] + t[:, None] * (move[-1] - move[0])
+            move[:, 1] -= 4 * t * (1 - t) * (move - line)[:, 1].max()
         if mirror: move = move * [-1, 1, 1]
         track(hips, "translation", np.array(tgt.n[hips]["translation"]) + move * scale, "VEC3")
         j["animations"].append({"name": name, "samplers": samplers, "channels": channels})

@@ -24,10 +24,13 @@ public partial class DemoPlayer : CharacterBody3D
 
     public event Action Jumped;
 
+    public string Task { get; set; } = ""; // what to try at the current test station
+
     public bool IsSprinting { get; private set; }
 
     private bool _sprintToggled;
     private bool _usingPad;
+    private Label _help;
     private float _spawnYaw;
 
     private float _gravity = ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle();
@@ -39,6 +42,12 @@ public partial class DemoPlayer : CharacterBody3D
     {
         _spawn = GlobalPosition;
         _spawnYaw = Rotation.Y;
+        Hud.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        Hud.OffsetRight = 400f;
+        _help = new Label { VerticalAlignment = VerticalAlignment.Bottom };
+        Hud.GetParent().AddChild(_help);
+        _help.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft, Control.LayoutPresetMode.Minsize, 16);
+        _help.GrowVertical = Control.GrowDirection.Begin;
         Motor.Agility ??= new ParkourAgility();
         Input.MouseMode = Input.MouseModeEnum.Captured;
         // Skinned mesh AABBs ignore the skeleton's scale, so size from the known model height
@@ -55,6 +64,11 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.LedgeGrabbed += () => Flash("Ledge grab");
         Motor.LedgeJumped += () => Flash("Ledge jump");
         Motor.LedgeClimbStarted += () => Flash("Ledge climb");
+        Motor.FlipStarted += kind => Flash(kind == FlipKind.Back ? "Backflip" : "Side aerial");
+        Motor.Stumbled += () => Flash("Stumble");
+        Motor.Fell += _ => Flash("Fall");
+        Motor.JumpBotched += () => Flash("Weak jump");
+        Motor.LedgeSlipped += () => Flash("Lost grip");
         Motor.Rolled += () => Flash("Roll");
     }
 
@@ -85,7 +99,7 @@ public partial class DemoPlayer : CharacterBody3D
         float dt = (float)delta;
         Look(dt);
         Vector2 input = Input.GetVector("left", "right", "forward", "backward");
-        Vector3 wishDir = (GlobalBasis * new Vector3(input.X, 0f, input.Y)).Normalized();
+        Vector3 wishDir = Motor.Stagger((GlobalBasis * new Vector3(input.X, 0f, input.Y)).Normalized());
 
         Vector3 v = Velocity;
         float speed = GaitSpeed(input);
@@ -101,7 +115,7 @@ public partial class DemoPlayer : CharacterBody3D
             v = step.Velocity;
             if (!step.JumpConsumed && Input.IsActionJustPressed("jump") && IsOnFloor())
             {
-                v.Y = JumpVelocity;
+                v.Y = JumpVelocity * Motor.JumpScale();
                 Jumped?.Invoke();
             }
             Velocity = v;
@@ -142,6 +156,14 @@ public partial class DemoPlayer : CharacterBody3D
         _ => "Third person",
     };
 
+    // Moves the player to a test station, and makes it the reset point.
+    public void GoTo(Vector3 position, float yaw, int rating)
+    {
+        (_spawn, _spawnYaw) = (position, yaw);
+        Motor.Agility.Rating = rating;
+        Respawn();
+    }
+
     private void Respawn()
     {
         GlobalPosition = _spawn;
@@ -166,11 +188,12 @@ public partial class DemoPlayer : CharacterBody3D
             $"Slide {row.SlideTime:0.00}s   Wall runs {row.WallRuns} x {row.WallRunTime:0.0}s\n" +
             (Motor.IsHanging ? (_usingPad ? "On ledge: stick to shimmy, A up / to the side / away, B drop\n" : "On ledge: move to shimmy, Space up / to the side / away, C drop\n") : "") +
             $"Last: {(_eventTimer > 0f ? _lastEvent : "-")}\n" +
-            (_usingPad
-                ? "Left stick move (tilt sets pace), L3 sprint, A jump, B slide, X dash, Y camera\n" +
-                  "D-pad left/right agility, up photo, down record, Back reset"
-                : "WASD move, Shift sprint, Alt walk, Space jump, E dash, C or Ctrl slide (while running), T camera\n" +
-                  "[ / ] agility, R reset, Esc free mouse, P photo, V record, H hide this");
+            (Task != "" ? "\n" + Task : "");
+        _help.Text = _usingPad
+            ? "Left stick move (tilt sets pace), L3 sprint, A jump, B slide, X dash, RB flip, Y camera\n" +
+              "LB next station, D-pad left/right agility, up photo, down record, Back reset"
+            : "WASD move, Shift sprint, Alt walk, Space jump, E dash, C or Ctrl slide (while running), F flip, T camera\n" +
+              "N next station, [ / ] agility, R reset, Esc free mouse, P photo, V record, H hide this";
     }
 
     private void Flash(string name) { _lastEvent = name; _eventTimer = 1.2f; }

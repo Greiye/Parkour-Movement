@@ -17,6 +17,8 @@ public enum Maneuver
     WallRun,
     LedgeGrab,
     LedgeJump,
+    Backflip,
+    SideAerial,
 }
 
 public sealed record AgilityRow(
@@ -35,6 +37,7 @@ public sealed record AgilityRow(
     float WallRunTime,      // seconds one wall-run lasts
     int WallRuns,           // wall-runs allowed per airtime (each on a different wall)
     float LedgeJumpReach,   // metres a ledge-to-ledge jump covers
+    float Clumsiness,       // 1 = falls over its own feet, 0 = steady
     IReadOnlySet<Maneuver> Unlocked
 )
 {
@@ -69,6 +72,8 @@ public static class AgilityTable
             if (r >= 10) unlocked.Add(Maneuver.LedgeJump);
             if (r >= 11) unlocked.Add(Maneuver.WallRun);
             if (r >= 12) unlocked.Add(Maneuver.Dash);
+            if (r >= 13) unlocked.Add(Maneuver.Backflip);
+            if (r >= 14) unlocked.Add(Maneuver.SideAerial);
 
             rows[r - 1] = new AgilityRow(
                 Rating: r,
@@ -86,6 +91,7 @@ public static class AgilityTable
                 WallRunTime: r >= 11 ? 0.8f + 0.1f * (r - 11) : 0f,     // 0.8 .. 1.7 s
                 WallRuns: r >= 19 ? 3 : r >= 15 ? 2 : r >= 11 ? 1 : 0,
                 LedgeJumpReach: r >= 10 ? 1.6f + 0.08f * (r - 10) : 0f, // 1.6 .. 2.4 m
+                Clumsiness: Math.Max(0f, (Normal - r) / 7f),            // 1.0 .. 0 at rating 8
                 Unlocked: unlocked
             );
         }

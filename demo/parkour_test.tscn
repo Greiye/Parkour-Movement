@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://demo/SoldierAnimator.cs" id="5_anim"]
 [ext_resource type="Script" path="res://addons/capture_tool/CaptureTool.cs" id="6_capture"]
 [ext_resource type="Script" path="res://addons/parkour_movement/ParkourCamera.cs" id="7_camera"]
+[ext_resource type="Script" path="res://addons/parkour_movement/MagicVfx.cs" id="8_magic"]
+[ext_resource type="Script" path="res://demo/TestStations.cs" id="9_stations"]
 
 [sub_resource type="Resource" id="agility"]
 script = ExtResource("3_agility")
@@ -197,6 +199,18 @@ use_collision = true
 size = Vector3(4, 0.2, 0.3)
 material = SubResource("orange")
 
+[node name="MagicLedge_1" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 2.9, -24.4)
+use_collision = true
+size = Vector3(2, 0.2, 0.3)
+material = SubResource("orange")
+
+[node name="MagicLedge_2" type="CSGBox3D" parent="Course"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 2.9, -24.4)
+use_collision = true
+size = Vector3(2, 0.2, 0.3)
+material = SubResource("orange")
+
 [node name="Player" type="CharacterBody3D" parent="." node_paths=PackedStringArray("Motor", "Camera", "Visual", "Hud", "Capture")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
 script = ExtResource("1_player")
@@ -254,3 +268,12 @@ offset_bottom = 200.0
 script = ExtResource("6_capture")
 Hud = NodePath("../HUD")
 Prefix = "parkour"
+
+[node name="MagicVfx" type="Node3D" parent="Player" node_paths=PackedStringArray("Motor")]
+script = ExtResource("8_magic")
+Motor = NodePath("../ParkourMotor")
+
+[node name="Stations" type="Node3D" parent="." node_paths=PackedStringArray("Player", "Hud")]
+script = ExtResource("9_stations")
+Player = NodePath("../Player")
+Hud = NodePath("../HUD")
