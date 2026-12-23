@@ -4,7 +4,7 @@ using Godot;
 
 namespace ParkourMovement;
 
-public sealed record MoveInfo(string Group, string Name, Maneuver? Needs, string How, bool Magic = false);
+public sealed record MoveInfo(string Group, string Name, Maneuver? Needs, string How, bool Magic = false, int From = 1);
 
 // Every move with how to do it, for a moves list in a menu. {action} in How stands for the button bound to it.
 public static class MoveList
@@ -19,10 +19,11 @@ public static class MoveList
         new("Ground", "Back and side rolls", Maneuver.Roll, "Hold the other way, or sideways, just as you land"),
         new("Ground", "Beam balance", null, "Walk onto anything narrow. Below agility 8, steer against the lean"),
         new("Ground", "Precision jump", Maneuver.PrecisionJump, "{jump} toward a post, rail or beam end"),
-        new("Ground", "Dash", Maneuver.Dash, "{dash}, on the ground or in the air", true),
-        new("Obstacles", "Vault", Maneuver.Vault, "{jump} while running at a low obstacle"),
+        new("Ground", "Dash", Maneuver.Dash, "{dash}, on the ground or once in the air"),
+        new("Ground", "Second air dash", Maneuver.Dash, "{dash} again before landing", true, 16),
+        new("Obstacles", "Vault", Maneuver.Vault, "{jump} while running at a low obstacle. Automatic from agility 12"),
         new("Obstacles", "Mantle", Maneuver.Mantle, "{jump} at a ledge within reach"),
-        new("Obstacles", "Ledge grab", Maneuver.LedgeGrab, "{jump} at a higher ledge. Sideways shimmies, {jump} climbs, {slide} drops"),
+        new("Obstacles", "Ledge grab", Maneuver.LedgeGrab, "{jump} at a higher ledge. Sideways shimmies, {jump} climbs, {slide} drops. The ring shows your grip"),
         new("Obstacles", "Ledge jump", Maneuver.LedgeJump, "{jump} with left or right while hanging, or up to a ledge above"),
         new("Obstacles", "Pole climb", Maneuver.PoleClimb, "{jump} at a pole. Forward climbs, sideways goes round, {slide} slides down"),
         new("Obstacles", "Bar swing", Maneuver.BarSwing, "{jump} at a bar, push with the swing, {jump} lets go"),
@@ -44,7 +45,7 @@ public static class MoveList
     // Lowest rating that has the move
     public static int UnlocksAt(MoveInfo move)
     {
-        for (int r = AgilityTable.Min; r <= AgilityTable.Max; r++)
+        for (int r = move.From; r <= AgilityTable.Max; r++)
             if (move.Needs is not { } needs || AgilityTable.Get(r).Has(needs)) return r;
         return AgilityTable.Max;
     }

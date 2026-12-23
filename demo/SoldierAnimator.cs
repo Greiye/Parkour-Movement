@@ -99,7 +99,9 @@ public partial class SoldierAnimator : Node
         var ik = new HandIK();
         skeleton.AddChild(ik);
         skeleton.AddChild(new ParkourRagdoll { Motor = motor });
-        AddChild(new LedgeHands { Motor = motor, Ik = ik });
+        var hands = new LedgeHands { Motor = motor, Ik = ik };
+        AddChild(hands);
+        AddChild(Player.Weapons = new ParkourWeapons.ParkourWeapons { Motor = motor, Ik = ik, Hands = hands, Skeleton = skeleton, Camera = Player.Camera.GetNode<Camera3D>("SpringArm/Camera") });
     }
 
     public override void _Process(double delta)
@@ -218,8 +220,8 @@ public partial class SoldierAnimator : Node
             _yaw = Mathf.LerpAngle(_yaw, Mathf.Atan2(face.X, face.Z), 1f - Mathf.Exp(-TurnSpeed * dt));
             return;
         }
-        // From inside the body, it faces where you look; running backward plays the steps in reverse
-        bool firstPerson = Player.Camera.View == CameraView.FirstPerson;
+        // From inside the body, or aiming, it faces where you look; running backward plays the steps in reverse
+        bool firstPerson = Player.Camera.View == CameraView.FirstPerson || Player.Weapons.IsRaised;
         _backward = false;
         if (!mantling && !motor.IsFlipping && !motor.IsRolling && !motor.IsWallRunning && !motor.IsSliding && !motor.IsWallJumping && firstPerson)
         {

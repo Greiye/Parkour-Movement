@@ -1,6 +1,7 @@
 using System;
 using Godot;
 using ParkourMovement;
+using ParkourWeapons;
 
 // Third-person test controller for ParkourMotor. Not part of the module.
 public partial class DemoPlayer : CharacterBody3D
@@ -25,6 +26,9 @@ public partial class DemoPlayer : CharacterBody3D
     public event Action Jumped;
 
     public string Task { get; set; } = ""; // what to try at the current test station
+
+    public ParkourWeapons.ParkourWeapons Weapons { get; set; }
+    [Export] public SlowMotion SlowMotion { get; set; }
 
     public bool IsSprinting { get; private set; }
 
@@ -57,6 +61,10 @@ public partial class DemoPlayer : CharacterBody3D
             Capture.Tag = () => $"agility{Motor.Row.Rating}" + (_eventTimer > 0f ? "-" + _lastEvent.ToLower().Replace(' ', '-') : "");
 
         Motor.Dashed += () => Flash("Dash");
+        Weapons.Fired += () => Camera.AddPitch(0.012f);
+        Weapons.Slashed += kind => Flash(kind == 3 ? "Stab" : "Slash");
+        Weapons.KnifeThrown += () => Flash("Knife throw");
+        Weapons.KnifeTaken += () => Flash("Knife back");
         Motor.WallKicked += () => Flash("Wall jump");
         Motor.MantleStarted += () => Flash("Mantle");
         Motor.SlideStarted += () => Flash("Slide");
@@ -81,13 +89,14 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.ProneStarted += () => Flash("Prone");
         Motor.BarGrabbed += () => Flash("Bar swing");
         Motor.PoleGrabbed += () => Flash("Pole");
-        Motor.RagdollStarted += () => Flash("Ragdoll");
+        Motor.RagdollStarted += () => { if (!_lastEvent.StartsWith("Failed") || _eventTimer < 1.1f) Flash("Ragdoll"); };
         Motor.RagdollRecovered += () => Flash("Recovered");
         Motor.FlipBotched += () => Flash("Mistimed landing");
         Motor.VaultStarted += () => Flash(Motor.IsVaultFlip ? "Vault flip" : "Vault");
         Motor.Stumbled += () => Flash("Stumble");
         Motor.Fell += _ => Flash("Fall");
         Motor.JumpBotched += () => Flash("Weak jump");
+        Motor.MoveFailed += move => Flash("Failed " + MoveName(move));
         Motor.LedgeSlipped += () => Flash("Lost grip");
         Motor.Rolled += () => Flash(Motor.Roll switch { RollKind.Forward => "Roll", RollKind.Back => "Back roll", _ => "Side roll" });
     }
@@ -115,12 +124,17 @@ public partial class DemoPlayer : CharacterBody3D
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
-        Look(dt);
+        Look(dt / (float)Engine.TimeScale); // looking round stays quick in slow motion
         Vector2 input = Input.GetVector("left", "right", "forward", "backward");
         Vector3 wishDir = Motor.Stagger((GlobalBasis * new Vector3(input.X, 0f, input.Y)).Normalized());
 
         Vector3 v = Velocity;
         float speed = GaitSpeed(input);
+        Camera.Aiming = Weapons.IsAiming;
+        // On a gamepad the triggers belong to the weapon while one is out
+        bool triggers = _usingPad && Weapons.Current != Weapon.None;
+        Motor.FreerunAction = triggers ? "" : "freerun";
+        Motor.RagdollAction = triggers ? "" : "ragdoll";
         Camera.Sprinting = IsSprinting && new Vector2(v.X, v.Z).Length() > Motor.ScaleGroundSpeed(BaseRunSpeed) * 1.05f;
         float lerp = IsOnFloor() ? GroundLerp : Motor.ScaleAirControl(BaseAirLerp);
         Vector3 target = wishDir * speed;
@@ -168,6 +182,13 @@ public partial class DemoPlayer : CharacterBody3D
         return Motor.ScaleGroundSpeed(speed);
     }
 
+    private static string MoveName(Maneuver move) => move switch
+    {
+        Maneuver.WallKick => "wall kick", Maneuver.WallRun => "wall run", Maneuver.WallClimb => "wall climb", Maneuver.WallSpin => "wallspin",
+        Maneuver.SideAerial => "side aerial", Maneuver.RoundOff => "round-off", Maneuver.FrontFlip => "front flip",
+        Maneuver.LedgeJump => "ledge jump", Maneuver.PrecisionJump => "precision jump", _ => move.ToString().ToLower(),
+    };
+
     private string ViewName() => Camera.View switch
     {
         CameraView.OverShoulder => "Over the shoulder",
@@ -191,6 +212,7 @@ public partial class DemoPlayer : CharacterBody3D
         Camera.ResetPitch();
         _sprintToggled = false;
         Motor.CancelAll();
+        Weapons.Restock();
     }
 
     private void UpdateHud(float dt)
@@ -205,18 +227,23 @@ public partial class DemoPlayer : CharacterBody3D
             $"Speed {flat.Length():0.0} m/s   Vault {row.VaultHeight:0.00} m   Mantle reach {row.MantleMaxHeight:0.00} m above feet\n" +
             $"Wall kicks {row.WallKicks}   Air dashes {row.AirDashes}   Dash cooldown {row.DashCooldown:0.0}s\n" +
             $"Slide {row.SlideTime:0.00}s   Wall runs {row.WallRuns} x {row.WallRunTime:0.0}s\n" +
+            (Motor.LimitedGrip && Motor.Grip < 1f ? $"Grip {Motor.Grip * 100f:0}%, {Motor.Grip * row.GripTime:0} s left\n" : "") +
             (Motor.IsHanging ? (_usingPad ? "On ledge: stick to shimmy, A up / to the side / away, B drop\n" : "On ledge: move to shimmy, Space up / to the side / away, C drop\n") : "") +
             (Motor.IsOnBar ? $"On bar: push with the swing, {(_usingPad ? "A lets go, B drops" : "Space lets go, C drops")}\n" : "") +
             (Motor.IsOnPole ? $"On pole: push toward it to climb, sideways to go round, {(_usingPad ? "A leaps, B slides down" : "Space leaps, C slides down")}\n" : "") +
             (Motor.IsBalancing ? $"Balance [{Meter(Motor.Lean)}]\n" : "") +
             (Motor.IsRagdolling ? $"Falling: {(_usingPad ? "B tuck, A spread, stick" : "C tuck, Space spread, WASD")} to reach out. Hold {(_usingPad ? "RT" : "G")} to stay limp, let go to recover. Spin {Motor.Ragdoll.SpinSpeed / Mathf.Tau:0.0} turns/s\n" : "") +
+            (Weapons.Current == Weapon.Pistol ? $"Pistol {(Weapons.IsReloading ? "reloading" : $"{Weapons.Ammo} / {Weapons.MagazineSize}")}\n" : Weapons.Current == Weapon.Knife ? $"Knives {Weapons.Knives}\n" : "") +
+            (SlowMotion.IsSlow ? "SLOW MOTION\n" : "") +
             $"Momentum {new string('|', Mathf.RoundToInt(Motor.Momentum * 20f))}\n" +
             $"Last: {(_eventTimer > 0f ? _lastEvent : "-")}\n" +
             (Task != "" ? "\n" + Task : "");
         _help.Text = _usingPad
             ? "Left stick move (tilt sets pace), L3 sprint, A jump, B slide or crouch, X dash, RB flip, hold LT free-run, hold RT ragdoll, R3 prone, Y camera\n" +
-              "LB next station, D-pad left/right agility, up photo, down record, Back reset, Start moves list"
+              "D-pad right weapon (RT attack, LT aim), left slow motion, up photo, down record\n" +
+              "LB next station, Back reset, Start moves list"
             : "WASD move, Shift sprint, Alt walk, Space jump, E dash, C or Ctrl slide (crouch when slow), F flip, Z prone, hold Q free-run, hold G ragdoll, T camera\n" +
+              "1 pistol, 2 knife, left mouse attack, right mouse aim, X slow motion\n" +
               "N next station, [ / ] agility, R reset, Esc pause and moves list, P photo, V record, H hide this";
     }
 

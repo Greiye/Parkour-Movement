@@ -47,6 +47,7 @@ public sealed record AgilityRow(
     float WallRunTime,      // seconds one wall-run lasts
     int WallRuns,           // wall-runs allowed per airtime (each on a different wall)
     float LedgeJumpReach,   // metres a ledge-to-ledge jump covers
+    float GripTime,         // seconds of hanging before the hands give out
     float Clumsiness,       // 1 = falls over its own feet, 0 = steady
     IReadOnlySet<Maneuver> Unlocked
 )
@@ -63,6 +64,13 @@ public static class AgilityTable
     private static readonly AgilityRow[] _rows = Build();
 
     public static AgilityRow Get(int rating) => _rows[Math.Clamp(rating, Min, Max) - 1];
+
+    // Lowest rating that does the move reliably
+    public static int UnlockRating(Maneuver m)
+    {
+        foreach (var row in _rows) if (row.Has(m)) return row.Rating;
+        return Max;
+    }
 
     public static AgilityRow Default => Get(Normal);
 
@@ -111,6 +119,7 @@ public static class AgilityTable
                 WallRunTime: r >= 11 ? 0.8f + 0.1f * (r - 11) : 0f,     // 0.8 .. 1.7 s
                 WallRuns: r >= 19 ? 3 : r >= 15 ? 2 : r >= 11 ? 1 : 0,
                 LedgeJumpReach: r >= 10 ? 1.6f + 0.08f * (r - 10) : 0f, // 1.6 .. 2.4 m
+                GripTime: 2f * MathF.Pow(1.25f, r - 1),                 // 2 s at 1, 10 s at 8, 139 s at 20
                 Clumsiness: Math.Max(0f, (Normal - r) / 7f),            // 1.0 .. 0 at rating 8
                 Unlocked: unlocked
             );

@@ -39,7 +39,9 @@ public partial class ParkourMotor
         if (Ragdoll == null || IsRagdolling || IsFallen || Collider == null) return;
         Vector3 velocity = Body.Velocity;
         var used = (_wallKicksUsed, _airDashesUsed, _wallRunsUsed, _lastKickNormal, _lastRunNormal);
+        float grip = Grip;
         CancelAll();
+        Grip = grip;
         _airUsed = used;
         RagdollHeld = RagdollReleased = false;
         IsRagdolling = true;

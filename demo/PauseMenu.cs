@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using Godot;
 using ParkourMovement;
@@ -13,7 +13,7 @@ public partial class PauseMenu : CanvasLayer
 
     private RichTextLabel _moves;
     private Button _resume;
-    private CheckButton _magic, _speed, _tilt;
+    private CheckButton _magic, _speed, _tilt, _slow, _vault, _attempt;
     private HSlider _agility;
     private Label _agilityLabel;
     private bool _usingPad;
@@ -55,6 +55,15 @@ public partial class PauseMenu : CanvasLayer
         _magic = new CheckButton { Text = "Magic moves" };
         _magic.Toggled += on => { Player.Motor.AllowMagic = on; Refresh(); };
         left.AddChild(_magic);
+        _slow = new CheckButton { Text = "Slow motion button" };
+        _slow.Toggled += on => Player.SlowMotion.Allowed = on;
+        left.AddChild(_slow);
+        _vault = new CheckButton { Text = $"Auto vault (agility {Player.Motor.AutoVaultRating}+)" };
+        _vault.Toggled += on => Player.Motor.AutoVault = on;
+        left.AddChild(_vault);
+        _attempt = new CheckButton { Text = "Attempt moves you may fail" };
+        _attempt.Toggled += on => { Player.Motor.AttemptBeyondSkill = on; Refresh(); };
+        left.AddChild(_attempt);
         _speed = new CheckButton { Text = "Speed effects" };
         _speed.Toggled += on => Player.Camera.SpeedEffects = on;
         left.AddChild(_speed);
@@ -106,6 +115,9 @@ public partial class PauseMenu : CanvasLayer
         Input.MouseMode = Input.MouseModeEnum.Visible;
         _magic.SetPressedNoSignal(Player.Motor.AllowMagic);
         _speed.SetPressedNoSignal(Player.Camera.SpeedEffects);
+        _slow.SetPressedNoSignal(Player.SlowMotion.Allowed);
+        _vault.SetPressedNoSignal(Player.Motor.AutoVault);
+        _attempt.SetPressedNoSignal(Player.Motor.AttemptBeyondSkill);
         _tilt.SetPressedNoSignal(Player.Camera.FirstPersonTilt);
         _agility.SetValueNoSignal(Player.Motor.Row.Rating);
         Refresh();
@@ -130,7 +142,7 @@ public partial class PauseMenu : CanvasLayer
 
         var text = new StringBuilder("[table=3]");
         string group = "";
-        foreach (var move in MoveList.All)
+        foreach (var move in MoveList.All.Append(SlowMove).Concat(ParkourWeapons.ParkourWeapons.Moves))
         {
             if (move.Group != group)
             {
@@ -140,7 +152,7 @@ public partial class PauseMenu : CanvasLayer
             int at = MoveList.UnlocksAt(move);
             bool tooLow = row.Rating < at, noMagic = move.Magic && !motor.AllowMagic;
             string color = tooLow || noMagic ? "#6b7480" : "#e8edf2";
-            string note = tooLow ? $"Agility {at}" : noMagic ? "Magic is off" : Limit(move, row);
+            string note = tooLow ? $"Agility {at}{(motor.AttemptBeyondSkill && !noMagic && move.Needs is not (null or Maneuver.Roll) && move.From == 1 ? ", fails before" : "")}" : noMagic ? "Magic is off" : Limit(move, row);
             text.Append($"[cell padding=12,2,12,2][color={color}]{move.Name}[/color][/cell]");
             text.Append($"[cell padding=0,2,12,2][color={color}]{MoveList.HowTo(move, _usingPad)}[/color][/cell]");
             text.Append($"[cell padding=0,2,0,2][color={(tooLow || noMagic ? color : "#8fd0dc")}]{note}[/color][/cell]");
@@ -148,11 +160,14 @@ public partial class PauseMenu : CanvasLayer
         _moves.Text = text.Append("[/table]").ToString();
     }
 
+    private static readonly MoveInfo SlowMove = new("Weapons", "Slow motion", null, "{slowmo} on and off");
+
     private static string Limit(MoveInfo move, AgilityRow row) => move.Name switch
     {
         "Wall kick" => $"{row.WallKicks} in a row",
         "Wall run" => $"{row.WallRuns} x {row.WallRunTime:0.0} s",
-        "Dash" => $"{row.AirDashes} in the air",
+        "Second air dash" => $"{row.AirDashes} in the air",
+        "Ledge grab" or "Bar swing" or "Pole climb" => $"grip {row.GripTime:0} s",
         "Mantle" => $"up to {row.MantleMaxHeight:0.0} m",
         "Vault" => $"up to {row.VaultHeight:0.0} m",
         "Ledge jump" => $"{row.LedgeJumpReach:0.0} m",

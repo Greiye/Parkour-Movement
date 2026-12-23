@@ -19,6 +19,7 @@ public partial class ParkourMotor
     public bool IsPrecisionLanding => _stickTimer > 0f;
     public Vector3 PrecisionTarget { get; private set; }
 
+    private Vector3 _precisionFrom;
     private float _precisionTime, _precisionAir, _stickTimer;
 
     private bool TryStartPrecision(AgilityRow row, Vector3 wishDir, ref StepResult result)
@@ -32,6 +33,7 @@ public partial class ParkourMotor
             if (!FindTarget(dir.Rotated(Vector3.Up, Mathf.DegToRad(degrees)), fastest, speed < 1.5f, out Vector3 target, out float up, out float air)) continue;
             Vector3 flat = Flat(target - Body.GlobalPosition);
             PrecisionTarget = target;
+            _precisionFrom = Body.GlobalPosition;
             _precisionAir = air;
             _precisionTime = 0f;
             _stickTimer = 0f;
@@ -102,6 +104,13 @@ public partial class ParkourMotor
             result.Velocity = Vector3.Zero;
             result.JumpConsumed = true;
             PrecisionLanded?.Invoke();
+            if (Beyond(Maneuver.PrecisionJump))
+            {
+                // Can't kill the speed in time and tips over the far side
+                Vector3 on = Flat(PrecisionTarget - _precisionFrom).Normalized();
+                _stickTimer = 0f;
+                Fail(Maneuver.PrecisionJump, true, on * 1.8f, Vector3.Up.Cross(on) * 2.5f, ref result);
+            }
             return true;
         }
         if (_precisionTime > _precisionAir + 0.2f) { IsPrecisionJumping = false; return false; }

@@ -1,7 +1,11 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace ParkourMovement;
+
+// A single point to hang from. normal points away from the wall.
+public sealed record Handhold(Vector3 Point, Vector3 Normal);
 
 // Ledge grabbing: hang, shimmy, climb up, jump to another ledge, jump off, drop.
 //
@@ -36,6 +40,45 @@ public partial class ParkourMotor
     public float ShimmyDirection { get; private set; }  // -1 left, 1 right, 0 still
     public float LedgeProgress { get; private set; }    // 0..1 through a grab, ledge jump or climb
 
+    // Something to hang from that isn't a ledge, such as a knife stuck in a wall
+    public Handhold HeldHandhold { get; private set; }
+    private readonly List<Handhold> _handholds = new();
+
+    public Handhold AddHandhold(Vector3 point, Vector3 normal)
+    {
+        var hold = new Handhold(point, Flat(normal).Normalized());
+        _handholds.Add(hold);
+        return hold;
+    }
+
+    // Drops anyone hanging from it
+    public void RemoveHandhold(Handhold hold)
+    {
+        _handholds.Remove(hold);
+        if (HeldHandhold == hold) ReleaseLedge();
+    }
+
+    private bool TryGrabHandhold(Vector3 dir)
+    {
+        Vector3 hands = Body.GlobalPosition + Vector3.Up * HangReach;
+        foreach (var hold in _handholds)
+        {
+            Vector3 to = hold.Point - hands;
+            if (Flat(to).Length() > WallReach || to.Y > 0.15f || to.Y < -GrabWindow || dir.Dot(hold.Normal) > -0.5f) continue;
+            Vector3 hang = HangPosition(hold.Point, hold.Normal);
+            if (Fits(hang)) { CatchLedge(hold.Point, hold.Normal, hold); return true; }
+        }
+        return false;
+    }
+
+    private void CatchLedge(Vector3 edge, Vector3 normal, Handhold hold)
+    {
+        _dashTimer = _jumpLock = 0f;
+        ResetAirCounters();
+        MoveToLedge(LedgeState.Grabbing, edge, normal, 0.12f, hold);
+        LedgeGrabbed?.Invoke();
+    }
+
     private LedgeState _ledge;
     private float _ledgeDuration;
     private float _ledgeCooldown;
@@ -52,6 +95,8 @@ public partial class ParkourMotor
         if (dir.LengthSquared() < 0.01f) return false;
         dir = dir.Normalized();
 
+        if (TryGrabHandhold(dir)) return true;
+
         // Look down onto ledge tops from above the hands, nearest first. Starting right overhead also
         // catches a ledge that juts out when jumping from underneath it.
         Vector3 feet = Body.GlobalPosition;
@@ -64,18 +109,15 @@ public partial class ParkourMotor
             Vector3 hang = HangPosition(edge, normal);
             if (!Fits(hang) || Hit(hang + Vector3.Up * 0.1f, Vector3.Down, 0.3f, out _)) continue; // needs room to dangle
 
-            _dashTimer = _jumpLock = 0f;
-            ResetAirCounters();
-            _grip = 6f * (1f - Clumsiness);
-            MoveToLedge(LedgeState.Grabbing, edge, normal, 0.12f);
-            LedgeGrabbed?.Invoke();
+            CatchLedge(edge, normal, null);
             return true;
         }
         return false;
     }
 
-    private void MoveToLedge(LedgeState state, Vector3 edge, Vector3 normal, float duration)
+    private void MoveToLedge(LedgeState state, Vector3 edge, Vector3 normal, float duration, Handhold hold)
     {
+        HeldHandhold = hold;
         _ledge = state;
         _ledgeFrom = Body.GlobalPosition;
         _ledgeTo = HangPosition(edge, normal);
@@ -110,8 +152,6 @@ public partial class ParkourMotor
             return;
         }
 
-        if (LoseGrip(dt)) return;
-
         Vector3 right = Vector3.Up.Cross(LedgeNormal).Normalized(); // the character's right when facing the wall
         Vector3 wish = Flat(wishDir);
         float side = wish.Dot(right), away = wish.Dot(LedgeNormal);
@@ -126,6 +166,7 @@ public partial class ParkourMotor
                 result.TookOver = false;
                 if (IsFreerunning && row.Has(Maneuver.Backflip))
                 {
+                    if (Beyond(Maneuver.Backflip)) { FailFlip(FlipKind.Back, LedgeNormal * 2f, WallFlipUp, -LedgeNormal, ref result); return; }
                     _lastKickNormal = _lastRunNormal = LedgeNormal;
                     StartFlip(FlipKind.Back, LedgeNormal * WallFlipOut * row.MoveSpeed, WallFlipUp, -LedgeNormal, true, ref result);
                     FlipStarted?.Invoke(Flip);
@@ -133,11 +174,17 @@ public partial class ParkourMotor
                 }
                 StartWallJump(LedgeNormal, LimitAngle(LedgeNormal, wish.Normalized()) * WallKickOut, WallKickUp, ref result);
             }
-            else if (Mathf.Abs(side) > 0.6f) TryLedgeJump(row, right * Mathf.Sign(side));
-            else if (!TryClimbLedge()) TryLedgeJump(row, Vector3.Up);
+            else if (Mathf.Abs(side) > 0.6f) TryLedgeJump(row, right * Mathf.Sign(side), ref result);
+            else if (!TryClimbLedge() && !TryLedgeJump(row, Vector3.Up, ref result) && HeldHandhold != null)
+            {
+                // Nothing in reach above: spring up off the handhold
+                ReleaseLedge();
+                result.TookOver = false;
+                result.Velocity = Vector3.Up * WallKickUp;
+            }
             return;
         }
-        if (Mathf.Abs(side) > 0.5f) Shimmy(dt, right * Mathf.Sign(side), Mathf.Sign(side));
+        if (Mathf.Abs(side) > 0.5f && HeldHandhold == null) Shimmy(dt, right * Mathf.Sign(side), Mathf.Sign(side));
     }
 
     private void Shimmy(float dt, Vector3 dir, float sign)
@@ -164,6 +211,7 @@ public partial class ParkourMotor
         floor += Vector3.Up * 0.02f;
         if (!Fits(floor)) return false;
         _ledge = LedgeState.Climbing;
+        HeldHandhold = null;
         _ledgeFrom = Body.GlobalPosition;
         _ledgeTo = floor;
         _ledgeDuration = ScaleDuration(LedgeClimbBaseDuration);
@@ -173,13 +221,14 @@ public partial class ParkourMotor
     }
 
     // Best other ledge in the wanted direction (up, or sideways along the wall).
-    private bool TryLedgeJump(AgilityRow row, Vector3 dir)
+    private bool TryLedgeJump(AgilityRow row, Vector3 dir, ref StepResult result)
     {
         if (!row.Has(Maneuver.LedgeJump)) return false;
         bool up = dir.Y > 0.5f;
         float reach = row.LedgeJumpReach;
         Vector3 right = Vector3.Up.Cross(LedgeNormal).Normalized();
         Vector3 bestEdge = default, bestNormal = default;
+        Handhold bestHold = null;
         float best = float.MaxValue;
 
         for (float s = -reach; s <= reach + 0.01f; s += 0.2f)
@@ -204,10 +253,28 @@ public partial class ParkourMotor
                 }
             }
         }
+        foreach (var hold in _handholds)
+        {
+            Vector3 move = hold.Point - LedgePoint;
+            float along = move.Dot(dir), cost = move.Length() + 1.5f * (move - dir * along).Length();
+            if (hold == HeldHandhold || move.Length() > reach || along < 0.6f * move.Length() || cost >= best || hold.Normal.Dot(LedgeNormal) < 0.5f) continue;
+            Vector3 hang = HangPosition(hold.Point, hold.Normal);
+            if (!Fits(hang) || !ClearPath(Body.GlobalPosition, hang)) continue;
+            (best, bestEdge, bestNormal, bestHold) = (cost, hold.Point, hold.Normal, hold);
+        }
         if (best == float.MaxValue) return false;
         Vector3 leap = bestEdge - LedgePoint;
+        if (FarBeyond(Maneuver.LedgeJump))
+        {
+            // Lunges for it and misses
+            Vector3 wall = LedgeNormal;
+            ReleaseLedge();
+            Fail(Maneuver.LedgeJump, true, leap.Normalized() * 2.5f + wall, Vector3.Up.Cross(wall) * 1.5f, ref result);
+            return true;
+        }
+        if (Beyond(Maneuver.LedgeJump) && LimitedGrip) Grip *= 0.5f; // only just makes it
         _magicLeap = leap.Length() > RealLedgeJump;
-        MoveToLedge(LedgeState.Jumping, bestEdge, bestNormal, ScaleDuration(LedgeJumpBaseDuration));
+        MoveToLedge(LedgeState.Jumping, bestEdge, bestNormal, ScaleDuration(LedgeJumpBaseDuration), bestHold);
         LedgeJumped?.Invoke();
         if (_magicLeap) Burst(leap);
         return true;
@@ -234,6 +301,7 @@ public partial class ParkourMotor
     {
         if (_ledge == LedgeState.None) return;
         _ledge = LedgeState.None;
+        HeldHandhold = null;
         ShimmyDirection = 0f;
         _ledgeCooldown = 0.35f; // don't catch the same ledge again at once
         _wasOnFloor = false;

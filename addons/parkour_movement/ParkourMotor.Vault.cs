@@ -4,6 +4,7 @@ using Godot;
 namespace ParkourMovement;
 
 // Vaulting: jump while running at a low, thin obstacle carries the body over it without losing speed.
+// Agile characters do it without the jump.
 public partial class ParkourMotor
 {
     [ExportGroup("Vault")]
@@ -11,6 +12,10 @@ public partial class ParkourMotor
     [Export] public float VaultMinHeight { get; set; } = 0.4f;
     [Export] public float VaultMaxDepth { get; set; } = 1.2f;       // thicker obstacles are jumped or mantled instead
     [Export] public float VaultBaseDuration { get; set; } = 0.6f;   // shortest, before agility
+
+    [Export] public bool AutoVault { get; set; } = true;
+    [Export] public int AutoVaultRating { get; set; } = 12;         // from this agility, running at an obstacle is enough
+    [Export] public float AutoVaultSpeed { get; set; } = 3.5f;
 
     public event Action VaultStarted;
     public event Action VaultEnded;
@@ -29,15 +34,18 @@ public partial class ParkourMotor
 
     private bool TryStartVault(AgilityRow row, Vector3 wishDir, ref StepResult result)
     {
-        if (!row.Has(Maneuver.Vault) || !Input.IsActionJustPressed(JumpAction)) return false;
+        if (!row.Has(Maneuver.Vault)) return false;
         Vector3 flat = Flat(result.Velocity);
         float speed = flat.Length();
+        // Free-running keeps the choice of a flip, so it still waits for the button
+        bool auto = AutoVault && row.Rating >= AutoVaultRating && !IsFreerunning && speed > AutoVaultSpeed && Flat(wishDir).Dot(flat.Normalized()) > 0.7f;
+        if (!auto && !Input.IsActionJustPressed(JumpAction)) return false;
         if (speed < VaultMinSpeed || wishDir.Dot(flat) <= 0f) return false;
         Vector3 dir = flat.Normalized(), feet = Body.GlobalPosition;
         if (!FindVault(row, feet, dir, 0.6f + speed * 0.15f, out float front, out float back, out float height, out Vector3 landing)) return false;
 
         IsVaulting = true;
-        IsVaultFlip = IsFreerunning && row.Has(Maneuver.FrontFlip)
+        IsVaultFlip = IsFreerunning && !Beyond(Maneuver.FrontFlip)
             && !Hit(feet + Vector3.Up * (height + 0.5f), dir + Vector3.Up, 2.2f, out _);
         VaultDirection = dir;
         VaultHandPoint = feet + dir * (front + Mathf.Min(0.2f, (back - front) * 0.5f)) + Vector3.Up * height;

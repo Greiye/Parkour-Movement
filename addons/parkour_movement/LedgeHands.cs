@@ -12,11 +12,12 @@ public partial class LedgeHands : Node
     public float StepLength { get; set; } = 0.15f;
     public Vector2 WristOffset { get; set; } = new(0.03f, 0.03f); // out from the wall, up from the ledge
 
+    public bool RightHandBusy { get; set; }             // holding a weapon up: vault with the left instead
     public float VaultHandSide { get; set; } = 0.35f;   // how far beside the body the vaulting hand lands
 
     private readonly Vector3[] _from = new Vector3[2], _to = new Vector3[2], _at = new Vector3[2];
     private readonly float[] _t = { 1f, 1f };
-    private float _weight, _barWeight;
+    private float _weight, _barWeight, _shake;
     private readonly float[] _poleHand = new float[2];
 
     public override void _Ready()
@@ -27,8 +28,8 @@ public partial class LedgeHands : Node
 
     private Vector3 Right => Vector3.Up.Cross(Motor.LedgeNormal).Normalized();
 
-    private Vector3 Ideal(int hand) => Motor.LedgePoint + Right * (hand == 0 ? -HandSpacing : HandSpacing)
-        + Motor.LedgeNormal * WristOffset.X + Vector3.Up * WristOffset.Y;
+    private Vector3 Ideal(int hand) => Motor.LedgePoint + Right * (hand == 0 ? -1f : 1f) * (Motor.HeldHandhold != null ? 0.05f : HandSpacing)
+        + Motor.LedgeNormal * (Motor.HeldHandhold != null ? 0.1f : WristOffset.X) + Vector3.Up * WristOffset.Y;
 
     public override void _Process(double delta)
     {
@@ -73,8 +74,8 @@ public partial class LedgeHands : Node
         {
             Vector3 side = Motor.VaultDirection.Cross(Vector3.Up);
             float hold = Mathf.SmoothStep(0.05f, 0.25f, Motor.VaultProgress) * (1f - Mathf.SmoothStep(0.55f, 0.75f, Motor.VaultProgress));
-            Ik.Left = default;
-            Ik.Right = new HandIK.Hand { Target = Motor.VaultHandPoint + side * VaultHandSide + Vector3.Up * 0.05f, Weight = Motor.IsVaultFlip ? 0f : hold };
+            var plant = new HandIK.Hand { Target = Motor.VaultHandPoint + side * (RightHandBusy ? -VaultHandSide : VaultHandSide) + Vector3.Up * 0.05f, Weight = Motor.IsVaultFlip ? 0f : hold };
+            (Ik.Left, Ik.Right) = RightHandBusy ? (plant, default) : (default(HandIK.Hand), plant);
             return;
         }
 
@@ -88,8 +89,11 @@ public partial class LedgeHands : Node
             return;
         }
 
-        Ik.Left = new HandIK.Hand { Target = _at[0], Weight = _weight };
-        Ik.Right = new HandIK.Hand { Target = _at[1], Weight = _weight };
+        // Failing hands tremble
+        _shake += dt;
+        float tremble = Motor.IsHanging ? 0.012f * Mathf.Clamp(1f - Motor.Grip / 0.3f, 0f, 1f) : 0f;
+        Ik.Left = new HandIK.Hand { Target = _at[0] + Vector3.Up * tremble * Mathf.Sin(_shake * 61f), Weight = _weight };
+        Ik.Right = new HandIK.Hand { Target = _at[1] + Vector3.Up * tremble * Mathf.Sin(_shake * 53f), Weight = _weight };
     }
 
     private void StepHands(float dt)

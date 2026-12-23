@@ -51,6 +51,8 @@ public partial class ParkourMotor
     public bool IsLandingWindow { get; private set; }           // a press right now lands it
     public Vector3 LandingPoint { get; private set; }
 
+    [Export] public bool BotchedFlipRagdolls { get; set; } = true;     // a mistimed landing press ends in a ragdoll, not a stumble
+
     private bool _flipTimed, _flipBotched;
     private float _landGrace;
 
@@ -58,6 +60,25 @@ public partial class ParkourMotor
     private float _flipTime;
     private float _flipAirTime = 1f;
     private Vector3 _flipVelocity;
+
+    private static Maneuver FlipManeuver(FlipKind kind) => kind switch
+    {
+        FlipKind.RoundOff => Maneuver.RoundOff,
+        FlipKind.Front => Maneuver.FrontFlip,
+        FlipKind.WallSpin => Maneuver.WallSpin,
+        FlipKind.SideLeft or FlipKind.SideRight => Maneuver.SideAerial,
+        _ => Maneuver.Backflip,
+    };
+
+    // Not enough height and not enough turn: goes limp on the way up
+    private void FailFlip(FlipKind kind, Vector3 velocity, float up, Vector3 facing, ref StepResult result)
+    {
+        float skill = Mathf.Clamp(Row.Rating / (float)AgilityTable.UnlockRating(FlipManeuver(kind)), 0f, 1f);
+        Fail(FlipManeuver(kind), true, velocity * 0.7f + Vector3.Up * up * Mathf.Lerp(0.5f, 0.85f, skill), FlipAxis(kind, facing) * Mathf.Lerp(2.5f, 5f, skill), ref result);
+    }
+
+    private static Vector3 FlipAxis(FlipKind kind, Vector3 facing) => kind is FlipKind.SideLeft or FlipKind.SideRight
+        ? facing * (kind == FlipKind.SideRight ? 1f : -1f) : Vector3.Up.Cross(facing) * (kind == FlipKind.Back ? -1f : 1f);
 
     // Sideways input gives a side aerial, anything else a backflip.
     private bool TryStartFlip(AgilityRow row, Vector3 wishDir, ref StepResult result)
@@ -68,7 +89,7 @@ public partial class ParkourMotor
         if (!FreerunJump && row.Has(Maneuver.RoundOff) && wishDir.Dot(forward) > 0.6f && result.Velocity.Dot(forward) > RoundOffMinSpeed)
         {
             StartFlip(FlipKind.RoundOff, forward * Mathf.Min(result.Velocity.Dot(forward), FlipMaxSpeed * row.MoveSpeed), RoundOffUp, forward, false, ref result);
-            FlipStarted?.Invoke(Flip);
+            if (IsFlipping) FlipStarted?.Invoke(Flip);
             return true;
         }
         if (FreerunJump && row.Has(Maneuver.FrontFlip) && wishDir.Dot(forward) > 0.6f)
@@ -76,7 +97,7 @@ public partial class ParkourMotor
             if (Hit(Body.GlobalPosition + Vector3.Up * 1.7f, Vector3.Up, 1.6f, out _)) return false;
             float speed = Mathf.Clamp(result.Velocity.Dot(forward), BackflipSpeed * row.MoveSpeed, FlipMaxSpeed * row.MoveSpeed);
             StartFlip(FlipKind.Front, forward * speed, FlipUp, forward, false, ref result);
-            FlipStarted?.Invoke(Flip);
+            if (IsFlipping) FlipStarted?.Invoke(Flip);
             return true;
         }
         Vector3 right = Flat(Body.GlobalBasis.X).Normalized();
@@ -89,7 +110,7 @@ public partial class ParkourMotor
         Vector3 velocity = aerial ? right * Mathf.Sign(side) * SideAerialSpeed * row.MoveSpeed
             : Flat(Body.GlobalBasis.Z).Normalized() * BackflipSpeed * row.MoveSpeed;
         StartFlip(kind, velocity, FlipUp, Flat(-Body.GlobalBasis.Z), false, ref result);
-        FlipStarted?.Invoke(Flip);
+        if (IsFlipping) FlipStarted?.Invoke(Flip);
         return true;
     }
 
@@ -120,7 +141,7 @@ public partial class ParkourMotor
         _lastKickNormal = _lastRunNormal = normal;
         FlipKind kind = back ? FlipKind.Back : normal.Dot(right) > 0f ? FlipKind.SideRight : FlipKind.SideLeft;
         StartFlip(kind, normal * WallFlipOut * row.MoveSpeed, up, back ? -normal : forward, true, ref result);
-        FlipStarted?.Invoke(Flip);
+        if (IsFlipping) FlipStarted?.Invoke(Flip);
         if (_wallKicksUsed > RealWallKicks) Burst(result.Velocity);
         return true;
     }
@@ -136,7 +157,7 @@ public partial class ParkourMotor
         if (!Cast(middle, middle - normal * 1.2f, out Vector3 point, out _, out _)) point = middle - normal * 0.4f;
         SpinHandPoint = point + normal * 0.04f;
         WallNormal = _lastKickNormal = _lastRunNormal = normal;
-        FlipStarted?.Invoke(Flip);
+        if (IsFlipping) FlipStarted?.Invoke(Flip);
         return true;
     }
 
@@ -156,7 +177,7 @@ public partial class ParkourMotor
         _lastKickNormal = _lastRunNormal = WallNormal;
         FlipKind kind = along.Cross(Vector3.Up).Dot(WallNormal) > 0f ? FlipKind.SideRight : FlipKind.SideLeft;
         StartFlip(kind, along * Mathf.Min(_wallRunSpeed, FlipMaxSpeed * row.MoveSpeed) + WallNormal * WallFlipOut * row.MoveSpeed, WallFlipUp, along, true, ref result);
-        FlipStarted?.Invoke(Flip);
+        if (IsFlipping) FlipStarted?.Invoke(Flip);
         return true;
     }
 
@@ -172,7 +193,7 @@ public partial class ParkourMotor
         bool front = Flip == FlipKind.Front;
         StartFlip(front ? FlipKind.Front : FlipKind.Back, dir * speed, FlipUp, front ? dir : -dir, false, ref result);
         FlipChain = chain + 1;
-        FlipStarted?.Invoke(Flip);
+        if (IsFlipping) FlipStarted?.Invoke(Flip);
         return true;
     }
 
@@ -181,7 +202,7 @@ public partial class ParkourMotor
     {
         LandingCue = 0f;
         IsLandingWindow = false;
-        if (Flip is FlipKind.SideLeft or FlipKind.SideRight or FlipKind.WallSpin || !row.Has(Maneuver.Backflip) || _flipTimed || _flipBotched) return;
+        if (Flip is FlipKind.SideLeft or FlipKind.SideRight or FlipKind.WallSpin || Beyond(Maneuver.Backflip) || _flipTimed || _flipBotched) return;
 
         Vector3 feet = Body.GlobalPosition;
         float left = float.MaxValue, vy = Body.Velocity.Y;
@@ -203,6 +224,7 @@ public partial class ParkourMotor
 
     private void StartFlip(FlipKind kind, Vector3 velocity, float up, Vector3 facing, bool offWall, ref StepResult result)
     {
+        if (Beyond(FlipManeuver(kind))) { FailFlip(kind, velocity, up, facing.Normalized(), ref result); return; }
         Flip = kind;
         FlipChain = kind is FlipKind.Back or FlipKind.Front ? 1 : 0;
         _flipTimed = _flipBotched = false;
@@ -241,8 +263,7 @@ public partial class ParkourMotor
         if (FlipProgress is > 0.25f and < 0.75f && Ragdoll != null)
         {
             // Met the ground upside down
-            Vector3 axis = Flip is FlipKind.SideLeft or FlipKind.SideRight ? FlipFacing * (Flip == FlipKind.SideRight ? 1f : -1f)
-                : Vector3.Up.Cross(FlipFacing) * (Flip == FlipKind.Back ? -1f : 1f);
+            Vector3 axis = FlipAxis(Flip, FlipFacing);
             Body.Velocity = _flipVelocity + Vector3.Up;
             StartRagdoll(axis * 4f);
             result.Velocity = Vector3.Zero;
@@ -255,10 +276,12 @@ public partial class ParkourMotor
         if (_flipTimed) return TryChain(row, ref result);
         if (_flipBotched)
         {
-            Stumble(_flipVelocity);
             FlipBotched?.Invoke();
+            if (!BotchedFlipRagdolls || Ragdoll == null) { Stumble(_flipVelocity); return false; }
+            Topple(_flipVelocity + Vector3.Up * 1.2f, FlipAxis(Flip, FlipFacing) * 3f, ref result);
+            return true;
         }
-        else if (row.Has(Maneuver.Backflip)) _landGrace = LandingGrace;
+        else if (!Beyond(Maneuver.Backflip)) _landGrace = LandingGrace;
         return false;
     }
 

@@ -20,6 +20,7 @@ public partial class ParkourCamera : Node3D
     [Export] public float MomentumFov { get; set; } = 6f;       // degrees added at full momentum
     [Export] public float SprintFov { get; set; } = 10f;        // degrees added while sprinting
     [Export] public float SprintLens { get; set; } = 0.14f;     // fisheye while sprinting
+    [Export] public float AimZoom { get; set; } = 14f;          // degrees taken off while aiming
     [Export] public bool SpeedEffects { get; set; } = true;     // off: the view keeps its width and shape, for anyone it makes sick
     [Export] public bool ShowBodyInFirstPerson { get; set; } = true;    // hides only the head, and carries the camera on the upper body
     [Export] public bool FirstPersonTilt { get; set; }          // turn the view with the body in flips, rolls and ragdolls
@@ -53,9 +54,10 @@ public partial class ParkourCamera : Node3D
     private Vector3 _eye;
     private float _tilt, _tiltYaw;
     private Quaternion _lastTilt = Quaternion.Identity;
-    private float _sprint;
+    private float _sprint, _aim;
     private SpeedLens _lens;
 
+    public bool Aiming { get; set; }        // likewise
     public bool Sprinting { get; set; }     // set by the host every frame
     public float Lens => _lens.Amount;
 
@@ -103,7 +105,8 @@ public partial class ParkourCamera : Node3D
         // Momentum widens the view a little
         _rush = Mathf.Lerp(_rush, SpeedEffects ? Motor?.Momentum ?? 0f : 0f, 1f - Mathf.Exp(-3f * dt));
         _sprint = Mathf.Lerp(_sprint, Sprinting && SpeedEffects ? 1f : 0f, 1f - Mathf.Exp(-5f * dt));
-        Camera.Fov = _now.Fov + MomentumFov * _rush + SprintFov * _sprint;
+        _aim = Mathf.Lerp(_aim, Aiming ? 1f : 0f, 1f - Mathf.Exp(-12f * dt));
+        Camera.Fov = _now.Fov + MomentumFov * _rush + SprintFov * _sprint - AimZoom * _aim;
         _lens.Set(SprintLens * _sprint);
 
         // With the view kept level, a body turning over around it is only in the way

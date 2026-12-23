@@ -1,0 +1,456 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using ParkourMovement;
+
+namespace ParkourWeapons;
+
+public enum Weapon { None, Pistol, Knife }
+
+// Anything that can be hurt by a shot, a slash or a thrown knife
+public interface IDamageable
+{
+    void TakeHit(float damage, Vector3 point, Vector3 direction);
+}
+
+// A pistol and throwing knives that work alongside every ParkourMotor move. The right arm is posed by HandIK over
+// whatever the body is doing, so no weapon animations are needed. Moves that need both hands holster the weapon.
+public partial class ParkourWeapons : Node3D
+{
+    public ParkourMotor Motor { get; set; }
+    public HandIK Ik { get; set; }
+    public LedgeHands Hands { get; set; }
+    public Skeleton3D Skeleton { get; set; }
+    public Camera3D Camera { get; set; }
+
+    public StringName AttackAction { get; set; } = "attack";
+    public StringName AimAction { get; set; } = "aim";
+    public StringName PistolAction { get; set; } = "pistol";
+    public StringName KnifeAction { get; set; } = "knife";
+    public StringName NextAction { get; set; } = "weapon_next";
+
+    public int MagazineSize { get; set; } = 12;
+    public int KnivesCarried { get; set; } = 3;
+    public float ShotInterval { get; set; } = 0.16f;
+    public float ReloadTime { get; set; } = 1.3f;
+    public float ShotDamage { get; set; } = 35f;
+    public float SlashDamage { get; set; } = 30f;
+    public float StabDamage { get; set; } = 50f;
+    public float ThrowDamage { get; set; } = 60f;
+    public float ThrowSpeed { get; set; } = 24f;
+    public float KnifeReach { get; set; } = 1.3f;       // from the shoulder
+    public float Range { get; set; } = 120f;
+
+    public event Action Fired;
+    public event Action<int> Slashed;                   // 1 and 2 are slashes, 3 a stab
+    public event Action KnifeThrown;
+    public event Action KnifeStuck;
+    public event Action KnifeTaken;
+    public event Action<GodotObject, float> Hit;        // what was hit, damage
+
+    public Weapon Current { get; private set; }
+    public int Ammo { get; private set; }
+    public int Knives { get; private set; }
+    public bool IsReloading => _reload > 0f;
+    public bool IsAiming => Current != Weapon.None && CanUse && Input.IsActionPressed(AimAction);
+    public bool IsRaised => _raise > 0f || _swing > 0;  // the arm is up, or swinging
+    public bool IsShown => Current != Weapon.None && CanUse;
+    public Vector3 AimPoint { get; private set; }
+
+    // Hands are needed elsewhere, or the body is getting up
+    public bool CanUse => !(Motor.IsMantling || Motor.IsLedgeJumping || Motor.IsLedgeClimbing || Motor.IsOnBar || Motor.IsFallen
+        || (Motor.IsFlipping && Motor.Flip == FlipKind.WallSpin));
+
+    public static readonly MoveInfo[] Moves =
+    {
+        new("Weapons", "Pistol", null, "{pistol} draws it, {attack} fires, {aim} aims"),
+        new("Weapons", "Knife", null, "{knife} draws it, {attack} slashes twice, then stabs"),
+        new("Weapons", "Throw knife", null, "{aim} and {attack} with the knife. Sticks into walls"),
+        new("Weapons", "Climb a stuck knife", Maneuver.LedgeGrab, "{jump} at it to hang, {jump} again to spring up"),
+        new("Weapons", "Pull out a knife", null, "{attack} beside it"),
+    };
+
+    private readonly List<ThrownKnife> _thrown = new();
+    private Node3D _pistol, _knife;
+    private OmniLight3D _flash;
+    private AudioStreamPlayer3D _bang, _thunk;
+    private ColorRect _dot;
+    private int _upperArm, _hand, _head;
+    private float _arm;             // shoulder to wrist, metres
+    private float _raise, _hot, _cooldown, _reload, _kick;
+    private bool _queued;
+    private int _swing, _combo;     // 1, 2 slashes, 3 stab, 4 throw
+    private float _swingTime, _swingLength, _comboTimer;
+    private bool _released;
+    private readonly HashSet<GodotObject> _struck = new();
+
+    public override void _Ready()
+    {
+        ProcessPriority = 1; // after LedgeHands has placed the hands
+        TopLevel = true;
+        Ammo = MagazineSize;
+        Knives = KnivesCarried;
+        AddChild(_flash = new OmniLight3D { LightColor = new Color(1f, 0.8f, 0.5f), LightEnergy = 3f, OmniRange = 5f, Visible = false });
+        AddChild(_bang = new AudioStreamPlayer3D { Stream = WeaponModels.Shot(), MaxPolyphony = 4 });
+        AddChild(_thunk = new AudioStreamPlayer3D { Stream = WeaponModels.Thunk(), MaxPolyphony = 4 });
+        var layer = new CanvasLayer();
+        AddChild(layer);
+        layer.AddChild(_dot = new ColorRect { Color = new Color(1f, 1f, 1f, 0.8f), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore });
+        _dot.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
+        (_dot.OffsetLeft, _dot.OffsetTop, _dot.OffsetRight, _dot.OffsetBottom) = (-2f, -2f, 2f, 2f);
+    }
+
+    // The skeleton's size is only settled once the host has run
+    private void Attach()
+    {
+        int Bone(string ending) => Enumerable.Range(0, Skeleton.GetBoneCount()).First(i => Skeleton.GetBoneName(i).EndsWith(ending));
+        (_upperArm, _hand, _head) = (Bone("RightArm"), Bone("RightHand"), Bone("Head"));
+        int fore = Bone("RightForeArm");
+        float scale = Skeleton.GlobalBasis.Scale.X;
+        Transform3D wrist = Skeleton.GetBoneGlobalRest(_hand);
+        Vector3 elbow = Skeleton.GetBoneGlobalRest(fore).Origin;
+        _arm = (Skeleton.GetBoneGlobalRest(_upperArm).Origin.DistanceTo(elbow) + elbow.DistanceTo(wrist.Origin)) * scale;
+
+        Vector3 along = (wrist.Origin - elbow).Normalized(), thumb = HandIK.Thumb(along);
+        var grip = new Transform3D(new Basis(along.Cross(thumb), thumb, -along) * Basis.FromScale(Vector3.One / scale), wrist.Origin + along * (0.09f / scale));
+        var holder = new BoneAttachment3D { BoneName = Skeleton.GetBoneName(_hand) };
+        Skeleton.AddChild(holder);
+        holder.AddChild(_pistol = WeaponModels.Pistol());
+        holder.AddChild(_knife = WeaponModels.Knife());
+        _pistol.Transform = _knife.Transform = wrist.AffineInverse() * grip;
+    }
+
+    public void Draw(Weapon weapon)
+    {
+        if (weapon == Weapon.Knife && Knives == 0) weapon = Weapon.None;
+        if (weapon == Current) return;
+        Current = weapon;
+        _swing = 0;
+        _queued = false;
+        _hot = _reload = 0f;
+        if (weapon == Weapon.Pistol && Ammo == 0) _reload = ReloadTime;
+    }
+
+    // Everything back in place, for a respawn
+    public void Restock()
+    {
+        foreach (var knife in _thrown.ToArray()) { _thrown.Remove(knife); knife.Take(); }
+        Knives = KnivesCarried;
+        Ammo = MagazineSize;
+        _reload = 0f;
+    }
+
+    private static bool Pressed(StringName action) => InputMap.HasAction(action) && Input.IsActionJustPressed(action);
+
+    public override void _PhysicsProcess(double delta)
+    {
+        float dt = (float)delta;
+        if (_pistol == null) Attach();
+        if (Pressed(PistolAction)) Draw(Current == Weapon.Pistol ? Weapon.None : Weapon.Pistol);
+        if (Pressed(KnifeAction)) Draw(Current == Weapon.Knife ? Weapon.None : Weapon.Knife);
+        if (Pressed(NextAction)) Draw(Current == Weapon.None ? Weapon.Pistol : Current == Weapon.Pistol && Knives > 0 ? Weapon.Knife : Weapon.None);
+
+        FindAim();
+        PickUp();
+        if (_cooldown > 0f) _cooldown -= dt;
+        if (_comboTimer > 0f && (_comboTimer -= dt) <= 0f) _combo = 0;
+        if (_reload > 0f && CanUse && (_reload -= dt) <= 0f) Ammo = MagazineSize;
+
+        if (Pressed(AttackAction)) Attack();
+        if (!CanUse) { _queued = false; _swing = 0; }
+        if (_queued && _raise > 0.7f && _cooldown <= 0f && _reload <= 0f) Fire();
+        if (_swing > 0) Swing(dt);
+        if (_hot > 0f) _hot -= dt;
+    }
+
+    private void Attack()
+    {
+        if (Current != Weapon.Pistol && PullOut()) return;
+        if (!CanUse) return;
+        if (Current == Weapon.Pistol)
+        {
+            _hot = 0.7f; // the arm stays up a moment after a shot from the hip
+            if (_reload <= 0f) _queued = true;
+        }
+        else if (Current == Weapon.Knife && _swing == 0)
+        {
+            _swing = Input.IsActionPressed(AimAction) ? 4 : _combo % 3 + 1;
+            if (_swing < 4) { _combo = _swing; _comboTimer = 0.9f; Slashed?.Invoke(_swing); }
+            _swingTime = 0f;
+            _swingLength = Motor.ScaleDuration(_swing == 4 ? 0.4f : 0.32f);
+            _released = false;
+            _struck.Clear();
+        }
+    }
+
+    // --- aiming
+
+    private void FindAim()
+    {
+        Vector3 from = Camera.GlobalPosition, way = -Camera.GlobalBasis.Z;
+        from += way * Mathf.Max(0f, (Shoulder - from).Dot(way)); // skip what is between the camera and the player
+        AimPoint = Cast(from, from + way * Range, out Vector3 point, out _, out _) ? point : from + way * Range;
+        if (AimPoint.DistanceTo(Shoulder) < 0.8f) AimPoint = Shoulder + way * 0.8f;
+    }
+
+    private Vector3 Shoulder => Skeleton.GlobalTransform * Skeleton.GetBoneGlobalPose(_upperArm).Origin;
+
+    internal bool Cast(Vector3 from, Vector3 to, out Vector3 point, out Vector3 normal, out GodotObject what)
+    {
+        _ray ??= new PhysicsRayQueryParameters3D { Exclude = new Godot.Collections.Array<Rid> { Motor.Body.GetRid() } };
+        (_ray.From, _ray.To, _ray.CollisionMask) = (from, to, Motor.WorldMask);
+        using var hit = GetWorld3D().DirectSpaceState.IntersectRay(_ray);
+        (point, normal, what) = (default, default, null);
+        if (hit.Count == 0) return false;
+        (point, normal, what) = (hit["position"].AsVector3(), hit["normal"].AsVector3(), hit["collider"].AsGodotObject());
+        return true;
+    }
+
+    private PhysicsRayQueryParameters3D _ray;
+
+    public override void _Process(double delta)
+    {
+        if (_pistol == null) return;
+        float dt = (float)delta;
+        bool shown = IsShown;
+        _pistol.Visible = shown && Current == Weapon.Pistol;
+        _knife.Visible = shown && Current == Weapon.Knife && !(_swing == 4 && _released);
+        _dot.Visible = Current != Weapon.None;
+
+        bool up = shown && _reload <= 0f && (IsAiming || (Current == Weapon.Pistol && _hot > 0f));
+        _raise = Mathf.MoveToward(_raise, up ? 1f : 0f, dt * 9f);
+        _kick = Mathf.MoveToward(_kick, 0f, dt * 7f);
+        Hands.RightHandBusy = shown && IsRaised;
+        if (Motor.Ragdoll != null) Motor.Ragdoll.AimAt = Motor.IsRagdolling && shown && IsRaised ? AimPoint : null;
+        if (Motor.IsRagdolling || !shown || !IsRaised) return;
+
+        Vector3 shoulder = Shoulder, wrist, blade, thumb = Vector3.Up;
+        float weight = _raise;
+        Vector3 aim = (AimPoint - shoulder).Normalized();
+        if (_swing > 0) { weight = Mathf.Max(_raise, Mathf.SmoothStep(0f, 0.2f, _swingTime / _swingLength) * (1f - Mathf.SmoothStep(0.8f, 1f, _swingTime / _swingLength))); SwingPose(shoulder, out wrist, out blade); }
+        else
+        {
+            wrist = shoulder + aim * _arm * (Current == Weapon.Knife ? 0.7f : 0.93f);
+            if (Current == Weapon.Knife) wrist += Vector3.Up * 0.12f;
+            // Aiming on purpose brings the sights up to the eye, when the body is the right way up
+            bool sights = IsAiming && Current == Weapon.Pistol && (Skeleton.GlobalBasis.Y.Normalized().Y > 0.7f) && !Motor.IsFlipping && !Motor.IsRolling && !Motor.IsCrawling && !Motor.IsSliding;
+            _sights = Mathf.MoveToward(_sights, sights ? 1f : 0f, dt * 7f);
+            Vector3 eye = Skeleton.GlobalTransform * Skeleton.GetBoneGlobalPose(_head).Origin + Vector3.Up * 0.03f;
+            wrist = wrist.Lerp(eye + aim * _arm * 0.95f + aim.Cross(Vector3.Up).Normalized() * 0.02f, _sights);
+            blade = (AimPoint - wrist).Normalized();
+            wrist -= aim * _kick * 0.05f;
+            blade = (blade + Vector3.Up * _kick * 0.12f).Normalized();
+        }
+
+        // Blend from wherever the hand already was (on a ledge, or just swinging along)
+        var was = Ik.Right;
+        Ik.Right = new HandIK.Hand
+        {
+            Target = was.Weight > 0.01f ? was.Target.Lerp(wrist, weight) : wrist, Weight = Mathf.Max(was.Weight, weight),
+            Aim = blade, Up = thumb, AimWeight = weight,
+        };
+        // The other hand steadies the pistol when it has nothing else to do
+        bool free = Ik.Left.Weight < 0.01f && Current == Weapon.Pistol && _swing == 0 && Motor.Body.IsOnFloor()
+            && !(Motor.IsRolling || Motor.IsFlipping || Motor.IsBalancing || Motor.IsVaulting || Motor.IsSliding);
+        _steady = Mathf.MoveToward(_steady, free && IsAiming ? 1f : 0f, dt * 7f);
+        if (_steady > 0f && Ik.Left.Weight < 0.01f)
+            Ik.Left = new HandIK.Hand { Target = wrist - blade.Cross(Vector3.Up).Normalized() * 0.07f - Vector3.Up * 0.04f + blade * 0.02f, Weight = _steady };
+    }
+
+    private float _sights, _steady;
+
+    // --- pistol
+
+    private void Fire()
+    {
+        _queued = false;
+        _cooldown = ShotInterval;
+        _hot = 0.7f;
+        _kick = 1f;
+        Vector3 muzzle = _pistol.GlobalTransform * WeaponModels.Muzzle, from = Shoulder, way = (AimPoint - from).Normalized();
+        // Limp, the arm may not get there: the shot goes where the pistol points
+        Vector3 barrel = -_pistol.GlobalBasis.Z.Normalized();
+        if (Motor.IsRagdolling && barrel.Dot(way) < 0.9f) (from, way) = (muzzle, barrel);
+
+        Vector3 end = from + way * Range;
+        if (Cast(from, end, out Vector3 point, out Vector3 normal, out GodotObject what))
+        {
+            end = point;
+            Strike(what, ShotDamage, point, way);
+            Mark(point, normal);
+        }
+        Tracer(muzzle, end);
+        _flash.GlobalPosition = _bang.GlobalPosition = muzzle;
+        _flash.Visible = true;
+        CreateTween().TweenCallback(Callable.From(() => _flash.Visible = false)).SetDelay(0.05);
+        _bang.Play();
+        if (--Ammo <= 0) _reload = ReloadTime;
+        Fired?.Invoke();
+    }
+
+    private void Strike(GodotObject what, float damage, Vector3 point, Vector3 way)
+    {
+        if (what is IDamageable target) target.TakeHit(damage, point, way);
+        else if (what is RigidBody3D body) body.ApplyImpulse(way * damage * 0.1f, point - body.GlobalPosition);
+        Hit?.Invoke(what, damage);
+    }
+
+    private void Tracer(Vector3 from, Vector3 to)
+    {
+        float length = from.DistanceTo(to);
+        if (length < 0.3f) return;
+        var glow = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(1f, 0.9f, 0.6f, 0.7f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha };
+        Vector3 way = (to - from) / length;
+        var line = new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.012f, 0.012f, length), Material = glow }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        AddChild(line);
+        line.LookAtFromPosition((from + to) * 0.5f, to, Mathf.Abs(way.Y) > 0.95f ? Vector3.Right : Vector3.Up);
+        var tween = line.CreateTween();
+        tween.TweenProperty(glow, "albedo_color:a", 0f, 0.08);
+        tween.TweenCallback(Callable.From(line.QueueFree));
+    }
+
+    // A small scar with a puff of chips
+    private void Mark(Vector3 point, Vector3 normal)
+    {
+        var scar = new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.02f, BottomRadius = 0.03f, Height = 0.004f, RadialSegments = 8, Rings = 1, Material = new StandardMaterial3D { AlbedoColor = new Color(0.08f, 0.08f, 0.08f) } },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        AddChild(scar);
+        scar.GlobalTransform = new Transform3D(new Basis(new Quaternion(Vector3.Up, normal.IsEqualApprox(Vector3.Down) ? new Vector3(0f, -1f, 0.001f).Normalized() : normal)), point);
+        scar.AddChild(new CpuParticles3D
+        {
+            Amount = 10, OneShot = true, Explosiveness = 1f, Lifetime = 0.35f, Emitting = true, Direction = Vector3.Up, Spread = 50f,
+            InitialVelocityMin = 1.5f, InitialVelocityMax = 4f, Mesh = new BoxMesh { Size = Vector3.One * 0.015f, Material = new StandardMaterial3D { AlbedoColor = new Color(0.8f, 0.75f, 0.65f) } },
+        });
+        scar.CreateTween().TweenCallback(Callable.From(scar.QueueFree)).SetDelay(15.0);
+    }
+
+    // --- knife
+
+    // In the view's directions: a slash sweeps across, a stab goes straight in, a throw comes over the shoulder
+    private void SwingPose(Vector3 shoulder, out Vector3 wrist, out Vector3 blade)
+    {
+        float t = _swingTime / _swingLength;
+        Vector3 ahead = -Camera.GlobalBasis.Z, right = Camera.GlobalBasis.X, up = Camera.GlobalBasis.Y;
+        float s = Mathf.SmoothStep(0.15f, 0.75f, t);
+        if (_swing == 3)
+        {
+            wrist = shoulder + ahead * _arm * Mathf.Lerp(0.35f, 1f, s) - up * 0.12f - right * 0.1f * s;
+            blade = ahead;
+        }
+        else if (_swing == 4)
+        {
+            float turn = Mathf.Lerp(2.1f, 0.1f, Mathf.SmoothStep(0.3f, 0.65f, t));
+            wrist = shoulder + (ahead * Mathf.Cos(turn) + up * Mathf.Sin(turn)) * _arm * 0.85f + right * 0.05f;
+            blade = ahead * Mathf.Cos(turn) + up * Mathf.Sin(turn);
+        }
+        else
+        {
+            Vector3 way = SlashWay(s, ahead, right, up);
+            wrist = shoulder + way * _arm * 0.92f;
+            blade = (way + ahead * 0.5f).Normalized();
+        }
+    }
+
+    private Vector3 SlashWay(float s, Vector3 ahead, Vector3 right, Vector3 up)
+    {
+        float side = _swing == 1 ? Mathf.Lerp(1.2f, -1f, s) : Mathf.Lerp(-1f, 1.2f, s);
+        return (ahead * Mathf.Cos(side) + right * Mathf.Sin(side) + up * Mathf.Lerp(0.25f, -0.3f, s)).Normalized();
+    }
+
+    private void Swing(float dt)
+    {
+        _swingTime += dt;
+        float t = _swingTime / _swingLength;
+        if (_swing == 4) { if (!_released && t > 0.6f) Throw(); }
+        else if (t is > 0.25f and < 0.75f)
+        {
+            Vector3 ahead = -Camera.GlobalBasis.Z, from = Shoulder;
+            Vector3 way = _swing == 3 ? ahead : SlashWay(Mathf.SmoothStep(0.15f, 0.75f, t), ahead, Camera.GlobalBasis.X, Camera.GlobalBasis.Y);
+            if (Cast(from, from + way * KnifeReach, out Vector3 point, out Vector3 normal, out GodotObject what) && _struck.Add(what))
+            {
+                Strike(what, _swing == 3 ? StabDamage : SlashDamage, point, way);
+                Mark(point, normal);
+                Thunk(point);
+            }
+        }
+        if (t < 1f) return;
+        _swing = 0;
+        if (Knives == 0) Draw(Weapon.None);
+    }
+
+    private void Throw()
+    {
+        _released = true;
+        Knives--;
+        Vector3 from = Shoulder + (AimPoint - Shoulder).Normalized() * 0.35f, way = AimPoint - from;
+        float time = Mathf.Min(way.Length() / ThrowSpeed, 1f);
+        var knife = new ThrownKnife
+        {
+            Owner_ = this,
+            // Lobbed just enough to land where it is aimed
+            Velocity = way.Normalized() * ThrowSpeed + Vector3.Up * 0.5f * ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle() * time,
+        };
+        _thrown.Add(knife);
+        knife.Position = from;
+        Motor.Body.GetParent().AddChild(knife);
+        KnifeThrown?.Invoke();
+    }
+
+    internal void KnifeLanded(ThrownKnife knife)
+    {
+        Thunk(knife.GlobalPosition);
+        if (knife.IsStuck) KnifeStuck?.Invoke();
+    }
+
+    internal void Lost(ThrownKnife knife)
+    {
+        _thrown.Remove(knife);
+        Knives++;
+        knife.Take();
+    }
+
+    private void Take(ThrownKnife knife)
+    {
+        Lost(knife);
+        KnifeTaken?.Invoke();
+    }
+
+    // Attacking beside a stuck knife pulls it out: the one being hung from, or the nearest in reach.
+    private bool PullOut()
+    {
+        Vector3 chest = Motor.Body.GlobalPosition + Vector3.Up * 1.3f;
+        ThrownKnife best = null;
+        foreach (var knife in _thrown)
+        {
+            if (!knife.IsStuck) continue;
+            if (knife.Hold != null && knife.Hold == Motor.HeldHandhold) { best = knife; break; }
+            if (Motor.IsOnLedge || knife.GlobalPosition.DistanceTo(chest) > 1.2f) continue;
+            if (best == null || knife.GlobalPosition.DistanceTo(chest) < best.GlobalPosition.DistanceTo(chest)) best = knife;
+        }
+        if (best == null) return false;
+        Take(best);
+        if (Current == Weapon.None) Draw(Weapon.Knife);
+        return true;
+    }
+
+    // Knives lying about, or stuck in the floor, are gathered by walking over them.
+    private void PickUp()
+    {
+        for (int i = _thrown.Count - 1; i >= 0; i--)
+        {
+            var knife = _thrown[i];
+            if (!IsInstanceValid(knife)) { _thrown.RemoveAt(i); Knives++; continue; }
+            if ((knife.IsLying || (knife.IsStuck && knife.Hold == null)) && knife.GlobalPosition.DistanceTo(Motor.Body.GlobalPosition) < 0.9f) Take(knife);
+        }
+    }
+
+    private void Thunk(Vector3 at)
+    {
+        _thunk.GlobalPosition = at;
+        _thunk.Play();
+    }
+}

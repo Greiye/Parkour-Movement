@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using Godot;
 using ParkourMovement;
+using ParkourWeapons;
 
 // Headless smoke test: drives the demo player through each maneuver at different ratings.
 // Run: godot --headless --fixed-fps 60 --path . res://tests/smoke_test.tscn
@@ -17,6 +18,7 @@ public partial class ParkourSmokeTest : Node
         _player = scene.GetNode<DemoPlayer>("Player");
         await Frames(2);
         _player.Motor.ClumsyMovement = false; // random stumbles are tested on their own
+        _player.Motor.AttemptBeyondSkill = _player.Motor.LimitedGrip = false; // likewise attempts and grip
 
         var skeleton = (Skeleton3D)_player.Visual.FindChildren("*", "Skeleton3D", true, false)[0];
         int head = -1;
@@ -24,7 +26,7 @@ public partial class ParkourSmokeTest : Node
         float height = (skeleton.GlobalTransform * skeleton.GetBoneGlobalRest(head)).Origin.Y - _player.GlobalPosition.Y;
         Check("Soldier is human sized", height > 1.7f && height < 1.9f, $"{height:0.00} m");
 
-        // "-- --part=N" runs one of four parts, so they can run at the same time
+        // "-- --part=N" runs one of five parts, so they can run at the same time
         int part = 0;
         foreach (var arg in OS.GetCmdlineUserArgs()) if (arg.StartsWith("--part=")) part = arg[7..].ToInt();
         bool Runs(int n) => part == 0 || part == n;
@@ -92,6 +94,15 @@ public partial class ParkourSmokeTest : Node
             await Pause();
             Check("Speed scales with agility", await RunSpeed(20) > await RunSpeed(1) * 1.5f, "20 much faster than 1");
         }
+        if (Runs(5))
+        {
+            await AutoVault();
+            await Pistol();
+            await Knife();
+            await Slow();
+            await Attempts();
+            await GripRules();
+        }
         if (Runs(4)) await CheckAnimations();
 
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
@@ -139,7 +150,7 @@ public partial class ParkourSmokeTest : Node
 
     private async Task Place(Vector3 pos, int rating, float yaw = 0f)
     {
-        foreach (var a in new[] { "forward", "backward", "left", "right", "jump", "dash", "slide", "sprint", "flip", "freerun", "ragdoll", "prone" }) Input.ActionRelease(a);
+        foreach (var a in new[] { "forward", "backward", "left", "right", "jump", "dash", "slide", "sprint", "flip", "freerun", "ragdoll", "prone", "attack", "aim" }) Input.ActionRelease(a);
         _player.Motor.Agility.Rating = rating;
         _player.Rotation = new Vector3(0f, yaw, 0f);
         _player.GlobalPosition = pos;
@@ -562,7 +573,7 @@ public partial class ParkourSmokeTest : Node
         var late = await Chain(13, -0.03f, 1);
         Check("A press just after touchdown counts", late.chain == 1 && !late.stumbled, $"x{late.chain}");
         var early = await Chain(13, 0.4f, 1);
-        Check("Pressing too early stumbles", early.chain == 0 && early.stumbled, "mistimed");
+        Check("Pressing too early ends in a ragdoll", early.chain == 0 && early.stumbled && _player.Motor.IsRagdolling, "goes limp");
         var none = await Chain(13, 0f, 0);
         Check("Not pressing lands normally", none.chain == 0 && !none.stumbled, "stops");
         var tooLate = await Chain(13, -0.25f, 1);
@@ -932,10 +943,11 @@ public partial class ParkourSmokeTest : Node
         Input.ActionRelease("forward");
         motor.WallKicked -= onKick;
         var row = motor.Row;
-        Check("Magic off stops magic moves", bursts == 0 && dash < 12f && !row.Has(Maneuver.Dash), $"{bursts} bursts, {dash:0.0} m/s");
+        Check("Magic off stops magic moves", bursts == 0 && dash > 12f && row.AirDashes == 1, $"{bursts} bursts, {dash:0.0} m/s");
         Check("Magic off keeps the human part", runs == 1 && far > 4f && chain == 1 && kicks >= 2 && row.WallKicks == 2 && row.LedgeJumpReach < 1.91f, $"{far:0.0} m wall run, {kicks} kicks");
         motor.AllowMagic = true;
-        Check("Magic back on", await Dash(20) > 12f && bursts > 0, "dashes");
+        await AirDashes(20, 2);
+        Check("Magic back on", bursts == 1, $"{bursts} burst on the second air dash");
         motor.MagicBurst -= onBurst;
     }
 
@@ -965,6 +977,313 @@ public partial class ParkourSmokeTest : Node
         await Button(JoyButton.A);
         await Frames(2);
         Check("Start opens it, A resumes without jumping", open && !menu.Visible && _player.Velocity.Y <= 0f, "resumed");
+    }
+
+    private async Task AutoVault()
+    {
+        var motor = _player.Motor;
+        async Task<int> RunThrough(int rating)
+        {
+            int vaults = 0;
+            Action onVault = () => vaults++;
+            motor.VaultStarted += onVault;
+            await Place(new Vector3(-32f, 0.05f, 26f), rating, -Mathf.Pi / 2f);
+            Input.ActionPress("forward");
+            await Frames(330);
+            Input.ActionRelease("forward");
+            motor.VaultStarted -= onVault;
+            return vaults;
+        }
+        int agile = await RunThrough(12);
+        float x = _player.GlobalPosition.X;
+        int normal = await RunThrough(11);
+        motor.AutoVault = false;
+        int off = await RunThrough(12);
+        motor.AutoVault = true;
+        Check("Vaults without jumping from agility 12", agile == 4 && x > -6f && normal == 0 && off == 0, $"{agile} at 12, {normal} at 11, {off} turned off");
+    }
+
+    // Fires while a move is under way and reports whether the shot hit the target straight ahead
+    private async Task<bool> ShootDuring(Func<Task> move, Func<bool> under, int rating = 16)
+    {
+        var target = GetNode<Target>("ParkourTest/Course/Target_1");
+        for (int i = 0; i < 260 && target.IsDown; i++) await Frames(1);
+        await Place(new Vector3(12f, 0.05f, 36f), rating, -Mathf.Pi / 2f);
+        await Frames(3);
+        await move();
+        for (int i = 0; i < 90 && !under(); i++) await Frames(1);
+        // Look at the target the way a player would
+        Vector3 to = target.GlobalPosition + Vector3.Up * 0.9f - _player.Camera.Camera.GlobalPosition;
+        _player.Rotation = new Vector3(0f, Mathf.Atan2(-to.X, -to.Z), 0f);
+        int fired = 0, before = target.Hits;
+        bool during = false;
+        Action onFire = () => { fired++; during = under(); };
+        _player.Weapons.Fired += onFire;
+        for (int i = 0; i < 20 && fired == 0; i++)
+        {
+            to = target.GlobalPosition + Vector3.Up * 0.9f - _player.Camera.Camera.GlobalPosition;
+            _player.Rotation = new Vector3(0f, Mathf.Atan2(-to.X, -to.Z), 0f);
+            _player.Camera.ResetPitch();
+            _player.Camera.AddPitch(Mathf.Asin(to.Normalized().Y));
+            if (i == 1) await Tap("attack"); else await Frames(1);
+        }
+        _player.Weapons.Fired -= onFire;
+        return fired == 1 && during && target.Hits == before + 1;
+    }
+
+    private async Task Pistol()
+    {
+        var (motor, weapons) = (_player.Motor, _player.Weapons);
+        await Place(new Vector3(12f, 0.05f, 36f), 16, -Mathf.Pi / 2f);
+        await Tap("pistol");
+        await Frames(3);
+        Check("Draws the pistol", weapons.Current == Weapon.Pistol && weapons.IsShown, $"{weapons.Ammo} rounds");
+        async Task Run() { Input.ActionPress("forward"); await Frames(12); }
+        string missed = "";
+        async Task Try(string name, Func<Task> move, Func<bool> under) { if (!await ShootDuring(move, under)) missed += name + ", "; }
+        await Try("standing", () => Frames(1), () => true);
+        await Try("running", Run, () => true);
+        await Try("jumping", () => Tap("jump"), () => !_player.IsOnFloor());
+        await Try("sliding", async () => { await Run(); await Tap("slide"); }, () => motor.IsSliding);
+        await Try("crouching", () => Tap("slide"), () => motor.IsCrouching);
+        await Try("prone", () => Tap("prone"), () => motor.IsProne);
+        await Try("flipping", () => Tap("flip"), () => motor.IsFlipping);
+        Check("Shoots and hits in every move", missed == "", missed == "" ? "standing, running, jumping, sliding, crouching, prone, flipping" : "missed: " + missed);
+
+        int shots = 0;
+        Action onFire = () => shots++;
+        weapons.Fired += onFire;
+        await Place(new Vector3(20f, 8f, 20f), 16);
+        Input.ActionPress("ragdoll");
+        await Frames(10);
+        await Tap("attack");
+        await Frames(15);
+        Check("Fires while limp", shots == 1 && motor.IsRagdolling, $"{shots} shots, limp {motor.IsRagdolling}, {weapons.Current}, {weapons.Ammo} rounds, raised {weapons.IsRaised}, usable {weapons.CanUse}");
+        await Place(new Vector3(-1f, 0.05f, -20f), 12);
+        await Frames(5);
+        Input.ActionPress("forward");
+        await Frames(10);
+        await Tap("jump");
+        for (int i = 0; i < 90 && !motor.IsHanging; i++) await Frames(1);
+        Input.ActionRelease("forward");
+        await Frames(15);
+        shots = 0;
+        await Tap("attack");
+        await Frames(15);
+        Check("Fires one-handed from a ledge", shots == 1 && motor.IsHanging, "hanging");
+        await Place(new Vector3(31.3f, 1.5f, 14f), 20);
+        _player.Velocity = new Vector3(0f, 2f, -7f);
+        Input.ActionPress("forward");
+        for (int i = 0; i < 60 && !motor.IsWallRunning; i++) await Frames(1);
+        shots = 0;
+        await Tap("attack");
+        for (int i = 0; i < 20 && shots == 0; i++) await Frames(1);
+        Check("Fires during a wall-run", shots == 1 && motor.IsWallRunning, $"{shots} shots");
+        await Place(new Vector3(20f, 3f, -34f), 10, -Mathf.Pi / 2f);
+        Input.ActionPress("forward");
+        for (int i = 0; i < 60 && !motor.IsOnPole; i++) await Frames(1);
+        Input.ActionRelease("forward");
+        shots = 0;
+        await Tap("attack");
+        for (int i = 0; i < 20 && shots == 0; i++) await Frames(1);
+        Check("Fires one-handed from a pole", shots == 1 && motor.IsOnPole, $"{shots} shots");
+        await Place(new Vector3(-8f, 0.05f, -6.3f), 8);
+        await Frames(5);
+        Input.ActionPress("forward");
+        await Tap("jump");
+        for (int i = 0; i < 90 && !motor.IsMantling; i++) await Frames(1);
+        bool away = motor.IsMantling && !weapons.IsShown;
+        Input.ActionRelease("forward");
+        await Frames(90);
+        Check("Holsters when both hands are needed", away && weapons.IsShown, "climbing");
+        await Place(new Vector3(12f, 0.05f, 36f), 16, -Mathf.Pi / 2f);
+        for (int i = 0; i < 200 && !weapons.IsReloading; i++) { await Tap("attack"); await Frames(3); }
+        bool empty = weapons.Ammo == 0;
+        await Frames(100);
+        Check("Reloads when empty", empty && weapons.Ammo == weapons.MagazineSize, $"{weapons.Ammo} rounds");
+        weapons.Fired -= onFire;
+        weapons.Draw(Weapon.None);
+    }
+
+    private async Task Knife()
+    {
+        var (motor, weapons) = (_player.Motor, _player.Weapons);
+        var target = GetNode<Target>("ParkourTest/Course/Target_2");
+        for (int i = 0; i < 260 && target.IsDown; i++) await Frames(1);
+        await Place(new Vector3(23.1f, 0.05f, 34f), 14, -Mathf.Pi / 2f);
+        weapons.Restock();
+        _player.Camera.ResetPitch();
+        weapons.Draw(Weapon.Knife);
+        var kinds = new System.Collections.Generic.List<int>();
+        Action<int> onSlash = kinds.Add;
+        weapons.Slashed += onSlash;
+        int before = target.Hits;
+        for (int i = 0; i < 2; i++) { await Tap("attack"); await Frames(25); }
+        int slashed = target.Hits - before;
+        bool down = target.IsDown;
+        await Tap("attack");
+        await Frames(25);
+        weapons.Slashed -= onSlash;
+        Check("Slashes twice, then stabs", string.Join(",", kinds) == "1,2,3" && slashed == 2 && down, $"{string.Join(",", kinds)}, {slashed} hits");
+
+        async Task ThrowAt(float height)
+        {
+            Input.ActionPress("aim");
+            await Frames(15);
+            _player.Camera.ResetPitch();
+            _player.Camera.AddPitch(0.01f);
+            for (int i = 0; i < 40; i++)
+            {
+                // The camera sits off to one side, so home in on the spot
+                await Frames(1);
+                Vector3 eye = _player.Camera.Camera.GlobalPosition, to = new Vector3(33.75f, height, 36f) - eye;
+                _player.Rotation = new Vector3(0f, Mathf.Atan2(-to.X, -to.Z), 0f);
+                _player.Camera.ResetPitch();
+                _player.Camera.AddPitch(Mathf.Asin(to.Normalized().Y));
+            }
+            await Tap("attack");
+            await Frames(45);
+            Input.ActionRelease("aim");
+        }
+        int stuck = 0;
+        Action onStuck = () => stuck++;
+        weapons.KnifeStuck += onStuck;
+        await Place(new Vector3(30f, 0.05f, 36f), 14, -Mathf.Pi / 2f);
+        weapons.Draw(Weapon.Knife);
+        await ThrowAt(2.7f);
+        await ThrowAt(4.2f);
+        weapons.KnifeStuck -= onStuck;
+        Check("Thrown knives stick in the wall", stuck == 2 && weapons.Knives == 1, $"{stuck} stuck, {weapons.Knives} left");
+
+        _player.Rotation = new Vector3(0f, -Mathf.Pi / 2f, 0f);
+        Input.ActionPress("forward");
+        for (int i = 0; i < 200 && _player.GlobalPosition.X < 32.9f; i++) await Frames(1);
+        await Tap("jump");
+        for (int i = 0; i < 90 && !motor.IsHanging; i++) await Frames(1);
+        await Frames(15);
+        float first = motor.LedgePoint.Y;
+        bool held = motor.IsHanging && motor.HeldHandhold != null;
+        await Tap("jump");
+        await Frames(50);
+        float second = motor.LedgePoint.Y;
+        bool higher = motor.IsHanging && motor.HeldHandhold != null && second > first + 1f;
+        Check("Climbs from knife to knife", held && higher, $"{first:0.0} m, then {second:0.0} m");
+        await Tap("jump");
+        for (int i = 0; i < 120 && !(motor.IsHanging && motor.HeldHandhold == null); i++) await Frames(1);
+        bool top = motor.IsHanging && motor.LedgePoint.Y > 5.9f;
+        Input.ActionRelease("forward");
+        await Tap("jump");
+        await Frames(120);
+        Check("Springs off the last one to the top", top && _player.GlobalPosition.Y > 5.9f, $"{_player.GlobalPosition.Y:0.0} m up");
+
+        await Place(new Vector3(33.1f, 0.05f, 36f), 14, -Mathf.Pi / 2f);
+        await Frames(5);
+        Input.ActionPress("forward");
+        await Tap("jump");
+        for (int i = 0; i < 90 && !motor.IsHanging; i++) await Frames(1);
+        await Frames(10);
+        bool hanging = motor.HeldHandhold != null;
+        await Tap("attack");
+        await Frames(3);
+        Input.ActionRelease("forward");
+        Check("Pulling out the knife you hang from drops you", hanging && !motor.IsOnLedge && weapons.Knives == 2, $"{weapons.Knives} knives");
+        weapons.Restock();
+        weapons.Draw(Weapon.None);
+        Check("Restock clears the wall", weapons.Knives == 3, "3 knives");
+    }
+
+    // Moves above the character's rating: what fails, and how
+    private async Task Attempts()
+    {
+        var motor = _player.Motor;
+        motor.AttemptBeyondSkill = true;
+        string failed = "";
+        bool limp = false, stumbled = false;
+        Action<Maneuver> onFail = move => failed += move + " ";
+        Action onLimp = () => limp = true, onStumble = () => stumbled = true;
+        motor.MoveFailed += onFail; motor.RagdollStarted += onLimp; motor.Stumbled += onStumble;
+        async Task Try(string name, int rating, string move, bool goesLimp, Func<Task> run)
+        {
+            (failed, limp, stumbled) = ("", false, false);
+            await run();
+            bool ok = failed.Trim() == move && limp == goesLimp && stumbled != goesLimp;
+            Check($"{name} at agility {rating}", ok, $"{(limp ? "ragdoll" : stumbled ? "stumble" : "nothing")}, failed: {failed}");
+        }
+        async Task Flip(int rating, string hold) { await DoFlip(rating, hold); await Frames(20); }
+        await Try("Backflip attempt", 8, "Backflip", true, () => Flip(8, ""));
+        await Try("Backflip attempt", 12, "Backflip", true, () => Flip(12, ""));
+        await Try("Side aerial attempt", 1, "SideAerial", true, () => Flip(1, "right"));
+        await Try("Round-off attempt", 8, "RoundOff", true, () => Chain(8, 0f, 0));
+        await Try("Wall run attempt", 9, "WallRun", false, async () => { await WallRun(9, false); await Frames(60); });
+        await Try("Wall run attempt", 4, "WallRun", true, async () => { await WallRun(4, false); await Frames(60); });
+        await Try("Wall kick attempt", 8, "WallKick", false, async () => { await WallKick(8); await Frames(120); });
+        await Try("Wall kick attempt", 3, "WallKick", true, async () => { await WallKick(3); await Frames(30); });
+        await Try("Slide attempt", 5, "Slide", false, async () => { await Slide(5, 6f); await Frames(30); });
+        await Try("Slide attempt", 2, "Slide", true, async () => { await Slide(2, 6f); await Frames(30); });
+        await Try("Dash attempt", 10, "Dash", false, async () => { await Dash(10); await Frames(40); });
+        await Try("Air dash attempt", 4, "Dash", true, () => AirDashes(4, 1));
+        await Place(new Vector3(20f, 0.05f, 20f), 8);
+        await Try("Nothing goes wrong by itself", 8, "", false, async () =>
+        {
+            stumbled = true; // nothing is expected to change this
+            await RunSpeed(8);
+        });
+        motor.MoveFailed -= onFail; motor.RagdollStarted -= onLimp; motor.Stumbled -= onStumble;
+        for (int i = 0; i < 400 && (motor.IsRagdolling || motor.IsFallen); i++) await Frames(1);
+        motor.AttemptBeyondSkill = false;
+    }
+
+    private async Task GripRules()
+    {
+        var motor = _player.Motor;
+        var meter = _player.GetNode<GripMeter>("GripMeter");
+        motor.LimitedGrip = motor.AttemptBeyondSkill = true;
+        async Task<float> HangFor(int rating, float most)
+        {
+            if (!await Grab(-3f, rating)) return -1f;
+            float time = 15f / 60f;
+            while (motor.IsHanging && time < most) { await Frames(1); time += 1f / 60f; }
+            return time;
+        }
+        float weak = await HangFor(1, 20f);
+        bool limp = motor.IsRagdolling;
+        float low = await HangFor(4, 20f), normal = await HangFor(8, 20f);
+        Check("Agility decides how long you hang", limp && motor.IsRagdolling && weak is > 1.5f and < 2.3f && low is > 3.5f and < 4.2f && normal is > 9f and < 10f, $"{weak:0.0} s at 1, {low:0.0} s at 4, {normal:0.0} s at 8, then limp");
+        float strong = await HangFor(14, 12f);
+        Check("Agility 14 hangs on", strong >= 12f && motor.Grip > 0.6f && meter.IsShown, $"grip {motor.Grip * 100f:0}% after 12 s, meter shown");
+        float before = motor.Grip;
+        await Tap("slide");
+        await Frames(120);
+        Check("Grip comes back on the ground", motor.Grip > before + 0.2f && !meter.IsShown, $"{before * 100f:0}% to {motor.Grip * 100f:0}%");
+        await Place(new Vector3(20f, 3f, -34f), 7, -Mathf.Pi / 2f);
+        Input.ActionPress("forward");
+        for (int i = 0; i < 60 && !motor.IsOnPole; i++) await Frames(1);
+        Input.ActionRelease("forward");
+        bool on = motor.IsOnPole;
+        await Frames(490);
+        Check("Grip runs out on a pole too", on && !motor.IsOnPole, "falls off");
+        await Place(new Vector3(20f, 0.05f, 20f), 8);
+        motor.LimitedGrip = motor.AttemptBeyondSkill = false;
+    }
+
+    private async Task Slow()
+    {
+        await Place(new Vector3(20f, 0.05f, 20f), 8);
+        await Tap("slowmo");
+        await Frames(40);
+        double slow = Engine.TimeScale;
+        await Tap("slowmo");
+        await Frames(40);
+        double back = Engine.TimeScale;
+        await Tap("slowmo");
+        await Frames(40);
+        _player.SlowMotion.Allowed = false;
+        await Frames(40);
+        await Tap("slowmo");
+        await Frames(20);
+        double off = Engine.TimeScale;
+        _player.SlowMotion.Allowed = true;
+        Check("Slow motion on and off", Mathf.Abs(slow - 0.35) < 0.01 && back == 1.0 && off == 1.0, $"{slow:0.00}, {back:0.00}, {off:0.00} when disabled");
     }
 
     private async Task Swing()
@@ -1158,6 +1477,12 @@ public partial class ParkourSmokeTest : Node
         motor.Ragdoll.Impact -= onImpact;
     }
 
+    private async Task AirDashes(int rating, int count)
+    {
+        await Place(new Vector3(20f, 14f, 20f), rating);
+        for (int i = 0; i < count; i++) { if (i > 0) await Frames(50); await Tap("dash"); await Frames(1); }
+    }
+
     private async Task Magic()
     {
         var vfx = _player.GetNode<MagicVfx>("MagicVfx");
@@ -1167,11 +1492,12 @@ public partial class ParkourSmokeTest : Node
         bool trail = false;
         int dash = await Count(async () =>
         {
-            await Place(new Vector3(20f, 5f, 20f), 12);
-            await Tap("dash");
+            await AirDashes(20, 2);
             for (int i = 0; i < 6; i++) { await Frames(1); trail |= vfx.IsTrailing; }
         });
-        Check("Air dash shows magic", dash == 1 && trail, $"{dash} burst, trail {trail}");
+        int first = await Count(() => AirDashes(20, 1)), ground = await Count(async () => await Dash(20));
+        Check("The first dash is not magic", first == 0 && ground == 0, $"{first} in the air, {ground} on the ground");
+        Check("The second air dash is magic", dash == 1 && trail, $"{dash} burst, trail {trail}");
         await Frames(60);
         Check("Magic fades", !vfx.IsTrailing, "trail off");
         int shortRun = await Count(() => WallRun(11, false)), longRun = await Count(() => WallRun(20, false));
@@ -1202,10 +1528,10 @@ public partial class ParkourSmokeTest : Node
     private async Task Clumsy()
     {
         var motor = _player.Motor;
-        int stumbles = 0, falls = 0, weak = 0, slips = 0;
-        Action onStumble = () => stumbles++, onWeak = () => weak++, onSlip = () => slips++;
+        int stumbles = 0, falls = 0, weak = 0;
+        Action onStumble = () => stumbles++, onWeak = () => weak++;
         Action<bool> onFall = _ => falls++;
-        motor.Stumbled += onStumble; motor.Fell += onFall; motor.JumpBotched += onWeak; motor.LedgeSlipped += onSlip;
+        motor.Stumbled += onStumble; motor.Fell += onFall; motor.JumpBotched += onWeak;
         motor.ClumsyMovement = true;
         motor.Rng.Seed = 7;
 
@@ -1250,18 +1576,8 @@ public partial class ParkourSmokeTest : Node
         for (int i = 0; i < 300; i++) motor.JumpScale();
         Check("Some jumps are weak at agility 1", weak > 50 && weak < 130, $"{weak} of 300");
 
-        falls = slips = 0;
-        await Grab(-3f, 5);
-        await Frames(260);
-        Check("Agility 5 loses grip and falls", slips == 1 && falls == 1, $"{slips} slip, {falls} fall");
-        await Frames(100);
-        slips = 0;
-        await Grab(-3f, 8);
-        await Frames(400);
-        Check("Agility 8 can hang on", slips == 0 && motor.IsHanging, "still hanging");
-
         motor.ClumsyMovement = false;
-        motor.Stumbled -= onStumble; motor.Fell -= onFall; motor.JumpBotched -= onWeak; motor.LedgeSlipped -= onSlip;
+        motor.Stumbled -= onStumble; motor.Fell -= onFall; motor.JumpBotched -= onWeak;
     }
 
     private async Task Stations()

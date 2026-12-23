@@ -12,6 +12,9 @@ public partial class HandIK : SkeletonModifier3D
     {
         public Vector3 Target;  // wrist position, world space
         public float Weight;    // 0 = animation only, 1 = fully on target
+        public Vector3 Aim;     // where the hand points, world space, and which way its thumb is up
+        public Vector3 Up;
+        public float AimWeight; // 0 = the hand just follows the forearm
     }
 
     public Hand Left, Right;
@@ -69,9 +72,28 @@ public partial class HandIK : SkeletonModifier3D
         upper.Basis = new Basis(Arc(b - a, elbow - a)) * upper.Basis;
         lower = new Transform3D(new Basis(Arc(c - b, end - elbow)) * lower.Basis, elbow);
         wrist.Origin = end;
+        if (hand.AimWeight > 0f)
+        {
+            Transform3D rest = sk.GetBoneGlobalRest(bones[2]);
+            Vector3 axis = (rest.Origin - sk.GetBoneGlobalRest(bones[1]).Origin).Normalized();
+            Basis world = sk.GlobalBasis.Orthonormalized().Transposed();
+            Vector3 aim = (world * hand.Aim).Normalized(), up = Square(world * hand.Up, aim);
+            Basis turn = new Basis(aim.Cross(up), up, -aim) * new Basis(axis.Cross(Thumb(axis)), Thumb(axis), -axis).Transposed();
+            Quaternion wanted = (turn * rest.Basis.Orthonormalized()).GetRotationQuaternion();
+            wrist.Basis = new Basis(wrist.Basis.GetRotationQuaternion().Slerp(wanted, Mathf.Min(hand.AimWeight, 1f)));
+        }
         sk.SetBoneGlobalPose(bones[0], upper);
         sk.SetBoneGlobalPose(bones[1], lower);
         sk.SetBoneGlobalPose(bones[2], wrist);
+    }
+
+    // The thumb side of a hand lying along this direction in the rest pose, for a rig facing +Z with its arms down
+    public static Vector3 Thumb(Vector3 along) => Square(Vector3.Back, along);
+
+    private static Vector3 Square(Vector3 v, Vector3 to)
+    {
+        v -= to * v.Dot(to);
+        return v.LengthSquared() > 1e-4f ? v.Normalized() : to.Cross(Vector3.Right).Normalized();
     }
 
     private static Quaternion Arc(Vector3 from, Vector3 to) => new(from.Normalized(), to.Normalized());

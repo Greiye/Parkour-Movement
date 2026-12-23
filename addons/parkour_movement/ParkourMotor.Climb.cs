@@ -49,6 +49,11 @@ public partial class ParkourMotor
         if (t >= 1f || top || pressed || wishDir.Dot(-WallNormal) < 0.3f || Body.IsOnCeiling())
         {
             EndWallClimb();
+            if (Beyond(Maneuver.WallClimb) && t >= 1f && !top)
+            {
+                Fail(Maneuver.WallClimb, FarBeyond(Maneuver.WallClimb), WallNormal * 1.5f, Vector3.Up.Cross(WallNormal) * 2f, ref result);
+                return IsRagdolling || IsFallen;
+            }
             if (top) result.Velocity.Y = Mathf.Min(result.Velocity.Y, 1f);
             return false; // a press goes on to kick or flip off the wall
         }

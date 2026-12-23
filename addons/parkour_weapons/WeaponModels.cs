@@ -1,0 +1,61 @@
+using System;
+using Godot;
+
+namespace ParkourWeapons;
+
+// Simple built-in models and sounds, so nothing needs importing. -Z is forward, +Y is up.
+public static class WeaponModels
+{
+    private static StandardMaterial3D Paint(float grey, float metal) => new() { AlbedoColor = new Color(grey, grey, grey * 1.05f), Metallic = metal, Roughness = 0.45f };
+
+    private static void Box(Node3D parent, Vector3 size, Vector3 at, Material paint, float pitch = 0f) =>
+        parent.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size, Material = paint }, Position = at, Rotation = new Vector3(pitch, 0f, 0f) });
+
+    public static Node3D Pistol()
+    {
+        var gun = new Node3D { Name = "Pistol" };
+        var dark = Paint(0.1f, 0.6f);
+        Box(gun, new(0.028f, 0.034f, 0.19f), new(0f, 0.05f, -0.055f), dark);
+        Box(gun, new(0.024f, 0.022f, 0.15f), new(0f, 0.024f, -0.045f), Paint(0.16f, 0.2f));
+        Box(gun, new(0.026f, 0.11f, 0.045f), new(0f, -0.03f, 0.02f), Paint(0.07f, 0f), 0.25f);
+        Box(gun, new(0.008f, 0.006f, 0.05f), new(0f, -0.012f, -0.035f), dark);
+        Box(gun, new(0.004f, 0.01f, 0.006f), new(0f, 0.071f, -0.14f), dark);
+        return gun;
+    }
+
+    public static readonly Vector3 Muzzle = new(0f, 0.05f, -0.16f);
+
+    public static Node3D Knife()
+    {
+        var knife = new Node3D { Name = "Knife" };
+        var steel = Paint(0.75f, 0.9f);
+        Box(knife, new(0.022f, 0.03f, 0.115f), Vector3.Zero, Paint(0.08f, 0f));
+        Box(knife, new(0.03f, 0.05f, 0.01f), new(0f, 0f, -0.06f), Paint(0.2f, 0.7f));
+        Box(knife, new(0.005f, 0.03f, 0.13f), new(0f, 0f, -0.13f), steel);
+        knife.AddChild(new MeshInstance3D
+        {
+            Mesh = new PrismMesh { Size = new Vector3(0.03f, 0.05f, 0.005f), Material = steel },
+            Transform = new Transform3D(new Basis(Vector3.Up, Vector3.Forward, Vector3.Left), new Vector3(0f, 0f, -0.22f)),
+        });
+        return knife;
+    }
+
+    public static AudioStreamWav Shot() => Noise(0.35f, 16f, 0.9f, 90f);
+    public static AudioStreamWav Thunk() => Noise(0.12f, 45f, 0.5f, 160f);
+
+    private static AudioStreamWav Noise(float seconds, float decay, float volume, float hum)
+    {
+        const int rate = 22050;
+        var random = new Random(1);
+        var data = new byte[(int)(seconds * rate) * 2];
+        float smooth = 0f;
+        for (int i = 0; i < data.Length / 2; i++)
+        {
+            float t = i / (float)rate;
+            smooth = Mathf.Lerp(smooth, (float)random.NextDouble() * 2f - 1f, 0.5f);
+            float v = Mathf.Clamp((smooth * 1.4f + 0.5f * Mathf.Sin(Mathf.Tau * hum * t)) * Mathf.Exp(-decay * t) * volume, -1f, 1f);
+            BitConverter.TryWriteBytes(data.AsSpan(i * 2), (short)(v * 32000f));
+        }
+        return new AudioStreamWav { Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = rate, Data = data };
+    }
+}

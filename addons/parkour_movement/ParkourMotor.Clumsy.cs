@@ -3,7 +3,7 @@ using Godot;
 
 namespace ParkourMovement;
 
-// Low agility is unsteady: swaying, stumbling, falling over, weak jumps and slipping grips.
+// Low agility is unsteady: swaying, stumbling, falling over, weak jumps and fumbled climbs.
 // Everything scales with AgilityRow.Clumsiness, which is 1 at rating 1 and gone at rating 8.
 public partial class ParkourMotor
 {
@@ -33,7 +33,6 @@ public partial class ParkourMotor
     private float _fallTimer;
     private bool _gettingUp;
     private bool _fallOnLanding;
-    private float _grip;
     private float _mantleCooldown;
     private Vector3 _stumbleDir;
 
@@ -151,14 +150,12 @@ public partial class ParkourMotor
         return true;
     }
 
-    // Grip runs out on a ledge below rating 8.
-    private bool LoseGrip(float dt)
+    // A move that didn't quite come off costs a few steps on landing
+    private bool StumbleIfDue(Vector3 velocity)
     {
-        if (Clumsiness <= 0f || (_grip -= dt) > 0f) return false;
-        ReleaseLedge();
-        _ledgeCooldown = 1f;
-        _fallOnLanding = true;
-        LedgeSlipped?.Invoke();
+        if (!_stumbleOnLanding) return false;
+        _stumbleOnLanding = false;
+        Stumble(velocity);
         return true;
     }
 }

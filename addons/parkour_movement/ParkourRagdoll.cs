@@ -16,6 +16,8 @@ public partial class ParkourRagdoll : SkeletonModifier3D
     public float RestTime { get; set; } = 0.5f;         // seconds lying still before getting up
     public float MaxTime { get; set; } = 12f;
 
+    public Vector3? AimAt { get; set; }                 // reach the right arm toward this point
+
     public event Action<string, float> Impact;          // body part and speed lost, m/s
 
     public bool IsActive { get; private set; }
@@ -250,6 +252,12 @@ public partial class ParkourRagdoll : SkeletonModifier3D
         {
             if (part.Parent == null) continue;
             Quaternion target = Target(part, tuck, spread, left, right, forward, back);
+            if (AimAt.HasValue && part.Name is ("RightArm" or "RightHand"))
+            {
+                Vector3 way = part.Parent.Body.Quaternion.Inverse() * (AimAt.Value - part.Body.GlobalPosition).Normalized();
+                way.Z = Mathf.Max(way.Z, -0.3f); // as far back as a shoulder goes
+                target = part.Name == "RightArm" ? new Quaternion(part.RestDirection, way.Normalized()) : Quaternion.Identity;
+            }
             Quaternion error = (part.Parent.Body.Quaternion * target * part.Body.Quaternion.Inverse()).Normalized();
             if (error.W < 0f) error = -error;
             float angle = error.GetAngle();
