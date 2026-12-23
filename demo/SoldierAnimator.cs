@@ -6,6 +6,13 @@ public partial class SoldierAnimator : Node
 {
     [Export] public DemoPlayer Player { get; set; }
     [Export] public float TurnSpeed { get; set; } = 14f;
+    [Export] public float TurnInPlaceAngle { get; set; } = 1.2f;   // standing still, the camera can go this far round before the body follows
+    [Export] public float TurnInPlaceTime { get; set; } = 0.5f;
+
+    public bool IsTurningInPlace => _feet.IsTurning;
+
+    private StepFeet _feet;
+    private float _bodyYaw, _turnFrom, _turnClock = -1f, _feetBehind;
 
     public string Current { get; private set; } = "";
 
@@ -109,7 +116,7 @@ public partial class SoldierAnimator : Node
         skeleton.AddChild(ik);
         var legs = StepFeet.LegIk();
         skeleton.AddChild(legs);
-        AddChild(new StepFeet { Motor = motor, Ik = legs });
+        AddChild(_feet = new StepFeet { Motor = motor, Ik = legs });
         skeleton.AddChild(new LooseLegs { Motor = motor });
         skeleton.AddChild(new ParkourRagdoll { Motor = motor });
         var hands = new LedgeHands { Motor = motor, Ik = ik };
@@ -173,6 +180,13 @@ public partial class SoldierAnimator : Node
         {
             _lock = 0f;
             Play(motor.BraceProgress < 0.25f ? "walk" : "idle", 1f, 0.12f);
+            return;
+        }
+        if (motor.IsSkidding)
+        {
+            _lock = 0f;
+            _wasAirborne = false;
+            Play("idle", 1f, 0.15f);
             return;
         }
         if (motor.IsWallClimbing)
@@ -251,10 +265,63 @@ public partial class SoldierAnimator : Node
         return Mathf.Clamp(angle, -1.9f, 0.35f);
     }
 
+    // Standing still, the feet stay where they are while the camera goes round, until it is far enough to step round after it.
+    // Seen from inside or aiming, the body follows the view at once and only the feet lag. Returns true while it sets the facing.
+    private bool TurnInPlace(float dt, float speed, bool facesView, ParkourMotor motor)
+    {
+        float now = Player.GlobalRotation.Y, turned = Mathf.Wrap(now - _bodyYaw, -Mathf.Pi, Mathf.Pi);
+        _bodyYaw = now;
+        bool still = speed < 0.5f && Player.IsOnFloor() && _lock <= 0f && Current is "idle" && !motor.IsCrouching && !motor.IsBalancing && !motor.IsSkidding
+            && !motor.IsBracing && !motor.IsDashing && !motor.IsHolding && !motor.IsOnLedge && !motor.IsMantling && !motor.IsVaulting && !motor.IsFlipping
+            && !motor.IsRolling && !motor.IsSliding && !motor.IsSqueezing && !motor.IsFallen && !motor.IsRagdolling;
+        if (!still || Mathf.Abs(turned) > 1f) // moving, or put somewhere else
+        {
+            if (_turnClock >= 0f || !still) _feet.StopTurn();
+            _turnClock = -1f;
+            _feetBehind = 0f;
+            return false;
+        }
+        if (facesView)
+        {
+            _turnClock = -1f;
+            _feetBehind += turned;
+            if (Mathf.Abs(_feetBehind) > 0.35f && !_feet.IsTurning)
+            {
+                _feet.Turn(motor.ScaleDuration(0.3f), _feetBehind > 0f);
+                _feetBehind = 0f;
+            }
+            return false;
+        }
+        _yaw -= turned; // hold the facing in the world
+        float off = Mathf.Wrap(Mathf.Pi - _yaw, -Mathf.Pi, Mathf.Pi);
+        if (_turnClock < 0f && Mathf.Abs(off) > TurnInPlaceAngle)
+        {
+            _turnClock = 0f;
+            _turnFrom = now + _yaw;
+            _feet.Turn(motor.ScaleDuration(TurnInPlaceTime), off > 0f);
+        }
+        if (_turnClock >= 0f)
+        {
+            _turnClock += dt / motor.ScaleDuration(TurnInPlaceTime);
+            float way = Mathf.Wrap(now + Mathf.Pi - _turnFrom, -Mathf.Pi, Mathf.Pi);
+            _yaw = _turnFrom + way * Mathf.SmoothStep(0f, 1f, Mathf.Min(_turnClock, 1f)) - now;
+            if (_turnClock >= 1f) _turnClock = -1f;
+        }
+        return true;
+    }
+
     // Face the direction of travel; face the ledge while mantling or hanging.
     private void Turn(float dt, Vector3 velocity, float speed, ParkourMotor motor)
     {
         bool mantling = motor.IsMantling || motor.IsOnLedge;
+        if (TurnInPlace(dt, speed, Player.Camera.View == CameraView.FirstPerson || Player.Weapons.IsRaised, motor)) return;
+        if (motor.IsSkidding)
+        {
+            // Faces the way it slides, then swings round to push off the other way
+            Vector3 way = Player.GlobalBasis.Inverse() * (motor.SkidReversing && motor.SkidProgress > 0.6f ? -motor.SkidDirection : motor.SkidDirection);
+            _yaw = Mathf.LerpAngle(_yaw, Mathf.Atan2(way.X, way.Z), 1f - Mathf.Exp(-TurnSpeed * dt));
+            return;
+        }
         if (motor.IsFallen || motor.IsRagdolling) return;
         if (motor.IsFlipping && motor.Flip == FlipKind.WallSpin) return; // turned in Tilt
         if (motor.IsSqueezing)
@@ -321,8 +388,10 @@ public partial class SoldierAnimator : Node
         _lurch = Mathf.MoveToward(_lurch, 0f, dt * 1.6f);
         _climbLean = Mathf.Lerp(_climbLean, motor.IsWallClimbing ? -0.75f : 0f, 1f - Mathf.Exp(-14f * dt)); // feet on the wall
         _brace = Mathf.Lerp(_brace, motor.IsBracing ? 0.3f * Mathf.Sin(motor.BraceProgress * Mathf.Pi) : 0f, 1f - Mathf.Exp(-18f * dt)); // falls into the hands
+        _skidLean = Mathf.Lerp(_skidLean, motor.IsSkidding ? -0.38f * (1f - motor.SkidProgress) : 0f, 1f - Mathf.Exp(-16f * dt)); // weight back over the heels
+        _dip = Mathf.Lerp(_dip, motor.IsSkidding ? 0.17f * (1f - 0.7f * motor.SkidProgress) : 0f, 1f - Mathf.Exp(-14f * dt)); // knees bent; StepFeet keeps the feet on the ground
         _lunge = Mathf.Lerp(_lunge, motor.IsLunging && !_backward ? 0.45f : 0f, 1f - Mathf.Exp(-14f * dt));
-        pitch = 0.5f * Mathf.Sin(_lurch * Mathf.Pi) + _climbLean + _lunge + dive + _brace;
+        pitch = 0.5f * Mathf.Sin(_lurch * Mathf.Pi) + _climbLean + _lunge + dive + _brace + _skidLean;
 
         if (motor.IsFlipping && motor.Flip == FlipKind.RoundOff)
         {
@@ -357,11 +426,11 @@ public partial class SoldierAnimator : Node
         }
         Vector3 up = Player.Visual.Basis.Y.Normalized();
         _tiltOffset = (Vector3.Up - up) * pivot;
-        Player.Visual.Position = _wallLean + _tiltOffset + Player.GlobalBasis.Inverse() * Player.Smoother.Offset;
+        Player.Visual.Position = _wallLean + _tiltOffset + Vector3.Down * _dip + Player.GlobalBasis.Inverse() * Player.Smoother.Offset;
     }
 
     private Vector3 _wallLean, _tiltOffset;
-    private float _roll, _climbLean, _lunge, _brace, _oneHand;
+    private float _roll, _climbLean, _lunge, _brace, _skidLean, _dip, _oneHand;
     private Quaternion _tip = Quaternion.Identity;
 
     private void Play(string clip, float rate, float blend)

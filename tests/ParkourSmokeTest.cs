@@ -79,6 +79,8 @@ public partial class ParkourSmokeTest : Node
             await WallSpinAndClimb();
             await ClimbTiming();
             await WallStops();
+            await Skids();
+            await TurnsInPlace();
         }
         if (Runs(3))
         {
@@ -1151,6 +1153,103 @@ public partial class ParkourSmokeTest : Node
         Input.ActionRelease("forward");
         Check("Runs up and over a 2 m wall", _player.GlobalPosition.Y > 1.9f || _player.GlobalPosition.Z < -9f, $"{_player.GlobalPosition}");
         motor.AllowMagic = true;
+    }
+
+    private async Task Skids()
+    {
+        var motor = _player.Motor;
+        int skids = 0;
+        Action onSkid = () => skids++;
+        motor.Skidded += onSkid;
+        Vector3 start = new(-16f, 0.05f, -24f);
+        // Runs, lets go (or holds something else) and returns how far it still went
+        async Task<float> Stop(int rating, string then, params string[] held)
+        {
+            await Place(start, rating);
+            await Frames(8);
+            foreach (var a in held) Input.ActionPress(a);
+            await Frames(45);
+            skids = 0;
+            foreach (var a in held) Input.ActionRelease(a);
+            if (then != "") Input.ActionPress(then);
+            float from = _player.GlobalPosition.Z, far = 0f;
+            for (int i = 0; i < 70; i++) { await Frames(1); far = Mathf.Max(far, from - _player.GlobalPosition.Z); }
+            if (then != "") Input.ActionRelease(then);
+            return far;
+        }
+        string bad = "";
+        foreach (int rating in new[] { 1, 8, 14, 20 })
+        {
+            float run = await Stop(rating, "", "forward");
+            int one = skids;
+            float left = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
+            float sprint = await Stop(rating, "", "forward", "sprint");
+            if (one != 1 || skids != 1 || left > 0.1f || run is < 0.4f or > 2f || sprint <= run || sprint > 3.5f) bad += $" {rating}: {one}/{skids} skids, {run:0.0} m, {sprint:0.0} m, still {left:0.0};";
+        }
+        Check("Letting go at a run skids to a stop, longer from a sprint", bad == "", bad == "" ? "agility 1 to 20" : bad);
+        await Stop(8, "", "forward", "walk");
+        Check("No skid from a walk", skids == 0, $"{skids}");
+        float before = await Stop(8, "backward", "forward");
+        Check("Pulling back skids, then runs the other way", skids == 1 && _player.GlobalPosition.Z > start.Z - 2.5f && _player.Velocity.Z > 3f, $"{before:0.0} m, then {_player.Velocity.Z:0.0} m/s back");
+        await Stop(8, "right", "forward");
+        Check("Turning aside doesn't skid", skids == 0 && _player.Velocity.X > 3f, $"{skids}");
+        motor.SkidToStop = false;
+        float dead = await Stop(8, "", "forward");
+        motor.SkidToStop = true;
+        Check("Skidding can be turned off", skids == 0 && dead < 0.7f, $"{dead:0.0} m");
+        await Place(start, 8);
+        await Frames(8);
+        Input.ActionPress("forward");
+        await Frames(45);
+        Input.ActionRelease("forward");
+        await Frames(5);
+        bool was = motor.IsSkidding;
+        await Tap("jump");
+        await Frames(4);
+        Check("Jumping cuts a skid short", was && !motor.IsSkidding && _player.GlobalPosition.Y > 0.2f, $"{_player.GlobalPosition.Y:0.0} m up");
+        // Letting go right before the edge of a platform
+        var platform = new StaticBody3D();
+        platform.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(3f, 1f, 8f) } });
+        AddChild(platform);
+        platform.GlobalPosition = new Vector3(0f, 29.5f, 0f);
+        string fell = "";
+        foreach (string pace in new[] { "", "sprint" })
+            foreach (float room in new[] { 0.7f, 1f, 1.5f })
+            {
+                await Place(new Vector3(0f, 30.05f, 3.4f), 10);
+                await Frames(8);
+                skids = 0;
+                Input.ActionPress("forward");
+                if (pace != "") Input.ActionPress(pace);
+                await Until(() => _player.GlobalPosition.Z < -4f + room, 120);
+                Input.ActionRelease("forward"); Input.ActionRelease("sprint");
+                await Frames(60);
+                if (skids != 1 || _player.GlobalPosition.Y < 29.9f) fell += $" {pace} {room} m: {skids} skids, {_player.GlobalPosition};";
+            }
+        platform.QueueFree();
+        Check("A skid stops at an edge", fell == "", fell == "" ? "6 of 6" : fell);
+        motor.Skidded -= onSkid;
+    }
+
+    private async Task TurnsInPlace()
+    {
+        var soldier = (SoldierAnimator)_player.FindChildren("*", "", true, false).First(n => n is SoldierAnimator);
+        float Facing() { Vector3 f = _player.Visual.GlobalBasis.Z; return Mathf.Atan2(-f.X, -f.Z); }
+        float Off(float a, float b) => Mathf.Abs(Mathf.Wrap(a - b, -Mathf.Pi, Mathf.Pi));
+        await Place(new Vector3(-16f, 0.05f, -24f), 8);
+        await Frames(40);
+        async Task Look(float angle) { for (int i = 0; i < 20; i++) { _player.RotateY(angle / 20f); await Frames(1); } }
+        float first = Facing();
+        await Look(0.8f);
+        await Frames(10);
+        bool held = Off(Facing(), first) < 0.05f && !soldier.IsTurningInPlace;
+        await Look(0.7f);
+        bool turning = soldier.IsTurningInPlace;
+        await Frames(50);
+        Check("Standing still, the body stays put, then steps round", held && turning && !soldier.IsTurningInPlace && Off(Facing(), _player.Rotation.Y) < 0.1f, $"held {held}, turned {turning}, {Off(Facing(), _player.Rotation.Y):0.00} rad off");
+        await Look(-3f);
+        await Frames(60);
+        Check("Turns right round on the spot", Off(Facing(), _player.Rotation.Y) < 0.1f, $"{Off(Facing(), _player.Rotation.Y):0.00} rad off");
     }
 
     private async Task WallStops()

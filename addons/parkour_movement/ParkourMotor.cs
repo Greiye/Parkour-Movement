@@ -52,8 +52,8 @@ public partial class ParkourMotor : Node
         float dt = (float)delta;
         var result = new StepResult { Velocity = velocity };
         RefreshAllowed();
-        bool wasBracing = IsBracing;
-        IsBracing = false;
+        bool wasBracing = IsBracing, wasSkidding = IsSkidding;
+        IsBracing = IsSkidding = false;
         var row = AttemptRow();
         UpdateFreerun();
 
@@ -125,6 +125,7 @@ public partial class ParkourMotor : Node
             return result;
         }
         TrackRun(dt, onFloor, result.Velocity);
+        TrackSteadyRun(dt, onFloor, result.Velocity, wishDir);
         KeepDropping(onFloor, ref result);
         if (IsSqueezing && StepSqueeze(dt, wishDir, ref result)) return result;
         if (IsCatLeaping && StepCatLeap(dt, onFloor, ref result)) return result;
@@ -195,6 +196,7 @@ public partial class ParkourMotor : Node
 
         if (onFloor && !IsDashing && MeetWall(dt, wasBracing, wishDir, ref result)) return result;
         if (StepDash(dt, onFloor, row, wishDir, ref result)) return result;
+        StepSkid(dt, onFloor, wasSkidding, wishDir, ref result);
 
         // Mantle when falling or at the top of a jump into a ledge
         if (!onFloor && result.Velocity.Y <= 0.5f && _mantleCooldown <= 0f && TryFindLedge(row, out Vector3 top))
@@ -247,7 +249,8 @@ public partial class ParkourMotor : Node
         IsSteppingUp = IsDropping = IsCatLeaping = IsTicTac = IsCornerSwinging = false;
         _hopSpeed = _slideBuffer = _zipCooldown = _fastTime = 0f;
         _runAge = 10f;
-        IsBracing = _runningJump = false;
+        IsBracing = IsSkidding = _runningJump = false;
+        _steadyRun = 0f;
         EndSqueeze();
         ReleaseZip();
         ReleasePipe();

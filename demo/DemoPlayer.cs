@@ -95,6 +95,7 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.RagdollRecovered += () => Flash("Recovered");
         Motor.FlipBotched += () => Flash("Mistimed landing");
         Motor.Braced += () => Flash("Stopped at the wall");
+        Motor.Skidded += () => Flash("Skid");
         Motor.Crashed += () => Flash("Crash");
         Motor.CatLeaped += () => Flash("Cat leap");
         Motor.TicTacked += () => Flash("Tic-tac");

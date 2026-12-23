@@ -12,6 +12,7 @@ public static class MoveList
     public static readonly MoveInfo[] All =
     {
         new("Ground", "Sprint", null, "Hold {sprint}"),
+        new("Ground", "Skid", null, "Let go at a run, or pull straight back to turn round"),
         new("Ground", "Crouch", null, "{slide} while standing or walking"),
         new("Ground", "Prone", null, "Hold {slide}, or {prone}. {slide} rises to a crouch, {jump} stands up"),
         new("Ground", "Slide", Maneuver.Slide, "{slide} while running"),
