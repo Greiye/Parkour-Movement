@@ -4,9 +4,9 @@ using Godot;
 
 namespace ParkourMovement;
 
-// Footsteps by surface, landings, scrapes, cloth, grabs and tired breathing. Everything is synthesised, so there is nothing
-// to import; put your own recordings in Replace to override any of them.
-// Ground gets its sound from metadata "surface" on the collider or its parent: stone (the default), metal, wood, grass or gravel.
+// Footsteps by surface, landings, slides, cloth, grabs, wind, voice and tired breathing, from the recordings in the sounds folder.
+// Without that folder the main ones are synthesised instead. Put your own in Replace to override any of them.
+// Ground gets its sound from metadata "surface" on the collider or its parent: stone (the default), metal, wood, grass, gravel or wet.
 [GlobalClass]
 public partial class MoveSounds : Node3D
 {
@@ -14,56 +14,88 @@ public partial class MoveSounds : Node3D
     [Export] public Skeleton3D Skeleton { get; set; }
     [Export] public bool Enabled { get; set; } = true;
     [Export] public float VolumeDb { get; set; } = -8f;
-    [Export] public Godot.Collections.Dictionary<string, AudioStream> Replace { get; set; } = new();  // "step_stone", "land", "skid", "cloth", "grab", "crash", "breath_in", "breath_out"
+    [Export] public Godot.Collections.Dictionary<string, AudioStream> Replace { get; set; } = new();  // "step_stone", "land", "skid", "cloth", "grab", "crash", "breath_in", "breath_out", or a name from MoveRecordings
+    [Export(PropertyHint.Dir)] public string Recordings { get; set; } = "res://addons/parkour_movement/sounds";     // empty = synthesised only
+    [Export] public bool Voice { get; set; } = true;            // grunts and sounds of effort; breathing stays
+    [Export] public bool Wind { get; set; } = true;
 
     public event Action<string, Vector3> Played;    // name and place; also for noise that enemies could hear
+    public float LastVolumeDb { get; private set; }   // of the sound that Played is telling about
     public string Surface { get; private set; } = "stone";
 
+    private const float SprintStep = 6.5f;          // m/s from which feet strike the ground as in a sprint
+
     private readonly Dictionary<string, AudioStream> _made = new();
-    private readonly AudioStreamPlayer3D[] _voices = new AudioStreamPlayer3D[8];
+    private readonly AudioStreamPlayer3D[] _voices = new AudioStreamPlayer3D[12];
     private readonly RandomNumberGenerator _rng = new();
     private readonly int[] _feet = { -1, -1 };
     private readonly float[] _along = new float[2];
     private readonly bool[] _swinging = new bool[2];
+    private readonly Dictionary<string, (AudioStreamPlayer3D Player, float Level)> _loops = new();
+    private Dictionary<string, (AudioStream Stream, float Trim)> _recorded = new();
     private int _next;
-    private float _sinceStep, _breath;
-    private bool _in;
+    private float _sinceStep, _breath, _sinceVoice = 10f, _sinceKnock = 10f, _knock;
+    private bool _in, _wasLimp;
+    private ParkourRagdoll _ragdoll;
     private PhysicsRayQueryParameters3D _ray;
 
     public override void _Ready()
     {
         TopLevel = true;
+        _recorded = MoveRecordings.Load(Recordings);
         for (int i = 0; i < _voices.Length; i++) AddChild(_voices[i] = new AudioStreamPlayer3D { UnitSize = 6f, MaxDistance = 45f });
         for (int i = 0; i < Skeleton.GetBoneCount(); i++)
         {
             string name = Skeleton.GetBoneName(i);
             if (name.EndsWith("LeftFoot")) _feet[0] = i; else if (name.EndsWith("RightFoot")) _feet[1] = i;
         }
-        Motor.Landed += hard => { FindSurface(); Play("step_" + Surface, 2f + 6f * hard); if (hard > 0.25f) Play("land", -8f + 12f * hard); };
-        Motor.Rolled += () => { Play("land", -4f); Play("cloth", 0f); };
-        Motor.Skidded += () => Play("skid", 0f);
-        Motor.SlideStarted += () => Play("skid", 2f, 0.8f);
-        Motor.Crashed += () => Play("crash", 6f);
-        Motor.Fell += _ => Play("crash", 0f);
+        // Each line names the sound, then the recording that suits it best
+        Motor.Landed += hard =>
+        {
+            FindSurface();
+            Play("step_" + Surface, 2f + 6f * hard);
+            if (hard > 0.25f) Play("land", -8f + 12f * hard, take: hard > 0.5f ? "land_hard" : "land_soft");
+            if (hard > 0.7f) Say("grunt");
+        };
+        Motor.PrecisionLanded += () => { FindSurface(); Play("step_" + Surface, 4f); };
+        Motor.Rolled += () => { Play("land", -4f, take: "roll"); Play("cloth", 0f); };
+        Motor.Skidded += () => { FindSurface(); Play("skid", 0f, take: "slide_end_" + SlideSurface); };
+        Motor.SlideStarted += () => { FindSurface(); Play("skid", 2f, 0.8f, "slide_start_" + SlideSurface); };
+        Motor.SlideEnded += () => { if (Motor.Body.IsOnFloor()) Play("slide_end_" + SlideSurface, -3f); };
+        Motor.Crashed += () => { Play("crash", 6f, take: "land_hard"); Say("grunt"); };
+        Motor.Fell += _ => { if (!_wasLimp) { Play("crash", 0f, take: "land_hard"); Say("grunt"); } _wasLimp = false; };
+        Motor.RagdollStarted += ListenToRagdoll;
+        Motor.RagdollEnded += () => _wasLimp = true;
+        Motor.RagdollRecovered += () => _wasLimp = false;
         Motor.Braced += () => Play("grab", 2f);
         Motor.LedgeGrabbed += () => Play("grab", 2f);
         Motor.BarGrabbed += () => Play("grab", 0f, 1.3f);
         Motor.PoleGrabbed += () => Play("grab", 0f, 1.3f);
-        Motor.MantleStarted += () => { Play("grab", 0f); Play("cloth", -2f); };
-        Motor.VaultStarted += () => { Play("grab", 0f); Play("cloth", 0f); };
-        Motor.WallKicked += () => { Play("step_stone", 5f); Play("cloth", 0f); };
-        Motor.Dashed += () => Play("cloth", 2f);
-        Motor.FlipStarted += _ => Play("cloth", 2f, 0.8f);
+        Motor.PipeGrabbed += () => Play("grab", 0f, 1.3f);
+        Motor.ZipStarted += () => Play("grab", 0f, 1.3f);
+        Motor.CornerSwung += () => Play("grab", 0f);
+        Motor.MantleStarted += () => { Play("grab", 0f); Play("cloth", -2f); Say("effort"); };
+        Motor.LedgeClimbStarted += () => { Play("climb", 0f); Say("effort"); };
+        Motor.LedgeJumped += () => { Play("cloth", 0f); Say("jump_grunt"); };
+        Motor.VaultStarted += () => { Play("grab", 0f, take: "vault"); Play("cloth", 0f); };
+        Motor.WallKicked += () => { Play("step_stone", 5f, take: "wall_jump"); Play("cloth", 0f); Say("jump_grunt"); };
+        Motor.TicTacked += () => Play("step_stone", 3f, take: "wall_jump");
+        Motor.WallClimbStarted += () => Say("effort");
+        Motor.Dashed += () => { Play("cloth", 2f); Play("whoosh", 0f); };
+        Motor.FlipStarted += _ => { Play("cloth", 2f, 0.8f); Play("whoosh", -2f); };
         Motor.PushedOff += () => Play("cloth", -8f);
-        Motor.CatLeaped += () => Play("cloth", 2f);
+        Motor.CatLeaped += () => { Play("cloth", 2f); Say("jump_grunt"); };
     }
 
     public override void _Process(double delta)
     {
         float dt = (float)delta;
         _sinceStep += dt;
+        _sinceVoice += dt;
+        _sinceKnock += dt;
         Steps(dt);
         Breathe(dt);
+        Loops(dt);
     }
 
     // A foot comes down as it stops swinging forward and starts going back under the body
@@ -86,7 +118,8 @@ public partial class MoveSounds : Node3D
                 if (_sinceStep < 0.14f) continue;
                 _sinceStep = 0f;
                 FindSurface();
-                Play("step_" + Surface, Mathf.Lerp(-14f, 1f, Mathf.Clamp(speed / 7f, 0f, 1f)) - (Motor.IsCrouching ? 6f : 0f));
+                Play("step_" + Surface, Mathf.Lerp(-14f, 1f, Mathf.Clamp(speed / 7f, 0f, 1f)) - (Motor.IsCrouching ? 6f : 0f),
+                    take: Motor.IsWallRunning || Motor.IsWallClimbing ? "wall_step" : speed > SprintStep ? "sprint_" + Surface : null);
             }
         }
     }
@@ -96,10 +129,74 @@ public partial class MoveSounds : Node3D
         float tired = Mathf.Clamp((Motor.Exertion - 0.45f) / 0.55f, 0f, 1f);
         if (tired <= 0f) { _breath = 0.3f; return; }
         if ((_breath -= dt) > 0f) return;
-        _in = !_in;
-        _breath = Mathf.Lerp(0.95f, 0.5f, tired);
-        Play(_in ? "breath_in" : "breath_out", Mathf.Lerp(-22f, -9f, tired));
+        // A recorded breath is in and out in one
+        bool whole = _recorded.ContainsKey("breath") && !Replace.ContainsKey("breath_in") && !Replace.ContainsKey("breath_out");
+        _in = whole || !_in;
+        _breath = Mathf.Lerp(0.95f, 0.5f, tired) * (whole ? 2f : 1f);
+        if (whole) Play("breath_in", Mathf.Lerp(-22f, -9f, tired), take: "breath");
+        else Play(_in ? "breath_in" : "breath_out", Mathf.Lerp(-22f, -9f, tired));
     }
+
+    // What a limp body hits is heard as it hits, not when it has come to rest
+    private void ListenToRagdoll()
+    {
+        if (_ragdoll == Motor.Ragdoll) return;
+        _ragdoll = Motor.Ragdoll;
+        _ragdoll.Impact += (part, knock) =>
+        {
+            if (part is "LeftHand" or "RightHand" || (_sinceKnock < 0.2f && knock < _knock * 1.5f)) return; // a light touch doesn't hide the real blow
+            (_sinceKnock, _knock) = (0f, knock);
+            Play("crash", Mathf.Lerp(-12f, 2f, Mathf.Clamp((knock - 3f) / 9f, 0f, 1f)), take: knock > 6f ? "land_hard" : "land_soft");
+            if (knock > 6f) Say("grunt");
+        };
+    }
+
+    // The voice doesn't talk over itself, or comment on every move of a quick run
+    private void Say(string name)
+    {
+        if (!Voice || _sinceVoice < 1.2f) return;
+        _sinceVoice = 0f;
+        Play(name);
+    }
+
+    // Sliding and wind go on for as long as the movement does, fading in and out. Recordings only.
+    private void Loops(float dt)
+    {
+        Vector3 v = Motor.Body.Velocity;
+        bool floor = Motor.Body.IsOnFloor(), wind = Enabled && Wind && !Motor.IsRagdolling;
+        float over(float from, float to, float speed) => Mathf.Clamp((speed - from) / (to - from), 0f, 1f);
+        float fall = wind && !floor ? over(5f, 14f, -v.Y) : 0f;
+        Loop("wind_fall", fall, dt);
+        Loop("wind_run", wind && floor ? over(6f, 10f, v.Length()) : 0f, dt);
+        Loop("wind_fast", wind && !floor ? over(7f, 13f, (v with { Y = 0f }).Length()) * (1f - fall) : 0f, dt);
+        string slide = Enabled && Motor.IsSliding ? "slide_loop_" + SlideSurface : null;
+        foreach (var name in SlideLoops) Loop(name, name == slide ? 0.7f : 0f, dt);
+    }
+
+    private static readonly string[] SlideLoops = { "slide_loop_stone", "slide_loop_grass", "slide_loop_gravel", "slide_loop_metal", "slide_loop_wood", "slide_loop_wet" };
+
+    private void Loop(string name, float level, float dt)
+    {
+        if (!_loops.TryGetValue(name, out var loop))
+        {
+            if (level <= 0f || Find(name, null).Stream == null) return;
+            AddChild(loop.Player = new AudioStreamPlayer3D { UnitSize = 6f, MaxDistance = 45f });
+        }
+        loop.Level = Mathf.MoveToward(loop.Level, level, dt * 7f);
+        _loops[name] = loop;
+        if (loop.Level <= 0f) { loop.Player.Stop(); return; }
+        loop.Player.GlobalPosition = Motor.Body.GlobalPosition + Vector3.Up * (name.StartsWith("wind") ? 1.6f : 0.2f);
+        var (stream, trim, _) = Find(name, null);
+        loop.Player.VolumeDb = VolumeDb + trim + Mathf.LinearToDb(loop.Level);
+        if (loop.Player.Playing) return;
+        loop.Player.Stream = stream;
+        loop.Player.Play();
+    }
+
+    // A surface of your own that has no recordings slides like stone
+    private string SlideSurface => _recorded.ContainsKey("slide_loop_" + Surface) ? Surface : "stone";
+
+    public bool IsLooping(string name) => _loops.TryGetValue(name, out var loop) && loop.Player.Playing;
 
     private void FindSurface()
     {
@@ -113,21 +210,32 @@ public partial class MoveSounds : Node3D
             if (node.HasMeta("surface")) { Surface = node.GetMeta("surface").AsString(); return; }
     }
 
-    public void Play(string name, float louder = 0f, float pitch = 1f)
+    // take: the recording to use if there is one, when it isn't called the same. A sound that has neither a recording nor a synthesised version is skipped.
+    public void Play(string name, float louder = 0f, float pitch = 1f, string take = null)
     {
         if (!Enabled || !IsInsideTree()) return;
+        var (stream, trim, real) = Find(name, take);
+        if (stream == null) return;
         var voice = _voices[_next = (_next + 1) % _voices.Length];
-        voice.GlobalPosition = Motor.Body.GlobalPosition + Vector3.Up * (name.StartsWith("breath") ? 1.6f : 0.2f);
-        voice.Stream = Get(name);
-        voice.VolumeDb = VolumeDb + louder;
-        voice.PitchScale = pitch * _rng.RandfRange(0.92f, 1.08f);
+        voice.GlobalPosition = Motor.Body.GlobalPosition + Vector3.Up * (name.StartsWith("breath") || name is "grunt" or "effort" or "jump_grunt" ? 1.6f : 0.2f);
+        voice.Stream = stream;
+        voice.VolumeDb = LastVolumeDb = VolumeDb + louder + trim;
+        voice.PitchScale = real ? _rng.RandfRange(0.96f, 1.04f) : pitch * _rng.RandfRange(0.92f, 1.08f);
         voice.Play();
         Played?.Invoke(name, voice.GlobalPosition);
     }
 
-    private AudioStream Get(string name)
+    // Your own first, then the recordings, then a synthesised one
+    private (AudioStream Stream, float Trim, bool Real) Find(string name, string take)
     {
-        if (Replace.TryGetValue(name, out var own) && own != null) return own;
+        foreach (var key in new[] { take, name }) if (key != null && Replace.TryGetValue(key, out var own) && own != null) return (own, 0f, false);
+        foreach (var key in new[] { take, name }) if (key != null && _recorded.TryGetValue(key, out var found)) return (found.Stream, found.Trim, true);
+        if (name.StartsWith("step_") && _recorded.TryGetValue("step_stone", out var stone)) return (stone.Stream, stone.Trim, true);
+        return (Synthesise(name), 0f, false);
+    }
+
+    private AudioStream Synthesise(string name)
+    {
         if (_made.TryGetValue(name, out var made)) return made;
         // seconds, fade, brightness 0..1, ring in Hz, ring share, attack seconds, grains per second
         return _made[name] = name switch
@@ -143,7 +251,8 @@ public partial class MoveSounds : Node3D
             "crash" => Make(0.4f, 12f, 0.25f, 75f, 0.6f, 0.002f, 0f),
             "breath_in" => Make(0.42f, 3f, 0.6f, 0f, 0f, 0.2f, 0f),
             "breath_out" => Make(0.5f, 5f, 0.28f, 0f, 0f, 0.09f, 0f),
-            _ => Make(0.13f, 42f, 0.4f, 95f, 0.4f, 0.002f, 0f), // step_stone
+            _ when name.StartsWith("step_") => Make(0.13f, 42f, 0.4f, 95f, 0.4f, 0.002f, 0f), // step_stone
+            _ => null,
         };
     }
 
