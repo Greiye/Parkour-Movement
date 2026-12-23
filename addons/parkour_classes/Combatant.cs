@@ -1,0 +1,108 @@
+using System;
+using Godot;
+
+namespace ParkourClasses;
+
+// Someone who can fight and be hit. A child of the body, at its feet. The host calls Tick every physics frame.
+[GlobalClass]
+public partial class Combatant : Node3D
+{
+    public const string Group = "combatants";
+    public const uint FighterLayer = 4;     // physics layer 3. Not layer 1: the motor climbs and vaults whatever is on that
+
+    [Export] public CharacterBody3D Body { get; set; }      // defaults to the parent
+    [Export] public int Team { get; set; }
+    [Export] public float MaxHealth { get; set; } = 100f;
+    [Export] public float Radius { get; set; } = 0.35f;
+    [Export] public float Weight { get; set; } = 1f;               // heavy ones are hard to push and stagger, and push harder
+    [Export] public float StaminaRegrowth { get; set; } = 24f;      // per second
+    [Export] public float GuardRegrowth { get; set; } = 8f;
+    [Export] public float GuardBreakStun { get; set; } = 0.9f;
+
+    public float Health { get; set; } = 100f;
+    public float Stamina { get; set; } = 100f;
+    public bool Guarding { get; set; }
+    public bool Resting { get; set; } = true;       // false stops stamina growing back
+
+    // Seconds left of each
+    public float Stunned { get; set; }
+    public float Invulnerable { get; set; }
+    public float Marked { get; set; }               // takes more damage
+    public float Buffed { get; set; }               // deals more damage
+
+    public bool Hidden { get; set; }                // opponents shouldn't notice it from a distance
+
+    public Combatant HeldBy { get; set; }
+    public bool Carried { get; set; }               // held or thrown: something else moves the body, so the host shouldn't
+
+    public bool IsAlive => Health > 0f;
+    public Vector3 Facing => new Vector3(-Body.GlobalBasis.Z.X, 0f, -Body.GlobalBasis.Z.Z).Normalized();
+    public Vector3 Push { get; private set; }       // knockback, for the host to add to its own velocity
+
+    public event Action<HitInfo, HitResult, float> Struck;      // the last is the damage taken
+    public event Action Died;
+
+    public override void _EnterTree()
+    {
+        Body ??= GetParent() as CharacterBody3D;
+        AddToGroup(Group);
+    }
+
+    public override void _Ready() => Health = MaxHealth;
+
+    public HitResult Take(HitInfo hit)
+    {
+        if (!IsAlive || (hit.Source != null && hit.Source != this && hit.Source.Team == Team)) return HitResult.None;
+        if (Invulnerable > 0f) { Struck?.Invoke(hit, HitResult.Evaded, 0f); return HitResult.Evaded; }
+
+        Vector3 here = Body.GlobalPosition, from = hit.Source?.Body.GlobalPosition ?? here - hit.Direction;
+        bool blocked = Guarding && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing);
+        float damage = CombatRules.Damage(hit, CombatRules.IsBehind(from, here, Facing), blocked, hit.Source is { Buffed: > 0f }, Marked > 0f);
+        Health = Mathf.Max(0f, Health - damage);
+        Push = new Vector3(hit.Direction.X, 0f, hit.Direction.Z).Normalized() * hit.Knockback * (blocked ? 0.4f : 1f) * (hit.Source?.Weight ?? 1f) / Weight;
+        if (blocked)
+        {
+            Stamina = Mathf.Max(0f, Stamina - hit.Damage * CombatRules.BlockStamina);
+            if (Stamina <= 0f) { Guarding = false; Stunned = Mathf.Max(Stunned, GuardBreakStun); }
+        }
+        else
+        {
+            float stun = CombatRules.StunOn(Weight, hit.Stun, damage);
+            Stunned = Mathf.Max(Stunned, stun);
+            if (stun > 0f) Guarding = false;
+        }
+        var result = blocked ? HitResult.Blocked : HitResult.Hit;
+        Struck?.Invoke(hit, result, damage);
+        if (!IsAlive) { Guarding = false; Died?.Invoke(); }
+        return result;
+    }
+
+    // The last move can cost more than is left, but not twice what is left.
+    public bool Spend(float stamina)
+    {
+        if (Stamina < stamina * 0.5f) return false;
+        Stamina = Mathf.Max(0f, Stamina - stamina);
+        return true;
+    }
+
+    public void Tick(float dt)
+    {
+        Push *= Mathf.Exp(-8f * dt);
+        if (Push.LengthSquared() < 0.01f) Push = Vector3.Zero;
+        Stunned = Mathf.Max(0f, Stunned - dt);
+        Invulnerable = Mathf.Max(0f, Invulnerable - dt);
+        Marked = Mathf.Max(0f, Marked - dt);
+        Buffed = Mathf.Max(0f, Buffed - dt);
+        if (Resting && IsAlive) Stamina = Mathf.Min(100f, Stamina + (Guarding ? GuardRegrowth : StaminaRegrowth) * dt);
+    }
+
+    public void Restore()
+    {
+        Health = MaxHealth;
+        Stamina = 100f;
+        Guarding = false;
+        Resting = true;
+        Stunned = Invulnerable = Marked = Buffed = 0f;
+        Push = Vector3.Zero;
+    }
+}

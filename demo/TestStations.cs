@@ -62,6 +62,7 @@ public partial class TestStations : Node3D
         new("Beyond your ability", "Agility 4: try a flip, a dash, a slide. You can attempt anything, and mostly crash", 4, new(8f, 0.1f, 28f), -Mathf.Pi / 2f),
         new("Clumsy running", "Rating 1: run or sprint and try to stay up", 1, new(-10f, 0.1f, 32f), -Mathf.Pi / 2f),
         new("Clumsy landing", "Rating 1: step off the edge", 1, new(-16f, 4.1f, -14f), Mathf.Pi / 2f),
+        new("Class arena", "Pick a class in the pause menu, then lock on with R3 or Tab", 8, new(20f, 0.1f, 28f), 0f),
     };
 
     public int Current { get; private set; }

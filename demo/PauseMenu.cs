@@ -14,6 +14,8 @@ public partial class PauseMenu : CanvasLayer
 
     public string MovesText => _moves.GetParsedText();
 
+    public OptionButton ClassPicker { get; private set; }
+
     private RichTextLabel _moves;
     private Button _resume;
     private CheckButton _magic, _speed, _tilt, _slow, _vault, _attempt, _smooth, _knives;
@@ -56,6 +58,11 @@ public partial class PauseMenu : CanvasLayer
         var title = new Label { Text = "Paused" };
         title.AddThemeFontSizeOverride("font_size", 30);
         left.AddChild(title);
+        left.AddChild(new Label { Text = "Class" });
+        ClassPicker = new OptionButton();
+        foreach (var name in DemoPlayer.ClassNames) ClassPicker.AddItem(name);
+        ClassPicker.ItemSelected += i => { Player.UseClass(DemoPlayer.ClassNames[(int)i]); ShowMoves(); };
+        left.AddChild(ClassPicker);
         _resume = new Button { Text = "Resume" };
         _resume.Pressed += Close;
         left.AddChild(_resume);
@@ -149,7 +156,6 @@ public partial class PauseMenu : CanvasLayer
         Hud.Visible = false;
         GetTree().Paused = true;
         Input.MouseMode = Input.MouseModeEnum.Visible;
-        foreach (var (button, set) in _sets) button.SetPressedNoSignal(Player.Motor.Allows(set));
         _magic.SetPressedNoSignal(Player.Motor.AllowMagic);
         _speed.SetPressedNoSignal(Player.Camera.SpeedEffects);
         _slow.SetPressedNoSignal(Player.SlowMotion.Allowed);
@@ -162,8 +168,8 @@ public partial class PauseMenu : CanvasLayer
         ShowSlowSpeed();
         _station.SetValueNoSignal(Stations.Current);
         ShowStation();
-        _agility.SetValueNoSignal(Player.Motor.Row.Rating);
-        Refresh();
+        ClassPicker.Select(Mathf.Max(0, System.Array.IndexOf(DemoPlayer.ClassNames, Player.Classes.Kit?.Definition.Name)));
+        ShowMoves();
         _moves.ScrollToLine(0);
         _resume.GrabFocus();
     }
@@ -175,6 +181,14 @@ public partial class PauseMenu : CanvasLayer
         Hud.Visible = _hudWasVisible;
         GetTree().Paused = false;
         Input.MouseMode = Input.MouseModeEnum.Captured;
+    }
+
+    // The switches follow the class, which sets both
+    private void ShowMoves()
+    {
+        foreach (var (button, set) in _sets) button.SetPressedNoSignal(Player.Motor.Allows(set));
+        _agility.SetValueNoSignal(Player.Motor.Row.Rating);
+        Refresh();
     }
 
     private void ShowStation()
@@ -193,7 +207,7 @@ public partial class PauseMenu : CanvasLayer
 
         var text = new StringBuilder("[table=3]");
         string group = "";
-        foreach (var move in MoveList.All.Append(SlowMove).Where(m => MoveList.Included(m, motor)).Concat(ParkourWeapons.ParkourWeapons.Moves))
+        foreach (var move in MoveList.All.Append(SlowMove).Where(m => MoveList.Included(m, motor)).Concat(Player.Classes.Kit == null ? ParkourWeapons.ParkourWeapons.Moves : []))
         {
             if (move.Group != group)
             {

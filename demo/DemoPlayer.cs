@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using Godot;
+using ParkourClasses;
 using ParkourMovement;
 using ParkourWeapons;
 
@@ -31,12 +33,18 @@ public partial class DemoPlayer : CharacterBody3D
     [Export] public MotionSmoother Smoother { get; set; }
     [Export] public SlowMotion SlowMotion { get; set; }
 
+    public ClassController Classes { get; private set; }
+    public PadPanel Pad { get; private set; }
+    private readonly List<CombatDummy> _dummies = new();
+    [Export] public float LockTurnSpeed { get; set; } = 12f;   // radians per second
+
     public bool IsSprinting { get; private set; }
 
     private bool _sprintToggled;
     private bool _usingPad;
     private Label _help;
     private float _spawnYaw;
+    private Vector3 _push;      // knockback in the velocity since last frame
 
     private float _gravity = ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle();
     private Vector3 _spawn;
@@ -54,6 +62,7 @@ public partial class DemoPlayer : CharacterBody3D
         _help.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft, Control.LayoutPresetMode.Minsize, 16);
         _help.GrowVertical = Control.GrowDirection.Begin;
         Motor.Agility ??= new ParkourAgility();
+        SetUpClasses();
         Input.MouseMode = Input.MouseModeEnum.Captured;
         // Skinned mesh AABBs ignore the skeleton's scale, so size from the known model height
         Visual.Scale = Vector3.One * (VisualHeight / ModelHeight);
@@ -112,11 +121,48 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.Rolled += () => Flash(Motor.Roll switch { RollKind.Forward => "Roll", RollKind.Back => "Back roll", _ => "Side roll" });
     }
 
+    private void SetUpClasses()
+    {
+        CollisionLayer |= Combatant.FighterLayer;
+        CollisionMask |= Combatant.FighterLayer;
+        Weapons.TargetLayers |= Combatant.FighterLayer;
+        var self = new Combatant { Body = this };
+        var striker = new Striker { Fighter = self };
+        AddChild(self);
+        AddChild(striker);
+        AddChild(Classes = new ClassController { Motor = Motor, Self = self, Striker = striker, Weapons = Weapons });
+        AddChild(new StrikeArms { Classes = Classes, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton });
+        Hud.GetParent().AddChild(Pad = new PadPanel
+        {
+            Classes = Classes, Camera = Camera.Camera,
+            ParkourText = new()
+            {
+                [PadSlot.X] = "Dash", [PadSlot.Y] = "Free-running", [PadSlot.B] = "Slide, crouch, drop", [PadSlot.RB] = "Flip", [PadSlot.LB] = "Ragdoll (hold)", [PadSlot.L3] = "Sprint",
+            },
+        });
+    }
+
+    public static readonly string[] ClassNames = { "None", "Fighter", "Rogue", "Grappler" };
+
+    // Someone to practise on comes and goes with the class
+    public void UseClass(string name)
+    {
+        Classes.Use(name switch { "Fighter" => new FighterKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(), _ => null });
+        if (Classes.Kit == null) { foreach (var dummy in _dummies) dummy.QueueFree(); _dummies.Clear(); return; }
+        if (_dummies.Count > 0) return;
+        for (int i = 0; i < 3; i++)
+        {
+            var dummy = new CombatDummy { Mode = (DummyMode)i, Position = new Vector3(17f + 3f * i, 0.05f, 22f), Rotation = new Vector3(0f, Mathf.Pi, 0f) };
+            _dummies.Add(dummy);
+            GetParent().AddChild(dummy);
+        }
+    }
+
     public override void _UnhandledInput(InputEvent e)
     {
         if (e is InputEventMouseMotion m && Input.MouseMode == Input.MouseModeEnum.Captured)
         {
-            if (!Motor.IsWallJumping) RotateY(-m.Relative.X * MouseSensitivity);
+            if (!Motor.IsWallJumping && !Classes.FacesTarget) RotateY(-m.Relative.X * MouseSensitivity);
             Camera.AddPitch(-m.Relative.Y * MouseSensitivity);
         }
         if (e is InputEventJoypadButton || e is InputEventJoypadMotion { AxisValue: > 0.3f or < -0.3f }) _usingPad = true;
@@ -127,8 +173,9 @@ public partial class DemoPlayer : CharacterBody3D
 
         if (e.IsActionPressed("agility_up")) Motor.Agility.Rating = Mathf.Min(Motor.Agility.Rating + 1, AgilityTable.Max);
         if (e.IsActionPressed("agility_down")) Motor.Agility.Rating = Mathf.Max(Motor.Agility.Rating - 1, AgilityTable.Min);
-        if (e.IsActionPressed("camera_view")) { Camera.Cycle(); Flash(ViewName()); }
-        if (e.IsActionPressed("sprint_toggle")) _sprintToggled = !_sprintToggled;
+        // With a class, R3 is lock-on
+        if (e.IsActionPressed("camera_view") && !(e is InputEventJoypadButton && Classes.Kit != null)) { Camera.Cycle(); Flash(ViewName()); }
+        if (e.IsActionPressed("sprint_toggle") && !(Classes.KitHasButtons && Classes.Kit.ClaimsSprintToggle)) _sprintToggled = !_sprintToggled;
         if (e.IsActionPressed("reset")) Respawn();
     }
 
@@ -139,22 +186,27 @@ public partial class DemoPlayer : CharacterBody3D
         Vector2 input = Input.GetVector("left", "right", "forward", "backward");
         Vector3 wishDir = Motor.Stagger((GlobalBasis * new Vector3(input.X, 0f, input.Y)).Normalized());
 
+        // Knockback is added on top of walking, so take out last frame's before working out this one's
         Vector3 v = Velocity;
-        float speed = GaitSpeed(input);
+        if (_push != Vector3.Zero) v -= _push.Normalized() * Mathf.Clamp(v.Dot(_push.Normalized()), 0f, _push.Length());
+        Classes.Tick(dt, wishDir);
+        if (!Classes.Self.IsAlive) { Respawn(); return; }
+        float speed = GaitSpeed(input) * Classes.MoveScale;
         Camera.Aiming = Weapons.IsAiming;
         Camera.Sprinting = IsSprinting && new Vector2(v.X, v.Z).Length() > Motor.ScaleGroundSpeed(BaseRunSpeed) * 1.05f;
-        float lerp = IsOnFloor() ? GroundLerp : Motor.ScaleAirControl(BaseAirLerp);
+        float lerp = IsOnFloor() ? GroundLerp * Classes.Grip : Motor.ScaleAirControl(BaseAirLerp);
         Vector3 target = wishDir * speed;
         v.X = Mathf.Lerp(v.X, target.X, 1f - Mathf.Exp(-lerp * dt));
         v.Z = Mathf.Lerp(v.Z, target.Z, 1f - Mathf.Exp(-lerp * dt));
         if (!IsOnFloor()) v.Y -= _gravity * dt;
+        v += _push = Classes.Self.Push;
 
-        Motor.FaceView = Camera.View == CameraView.FirstPerson || Weapons.IsRaised;
+        Motor.FaceView = Camera.View == CameraView.FirstPerson || Weapons.IsRaised || Classes.FacesView;
         var step = Motor.Step(delta, v, wishDir);
         if (!step.TookOver)
         {
             v = step.Velocity;
-            if (!step.JumpConsumed && Input.IsActionJustPressed("jump") && IsOnFloor())
+            if (!step.JumpConsumed && !Classes.BlocksJump && Input.IsActionJustPressed("jump") && IsOnFloor())
             {
                 v.Y = JumpVelocity * Motor.JumpScale();
                 Jumped?.Invoke();
@@ -162,6 +214,7 @@ public partial class DemoPlayer : CharacterBody3D
             Velocity = v;
             MoveAndSlide();
         }
+        else _push = Vector3.Zero;
 
         if (GlobalPosition.Y < -20f) Respawn();
         UpdateHud(dt);
@@ -171,7 +224,12 @@ public partial class DemoPlayer : CharacterBody3D
     {
         Vector2 stick = Input.GetVector("look_left", "look_right", "look_up", "look_down");
         stick *= stick.Length(); // finer control near the centre
-        if (!Motor.IsWallJumping) RotateY(-stick.X * StickLookSpeed.X * dt);
+        if (Classes.FacesTarget)
+        {
+            Vector3 aim = Classes.Aim;
+            Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-aim.X, -aim.Z), LockTurnSpeed * dt), 0f);
+        }
+        else if (!Motor.IsWallJumping) RotateY(-stick.X * StickLookSpeed.X * dt);
         Camera.AddPitch(-stick.Y * StickLookSpeed.Y * dt);
     }
 
@@ -208,7 +266,7 @@ public partial class DemoPlayer : CharacterBody3D
     public void GoTo(Vector3 position, float yaw, int rating)
     {
         (_spawn, _spawnYaw) = (position, yaw);
-        Motor.Agility.Rating = rating;
+        if (Classes.Kit == null) Motor.Agility.Rating = rating;
         Respawn();
     }
 
@@ -221,6 +279,9 @@ public partial class DemoPlayer : CharacterBody3D
         _sprintToggled = false;
         Motor.CancelAll();
         Weapons.Restock();
+        Classes.StandDown();
+        Classes.Self.Restore();
+        _push = Vector3.Zero;
     }
 
     private void UpdateHud(float dt)
@@ -248,7 +309,8 @@ public partial class DemoPlayer : CharacterBody3D
             $"Momentum {new string('|', Mathf.RoundToInt(Motor.Momentum * 20f))}\n" +
             $"Last: {(_eventTimer > 0f ? _lastEvent : "-")}\n" +
             (Task != "" ? "\n" + Task : "");
-        _help.Text = _usingPad
+        Pad.UsingPad = _usingPad;
+        _help.Text = Classes.Kit != null ? (_usingPad ? "Back reset, Start pause" : "R reset, Esc pause, T camera") : _usingPad
             ? "Left stick move (tilt sets pace), L3 sprint, A jump, B slide or crouch, X dash (hold to lunge), RB flip, Y free-running on/off, hold LB ragdoll, hold B prone, R3 camera\n" +
               "LT aim, RT attack, D-pad right next weapon, left slow motion, up photo, down record\n" +
               "Back reset, Start pause, moves list and test stations"

@@ -1,0 +1,95 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace ParkourClasses;
+
+// One melee attack: it lands once, at the end of the wind-up.
+public sealed record Strike(float Range, float Arc, float Damage, float WindUp, float Recover)
+{
+    public float Knockback { get; init; } = 1.5f;
+    public float Stun { get; init; }
+    public float BackstabMult { get; init; } = 1f;
+    public bool Unblockable { get; init; }
+    public bool Left { get; init; }                     // which hand swings
+    public Combatant Only { get; init; }                // hits nobody else
+    public Action<Combatant> OnHit { get; init; }       // not called when blocked or evaded
+}
+
+[GlobalClass]
+public partial class Striker : Node
+{
+    [Export(PropertyHint.Layers3DPhysics)] public uint WorldMask { get; set; } = 1;
+    [Export] public float HeightReach { get; set; } = 1.2f;     // how far above or below still counts
+
+    public Combatant Fighter { get; set; }
+    public Strike Current { get; private set; }
+    public bool IsBusy => Current != null;
+    public bool HasLanded { get; private set; }
+    public float Progress => Current == null ? 0f : Mathf.Clamp(_time / Mathf.Max(Current.WindUp + Current.Recover, 0.001f), 0f, 1f);
+
+    public event Action<Strike> Started;
+
+    private float _time;
+
+    public void Begin(Strike strike)
+    {
+        Current = strike;
+        _time = 0f;
+        HasLanded = false;
+        Started?.Invoke(strike);
+    }
+
+    public void Cancel() => Current = null;
+
+    public void Tick(float dt)
+    {
+        if (Current == null) return;
+        if (!Fighter.IsAlive || (!HasLanded && (Fighter.Stunned > 0f || Fighter.HeldBy != null))) { Cancel(); return; }
+        _time += dt;
+        if (!HasLanded && _time >= Current.WindUp) { HasLanded = true; Land(Current); }
+        // Landing may itself have begun something new, or cancelled this one
+        if (Current != null && HasLanded && _time >= Current.WindUp + Current.Recover) Cancel();
+    }
+
+    private void Land(Strike strike)
+    {
+        foreach (var target in Reached(strike))
+        {
+            Vector3 way = target.Body.GlobalPosition - Fighter.Body.GlobalPosition;
+            var result = target.Take(new HitInfo
+            {
+                Source = Fighter, Direction = new Vector3(way.X, 0f, way.Z).Normalized(), Damage = strike.Damage, Knockback = strike.Knockback,
+                Stun = strike.Stun, BackstabMult = strike.BackstabMult, Unblockable = strike.Unblockable,
+            });
+            if (result == HitResult.Hit) strike.OnHit?.Invoke(target);
+        }
+    }
+
+    // Nearest first
+    private List<Combatant> Reached(Strike strike)
+    {
+        var found = new List<Combatant>();
+        Vector3 from = Fighter.Body.GlobalPosition;
+        foreach (var node in GetTree().GetNodesInGroup(Combatant.Group))
+        {
+            if (node is not Combatant other || other == Fighter || other.Team == Fighter.Team || !other.IsAlive) continue;
+            if (strike.Only != null && other != strike.Only) continue;
+            Vector3 at = other.Body.GlobalPosition;
+            if (Mathf.Abs(at.Y - from.Y) > HeightReach || !CombatRules.InReach(from, Fighter.Facing, strike.Range, strike.Arc, at, other.Radius)) continue;
+            if (CanSee(other)) found.Add(other);
+        }
+        found.Sort((a, b) => from.DistanceSquaredTo(a.Body.GlobalPosition).CompareTo(from.DistanceSquaredTo(b.Body.GlobalPosition)));
+        return found;
+    }
+
+    // Nothing solid between the two chests
+    public bool CanSee(Combatant other)
+    {
+        Vector3 chest = Vector3.Up * 1.1f;
+        using var query = PhysicsRayQueryParameters3D.Create(Fighter.Body.GlobalPosition + chest, other.Body.GlobalPosition + chest, WorldMask,
+            new Godot.Collections.Array<Rid> { Fighter.Body.GetRid(), other.Body.GetRid() });
+        using var hit = Fighter.Body.GetWorld3D().DirectSpaceState.IntersectRay(query);
+        return hit.Count == 0;
+    }
+}

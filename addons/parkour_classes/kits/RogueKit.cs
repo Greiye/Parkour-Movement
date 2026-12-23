@@ -1,0 +1,159 @@
+using Godot;
+using ParkourMovement;
+using ParkourWeapons;
+
+namespace ParkourClasses;
+
+// Position over power. Alternate X and Y for flow, get behind for B, crouch with L3, hold LT to throw real knives.
+public class RogueKit : ClassKit
+{
+    public override ClassDefinition Definition { get; } = new("Rogue", 12, 1f, MoveSet.All, [], 85f, 0.7f);
+
+    public override KitAction[] Actions { get; } =
+    [
+        new("rogue_offhand", PadSlot.X), new("rogue_mainhand", PadSlot.Y), new("rogue_takedown", PadSlot.B), new("rogue_aim", PadSlot.LT),
+        new("rogue_fire", PadSlot.RT), new("rogue_dash", PadSlot.RB), new("rogue_stealth", PadSlot.L3),
+    ];
+
+    public override bool ClaimsSprintToggle => true;
+    public override float MoveScale => _aiming ? 0.6f : 1f;
+
+    private static readonly Strike
+        OffHand = new(1.25f, 1.4f, 7f, 0.05f, 0.13f) { BackstabMult = 2f, Left = true },
+        MainHand = new(1.25f, 1.4f, 9f, 0.07f, 0.16f) { BackstabMult = 2f },
+        Takedown = new(1.6f, 7f, 30f, 0.05f, 0.4f) { Stun = 0.6f, Unblockable = true },
+        Shove = new(1.1f, 1.2f, 3f, 0.06f, 0.25f) { Knockback = 6f, Left = true };
+
+    private const float FlowTime = 1.2f, TakedownRange = 1.5f, StealthMult = 1.3f;
+    private const int MostFlow = 5;
+
+    public int Flow { get; private set; }
+    public bool Stealthed => Host.Motor.IsCrouching && !_seen;
+
+    private ParkourWeapons.ParkourWeapons Weapons => Host.Weapons;
+    private float _flowLeft;
+    private string _lastHand = "";
+    private bool _aiming, _seen;
+    private (int Carried, float Damage) _was;
+
+    public override string Label(PadSlot slot) => slot switch
+    {
+        PadSlot.X => _lastHand == "rogue_mainhand" ? "Off hand (+flow)" : "Off hand",
+        PadSlot.Y => _lastHand == "rogue_offhand" ? "Main hand (+flow)" : "Main hand",
+        PadSlot.B => Unaware() != null ? "Takedown" : "Shove",
+        PadSlot.RB => "Sidestep",
+        PadSlot.LT => "Aim knives (hold)",
+        PadSlot.RT => _aiming ? "Throw knife" : "",
+        PadSlot.L3 => Host.Motor.IsCrouching ? "Stand up" : "Stealth",
+        _ => "",
+    };
+
+    public override string Status => $"Flow {Flow}/{MostFlow}   Knives {Weapons?.Knives ?? 0}{(Stealthed ? "   STEALTH" : "")}";
+
+    public override void Equip()
+    {
+        Self.Struck += OnStruck;
+        if (Weapons == null) return;
+        _was = (Weapons.KnivesCarried, Weapons.ThrowDamage);
+        (Weapons.KnivesCarried, Weapons.ThrowDamage) = (5, 9f);
+        Weapons.Restock();
+    }
+
+    public override void Unequip()
+    {
+        Self.Struck -= OnStruck;
+        Host.Motor.TryStand();
+        Self.Hidden = false;
+        if (Weapons == null) return;
+        (Weapons.KnivesCarried, Weapons.ThrowDamage) = _was;
+        Weapons.Restock();
+    }
+
+    public override void Exit()
+    {
+        PutKnifeAway();
+        if (Weapons != null) { Weapons.Draw(Weapon.None); Weapons.AimOverride = null; }
+        Flow = 0;
+        _lastHand = "";
+    }
+
+    private void OnStruck(HitInfo hit, HitResult result, float damage) { if (damage > 0f) Reveal(); }
+
+    // Under something too low to stand, the Rogue stays down but is no longer hidden
+    private void Reveal()
+    {
+        if (!Host.Motor.IsCrouching) return;
+        _seen = !Host.Motor.TryStand();
+    }
+
+    public override void Tick(float dt, Vector3 wishDir)
+    {
+        if (!Host.Motor.IsCrouching) _seen = false;
+        Self.Hidden = Stealthed;
+        if (_flowLeft > 0f && (_flowLeft -= dt) <= 0f) { Flow = 0; _lastHand = ""; }
+        if (Dodge("rogue_dash", wishDir, d => Host.Motor.TryDodgeStep(d, 4f, 0.28f), 0.22f)) { PutKnifeAway(); return; }
+
+        Aim();
+        if (!Host.CanAct) return;
+        if (Pressed("rogue_stealth"))
+        {
+            if (Host.Motor.IsCrouching) Host.Motor.TryStand(); else Host.Motor.TryCrouch();
+            Self.Hidden = Stealthed;
+        }
+        if (_aiming) return;
+        if (Pressed("rogue_offhand")) Blade("rogue_offhand", OffHand);
+        else if (Pressed("rogue_mainhand")) Blade("rogue_mainhand", MainHand);
+        else if (Pressed("rogue_takedown"))
+        {
+            var target = Unaware();
+            float damage = Takedown.Damage * (Stealthed ? StealthMult : 1f);
+            Reveal();
+            Striker.Begin(target != null ? Takedown with { Damage = damage, Only = target } : Shove);
+        }
+    }
+
+    private void Blade(string hand, Strike strike)
+    {
+        Flow = _lastHand != "" && _lastHand != hand ? Mathf.Min(Flow + 1, MostFlow) : 0;
+        _lastHand = hand;
+        _flowLeft = FlowTime;
+        Reveal();
+        Striker.Begin(strike with { Damage = strike.Damage * (1f + 0.08f * Flow) });
+    }
+
+    // Someone close enough whose back is turned
+    private Combatant Unaware()
+    {
+        Vector3 here = Self.Body.GlobalPosition;
+        foreach (var foe in Host.Foes(TakedownRange))
+            if (CombatRules.IsBehind(here, foe.Body.GlobalPosition, foe.Facing)) return foe;
+        return null;
+    }
+
+    // Holding LT hands the triggers to the module's own knives, so they stick in walls and can be climbed
+    private void Aim()
+    {
+        if (Weapons == null) return;
+        bool aim = Held("rogue_aim") && Self.Stunned <= 0f && !Striker.IsBusy && (_aiming || Host.CanAct);
+        if (aim)
+        {
+            if (!_aiming) Weapons.Draw(Weapon.Knife);
+            _aiming = true;
+            Host.StayInCombat();
+            Weapons.AimAction = "rogue_aim";
+            Weapons.AttackAction = "rogue_fire";
+            Weapons.AimOverride = Host.Target != null ? Host.Target.Body.GlobalPosition + Vector3.Up * 1.2f : null;
+            if (Input.IsActionJustPressed("rogue_fire")) Reveal();
+        }
+        else if (_aiming) PutKnifeAway();
+        // A throw already begun is allowed to finish
+        else if (Weapons.Current != Weapon.None && !Weapons.IsRaised) { Weapons.Draw(Weapon.None); Weapons.AimOverride = null; }
+    }
+
+    private void PutKnifeAway()
+    {
+        if (Weapons == null) return;
+        _aiming = false;
+        Weapons.AimAction = Weapons.AttackAction = ClassController.Unused;
+    }
+}

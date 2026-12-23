@@ -66,6 +66,7 @@ public partial class ParkourWeapons : Node3D
     public bool IsRaised => _raise > 0f || _swing > 0;  // the arm is up, or swinging
     public bool IsShown => Current != Weapon.None && CanUse;
     public Vector3 AimPoint { get; private set; }
+    public Vector3? AimOverride { get; set; }           // aims here instead of where the camera looks, for a lock-on
 
     // One hand is enough for every move here: the other holds on. Only lying flat out stops it.
     public bool CanUse => !Motor.IsFallen;
@@ -143,7 +144,7 @@ public partial class ParkourWeapons : Node3D
     // Everything back in place, for a respawn
     public void Restock()
     {
-        foreach (var knife in _thrown.ToArray()) { _thrown.Remove(knife); knife.Take(); }
+        foreach (var knife in _thrown.ToArray()) { _thrown.Remove(knife); if (IsInstanceValid(knife)) knife.Take(); } // gone if what it stuck in is
         Knives = KnivesCarried;
         Ammo = MagazineSize;
         _reload = 0f;
@@ -196,6 +197,7 @@ public partial class ParkourWeapons : Node3D
 
     private void FindAim()
     {
+        if (AimOverride is { } at) { AimPoint = at; return; }
         Vector3 from = Camera.GlobalPosition, way = -Camera.GlobalBasis.Z;
         from += way * Mathf.Max(0f, (Shoulder - from).Dot(way)); // skip what is between the camera and the player
         AimPoint = Cast(from, from + way * Range, out Vector3 point, out _, out _) ? point : from + way * Range;

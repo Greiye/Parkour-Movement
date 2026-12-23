@@ -265,7 +265,7 @@ public partial class SoldierAnimator : Node
             return;
         }
         // From inside the body, or aiming, it faces where you look; running backward plays the steps in reverse
-        bool firstPerson = Player.Camera.View == CameraView.FirstPerson || Player.Weapons.IsRaised;
+        bool firstPerson = Player.Camera.View == CameraView.FirstPerson || Player.Weapons.IsRaised || Player.Classes.FacesView;
         _backward = false;
         if (!mantling && !motor.IsFlipping && !motor.IsRolling && !motor.IsWallRunning && !motor.IsSliding && !motor.IsWallJumping && firstPerson)
         {

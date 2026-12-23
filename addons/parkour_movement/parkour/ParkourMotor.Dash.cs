@@ -30,6 +30,7 @@ public partial class ParkourMotor
             if (dir.LengthSquared() < 0.01f) dir = -Body.GlobalBasis.Z;
             _dashDir = dir.Normalized();
             _dashTimer = ScaleDuration(DashBaseDuration);
+            _dashPace = DashSpeed;
             _dashCooldown = row.DashCooldown;
             if (!onFloor) _airDashesUsed++;
             _magicDash = !onFloor && _airDashesUsed > RealAirDashes;
@@ -43,8 +44,8 @@ public partial class ParkourMotor
         if (_dashTimer > 0f)
         {
             _dashTimer -= dt;
-            result.Velocity.X = _dashDir.X * DashSpeed;
-            result.Velocity.Z = _dashDir.Z * DashSpeed;
+            result.Velocity.X = _dashDir.X * _dashPace;
+            result.Velocity.Z = _dashDir.Z * _dashPace;
             if (_magicDash) result.Velocity.Y = Mathf.Max(result.Velocity.Y, 0f); // only magic holds the body up
             if (_dashTimer <= 0f && onFloor)
             {

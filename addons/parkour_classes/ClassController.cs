@@ -1,0 +1,268 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using ParkourMovement;
+
+namespace ParkourClasses;
+
+// Decides whether the pad means parkour or combat, and hands it to the current class.
+// R3 locks on and draws weapons. While the body is busy with a parkour move, the buttons are always parkour's.
+[GlobalClass]
+public partial class ClassController : Node
+{
+    public const string Unused = "class_unused", LockAction = "shared_lock";
+
+    [Export] public float LockRange { get; set; } = 18f;
+    [Export] public float NextTargetRange { get; set; } = 12f;
+    [Export] public float StandDownTime { get; set; } = 4f;         // seconds of quiet before weapons go away
+    [Export] public bool FlickTargets { get; set; } = true;         // the right stick changes target while locked on
+    [Export] public StringName LookLeftAction { get; set; } = "look_left";
+    [Export] public StringName LookRightAction { get; set; } = "look_right";
+
+    public ParkourMotor Motor { get; set; }
+    public Combatant Self { get; set; }
+    public Striker Striker { get; set; }
+    public ParkourWeapons.ParkourWeapons Weapons { get; set; }      // optional
+
+    public ClassKit Kit { get; private set; }
+    public bool InCombat { get; private set; }
+    public bool KitHasButtons { get; private set; }
+    public Combatant Target { get; private set; }
+
+    private const float SoftLanding = 6f;   // m/s: a jump on the level lands at 5
+
+    public event Action StanceChanged;
+
+    private readonly record struct ButtonNames(StringName Jump, StringName Dash, StringName Slide, StringName Flip, StringName Freerun, StringName Prone, StringName Ragdoll,
+        StringName Attack, StringName Aim, StringName Pistol, StringName Knife, StringName Next);
+    private ButtonNames _names;
+    private MoveSet _moves;
+    private Godot.Collections.Array<Maneuver> _alsoAllow;
+    private int _rating;
+    private float _quiet, _recover, _fall, _landed;
+    private bool _flicked;
+
+    private bool Able => Self.IsAlive && Self.Stunned <= 0f && Self.HeldBy == null;
+    public bool CanAct => KitHasButtons && Able && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f;
+    public bool CanDodge => KitHasButtons && Able && Motor.FreeToAct && _recover <= 0f && (!Striker.IsBusy || Striker.HasLanded);
+
+    public bool BlocksJump => Self.Stunned > 0f || Self.HeldBy != null || (Kit?.BlocksJump ?? false);
+    public float MoveScale => !Able ? 0f : Kit == null ? 1f
+        : Kit.Definition.SpeedScale * (InCombat ? Kit.MoveScale : 1f) * (Striker.IsBusy || _recover > 0f ? 0.35f : 1f) * (Self.Guarding ? 0.5f : 1f);
+
+    // How quickly the feet change speed. The host multiplies its ground acceleration by it.
+    public float Grip => 1f / (Self.Weight * Self.Weight);
+
+    // The body faces where the camera looks, or the target, rather than where it walks
+    public bool FacesView => InCombat && KitHasButtons;
+
+    // Turned toward the target by the lock. Someone in your own arms is in front already, so the camera is yours again.
+    public bool FacesTarget => FacesView && IsInstanceValid(Target) && Target.HeldBy != Self;
+
+    // From the body toward the target, or straight ahead
+    public Vector3 Aim
+    {
+        get
+        {
+            if (Target == null) return Self.Facing;
+            Vector3 to = Target.Body.GlobalPosition - Self.Body.GlobalPosition;
+            to.Y = 0f;
+            return to.LengthSquared() > 0.01f ? to.Normalized() : Self.Facing;
+        }
+    }
+
+    public override void _Ready()
+    {
+        PadLayout.Register(Unused);
+        PadLayout.Register(LockAction, JoyButton.RightStick, key: Key.Tab);
+        Self.Struck += (_, result, _) => { if (Kit != null && result != HitResult.None) { _quiet = 0f; if (!InCombat && Self.IsAlive) Draw(); } };
+        Striker.Started += _ => _quiet = 0f;
+    }
+
+    // Null goes back to plain parkour.
+    public void Use(ClassKit kit)
+    {
+        if (Kit != null)
+        {
+            StandDown();
+            Kit.Unequip();
+            GiveBack();
+            Motor.Moves = _moves;
+            Motor.AlsoAllow = _alsoAllow;
+        }
+        else
+        {
+            _names = new(Motor.JumpAction, Motor.DashAction, Motor.SlideAction, Motor.FlipAction, Motor.FreerunAction, Motor.ProneAction, Motor.RagdollAction,
+                Weapons?.AttackAction, Weapons?.AimAction, Weapons?.PistolAction, Weapons?.KnifeAction, Weapons?.NextAction);
+            (_moves, _alsoAllow, _rating) = (Motor.Moves, Motor.AlsoAllow, Motor.Agility.Rating);
+        }
+        Kit = kit;
+        if (kit == null)
+        {
+            Motor.Agility.Rating = _rating;
+            Self.MaxHealth = 100f;
+            Self.Weight = 1f;
+            Self.Restore();
+            return;
+        }
+        kit.Host = this;
+        foreach (var action in kit.Actions) PadLayout.Register(action.Name, action.Slot);
+        ApplyMoves();
+        Motor.Agility.Rating = kit.Definition.Agility;
+        Self.MaxHealth = kit.Definition.Health;
+        Self.Weight = kit.Definition.Weight;
+        Self.Restore();
+        if (Weapons != null)
+        {
+            Weapons.Draw(ParkourWeapons.Weapon.None);
+            Weapons.AttackAction = Weapons.AimAction = Weapons.PistolAction = Weapons.KnifeAction = Weapons.NextAction = Unused;
+        }
+        kit.Equip();
+    }
+
+    // The class's own moves, for a kit that has taken some away for a while
+    public void ApplyMoves()
+    {
+        Motor.Moves = Kit.Definition.Moves;
+        Motor.AlsoAllow = new Godot.Collections.Array<Maneuver>(Kit.Definition.AlsoAllow);
+    }
+
+    private void GiveBack()
+    {
+        ParkourButtons();
+        if (Weapons != null) (Weapons.AttackAction, Weapons.AimAction, Weapons.PistolAction, Weapons.KnifeAction, Weapons.NextAction) = (_names.Attack, _names.Aim, _names.Pistol, _names.Knife, _names.Next);
+    }
+
+    private void ParkourButtons()
+        => (Motor.JumpAction, Motor.DashAction, Motor.SlideAction, Motor.FlipAction, Motor.FreerunAction, Motor.ProneAction, Motor.RagdollAction)
+            = (_names.Jump, _names.Dash, _names.Slide, _names.Flip, _names.Freerun, _names.Prone, _names.Ragdoll);
+
+    // The host calls this every physics frame, just before Motor.Step.
+    public void Tick(float dt, Vector3 wishDir)
+    {
+        Self.Tick(dt);
+        _recover = Mathf.Max(0f, _recover - dt);
+        if (Kit == null) return;
+        FeelLanding();
+
+        if (Input.IsActionJustPressed(LockAction)) ToggleLock();
+        if (InCombat)
+        {
+            KeepTarget();
+            Flick();
+            if (Target != null) _quiet = 0f;
+            else if ((_quiet += dt) > StandDownTime) StandDown();
+        }
+        bool upright = Motor.FreeToAct || Motor.IsRolling || Motor.IsDashing;
+        KitHasButtons = InCombat && upright;
+        if (!upright) { Striker.Cancel(); Self.Guarding = false; }
+
+        Kit.Advance(dt);
+        if (InCombat) Kit.Tick(dt, wishDir);
+        Striker.Tick(dt);
+
+        // Last, so the motor's step this frame sees the right buttons
+        ParkourButtons();
+        if (KitHasButtons) Motor.DashAction = Motor.SlideAction = Motor.FlipAction = Motor.FreerunAction = Motor.ProneAction = Motor.RagdollAction = Unused;
+        if (BlocksJump) Motor.JumpAction = Unused;
+    }
+
+    // A heavy body needs a moment after a real drop, unless it rolled. Rolls begin a frame after touching down, so this waits one too.
+    private void FeelLanding()
+    {
+        if (_landed > 0f && Motor.FreeToAct) Recover(Mathf.Min((_landed - SoftLanding) * (Self.Weight - 1f) * 0.18f, 0.5f));
+        _landed = 0f;
+        if (!Motor.FreeToAct) _fall = 0f;
+        else if (!Self.Body.IsOnFloor()) _fall = -Self.Body.Velocity.Y;
+        else { if (_fall > SoftLanding) _landed = _fall; _fall = 0f; }
+    }
+
+    // Can't act again for this long, after something that isn't a strike
+    public void Recover(float seconds) => _recover = Mathf.Max(_recover, seconds);
+
+    public void StayInCombat() => _quiet = 0f;
+
+    private void ToggleLock()
+    {
+        if (InCombat && Target != null) { StandDown(); return; }
+        Target = Nearest(LockRange);
+        if (InCombat) { if (Target == null) StandDown(); }
+        else Draw();
+    }
+
+    private void Draw()
+    {
+        InCombat = true;
+        _quiet = 0f;
+        Kit.ForgetPresses();
+        Kit.Enter();
+        StanceChanged?.Invoke();
+    }
+
+    // Weapons away, back to traversal
+    public void StandDown()
+    {
+        if (!InCombat) return;
+        InCombat = KitHasButtons = false;
+        Target = null;
+        _recover = 0f;
+        Striker.Cancel();
+        Self.Guarding = false;
+        Kit.Exit();
+        Kit.ForgetPresses();
+        StanceChanged?.Invoke();
+    }
+
+    private void KeepTarget()
+    {
+        if (Target == null && !_hadTarget) return;
+        bool good = IsInstanceValid(Target) && !Target.IsQueuedForDeletion() && Target.IsAlive && Distance(Target) < LockRange * 1.3f;
+        if (!good) Target = Nearest(NextTargetRange);
+        _hadTarget = Target != null;
+    }
+
+    private bool _hadTarget;
+
+    private float Distance(Combatant other) => Self.Body.GlobalPosition.DistanceTo(other.Body.GlobalPosition);
+
+    private Combatant Nearest(float range)
+    {
+        Combatant best = null;
+        foreach (var foe in Foes(range)) if (best == null || Distance(foe) < Distance(best)) best = foe;
+        return best;
+    }
+
+    // Living opponents within this distance
+    public IEnumerable<Combatant> Foes(float range)
+    {
+        foreach (var node in GetTree().GetNodesInGroup(Combatant.Group))
+            if (IsFoe(node, out var foe) && Distance(foe) < range) yield return foe;
+    }
+
+    private bool IsFoe(Node node, out Combatant foe)
+    {
+        foe = node as Combatant;
+        return foe != null && foe != Self && foe.Team != Self.Team && foe.IsAlive && !foe.IsQueuedForDeletion() && !foe.Body.IsQueuedForDeletion();
+    }
+
+    // The stick has to come back to the middle before it can change target again
+    private void Flick()
+    {
+        if (!FlickTargets || !FacesTarget || !InputMap.HasAction(LookLeftAction) || !InputMap.HasAction(LookRightAction)) return;
+        float push = Input.GetAxis(LookLeftAction, LookRightAction);
+        if (Mathf.Abs(push) < 0.3f) { _flicked = false; return; }
+        if (_flicked || Mathf.Abs(push) < 0.7f) return;
+        _flicked = true;
+        Vector3 aim = Aim, from = Self.Body.GlobalPosition;
+        Combatant best = null;
+        float bestAngle = Mathf.Pi;
+        foreach (var foe in Foes(LockRange))
+        {
+            if (foe == Target) continue;
+            Vector3 to = (foe.Body.GlobalPosition - from) with { Y = 0f };
+            float right = -aim.SignedAngleTo(to, Vector3.Up) * Mathf.Sign(push);
+            if (right > 0.01f && right < bestAngle) (best, bestAngle) = (foe, right);
+        }
+        if (best != null) Target = best;
+    }
+}
