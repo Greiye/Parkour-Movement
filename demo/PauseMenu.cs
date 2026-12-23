@@ -1,0 +1,161 @@
+using System.Collections.Generic;
+using System.Text;
+using Godot;
+using ParkourMovement;
+
+// Pauses the game and lists what the player can do at the current agility.
+public partial class PauseMenu : CanvasLayer
+{
+    [Export] public DemoPlayer Player { get; set; }
+    [Export] public CanvasLayer Hud { get; set; }
+
+    public string MovesText => _moves.GetParsedText();
+
+    private RichTextLabel _moves;
+    private Button _resume;
+    private CheckButton _magic, _speed, _tilt;
+    private HSlider _agility;
+    private Label _agilityLabel;
+    private bool _usingPad;
+    private bool _hudWasVisible;
+
+    public override void _Ready()
+    {
+        Layer = 50;
+        ProcessMode = ProcessModeEnum.Always;
+        Visible = false;
+        // Godot's own menu actions have no gamepad buttons by default
+        foreach (var (action, button) in new[] { ("ui_accept", JoyButton.A), ("ui_cancel", JoyButton.B) })
+        {
+            var press = new InputEventJoypadButton { ButtonIndex = button, Device = -1 };
+            if (!InputMap.ActionHasEvent(action, press)) InputMap.ActionAddEvent(action, press);
+        }
+
+        var shade = new ColorRect { Color = new Color(0.04f, 0.05f, 0.07f, 0.88f) };
+        AddChild(shade);
+        shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var margin = new MarginContainer();
+        AddChild(margin);
+        margin.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        foreach (var side in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride("margin_" + side, 32);
+
+        var columns = new HBoxContainer();
+        columns.AddThemeConstantOverride("separation", 40);
+        margin.AddChild(columns);
+
+        var left = new VBoxContainer { CustomMinimumSize = new Vector2(230f, 0f) };
+        left.AddThemeConstantOverride("separation", 14);
+        columns.AddChild(left);
+        var title = new Label { Text = "Paused" };
+        title.AddThemeFontSizeOverride("font_size", 30);
+        left.AddChild(title);
+        _resume = new Button { Text = "Resume" };
+        _resume.Pressed += Close;
+        left.AddChild(_resume);
+        _magic = new CheckButton { Text = "Magic moves" };
+        _magic.Toggled += on => { Player.Motor.AllowMagic = on; Refresh(); };
+        left.AddChild(_magic);
+        _speed = new CheckButton { Text = "Speed effects" };
+        _speed.Toggled += on => Player.Camera.SpeedEffects = on;
+        left.AddChild(_speed);
+        _tilt = new CheckButton { Text = "First-person tilt" };
+        _tilt.Toggled += on => Player.Camera.FirstPersonTilt = on;
+        left.AddChild(_tilt);
+        _agilityLabel = new Label();
+        left.AddChild(_agilityLabel);
+        _agility = new HSlider { MinValue = AgilityTable.Min, MaxValue = AgilityTable.Max, Step = 1 };
+        _agility.ValueChanged += value => { Player.Motor.Agility.Rating = (int)value; Refresh(); };
+        left.AddChild(_agility);
+        var quit = new Button { Text = "Quit" };
+        quit.Pressed += () => GetTree().Quit();
+        left.AddChild(quit);
+
+        _moves = new RichTextLabel { BbcodeEnabled = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None };
+        columns.AddChild(_moves);
+    }
+
+    public override void _Input(InputEvent e)
+    {
+        bool pad = e is InputEventJoypadButton or InputEventJoypadMotion { AxisValue: > 0.3f or < -0.3f };
+        if (pad || e is InputEventKey or InputEventMouseButton)
+        {
+            if (_usingPad != pad && Visible) { _usingPad = pad; Refresh(); }
+            _usingPad = pad;
+        }
+        // B closes when let go, so the press doesn't also crouch the player
+        bool back = Visible && e is InputEventJoypadButton && e.IsActionReleased("ui_cancel");
+        if (!back && !e.IsActionPressed("pause")) return;
+        if (Visible) Close(); else Open();
+        GetViewport().SetInputAsHandled();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!Visible) return;
+        float scroll = Input.GetAxis("look_up", "look_down") * 900f * (float)delta;
+        if (Mathf.Abs(scroll) > 0.5f) _moves.GetVScrollBar().Value += scroll;
+    }
+
+    public void Open()
+    {
+        if (Visible) return;
+        Visible = true;
+        _hudWasVisible = Hud.Visible;
+        Hud.Visible = false;
+        GetTree().Paused = true;
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+        _magic.SetPressedNoSignal(Player.Motor.AllowMagic);
+        _speed.SetPressedNoSignal(Player.Camera.SpeedEffects);
+        _tilt.SetPressedNoSignal(Player.Camera.FirstPersonTilt);
+        _agility.SetValueNoSignal(Player.Motor.Row.Rating);
+        Refresh();
+        _moves.ScrollToLine(0);
+        _resume.GrabFocus();
+    }
+
+    public void Close()
+    {
+        if (!Visible) return;
+        Visible = false;
+        Hud.Visible = _hudWasVisible;
+        GetTree().Paused = false;
+        Input.MouseMode = Input.MouseModeEnum.Captured;
+    }
+
+    private void Refresh()
+    {
+        var motor = Player.Motor;
+        var row = motor.Row;
+        _agilityLabel.Text = $"Agility {row.Rating} ({row.Label})";
+
+        var text = new StringBuilder("[table=3]");
+        string group = "";
+        foreach (var move in MoveList.All)
+        {
+            if (move.Group != group)
+            {
+                group = move.Group;
+                text.Append($"[cell][font_size=20]{group}[/font_size][/cell][cell] [/cell][cell] [/cell]");
+            }
+            int at = MoveList.UnlocksAt(move);
+            bool tooLow = row.Rating < at, noMagic = move.Magic && !motor.AllowMagic;
+            string color = tooLow || noMagic ? "#6b7480" : "#e8edf2";
+            string note = tooLow ? $"Agility {at}" : noMagic ? "Magic is off" : Limit(move, row);
+            text.Append($"[cell padding=12,2,12,2][color={color}]{move.Name}[/color][/cell]");
+            text.Append($"[cell padding=0,2,12,2][color={color}]{MoveList.HowTo(move, _usingPad)}[/color][/cell]");
+            text.Append($"[cell padding=0,2,0,2][color={(tooLow || noMagic ? color : "#8fd0dc")}]{note}[/color][/cell]");
+        }
+        _moves.Text = text.Append("[/table]").ToString();
+    }
+
+    private static string Limit(MoveInfo move, AgilityRow row) => move.Name switch
+    {
+        "Wall kick" => $"{row.WallKicks} in a row",
+        "Wall run" => $"{row.WallRuns} x {row.WallRunTime:0.0} s",
+        "Dash" => $"{row.AirDashes} in the air",
+        "Mantle" => $"up to {row.MantleMaxHeight:0.0} m",
+        "Vault" => $"up to {row.VaultHeight:0.0} m",
+        "Ledge jump" => $"{row.LedgeJumpReach:0.0} m",
+        _ => "",
+    };
+}

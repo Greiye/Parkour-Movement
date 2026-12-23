@@ -1,0 +1,84 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+
+namespace ParkourMovement;
+
+public sealed record MoveInfo(string Group, string Name, Maneuver? Needs, string How, bool Magic = false);
+
+// Every move with how to do it, for a moves list in a menu. {action} in How stands for the button bound to it.
+public static class MoveList
+{
+    public static readonly MoveInfo[] All =
+    {
+        new("Ground", "Sprint", null, "Hold {sprint}"),
+        new("Ground", "Crouch", null, "{slide} while standing or walking"),
+        new("Ground", "Prone", null, "{prone}, or hold {slide}. {slide} rises to a crouch, {jump} stands up"),
+        new("Ground", "Slide", Maneuver.Slide, "{slide} while running"),
+        new("Ground", "Landing roll", Maneuver.Roll, "Automatic when landing from a height"),
+        new("Ground", "Back and side rolls", Maneuver.Roll, "Hold the other way, or sideways, just as you land"),
+        new("Ground", "Beam balance", null, "Walk onto anything narrow. Below agility 8, steer against the lean"),
+        new("Ground", "Precision jump", Maneuver.PrecisionJump, "{jump} toward a post, rail or beam end"),
+        new("Ground", "Dash", Maneuver.Dash, "{dash}, on the ground or in the air", true),
+        new("Obstacles", "Vault", Maneuver.Vault, "{jump} while running at a low obstacle"),
+        new("Obstacles", "Mantle", Maneuver.Mantle, "{jump} at a ledge within reach"),
+        new("Obstacles", "Ledge grab", Maneuver.LedgeGrab, "{jump} at a higher ledge. Sideways shimmies, {jump} climbs, {slide} drops"),
+        new("Obstacles", "Ledge jump", Maneuver.LedgeJump, "{jump} with left or right while hanging, or up to a ledge above"),
+        new("Obstacles", "Pole climb", Maneuver.PoleClimb, "{jump} at a pole. Forward climbs, sideways goes round, {slide} slides down"),
+        new("Obstacles", "Bar swing", Maneuver.BarSwing, "{jump} at a bar, push with the swing, {jump} lets go"),
+        new("Walls", "Run up a wall", Maneuver.WallClimb, "{jump} while running straight at a wall"),
+        new("Walls", "Wall kick", Maneuver.WallKick, "{jump} in the air against a wall"),
+        new("Walls", "Wall run", Maneuver.WallRun, "{jump} beside a wall while running. {jump} again leaps off"),
+        new("Walls", "Wall backflip", Maneuver.Backflip, "{flip} facing a wall"),
+        new("Walls", "Wall side aerial", Maneuver.SideAerial, "{flip} during a wall run, or beside a wall in the air"),
+        new("Walls", "Wallspin", Maneuver.WallSpin, "Hold {freerun} and {jump} while running beside a wall"),
+        new("Flips", "Round-off", Maneuver.RoundOff, "{flip} while running"),
+        new("Flips", "Backflip", Maneuver.Backflip, "{flip} while standing. {flip} again on landing chains them"),
+        new("Flips", "Side aerial", Maneuver.SideAerial, "{flip} while holding left or right"),
+        new("Flips", "Front flip", Maneuver.FrontFlip, "Hold {freerun} and {jump} while running"),
+        new("Flips", "Vault flip", Maneuver.FrontFlip, "Hold {freerun} and {jump} at a low obstacle"),
+        new("Falling", "Ragdoll", null, "Hold {ragdoll} to go limp, let go to recover"),
+        new("Falling", "Tuck, spread, reach", null, "While limp: {slide} tucks, {jump} spreads out, a direction reaches out"),
+    };
+
+    // Lowest rating that has the move
+    public static int UnlocksAt(MoveInfo move)
+    {
+        for (int r = AgilityTable.Min; r <= AgilityTable.Max; r++)
+            if (move.Needs is not { } needs || AgilityTable.Get(r).Has(needs)) return r;
+        return AgilityTable.Max;
+    }
+
+    public static string HowTo(MoveInfo move, bool gamepad)
+    {
+        string text = move.How;
+        foreach (string action in Actions(text)) text = text.Replace("{" + action + "}", ButtonFor(action, gamepad));
+        return text;
+    }
+
+    private static IEnumerable<string> Actions(string text) => text.Split('{').Skip(1).Select(s => s[..s.IndexOf('}')]).Distinct();
+
+    // The button currently bound to an action, so rebinding shows up in the list
+    public static string ButtonFor(string action, bool gamepad)
+    {
+        if (gamepad && action == "sprint" && InputMap.HasAction("sprint_toggle")) action = "sprint_toggle";
+        if (!InputMap.HasAction(action)) return "(not bound)";
+        foreach (var e in InputMap.ActionGetEvents(action))
+        {
+            if (gamepad && e is InputEventJoypadButton b) return PadButton(b.ButtonIndex);
+            if (gamepad && e is InputEventJoypadMotion m) return m.Axis switch { JoyAxis.TriggerLeft => "LT", JoyAxis.TriggerRight => "RT", _ => m.Axis.ToString() };
+            if (!gamepad && e is InputEventKey k) return OS.GetKeycodeString(k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode);
+            if (!gamepad && e is InputEventMouseButton mouse) return $"{mouse.ButtonIndex} mouse";
+        }
+        return "(not bound)";
+    }
+
+    private static string PadButton(JoyButton button) => button switch
+    {
+        JoyButton.LeftShoulder => "LB",
+        JoyButton.RightShoulder => "RB",
+        JoyButton.LeftStick => "L3",
+        JoyButton.RightStick => "R3",
+        _ => button.ToString(),
+    };
+}

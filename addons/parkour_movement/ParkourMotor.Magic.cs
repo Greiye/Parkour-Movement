@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace ParkourMovement;
@@ -7,6 +8,13 @@ namespace ParkourMovement;
 public partial class ParkourMotor
 {
     [ExportGroup("Magic")]
+    // Off: no dashes, and wall kicks, wall-runs and ledge jumps stop at what a person could do
+    [Export]
+    public bool AllowMagic
+    {
+        get => _allowMagic;
+        set { _allowMagic = value; if (!value) _dashTimer = 0f; }
+    }
     [Export] public float RealWallRunTime { get; set; } = 1f;       // a wall-run is magic past this many seconds
     [Export] public int RealWallKicks { get; set; } = 2;            // further kicks in one airtime are magic
     [Export] public float RealLedgeJump { get; set; } = 1.9f;       // longer ledge jumps are magic, metres
@@ -16,6 +24,27 @@ public partial class ParkourMotor
     // True for as long as magic is carrying the character
     public bool IsMagicActive => IsDashing || (IsWallRunning && (_wallRunsUsed > 1 || _wallRunTimer > RealWallRunTime))
         || (IsLedgeJumping && _magicLeap);
+
+    private bool _allowMagic = true;
+    private AgilityRow _realRow, _realRowOf;
+    private (float, int, float) _realRowLimits;
+
+    private AgilityRow RealRow()
+    {
+        var limits = (RealWallRunTime, RealWallKicks, RealLedgeJump);
+        if (_realRowOf == FullRow && _realRowLimits == limits) return _realRow;
+        (_realRowOf, _realRowLimits) = (FullRow, limits);
+        var unlocked = new HashSet<Maneuver>(FullRow.Unlocked);
+        unlocked.Remove(Maneuver.Dash);
+        return _realRow = FullRow with
+        {
+            Unlocked = unlocked, AirDashes = 0, DashCooldown = 0f,
+            WallKicks = Math.Min(FullRow.WallKicks, RealWallKicks),
+            WallRuns = Math.Min(FullRow.WallRuns, 1),
+            WallRunTime = Math.Min(FullRow.WallRunTime, RealWallRunTime),
+            LedgeJumpReach = Math.Min(FullRow.LedgeJumpReach, RealLedgeJump),
+        };
+    }
 
     private bool _magicLeap;
     private bool _magicRun;

@@ -8,6 +8,8 @@ namespace ParkourMovement;
 // Each physics frame, the host controller calls Step() after computing its own velocity
 // and before MoveAndSlide(). Step() may change the velocity (dash, wall jump, roll, slide,
 // wall-run), consume the jump press (wall kick, wall-run jump), or take over the body entirely (mantle, vault, ledge).
+public enum RollKind { Forward, Back, Left, Right }
+
 [GlobalClass]
 public partial class ParkourMotor : Node
 {
@@ -67,13 +69,18 @@ public partial class ParkourMotor : Node
     public event Action WallRunStarted;
     public event Action WallRunEnded;
 
-    public AgilityRow Row => Agility?.Row ?? AgilityTable.Default;
+    public AgilityRow Row => AllowMagic ? FullRow : RealRow();   // what the character can do right now
+    private AgilityRow FullRow => Agility?.Row ?? AgilityTable.Default;
 
     public bool IsMantling { get; private set; }
     public bool IsDashing => _dashTimer > 0f;
     public bool IsSliding { get; private set; }
     public bool IsWallRunning { get; private set; }
     public bool IsRolling { get; private set; }
+    public RollKind Roll { get; private set; }
+    public Vector3 AirFacing { get; private set; }              // the way they were heading when they left the ground; air steering doesn't turn it
+    public Vector3 RollFacing { get; private set; }             // the way the character looks; a back or side roll doesn't travel that way
+    public float RollProgress => IsRolling ? Mathf.Clamp(1f - _rollTimer / ScaleDuration(RollBaseDuration), 0f, 1f) : 0f;
     public bool IsWallJumping => _jumpLock > 0f;                // direction is forced; the host should also ignore look input
     public Vector3 WallNormal { get; private set; }             // wall being run on, pointing away from it
 
@@ -134,6 +141,7 @@ public partial class ParkourMotor : Node
         if (IsRagdolling)
         {
             RagdollWish = Body.GlobalBasis.Inverse() * wishDir;
+            TrackRagdollButton();
             result.Velocity = Vector3.Zero;
             result.TookOver = true;
             return result;
@@ -142,6 +150,7 @@ public partial class ParkourMotor : Node
         if (_dashCooldown > 0f) _dashCooldown -= dt;
         UpdateClumsiness(dt);
 
+        if (IsMantling || IsOnLedge || IsVaulting || IsOnBar || IsOnPole) AirFacing = Vector3.Zero; // taken afresh on leaving
         if (IsMantling)
         {
             StepMantle(dt);
@@ -279,6 +288,8 @@ public partial class ParkourMotor : Node
 
     private void HandleLanding(bool onFloor, Vector3 velocity, Vector3 wishDir, AgilityRow row)
     {
+        if ((onFloor && _wasOnFloor) || IsWallJumping || IsWallRunning || IsDashing || AirFacing == Vector3.Zero)
+            AirFacing = Flat(velocity).Length() > 1.5f ? Flat(velocity).Normalized() : Flat(-Body.GlobalBasis.Z).Normalized();
         if (onFloor && !_wasOnFloor)
         {
             if (ClumsyLanding(velocity)) { }
@@ -288,17 +299,32 @@ public partial class ParkourMotor : Node
         _wasOnFloor = onFloor;
     }
 
-    // A roll always travels: along the landing momentum, else the held direction, else straight ahead.
+    // A roll always travels. It goes forward along the landing momentum (else the held direction, else straight ahead),
+    // unless the player is holding back or sideways to the way they left the ground: then it goes that way without turning round.
     private void TryStartRoll(Vector3 velocity, Vector3 wishDir, AgilityRow row)
     {
-        Vector3 dir = Flat(velocity);
+        Vector3 dir = Flat(velocity), wish = Flat(wishDir);
         float speed = dir.Length();
-        if (speed < 1f) dir = Flat(wishDir);
-        if (dir.LengthSquared() < 0.01f) dir = Flat(-Body.GlobalBasis.Z);
-        dir = dir.Normalized();
+        Vector3 facing = AirFacing;
+        dir = speed < 1.5f ? facing : dir.Normalized();
+        var kind = RollKind.Forward;
+        if (wish.LengthSquared() > 0.01f)
+        {
+            wish = wish.Normalized();
+            Vector3 right = facing.Cross(Vector3.Up);
+            float ahead = wish.Dot(facing);
+            if (ahead < -0.7f) (kind, dir) = (RollKind.Back, -facing);
+            else if (ahead < 0.5f) (kind, dir) = wish.Dot(right) > 0f ? (RollKind.Right, right) : (RollKind.Left, -right);
+            else if (speed < 1.5f) dir = wish;
+            if (kind == RollKind.Forward) facing = dir;
+            else speed = Mathf.Max(0f, Flat(velocity).Dot(dir));
+        }
+        else facing = dir;
         if (Hit(Body.GlobalPosition + Vector3.Up * ChestHeight, dir, 1.2f, out _)) return; // no room: land normally
 
         IsRolling = true;
+        Roll = kind;
+        RollFacing = facing;
         _rollTimer = ScaleDuration(RollBaseDuration);
         _rollAirTime = 0f;
         _rollVelocity = dir * (Mathf.Max(speed, RollSpeed * row.MoveSpeed) + _lastFallSpeed * row.RollMomentum);
@@ -417,6 +443,7 @@ public partial class ParkourMotor : Node
             IsMantling = false;
             MantleEnded?.Invoke();
         }
+        AirFacing = Vector3.Zero;
         _wasOnFloor = Body?.IsOnFloor() ?? true;
         ResetAirCounters();
         Momentum = 0f;

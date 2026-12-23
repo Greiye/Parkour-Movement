@@ -78,16 +78,18 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.BalanceStarted += () => Flash("Balance");
         Motor.BalanceLost += () => Flash("Lost balance");
         Motor.CrouchStarted += () => Flash("Crouch");
+        Motor.ProneStarted += () => Flash("Prone");
         Motor.BarGrabbed += () => Flash("Bar swing");
         Motor.PoleGrabbed += () => Flash("Pole");
         Motor.RagdollStarted += () => Flash("Ragdoll");
+        Motor.RagdollRecovered += () => Flash("Recovered");
         Motor.FlipBotched += () => Flash("Mistimed landing");
         Motor.VaultStarted += () => Flash(Motor.IsVaultFlip ? "Vault flip" : "Vault");
         Motor.Stumbled += () => Flash("Stumble");
         Motor.Fell += _ => Flash("Fall");
         Motor.JumpBotched += () => Flash("Weak jump");
         Motor.LedgeSlipped += () => Flash("Lost grip");
-        Motor.Rolled += () => Flash("Roll");
+        Motor.Rolled += () => Flash(Motor.Roll switch { RollKind.Forward => "Roll", RollKind.Back => "Back roll", _ => "Side roll" });
     }
 
     public override void _UnhandledInput(InputEvent e)
@@ -100,8 +102,6 @@ public partial class DemoPlayer : CharacterBody3D
         if (e is InputEventJoypadButton || e is InputEventJoypadMotion { AxisValue: > 0.3f or < -0.3f }) _usingPad = true;
         else if (e is InputEventKey or InputEventMouseButton) _usingPad = false;
 
-        if (e is InputEventKey && e.IsActionPressed("ui_cancel"))
-            Input.MouseMode = Input.MouseModeEnum.Visible;
         if (e is InputEventMouseButton { Pressed: true })
             Input.MouseMode = Input.MouseModeEnum.Captured;
 
@@ -121,6 +121,7 @@ public partial class DemoPlayer : CharacterBody3D
 
         Vector3 v = Velocity;
         float speed = GaitSpeed(input);
+        Camera.Sprinting = IsSprinting && new Vector2(v.X, v.Z).Length() > Motor.ScaleGroundSpeed(BaseRunSpeed) * 1.05f;
         float lerp = IsOnFloor() ? GroundLerp : Motor.ScaleAirControl(BaseAirLerp);
         Vector3 target = wishDir * speed;
         v.X = Mathf.Lerp(v.X, target.X, 1f - Mathf.Exp(-lerp * dt));
@@ -199,7 +200,7 @@ public partial class DemoPlayer : CharacterBody3D
         var row = Motor.Row;
         Vector3 flat = new Vector3(Velocity.X, 0f, Velocity.Z);
         Hud.Text =
-            $"Agility {row.Rating} ({row.Label}){(Motor.IsFreerunning ? "   FREE-RUNNING" : "")}\n" +
+            $"Agility {row.Rating} ({row.Label}){(Motor.AllowMagic ? "" : "   NO MAGIC")}{(Motor.IsFreerunning ? "   FREE-RUNNING" : "")}\n" +
             $"Unlocked: {string.Join(", ", row.Unlocked)}\n" +
             $"Speed {flat.Length():0.0} m/s   Vault {row.VaultHeight:0.00} m   Mantle reach {row.MantleMaxHeight:0.00} m above feet\n" +
             $"Wall kicks {row.WallKicks}   Air dashes {row.AirDashes}   Dash cooldown {row.DashCooldown:0.0}s\n" +
@@ -208,15 +209,15 @@ public partial class DemoPlayer : CharacterBody3D
             (Motor.IsOnBar ? $"On bar: push with the swing, {(_usingPad ? "A lets go, B drops" : "Space lets go, C drops")}\n" : "") +
             (Motor.IsOnPole ? $"On pole: push toward it to climb, sideways to go round, {(_usingPad ? "A leaps, B slides down" : "Space leaps, C slides down")}\n" : "") +
             (Motor.IsBalancing ? $"Balance [{Meter(Motor.Lean)}]\n" : "") +
-            (Motor.IsRagdolling ? $"Falling: {(_usingPad ? "B tuck, A spread, stick" : "C tuck, Space spread, WASD")} to reach out. Spin {Motor.Ragdoll.SpinSpeed / Mathf.Tau:0.0} turns/s\n" : "") +
+            (Motor.IsRagdolling ? $"Falling: {(_usingPad ? "B tuck, A spread, stick" : "C tuck, Space spread, WASD")} to reach out. Hold {(_usingPad ? "RT" : "G")} to stay limp, let go to recover. Spin {Motor.Ragdoll.SpinSpeed / Mathf.Tau:0.0} turns/s\n" : "") +
             $"Momentum {new string('|', Mathf.RoundToInt(Motor.Momentum * 20f))}\n" +
             $"Last: {(_eventTimer > 0f ? _lastEvent : "-")}\n" +
             (Task != "" ? "\n" + Task : "");
         _help.Text = _usingPad
-            ? "Left stick move (tilt sets pace), L3 sprint, A jump, B slide or crouch, X dash, RB flip, hold LT free-run, RT let go, Y camera\n" +
-              "LB next station, D-pad left/right agility, up photo, down record, Back reset"
-            : "WASD move, Shift sprint, Alt walk, Space jump, E dash, C or Ctrl slide (crouch when slow), F flip, hold Q free-run, G let go, T camera\n" +
-              "N next station, [ / ] agility, R reset, Esc free mouse, P photo, V record, H hide this";
+            ? "Left stick move (tilt sets pace), L3 sprint, A jump, B slide or crouch, X dash, RB flip, hold LT free-run, hold RT ragdoll, R3 prone, Y camera\n" +
+              "LB next station, D-pad left/right agility, up photo, down record, Back reset, Start moves list"
+            : "WASD move, Shift sprint, Alt walk, Space jump, E dash, C or Ctrl slide (crouch when slow), F flip, Z prone, hold Q free-run, hold G ragdoll, T camera\n" +
+              "N next station, [ / ] agility, R reset, Esc pause and moves list, P photo, V record, H hide this";
     }
 
     // A dot sliding between the two ends

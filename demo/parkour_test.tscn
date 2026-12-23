@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://demo/DemoPlayer.cs" id="1_player"]
 [ext_resource type="Script" path="res://addons/parkour_movement/ParkourMotor.cs" id="2_motor"]
@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://addons/parkour_movement/MagicVfx.cs" id="8_magic"]
 [ext_resource type="Script" path="res://demo/TestStations.cs" id="9_stations"]
 [ext_resource type="Script" path="res://addons/parkour_movement/FlipCue.cs" id="10_cue"]
+[ext_resource type="Script" path="res://demo/PauseMenu.cs" id="11_pause"]
 
 [sub_resource type="Resource" id="agility"]
 script = ExtResource("3_agility")
@@ -504,5 +505,10 @@ Motor = NodePath("../ParkourMotor")
 
 [node name="Stations" type="Node3D" parent="." node_paths=PackedStringArray("Player", "Hud")]
 script = ExtResource("9_stations")
+Player = NodePath("../Player")
+Hud = NodePath("../HUD")
+
+[node name="PauseMenu" type="CanvasLayer" parent="." node_paths=PackedStringArray("Player", "Hud")]
+script = ExtResource("11_pause")
 Player = NodePath("../Player")
 Hud = NodePath("../HUD")

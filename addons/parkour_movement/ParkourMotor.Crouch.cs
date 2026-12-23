@@ -4,6 +4,7 @@ using Godot;
 namespace ParkourMovement;
 
 // Crouching: the slide action at walking pace (or before slides are unlocked) toggles it.
+// Prone: the prone action, or keeping slide held after crouching.
 // Under something too low to crouch beneath, the character drops to a crawl, and gets back up after it.
 public partial class ParkourMotor
 {
@@ -13,39 +14,72 @@ public partial class ParkourMotor
     [Export] public float CrawlHeight { get; set; } = 0.7f;     // can't be less than twice the capsule's radius
     [Export] public float CrawlSpeed { get; set; } = 1f;
 
+    [Export] public StringName ProneAction { get; set; } = "prone";     // optional
+    [Export] public float ProneHoldTime { get; set; } = 0.4f;           // seconds slide is held to go prone
+
     public event Action CrouchStarted;
     public event Action CrouchEnded;
+    public event Action ProneStarted;
 
     public bool IsCrouching { get; private set; }               // also true while crawling
     public bool IsCrawling { get; private set; }
 
+    public bool IsProne { get; private set; }                   // lying down by choice; IsCrawling is true too
+
     private float _crouchAir;
+    private float _proneHold;       // seconds slide has been held since crouching, below 0 once let go
+    private float _crouchLimit;     // speed, easing down after dropping from a run
 
     private bool TryStartCrouch(ref StepResult result)
     {
-        if (!Input.IsActionJustPressed(SlideAction)) return false;
+        bool prone = PronePressed();
+        if (!prone && !Input.IsActionJustPressed(SlideAction)) return false;
+        EndBalance();
+        _proneHold = 0f;
+        _crouchLimit = Flat(result.Velocity).Length();
         IsCrouching = true;
         _crouchAir = 0f;
         LowerCollider(CrouchHeight);
         CrouchStarted?.Invoke();
+        if (prone) GoProne();
         result.JumpConsumed = true;
         return true;
+    }
+
+    private bool PronePressed() => InputMap.HasAction(ProneAction) && Input.IsActionJustPressed(ProneAction);
+
+    private void GoProne()
+    {
+        IsProne = true;
+        _proneHold = -1f;
+        if (!IsCrawling) SetCrawl(true);
+        ProneStarted?.Invoke();
     }
 
     private void StepCrouch(float dt, bool onFloor, Vector3 wishDir, ref StepResult result)
     {
         result.JumpConsumed = true;
         _crouchAir = onFloor ? 0f : _crouchAir + dt;
-        bool rise = Input.IsActionJustPressed(SlideAction) || Input.IsActionJustPressed(JumpAction) || _crouchAir > 0.15f;
+        bool slide = Input.IsActionJustPressed(SlideAction), prone = PronePressed();
+        bool stand = Input.IsActionJustPressed(JumpAction) || _crouchAir > 0.15f || (IsProne ? prone : slide);
         Vector3 feet = Body.GlobalPosition;
-        if (rise && Fits(feet)) { EndCrouch(); return; }
+        if (stand && Fits(feet)) { EndCrouch(); return; }
+        if (IsProne) IsProne = !stand && !slide; // rises as far as there is room for
+        else if (prone) GoProne();
+        else if (_proneHold >= 0f)
+        {
+            _proneHold = Input.IsActionPressed(SlideAction) ? _proneHold + dt : -1f;
+            if (_proneHold >= ProneHoldTime) GoProne();
+        }
 
         Vector3 ahead = feet + Flat(wishDir).LimitLength(1f) * 0.45f;
         bool crouchFits = Fits(feet, CrouchHeight) && Fits(ahead, CrouchHeight);
         if (!IsCrawling && !crouchFits && Fits(ahead, CrawlHeight)) SetCrawl(true);
-        else if (IsCrawling && crouchFits) SetCrawl(false);
+        else if (IsCrawling && !IsProne && crouchFits) SetCrawl(false);
 
-        Vector3 v = Flat(result.Velocity).LimitLength(ScaleGroundSpeed(IsCrawling ? CrawlSpeed : CrouchSpeed));
+        float pace = ScaleGroundSpeed(IsCrawling ? CrawlSpeed : CrouchSpeed);
+        _crouchLimit = _crouchLimit > pace ? Mathf.MoveToward(_crouchLimit, pace, 12f * dt) : pace;
+        Vector3 v = Flat(result.Velocity).LimitLength(_crouchLimit);
         result.Velocity = new Vector3(v.X, result.Velocity.Y, v.Z);
     }
 
@@ -58,7 +92,7 @@ public partial class ParkourMotor
     private void EndCrouch()
     {
         if (!IsCrouching) return;
-        IsCrouching = IsCrawling = false;
+        IsCrouching = IsCrawling = IsProne = false;
         RestoreCollider();
         CrouchEnded?.Invoke();
     }

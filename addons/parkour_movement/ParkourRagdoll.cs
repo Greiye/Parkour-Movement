@@ -152,7 +152,9 @@ public partial class ParkourRagdoll : SkeletonModifier3D
         bool resting = ground && hips.Y - floor.Y < 0.6f && _parts[0].Body.LinearVelocity.Length() < 0.5f && _parts[1].Body.LinearVelocity.Length() < 0.6f;
         _still = resting ? _still + dt : 0f;
         float wait = RestTime + Mathf.Clamp((WorstImpact - 6f) * 0.1f, 0f, 1.2f); // a worse hit takes longer to get over
-        if (_still > wait || (_time > MaxTime && ground)) GetUp(hips, floor);
+        if (Motor.RagdollHeld) return;
+        if (Motor.RagdollReleased && _time > 0.25f) Recover(hips, ground, floor);
+        else if (_still > wait || (_time > MaxTime && ground)) GetUp(hips, floor);
     }
 
     private bool FindGround(Vector3 from, out Vector3 floor)
@@ -162,6 +164,41 @@ public partial class ParkourRagdoll : SkeletonModifier3D
         using var hit = Motor.Body.GetWorld3D().DirectSpaceState.IntersectRay(_down);
         floor = hit.Count > 0 ? hit["position"].AsVector3() : from;
         return hit.Count > 0;
+    }
+
+    // The player let go of the button: take back control as soon as a person could.
+    private void Recover(Vector3 hips, bool ground, Vector3 floor)
+    {
+        Vector3 velocity = Vector3.Zero;
+        float mass = 0f;
+        foreach (var part in _parts) { velocity += part.Body.LinearVelocity * part.Body.Mass; mass += part.Body.Mass; }
+        velocity /= mass;
+        Quaternion chest = _parts[1].Body.Quaternion;
+        Vector3 facing = chest * Vector3.Back;
+        facing = new Vector3(facing.X, 0f, facing.Z);
+        facing = facing.LengthSquared() > 0.01f ? facing.Normalized() : -Motor.Body.GlobalBasis.Z;
+
+        float height = hips.Y - floor.Y;
+        bool down = ground && height < 0.75f && !(height > 0.6f && (chest * Vector3.Up).Y > 0.6f);
+        if (!down)
+        {
+            if (Motor.FallsTooFast(velocity)) return; // too late to save
+            float feet = ground ? Mathf.Max(hips.Y - 0.9f, floor.Y + 0.02f) : hips.Y - 0.9f;
+            if (Motor.RecoverRagdoll(new Vector3(hips.X, feet, hips.Z), velocity, facing, false)) Fade();
+            return;
+        }
+        bool tumbling = new Vector2(velocity.X, velocity.Z).Length() > 2.5f && Mathf.Abs(velocity.Y) < 3f;
+        if (tumbling && Motor.Row.Has(Maneuver.Roll))
+        {
+            if (Motor.RecoverRagdoll(floor + Vector3.Up * 0.02f, velocity, facing, true)) Fade();
+        }
+        else if (velocity.Length() < 2.5f) GetUp(hips, floor);
+    }
+
+    private void Fade()
+    {
+        _fade = 1f;
+        Clear();
     }
 
     private void GetUp(Vector3 hips, Vector3 floor)
@@ -175,8 +212,7 @@ public partial class ParkourRagdoll : SkeletonModifier3D
         {
             if (!FindGround(hips + aside * 0.4f + Vector3.Up * 0.2f, out Vector3 spot)) continue;
             if (!Motor.EndRagdoll(spot + Vector3.Up * 0.02f, facing, onFront)) continue;
-            _fade = 1f;
-            Clear();
+            Fade();
             return;
         }
     }

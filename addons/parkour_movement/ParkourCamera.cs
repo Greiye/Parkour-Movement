@@ -18,6 +18,11 @@ public partial class ParkourCamera : Node3D
     [Export] public Camera3D Camera { get; set; }
     [Export] public CameraView View { get; set; } = CameraView.ThirdPerson;
     [Export] public float MomentumFov { get; set; } = 6f;       // degrees added at full momentum
+    [Export] public float SprintFov { get; set; } = 10f;        // degrees added while sprinting
+    [Export] public float SprintLens { get; set; } = 0.14f;     // fisheye while sprinting
+    [Export] public bool SpeedEffects { get; set; } = true;     // off: the view keeps its width and shape, for anyone it makes sick
+    [Export] public bool ShowBodyInFirstPerson { get; set; } = true;    // hides only the head, and carries the camera on the upper body
+    [Export] public bool FirstPersonTilt { get; set; }          // turn the view with the body in flips, rolls and ragdolls
     [Export] public float MorphTime { get; set; } = 0.35f;
     [Export(PropertyHint.Layers3DPhysics)] public uint WorldMask { get; set; } = 1;
 
@@ -42,7 +47,17 @@ public partial class ParkourCamera : Node3D
     private float _drop;        // how far the eye is lowered by a slide or roll
     private float _side;
     private float _rush;
-    private bool _bodyHidden;
+    private enum Hidden { Nothing, Head, Everything }
+    private Hidden _hidden;
+    private FirstPersonBody _inside;
+    private Vector3 _eye;
+    private float _tilt, _tiltYaw;
+    private Quaternion _lastTilt = Quaternion.Identity;
+    private float _sprint;
+    private SpeedLens _lens;
+
+    public bool Sprinting { get; set; }     // set by the host every frame
+    public float Lens => _lens.Amount;
 
     public override void _Ready()
     {
@@ -51,6 +66,8 @@ public partial class ParkourCamera : Node3D
         _side = _now.Side;
         Arm.AddExcludedObject(Body.GetRid());
         Arm.CollisionMask = WorldMask;
+        AddChild(_lens = new SpeedLens());
+        if (ShowBodyInFirstPerson) _inside = FirstPersonBody.Find(Visual);
     }
 
     public void Cycle() => View = (CameraView)(((int)View + 1) % Enum.GetValues<CameraView>().Length);
@@ -75,34 +92,76 @@ public partial class ParkourCamera : Node3D
         _drop = Mathf.Lerp(_drop, low, 1f - Mathf.Exp(-12f * dt));
         Position = Vector3.Up * (_now.Height - _drop);
 
+        float inside = _inside == null || !ShowBodyInFirstPerson ? 0f : 1f - Mathf.Clamp(_now.Distance / 1.6f, 0f, 1f);
+        RideBody(dt, inside);
+
         // Pull the shoulder offset in when a wall is beside the body
         float side = ClearSide(_now.Side);
         _side = side < _side ? side : Mathf.Lerp(_side, side, 1f - Mathf.Exp(-8f * dt));
         Arm.Position = Vector3.Right * _side;
         Arm.SpringLength = _now.Distance;
         // Momentum widens the view a little
-        _rush = Mathf.Lerp(_rush, Motor?.Momentum ?? 0f, 1f - Mathf.Exp(-3f * dt));
-        Camera.Fov = _now.Fov + MomentumFov * _rush;
+        _rush = Mathf.Lerp(_rush, SpeedEffects ? Motor?.Momentum ?? 0f : 0f, 1f - Mathf.Exp(-3f * dt));
+        _sprint = Mathf.Lerp(_sprint, Sprinting && SpeedEffects ? 1f : 0f, 1f - Mathf.Exp(-5f * dt));
+        Camera.Fov = _now.Fov + MomentumFov * _rush + SprintFov * _sprint;
+        _lens.Set(SprintLens * _sprint);
 
-        HideBody(Arm.GetHitLength() < 0.7f);
+        // With the view kept level, a body turning over around it is only in the way
+        bool inverted = inside > 0.5f && _tilt < 0.5f && (_inside.Turn * Vector3.Up).Y < 0.5f && Motor is { IsCrawling: false };
+        Hide(inside > 0.5f && !inverted ? Hidden.Head : inverted || Arm.GetHitLength() < 0.7f ? Hidden.Everything : Hidden.Nothing);
     }
 
     private float ClearSide(float wanted)
     {
         if (wanted <= 0.01f) return wanted;
         Vector3 from = GlobalPosition;
-        var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(
-            from, from + GlobalBasis.X.Normalized() * (wanted + 0.25f), WorldMask, new Godot.Collections.Array<Rid> { Body.GetRid() }));
+        using var query = PhysicsRayQueryParameters3D.Create(
+            from, from + GlobalBasis.X.Normalized() * (wanted + 0.25f), WorldMask, new Godot.Collections.Array<Rid> { Body.GetRid() });
+        using var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
         return hit.Count == 0 ? wanted : Mathf.Clamp(from.DistanceTo(hit["position"].AsVector3()) - 0.25f, 0f, wanted);
     }
 
-    private void HideBody(bool hide)
+    // In first person the eyes go where the upper body carries them.
+    private void RideBody(float dt, float inside)
     {
-        if (hide == _bodyHidden || Visual == null) return;
-        _bodyHidden = hide;
+        if (inside <= 0f) { _eye = Vector3.Zero; _tilt = 0f; return; }
+        Vector3 eye = KeepOutOfWalls(_inside.Eye);
+        Vector3 local = Body.GlobalTransform.AffineInverse() * eye;
+        _eye = _eye == Vector3.Zero ? local : _eye.Lerp(local, 1f - Mathf.Exp(-25f * dt)); // takes the jolts out of each step
+        Position = Position.Lerp(_eye, inside);
+
+        bool turning = Motor is { IsFlipping: true } or { IsRolling: true } or { IsRagdolling: true } or { IsVaultFlip: true, IsVaulting: true };
+        Quaternion turn = _inside.Turn;
+        if (turning && _tilt <= 0f)
+        {
+            Vector3 ahead = turn * Vector3.Back;
+            _tiltYaw = Mathf.Atan2(ahead.X, ahead.Z);
+        }
+        if (turning) _lastTilt = (turn * new Quaternion(Vector3.Up, _tiltYaw).Inverse()).Normalized();
+        _tilt = Mathf.MoveToward(_tilt, turning && FirstPersonTilt ? 1f : 0f, dt / (turning ? 0.1f : 0.3f));
+        if (_tilt <= 0f) return;
+        Quaternion level = GlobalBasis.GetRotationQuaternion();
+        GlobalBasis = new Basis(Quaternion.Identity.Slerp(_lastTilt, _tilt * _tilt * (3f - 2f * _tilt) * inside) * level);
+    }
+
+    private Vector3 KeepOutOfWalls(Vector3 eye)
+    {
+        Vector3 from = Body.GlobalPosition with { Y = eye.Y }, way = eye - from;
+        if (way.Length() < 0.01f) return eye;
+        const float margin = 0.12f;
+        using var query = PhysicsRayQueryParameters3D.Create(from, eye + way.Normalized() * margin, WorldMask, new Godot.Collections.Array<Rid> { Body.GetRid() });
+        using var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        return hit.Count == 0 ? eye : from + way.Normalized() * Mathf.Max(from.DistanceTo(hit["position"].AsVector3()) - margin, 0f);
+    }
+
+    private void Hide(Hidden what)
+    {
+        if (what == _hidden || Visual == null) return;
+        _hidden = what;
         foreach (var node in Visual.FindChildren("*", "GeometryInstance3D", true, false))
-            ((GeometryInstance3D)node).CastShadow = hide
+            ((GeometryInstance3D)node).CastShadow = what == Hidden.Everything
                 ? GeometryInstance3D.ShadowCastingSetting.ShadowsOnly
                 : GeometryInstance3D.ShadowCastingSetting.On;
+        if (what == Hidden.Head) _inside.HideHead(true);
     }
 }

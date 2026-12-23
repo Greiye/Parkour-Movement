@@ -16,6 +16,8 @@ public partial class SoldierAnimator : Node
     private bool _wasAirborne;
     private bool _fellFront;
     private bool _ragdolled;
+    private bool _backward;
+    private float _crawlTime;
     private float _lurch;      // forward pitch of a stumble, fades out
     private float _yaw = Mathf.Pi;
 
@@ -32,10 +34,16 @@ public partial class SoldierAnimator : Node
         motor.SlideStarted += () => OneShot("slide_start", 0.2f, 0.45f, 0.18f);
         motor.SlideEnded += () => _lock = 0f;
         motor.WallRunStarted += () => { _lock = 0f; _airClip = "jump_air"; };
-        motor.RollEnded += () => { if (Current == "roll") _lock = 0f; };
+        motor.RollEnded += () => { if (Current is "roll" or "crouch_idle") _lock = 0f; };
         motor.MantleStarted += () => OneShot("mantle", 0f, 0.62f, motor.ScaleDuration(motor.MantleBaseDuration));
         motor.MantleEnded += () => { _lock = 0f; _wasAirborne = false; _airTime = 0f; };
-        motor.Rolled += () => { OneShot("roll", 0.5f, 1.3f, motor.ScaleDuration(motor.RollBaseDuration)); _wasAirborne = false; };
+        motor.Rolled += () =>
+        {
+            float time = motor.ScaleDuration(motor.RollBaseDuration);
+            if (motor.Roll == RollKind.Forward) OneShot("roll", 0.5f, 1.3f, time);
+            else if (motor.Roll == RollKind.Back) OneShot("roll", 1.3f, 0.5f, time);
+            else { Play("crouch_idle", 1f, 0.1f); _lock = time; }
+            _wasAirborne = false; };
         motor.LedgeGrabbed += () => _lock = 0f;
         motor.LedgeJumped += () => OneShot("ledge_jump", 0f, 0.7f, motor.ScaleDuration(motor.LedgeJumpBaseDuration));
         motor.LedgeClimbStarted += () => OneShot("ledge_climb", 0f, 2.6f, motor.ScaleDuration(motor.LedgeClimbBaseDuration));
@@ -73,6 +81,14 @@ public partial class SoldierAnimator : Node
             if (_fellFront) OneShot("fall_front", 3.85f, 1.2f, motor.GetUpTime); else OneShot("get_up", 0.2f, 1.54f, motor.GetUpTime); };
         motor.RagdollStarted += () => { _lock = 0f; Play("idle", 0f, 0.1f); };
         motor.RagdollEnded += () => _ragdolled = true;
+        motor.RagdollRecovered += () =>
+        {
+            Vector3 face = Player.GlobalBasis.Inverse() * motor.GetUpFacing;
+            _yaw = Mathf.Atan2(face.X, face.Z);
+            _ragdolled = false;
+            _airClip = "jump_air";
+            _airTime = Player.IsOnFloor() ? 0f : 1f;
+        };
         motor.GotUp += () => { _lock = 0f; _wasAirborne = false; };
         Player.Jumped += () => OneShot("jump_start", 0.2f, 0.9f, 0.45f);
     }
@@ -113,7 +129,9 @@ public partial class SoldierAnimator : Node
         {
             _lock = 0f;
             _wasAirborne = false;
-            if (motor.IsCrawling) Play("crawl", speed / 1f, 0.25f);
+            _crawlTime = motor.IsCrawling ? _crawlTime + dt : 0f;
+            // Lying still holds the pose, but only once it has blended in: at rate 0 the blend would never finish
+            if (motor.IsCrawling) Play("crawl", speed > 0.1f || _crawlTime > 0.35f ? speed : 0.7f, 0.25f);
             else if (speed > 0.2f) Play("crouch_walk", speed / 1.1f, 0.2f);
             else Play("crouch_idle", 1f, 0.2f);
             return;
@@ -200,8 +218,22 @@ public partial class SoldierAnimator : Node
             _yaw = Mathf.LerpAngle(_yaw, Mathf.Atan2(face.X, face.Z), 1f - Mathf.Exp(-TurnSpeed * dt));
             return;
         }
-        if (!mantling && !motor.IsFlipping && speed < 0.5f) return;
-        Vector3 local = motor.IsFlipping ? Player.GlobalBasis.Inverse() * motor.FlipFacing : motor.IsOnLedge ? Player.GlobalBasis.Inverse() * -motor.LedgeNormal : mantling ? Vector3.Forward : Player.GlobalBasis.Inverse() * velocity;
+        // From inside the body, it faces where you look; running backward plays the steps in reverse
+        bool firstPerson = Player.Camera.View == CameraView.FirstPerson;
+        _backward = false;
+        if (!mantling && !motor.IsFlipping && !motor.IsRolling && !motor.IsWallRunning && !motor.IsSliding && !motor.IsWallJumping && firstPerson)
+        {
+            Vector3 way = Player.GlobalBasis.Inverse() * velocity;
+            _backward = speed > 0.5f && way.Z > 0.1f && Player.IsOnFloor();
+            float turn = speed < 0.5f ? 0f : Mathf.Atan2(way.X, -way.Z);
+            if (_backward) turn = Mathf.Wrap(turn + Mathf.Pi, -Mathf.Pi, Mathf.Pi);
+            _yaw = Mathf.LerpAngle(_yaw, Mathf.Pi - Mathf.Clamp(turn, -0.8f, 0.8f), 1f - Mathf.Exp(-TurnSpeed * dt));
+            return;
+        }
+        bool drifting = !Player.IsOnFloor() && !mantling && !motor.IsFlipping && !motor.IsWallRunning && !motor.IsWallJumping && !motor.IsVaulting && motor.AirFacing != Vector3.Zero;
+        if (drifting) velocity = motor.AirFacing; // steering in the air doesn't turn the body
+        else if (!mantling && !motor.IsFlipping && !motor.IsRolling && speed < 0.5f) return;
+        Vector3 local = motor.IsFlipping ? Player.GlobalBasis.Inverse() * motor.FlipFacing : motor.IsRolling ? Player.GlobalBasis.Inverse() * motor.RollFacing : motor.IsOnLedge ? Player.GlobalBasis.Inverse() * -motor.LedgeNormal : mantling ? Vector3.Forward : Player.GlobalBasis.Inverse() * velocity;
         float yaw = Mathf.Atan2(local.X, local.Z);
         _yaw = Mathf.LerpAngle(_yaw, yaw, 1f - Mathf.Exp(-TurnSpeed * dt));
     }
@@ -217,9 +249,14 @@ public partial class SoldierAnimator : Node
             roll = Mathf.Tau * t * t * (3f - 2f * t) * (motor.Flip == FlipKind.SideRight ? 1f : -1f);
             pivot = 0.95f; // turn around the hips
         }
+        else if (motor.IsRolling && motor.Roll is RollKind.Left or RollKind.Right)
+        {
+            roll = Mathf.Tau * Mathf.SmoothStep(0f, 1f, motor.RollProgress) * (motor.Roll == RollKind.Right ? 1f : -1f);
+            pivot = 0.5f;
+        }
         else if (!motor.IsFallen && !motor.IsOnLedge) roll = motor.Sway * 0.16f * Mathf.Min(speed / 2f, 1f);
         // A flip that lands or meets a wall early finishes its turn quickly instead of snapping upright
-        _roll = motor.IsFlipping ? roll : Mathf.LerpAngle(Mathf.Wrap(_roll, -Mathf.Pi, Mathf.Pi), roll, 1f - Mathf.Exp(-16f * dt));
+        _roll = motor.IsFlipping || motor.IsRolling ? roll : Mathf.LerpAngle(Mathf.Wrap(_roll, -Mathf.Pi, Mathf.Pi), roll, 1f - Mathf.Exp(-16f * dt));
         _lurch = Mathf.MoveToward(_lurch, 0f, dt * 1.6f);
         _climbLean = Mathf.Lerp(_climbLean, motor.IsWallClimbing ? -0.75f : 0f, 1f - Mathf.Exp(-14f * dt)); // feet on the wall
         pitch = 0.5f * Mathf.Sin(_lurch * Mathf.Pi) + _climbLean;
@@ -267,7 +304,7 @@ public partial class SoldierAnimator : Node
     private void Play(string clip, float rate, float blend)
     {
         if (Current != clip) _anim.Play(clip, blend);
-        _anim.SpeedScale = rate;
+        _anim.SpeedScale = _backward && clip is ("sprint" or "jog" or "walk" or "slow_walk" or "crouch_walk" or "crawl") ? -rate : rate;
         Current = clip;
     }
 

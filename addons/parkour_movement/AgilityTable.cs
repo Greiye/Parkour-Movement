@@ -96,7 +96,7 @@ public static class AgilityTable
                 Rating: r,
                 Label: LabelFor(r),
                 MoveSpeed: 1f + 0.03f * d,                              // 0.79 .. 1.36
-                SprintSpeed: 1.4f + 0.01f * d,                          // 1.33 .. 1.52
+                SprintSpeed: 1.5f + 0.01f * d,                          // 1.43 .. 1.62
                 AirControl: 1f + 0.06f * d,                             // 0.58 .. 1.72
                 ManeuverTime: Math.Max(0.4f, 1f - 0.04f * d),           // 1.28 .. 0.52
                 VaultHeight: 0.8f + 0.03f * (r - 1),                    // 0.80 .. 1.37 m
