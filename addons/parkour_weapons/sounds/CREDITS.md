@@ -47,4 +47,4 @@ Every recording is offered under CC0 (public domain) on OpenGameArt or Freesound
 Synthesised for this pack: the ringing tail of ring, a struck steel plate.
 Cloth, hand and step layers come from the movement sounds in `addons/parkour_movement/sounds`. Synthesised too: low body thumps, and the air of hammer swings.
 Freesound files were taken from its public high-quality MP3 previews, not the original uploads.
-The bard's notes and songs, the lure's bell and the low swells under the spells are synthesised as well.
+The lure's bell and the low swells under the spells are synthesised as well.

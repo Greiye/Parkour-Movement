@@ -343,6 +343,17 @@ public partial class SoundTest : Node
         Check("The menu can switch it off", on && !music.IsPlaying, "off");
         music.Enabled = true;
         await Frames(300);
+
+        _player.UseClass("Bard");
+        await Tap("shared_lock");
+        music.Stir(10f);
+        await Frames(90);
+        Check("It makes way for a Bard's own band", _player.Classes.InCombat && !music.IsPlaying, $"{music.Loudness:0.00}");
+        _player.Classes.StandDown();
+        await Frames(30);
+        Check("And is back once the Bard is out of it", music.IsPlaying, $"{music.Loudness:0.00}");
+        _player.UseClass("None");
+        await Frames(700);
     }
 
     // What a class does sounds like what it is, and every name a kit asks for has a recording
@@ -352,7 +363,7 @@ public partial class SoundTest : Node
         _player.Classes.Heard += (name, _, _, _) => asked.Add(name);
         foreach (var (kit, action, sound) in new[]
         {
-            ("Sorcerer", "sorcerer_bolt", "spell_bolt"), ("Bard", "bard_low", "note"), ("Trapper", "trapper_throw", "trap_set"), ("Ranger", "ranger_loose", "bow_shot"), ("Cartomancer", "cards_trick", "card_flick"),
+            ("Sorcerer", "sorcerer_bolt", "spell_bolt"), ("Trapper", "trapper_throw", "trap_set"), ("Ranger", "ranger_loose", "bow_shot"), ("Cartomancer", "cards_trick", "card_flick"),
         })
         {
             _player.UseClass(kit);

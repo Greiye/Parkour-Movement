@@ -4,6 +4,7 @@ namespace ParkourClasses;
 
 // Music for as long as a fight lasts, in two layers that run in step: Low from the first blow, High on top as it gets hard.
 // In combat stance it plays by itself. Tell it of every blow with Stir, so that a fight without a class is heard too.
+// A Bard in combat stance has a band of their own, and it makes way for that.
 [GlobalClass]
 public partial class FightMusic : Node
 {
@@ -53,11 +54,12 @@ public partial class FightMusic : Node
     {
         float dt = (float)delta;
         var self = Classes?.Self;
-        bool alive = self?.IsAlive != false, fighting = Enabled && alive && (Classes?.InCombat == true || Threatened || _left > 0f);
+        bool alive = self?.IsAlive != false, theirs = Classes is { InCombat: true, Kit.MakesMusic: true };
+        bool fighting = Enabled && alive && !theirs && (Classes?.InCombat == true || Threatened || _left > 0f);
         _left = alive ? Mathf.Max(0f, _left - dt) : 0f;
         Heat = alive ? Mathf.Max(0f, Heat - dt / Calm) : 0f;
 
-        Loudness = Mathf.MoveToward(Loudness, fighting ? 1f : 0f, dt / (fighting ? FadeIn : FadeOut));
+        Loudness = Mathf.MoveToward(Loudness, fighting ? 1f : 0f, dt / (fighting || theirs ? FadeIn : FadeOut));
         if (Loudness <= 0f)
         {
             if (_player.Playing) _player.Stop();

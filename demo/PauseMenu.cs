@@ -188,6 +188,10 @@ public partial class PauseMenu : CanvasLayer
         Slide(sound, () => Player.Music.Enabled ? $"Fight music: {MusicShare():0}%" : "Fight music: off", 0, 100, 10, () => Player.Music.Enabled ? MusicShare() : 0,
             v => { Player.Music.Enabled = v > 0; if (v > 0) Player.Music.VolumeDb = MusicFull + Mathf.LinearToDb((float)v / 100f); });
         Toggle(sound, "Menu clicks", () => MenuSounds.Enabled, on => MenuSounds.Enabled = on);
+        Choice(sound, () => "Bard's key", BardKit.KeyNames, () => BardKit.KeyIndex, i => BardKit.KeyIndex = i);
+        Choice(sound, () => "Bard's scale", ["Major", "Minor"], () => BardKit.Minor ? 1 : 0, i => BardKit.Minor = i == 1);
+        Choice(sound, () => "Bard's band", ["Off", "In fights", "Always"], () => (int)BardKit.Band, i => BardKit.Band = (BardBand)i);
+        Toggle(sound, "Bard's staff", () => BardKit.ShowStaff, on => BardKit.ShowStaff = on);
         Toggle(sound, "Hall ambience", () => Player.Ambience.VolumeDb > -60f, on => Player.Ambience.VolumeDb = on ? -4f : -80f);
 
         var practice = Group(left, "Practice");
