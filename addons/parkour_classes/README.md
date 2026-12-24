@@ -200,3 +200,14 @@ and your ground acceleration by `Grip`, add `Self.Push` to the velocity, and jum
 because the motor climbs whatever is on layer 1. `demo/DemoPlayer.cs` is a full example. `Classes.Use(new RogueKit())` picks a class; `Use(null)` is plain parkour.
 
 A new class is one file that extends `ClassKit`: its `Definition` (with a `Shirt` color, so it can be told apart), its `Actions`, a `Label` for each button, the same for its `Sheet`, and `Tick`. `FighterKit` is the simplest to copy.
+
+## Enemies with classes
+
+`enemies/` lets a class run without a player. Give a `ClassController` a `Pad = new VirtualPad()` and it reads that instead of `Input`, so
+every kit works for it as it is. An `EnemyBrain` presses the buttons: a small behavior tree that notices, chases, circles,
+attacks, blocks, dodges, searches and goes home. Each frame call `Brain.Tick(dt)`, then move by `Brain.Wish` and turn to `Brain.Face`; one
+`Squad.Tick(dt)` hands out the turns. `demo/ClassEnemy.cs` is a full example, body included.
+
+- `EnemyPlaybook` has one entry per class: how far off it stands and its attacks as buttons, such as `"X X Y"` or `"LT*0.9 LT+RT"`. A new class without one fights as the Generalist does.
+- `EnemyTuning` has every switch and slider, and changes count at once.
+- They steer round walls and hop over low things, but don't climb or plan a route. Fighters and Rogues don't throw knives, and Grapplers strike and charge but don't grab.

@@ -66,16 +66,16 @@ public abstract class ClassKit
     protected float CooldownLeft(string key) => _cooldowns.GetValueOrDefault(key);
     protected void Cool(string key, float seconds) => _cooldowns[key] = seconds;
 
-    protected bool Held(string action) => Live(SlotOf(action)) && Input.IsActionPressed(action);
+    protected bool Held(string action) => Live(SlotOf(action).GetValueOrDefault()) && Host.IsHeld(action);
     protected bool Live(PadSlot slot) => !Host.SwordTakes(slot) && (Host.KitHasButtons || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
-    private PadSlot SlotOf(string action) => Array.Find(Actions, a => a.Name == action).Slot;
+    internal PadSlot? SlotOf(string action) => Array.Find(Actions, a => a.Name == action)?.Slot;
     internal string ActionOn(PadSlot slot) => Array.Find(Actions, a => a.Slot == slot)?.Name;
 
     // True once per press. It uses the press up for every action on the same button.
     protected bool Pressed(string action)
     {
         if (_presses.GetValueOrDefault(action) <= 0f) return false;
-        Forget(SlotOf(action));
+        Forget(SlotOf(action).GetValueOrDefault());
         return true;
     }
 
@@ -96,7 +96,7 @@ public abstract class ClassKit
     {
         if (Held(action))
         {
-            (_chooser, _among) = (SlotOf(action), Mathf.Min(count, Choices.Length));
+            (_chooser, _among) = (SlotOf(action).GetValueOrDefault(), Mathf.Min(count, Choices.Length));
             _chooseTime += dt;
             if (!Choosing) return now;
             for (int i = 0; i < _among; i++)
@@ -118,7 +118,7 @@ public abstract class ClassKit
         foreach (var action in Actions)
         {
             float was = _presses.GetValueOrDefault(action.Name);
-            _presses[action.Name] = Live(action.Slot) && Input.IsActionJustPressed(action.Name) ? PressMemory : was - dt;
+            _presses[action.Name] = Live(action.Slot) && Host.IsJustPressed(action.Name) ? PressMemory : was - dt;
             // Nothing took it up
             if (was > 0f && _presses[action.Name] <= 0f && !Choosing && Why(action.Name) is { Length: > 0 } why) Host.Say(why);
         }

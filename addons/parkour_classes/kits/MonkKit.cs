@@ -114,7 +114,7 @@ public class MonkKit : ClassKit
         if (Slip(wishDir)) return;
         if (Defend()) return;
         if (Host.KitHasButtons && Pressed("monk_stance")) { Swap(); _string = ""; }
-        if (Striker.IsBusy && Striker.HasLanded && !Iron && Input.IsActionJustPressed(Host.JumpAction)) Striker.Cancel();
+        if (Striker.IsBusy && Striker.HasLanded && !Iron && Host.IsJumpJustPressed) Striker.Cancel();
         if (!CanActAnywhere) return;
         if (InMotion && Pressed("monk_power")) { MotionStrike(); return; }
         if (!Host.CanAct) return;
@@ -258,7 +258,7 @@ public class MonkKit : ClassKit
         if (_flight > 0f && (_flight -= dt) <= 0f) _missed?.Invoke();
         if (_bounce <= 0f) return;
         _bounce -= dt;
-        if (!Input.IsActionJustPressed(Host.JumpAction)) return;
+        if (!Host.IsJumpJustPressed) return;
         _bounce = 0f;
         Striker.Cancel();
         Host.Motor.ResetAirCounters();
