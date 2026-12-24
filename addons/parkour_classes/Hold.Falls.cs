@@ -27,6 +27,7 @@ public partial class Hold
         [HoldMove.Snapdown] = new(0.35f, 18f, 1f, 1.9f, new(1.35f, 0f), new(-1f, 0f), 0f) { FaceDown = true, Then = GroundPosition.BackControl, Clip = "snapdown" },
         [HoldMove.Tackle] = new(0.4f, 16f, 0.8f, 2f, new(1.5f, 0f), new(1f, 0f), 0.1f) { Then = GroundPosition.FullMount, Clip = "tackle" },
         [HoldMove.Powerbomb] = new(0.95f, 32f, 1.5f, 2.4f, new(1.3f, 0f), new(1f, 0f), 0f) { Then = GroundPosition.FullMount, Clip = "powerbomb" },
+        [HoldMove.Hurricanrana] = new(0.55f, 22f, 1.2f, 2f, new(-1.1f, 0f), new(1f, 0f), 0f) { Over = true, Clip = "hurricanrana" },
         [HoldMove.AnklePick] = new(0.4f, 6f, 0.3f, 0f, new(1.35f, 0f), new(1f, 0f), 0f) { Clip = "ankle_pick" },
     };
 
