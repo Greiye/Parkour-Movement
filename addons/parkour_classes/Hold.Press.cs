@@ -174,7 +174,7 @@ public partial class Hold
             _smashed = true;
             if (Ray(_spot - _into * 0.1f + Vector3.Up * 0.3f, (_into + Vector3.Down) * 0.6f) is { What: RigidBody3D prop }) prop.ApplyImpulse((_into + Vector3.Down * 0.5f) * 40f, _spot - prop.GlobalPosition);
             var victim = Victim;
-            Hurt(victim, 22f, 1.1f, _into);
+            Hurt(victim, 22f, 1.1f, _into, on: [BodyZone.Head]);
             victim.Unbalance(50f, 0f);
             Landed?.Invoke(Landing.Slam);
         }

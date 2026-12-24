@@ -33,6 +33,7 @@ public partial class GrapplingTest : Node
         _player.UseFamiliarity = false;
         _player.Motor.ClumsyMovement = false;
         _player.Enemies = false;
+        Wounds.Roll = () => 0.95f; // nothing bleeds, so damage is to the point
         _player.UseClass("Grappler");
         _kit = (GrapplerKit)Classes.Kit;
         Hold.Landed += how => _landing = how;
@@ -554,7 +555,7 @@ public partial class GrapplingTest : Node
             await Grab(Head);
             string label = _kit.Label(PadSlot.LB);
             await Press("grap_shoulder", 60);
-            Check($"Face into {name}", label == "Face smash" && Dealt is > 15f and < 35f && Hold.Victim == null && _foe.Combatant.Floored > 0f, $"{Dealt:0} damage, {(_foe.GlobalPosition - Open).Length():0.0} m away");
+            Check($"Face into {name}", label == "Face smash" && Dealt is > 15f and < 35f && Hold.Victim == null && _foe.Combatant.LastHit == BodyZone.Head && _foe.Combatant.Floored > 0f, $"{Dealt:0} damage, {(_foe.GlobalPosition - Open).Length():0.0} m away");
             box.QueueFree();
         }
         await Grab(Head);

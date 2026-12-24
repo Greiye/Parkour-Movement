@@ -98,8 +98,8 @@ public partial class Hold
         victim.Body.MoveAndCollide(offset with { Y = 0f });
     }
 
-    private void Hurt(Combatant who, float damage, float stun, Vector3 way, float knockback = 0f)
-        => who.Take(new HitInfo { Source = Fighter, Direction = way, Damage = Mathf.Round(damage * Fighter.Stats.ThrowPower), Stun = stun, Knockback = knockback, Unblockable = true });
+    private void Hurt(Combatant who, float damage, float stun, Vector3 way, float knockback = 0f, BodyZone[] on = null)
+        => who.Take(new HitInfo { Source = Fighter, Direction = way, Damage = Mathf.Round(damage * Fighter.Stats.ThrowPower), Stun = stun, Knockback = knockback, Unblockable = true, On = on ?? Wounds.All });
 
     // From one pose to another by way of the hips, which rise in the middle
     private static Transform3D Arc(Transform3D from, Transform3D to, float t, float hump)

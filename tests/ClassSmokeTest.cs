@@ -27,6 +27,7 @@ public partial class ClassSmokeTest : Node
         _player = _scene.GetNode<DemoPlayer>("Player");
         await Frames(2);
         _player.UseFamiliarity = false; // tested on its own
+        _player.BodyParts = false; // so is this, and the damage here is to the point
         Motor.ClumsyMovement = false;
         _player.Enemies = false; // each test brings its own
         int part = 0;

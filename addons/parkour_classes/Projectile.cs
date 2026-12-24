@@ -65,10 +65,10 @@ public partial class Projectile : Node3D
         Vector3 from = GlobalPosition, end = from + Velocity * dt;
         bool wall = Area.Ray(Source, from, end, out Vector3 point, out Vector3 normal, out var what);
 
-        while (Reach(from, point) is { } foe)
+        while (Reach(from, point, out Vector3 at) is { } foe)
         {
             _done.Add(foe);
-            var result = foe.Take(Hit with { Source = Source, Direction = (Velocity with { Y = 0f }).Normalized(), Ranged = true });
+            var result = foe.Take(Hit with { Source = Source, Direction = (Velocity with { Y = 0f }).Normalized(), Ranged = true, At = Hit.On == null ? at : null });
             if (result == HitResult.None) continue;
             if (IsInstanceValid(this) && !IsQueuedForDeletion()) Struck?.Invoke(this, foe, result);
             if (result == HitResult.Evaded && foe.Invulnerable > 0f) continue;     // it passes them by
@@ -87,8 +87,9 @@ public partial class Projectile : Node3D
     }
 
     // The nearest one the line passes through, who hasn't been hit yet
-    private Combatant Reach(Vector3 from, Vector3 to)
+    private Combatant Reach(Vector3 from, Vector3 to, out Vector3 at)
     {
+        at = to;
         Combatant best = null;
         float nearest = float.MaxValue;
         foreach (var node in GetTree().GetNodesInGroup(Combatant.Group))
@@ -99,7 +100,7 @@ public partial class Projectile : Node3D
             var pair = Geometry3D.GetClosestPointsBetweenSegments(from, to, feet + Vector3.Up * 0.15f, feet + Vector3.Up * Mathf.Max(0.2f, tall - 0.1f));
             float along = from.DistanceSquaredTo(pair[0]);
             if (pair[0].DistanceTo(pair[1]) > Thickness + other.Radius || along >= nearest) continue;
-            (best, nearest) = (other, along);
+            (best, nearest, at) = (other, along, pair[0]);
         }
         return best;
     }

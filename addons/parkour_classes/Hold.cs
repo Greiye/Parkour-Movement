@@ -294,14 +294,14 @@ public partial class Hold : Node
     {
         Vector3 way = (other.Body.GlobalPosition - _thrown.Body.GlobalPosition) with { Y = 0f };
         Land(Landing.Crash, 8f, 0.5f);
-        other.Take(new HitInfo { Source = Fighter, Direction = way.Normalized(), Damage = 8f, Stun = 0.5f, Knockback = 6f, Unblockable = true });
+        other.Take(new HitInfo { Source = Fighter, Direction = way.Normalized(), Damage = 8f, Stun = 0.5f, Knockback = 6f, Unblockable = true, On = Wounds.All });
     }
 
     private void Land(Landing how, float damage, float stun)
     {
         var body = _thrown;
         EndFlight();
-        body.Take(new HitInfo { Source = Fighter, Damage = Mathf.Round(damage * _power), Stun = stun * _power, Knockback = 0f, Unblockable = true });
+        body.Take(new HitInfo { Source = Fighter, Damage = Mathf.Round(damage * _power), Stun = stun * _power, Knockback = 0f, Unblockable = true, On = Wounds.All });
         body.Floored = 1.6f;
         if (how == Landing.Splat) Slump(body, _flight);
         Landed?.Invoke(how);

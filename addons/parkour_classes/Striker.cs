@@ -29,6 +29,7 @@ public sealed record Strike(float Range, float Arc, float Damage, float WindUp, 
     public string Clip { get; init; }                   // an animation of its own, for what isn't done with the hands
     public bool Moving { get; init; }                   // thrown out of a parkour move, which doesn't cut it short
     public float Low { get; init; }                     // passes over anyone who stands lower than this
+    public BodyZone[] On { get; init; }                 // always lands there, whatever is aimed at
     public Action OnSwing { get; init; }                // as it would land, whether or not anyone is there
     public Combatant Only { get; init; }                // hits nobody else
     public Action<Combatant> OnHit { get; init; }       // not called when blocked or evaded
@@ -42,6 +43,7 @@ public partial class Striker : Node
 
     public Combatant Fighter { get; set; }
     public WeaponFamiliarity Familiarity { get; set; }      // optional
+    public Func<Strike, BodyZone> Aim { get; set; }         // the part a blow with the hands goes for. Null is always the torso
     public Strike Current { get; private set; }
     public bool IsBusy => Current != null;
     public bool HasLanded { get; private set; }
@@ -89,7 +91,7 @@ public partial class Striker : Node
 
     private void Land(Strike strike)
     {
-        bool hurt = false;
+        bool hurt = false, hands = strike is { On: null, Clip: null, Whole: false };
         strike.OnSwing?.Invoke();
         foreach (var target in Reached(strike))
         {
@@ -97,9 +99,11 @@ public partial class Striker : Node
             float health = target.Health;
             var result = target.Take(new HitInfo
             {
-                Source = Fighter, Direction = new Vector3(way.X, 0f, way.Z).Normalized(), Damage = strike.Damage, Knockback = strike.Knockback,
+                Source = Fighter, Direction = new Vector3(way.X, 0f, way.Z).Normalized(), Damage = strike.Damage * (hands ? Fighter.Wounds.Force : 1f), Knockback = strike.Knockback,
                 Stun = strike.Stun, BackstabMult = strike.BackstabMult, Unblockable = strike.Unblockable,
                 Poise = strike.Poise, NeverKills = strike.NeverKills, Slow = strike.Slow, Root = strike.Root, Burn = strike.Burn, Floor = strike.Floor, Recover = strike.Recover,
+                On = strike.On, At = hands && Aim != null ? target.PointOn(Aim(strike)) : null, Cuts = strike.Blade,
+                Along = strike.Blade ? Fighter.Body.GlobalBasis.X * (strike.Left ? 1f : -1f) + Vector3.Down * 0.6f : null,
             });
             hurt |= target.Health < health;
             Landed?.Invoke(strike, target, result);
