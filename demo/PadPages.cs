@@ -1,0 +1,53 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using ParkourClasses;
+using ParkourMovement;
+
+// The demo's gamepad sheet: moving about, climbing and going limp, and each class. In the pause menu, and printed as docs/gamepad-sheet.html.
+public static class PadPages
+{
+    public const string PrintedAt = "res://docs/gamepad-sheet.html";
+
+    public static PadPage[] All() => [OnFoot(), Climbing(), .. DemoPlayer.ClassNames.Select(DemoPlayer.KitNamed).Where(k => k != null).Select(Described)];
+
+    public static string Printed() => PadSheetHtml.Write("Gamepad reference", All(), MoveList.All.Append(PauseMenu.SlowMove).Concat(ParkourWeapons.ParkourWeapons.Moves));
+
+    // The kit is only asked, not used, so a Grappler's arms go again
+    private static PadPage Described(ClassKit kit)
+    {
+        var page = PadSheet.ForClass(kit);
+        if (kit is GrapplerKit grappler) grappler.Hold.Free();
+        return page;
+    }
+
+    private static PadPage OnFoot()
+    {
+        var tool = new CaptureTool.CaptureTool();
+        var (photo, record) = (PadSheet.PartOf(tool.PhotoButton), PadSheet.PartOf(tool.RecordButton));
+        tool.Free();
+        var plain = PadLayer.Bound("", "Standing, running or in the air",
+            ("forward", "Move: tilt to walk or run"), ("look_up", "Look"), ("jump", "Jump, vault, climb"), ("slide", "Crouch, slide at a run. Hold: prone"),
+            ("dash", "Dash. Hold: lunge"), ("freerun", "Free-running on or off"), ("flip", "Flip: back, round-off, side"),
+            ("ragdoll", "Hold: go limp"), ("sprint_toggle", "Sprint"), ("camera_view", "Camera view"), ("aim", "Aim"), ("attack", "Shoot, slash, throw"),
+            ("weapon_next", "Pistol, knife, none"), ("slowmo", "Slow motion"), ("reset", "Start over"), ("pause", "Pause menu"));
+        if (photo is { } p && record is { } r) plain = plain with { Lines = [.. plain.Lines, (p, "Photo"), (r, "Record")] };
+        return new("On foot", "Without a class, or with one before weapons are drawn. A class has no pistol, and R3 draws its weapons.",
+        [
+            plain,
+            PadLayer.Bound("Prone", "lying down", ("jump", "Stand up"), ("slide", "Rise to a crouch"), ("dash", "Roll over, face up or down")),
+            PadLayer.Bound("Free", "free-running on", ("jump", "Front flip, wallspin")),
+        ]);
+    }
+
+    private static PadPage Climbing()
+    {
+        (string, string)[] limbs = [("limb_left_hand", "Left hand"), ("limb_right_hand", "Right hand"), ("limb_left_leg", "Left leg"), ("limb_right_leg", "Right leg")];
+        return new("Climbing and limp", "The same for every class. Limb climbing is a switch in the pause menu.",
+        [
+            PadLayer.Bound("Hang", "on a ledge, bar, pole, pipe or zip line", ("forward", "Shimmy, climb, swing"), ("jump", "Climb up or leap off"), ("slide", "Let go")),
+            PadLayer.Bound("Limb", "limb climbing. Hold a limb's button to place it", [("forward", "Climb, or steer the limb"), ("jump", "Spring up"), ("slide", "Let go"), .. limbs]),
+            PadLayer.Bound("Limp", "while {ragdoll} is held. Hands grab what they touch", [("forward", "Steer, reach out"), ("jump", "Spread out"), ("slide", "Tuck, or pull up"), ("ragdoll", "Let go to recover"), .. limbs]),
+        ]);
+    }
+}

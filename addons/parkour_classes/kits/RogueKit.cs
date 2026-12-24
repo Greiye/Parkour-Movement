@@ -51,6 +51,14 @@ public class RogueKit : ClassKit
         _ => "",
     };
 
+    public override PadLayer[] Sheet { get; } =
+    [
+        PadLayer.Of("", "In combat", (PadSlot.X, "Off hand"), (PadSlot.Y, "Main hand"), (PadSlot.B, "Shove. From behind: takedown"), (PadSlot.RB, "Sidestep"),
+            (PadSlot.LT, "Aim knives (hold)"), (PadSlot.L3, "Stealth, stand up")),
+        PadLayer.Of("+LT", "while LT is held", (PadSlot.RT, "Throw knife")),
+    ];
+    public override string SheetNote => $"Alternate {PadLayout.Name(PadSlot.X, true)} and {PadLayout.Name(PadSlot.Y, true)} to build flow.";
+
     public override string Status => $"Flow {Flow}/{MostFlow}   Knives {Weapons?.Knives ?? 0}{(Stealthed ? "   STEALTH" : "")}";
 
     public override void Equip()

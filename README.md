@@ -132,6 +132,8 @@ The panel at the bottom right shows what each button does at that moment, with a
 
 On the station slider, the bottom button (or Enter) goes straight to that station.
 
+LB and RB (Page Up and Page Down) turn from the moves list to a picture of the gamepad with every button named: on foot, climbing and limp, and each class. [The same sheet to print](docs/gamepad-sheet.pdf) is made from the same lines (`demo/PadPages.cs` and each class's `Sheet`). After changing them, run `godot --headless --fixed-fps 60 --path . res://tests/pad_sheet_test.tscn -- --write` and print `docs/gamepad-sheet.html` to PDF. Without `--write` it tests the sheet against the real buttons.
+
 Esc or Start lists every move with its button, the rating it needs and its current limits. Pick a test station and set the slow motion speed (10–90%) there too. Switches turn the climbing, parkour and free-running layers on and off, turn on infinite knives, magic moves and automatic vaulting (these last two are off by default), and turn off the slow motion button, attempts beyond your agility, motion smoothing, speed effects and first-person tilt. The list comes from `MoveList` in the addon, so your own menu can use it.
 
 ## Getting hurt

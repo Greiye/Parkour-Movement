@@ -25,6 +25,8 @@ The same in every class: left stick moves, **A** jumps, vaults and climbs, **R3*
 | RT | | Skills (hold) | | | Throw knife | Command grab | Lift overhead: X then hurls, Y slams down |
 | L3 | Sprint | Sprint | Sprint | Stealth | Stealth | Sprint | Sprint |
 
+The same table is in the demo's pause menu and in [a sheet to print](../../docs/gamepad-sheet.pdf), both made from each kit's `Sheet`. `PadSheetView` shows a page in your own menu.
+
 On a keyboard: X left mouse, Y `F`, B `E`, RB `C`, LB `G`, LT right mouse, RT `Q`, L3 `Z`, R3 `Tab`.
 To move a button for every class, change `PadLayout.For`. A press up to 0.18 s early still counts.
 
@@ -83,4 +85,4 @@ Give the player a `Combatant` and a `Striker` (its `Fighter` is that combatant),
 and your ground acceleration by `Grip`, add `Self.Push` to the velocity, and jump on `step.Jump` only when `BlocksJump` is false. Put the player on `Combatant.FighterLayer`, and opponents on that layer only,
 because the motor climbs whatever is on layer 1. `demo/DemoPlayer.cs` is a full example. `Classes.Use(new RogueKit())` picks a class; `Use(null)` is plain parkour.
 
-A new class is one file that extends `ClassKit`: its `Definition`, its `Actions`, a `Label` for each button, and `Tick`. `FighterKit` is the simplest to copy.
+A new class is one file that extends `ClassKit`: its `Definition`, its `Actions`, a `Label` for each button, the same for its `Sheet`, and `Tick`. `FighterKit` is the simplest to copy.

@@ -70,16 +70,11 @@ public partial class PadPanel : Control
         Row(o, row, right, !UsingPad && !Classes.KitHasButtons && KeyNames.TryGetValue(slot, out string own) ? own : PadLayout.Name(slot, UsingPad), TextFor(slot), down);
     }
 
-    private static Color ButtonColor(string name) => name switch
-    {
-        "A" => new Color(0.45f, 0.8f, 0.4f), "B" => new Color(0.9f, 0.4f, 0.35f), "X" => new Color(0.4f, 0.6f, 0.95f), "Y" => new Color(0.95f, 0.8f, 0.3f), _ => new Color(0.75f, 0.78f, 0.82f),
-    };
-
     private void Row(Vector2 o, int row, bool right, string name, string text, bool down)
     {
         float wide = UsingPad ? 34f : 86f;
         Vector2 at = o + new Vector2(right ? 258f : 12f, 70f + row * 32f);
-        Color color = UsingPad ? ButtonColor(name) : ButtonColor("");
+        Color color = UsingPad ? PadSheet.ColorOf(name) : PadSheet.ColorOf("");
         if (text == "") color.A = 0.35f;
         DrawRect(new Rect2(at, wide, 26f), down ? color : color with { A = color.A * 0.25f });
         DrawRect(new Rect2(at, wide, 26f), color, false, 1.5f);
