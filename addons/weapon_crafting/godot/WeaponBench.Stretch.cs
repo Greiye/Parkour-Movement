@@ -56,14 +56,14 @@ public partial class WeaponBench
         {
             length = Bow.Snap(length); if (Math.Abs(length - Bow.Length) < 1e-6) return false;
             if (_pull == 0) _wasBow = Bow.Measure();
-            Bow.Pull(length); Message = $"{length * 100:F0} cm. {Bow.Name}.";
+            Bow.Pull(length); Hear("stretch"); Message = $"{length * 100:F0} cm. {Bow.Name}.";
             if (_pull == 0) Changed(Bow);
         }
         else
         {
             length = Part.Snap(length); if (Math.Abs(length - PullLength) < 1e-6) return false;
             if (_pull == 0) _wasStats = Weapon.Preview(Current, null).Measure();
-            Current.Pull(length); Message = $"{PullLength * 100:F0} cm. That makes a {Forms.Get(WeaponKind.Plain, Current.Size).Name}.";
+            Current.Pull(length); Hear("stretch"); Message = $"{PullLength * 100:F0} cm. That makes a {Forms.Get(WeaponKind.Plain, Current.Size).Name}.";
             if (_pull == 0) Refit(Current);
         }
         _dirty = true;
@@ -186,7 +186,7 @@ public partial class WeaponBench
     public void FitBow(string slot, string id)
     {
         if (Bow == null || (slot == "string" ? Bow.StringId == id && !Bow.Broken : Bow.GripId == id)) return;
-        _wasBow = Bow.Measure(); double had = Practice.Level(Bow.Id); Bow.Fit(slot, id); Changed(Bow); double left = Practice.Level(Bow.Id);
+        _wasBow = Bow.Measure(); double had = Practice.Level(Bow.Id); Bow.Fit(slot, id); Changed(Bow); Hear(slot == "string" ? "bind" : "bench_put"); double left = Practice.Level(Bow.Id);
         Message = $"{(slot == "string" ? Bow.String.Name : Bow.Grip.Name)} fitted." + (Math.Abs(had - left) > 0.005 ? $" Familiarity {had * 100:F0}% to {left * 100:F0}%." : ""); _dirty = true;
     }
 
