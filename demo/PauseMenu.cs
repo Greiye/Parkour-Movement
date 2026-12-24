@@ -156,6 +156,14 @@ public partial class PauseMenu : CanvasLayer
         Rule("Chance to break a limb", 0f, 3f, 0.1f, r => r.BreakChance, (r, v) => r.BreakChance = v);
         Rule("Slowed by wounds", 0f, 1.5f, 0.1f, r => r.Handicap, (r, v) => r.Handicap = v);
         Rule("Healing speed", 0f, 5f, 0.25f, r => r.Healing, (r, v) => r.Healing = v);
+        body.AddChild(new HSeparator());
+        Toggle(body, "Broken arms and legs go limp", () => Wounds.Rules.LimpLimbs, on => Wounds.Rules.LimpLimbs = on);
+        Rule("Looseness of a limp limb", 0.25f, 3f, 0.25f, r => r.Floppiness, (r, v) => r.Floppiness = v);
+        Toggle(body, "Broken legs make them crawl", () => Wounds.Rules.Crawl, on => Wounds.Rules.Crawl = on);
+        Choice(body, () => "They crawl with", ["One broken leg", "Both legs broken"], () => Wounds.Rules.CrawlLegs - 1, i => Wounds.Rules.CrawlLegs = i + 1);
+        Rule("Crawling speed", 0.25f, 3f, 0.25f, r => r.CrawlSpeed, (r, v) => r.CrawlSpeed = v);
+        Toggle(body, "Limp limbs and crawling for you too", () => Wounds.Rules.PlayerToo, on => Wounds.Rules.PlayerToo = on);
+        Rule("Time a joint lock or choke takes", 0.25f, 3f, 0.25f, r => r.LockTime, (r, v) => r.LockTime = v);
         Press(body, "Back to the usual numbers", () => { Wounds.Rules = new(); Refresh(); });
 
         var impact = Group(left, "Hit impact");

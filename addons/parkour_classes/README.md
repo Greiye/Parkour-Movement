@@ -1,6 +1,6 @@
 # Parkour classes
 
-Seventeen classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Taekwondo, Brawler, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Grappler and Gunslinger. Each plays differently on the same pad.
+Eighteen classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Taekwondo, Brawler, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Grappler, Jiu-Jitsu Fighter and Gunslinger. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -91,6 +91,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Cartomancer | 10 | 95 | Everything | A real deck of 52: suits, court cards that fight, and hands |
 | Generalist | 9 | 105 | Everything | Bow, blade, bolt and snare. A different tool right after another hits harder |
 | Grappler | 8 | 120 | Climbs, vaults, slides, no wall tricks | Grabs go through guard; walls and other people do the damage |
+| Jiu-Jitsu Fighter | 10 | 105 | Climbs, vaults, slides, no wall tricks | Gets them down, then breaks an arm or a leg, or chokes them out |
 | Gunslinger | 11 | 90 | Everything | Shoots in every move; dives; slows time in the middle of one |
 
 The Fighter fights with a knife, and carries two to throw.
@@ -132,7 +133,10 @@ Every fighter's `Combatant.Wounds` keeps the health of the head, torso, arms and
 - **Wounds:** blades, bullets and arrows (`Cuts`) can leave a part bleeding, which drains health until it clots. Hard blows and falls break limbs. A part at 0 is crippled.
 - **What they do:** one hurt leg means no sprinting and 70% speed, two mean 50% and no jumping. Each hurt arm weakens blows and makes aim and reloading worse, and two stop climbing. Rest mends them once the bleeding stops. `Restore` makes everything whole.
 - **On the body:** `WoundMarks.On(fighter, skeleton)` leaves a gash, a hole or a bruise where each hit landed. Bleeding ones run, and all fade as the part heals. `HitInfo.Along` is the way a blade went, without it a cut is a hole. Decals need the Forward+ or Mobile renderer.
-- **Off:** `Wounds.Enabled = false` leaves the single health bar. It is a switch in the demo's pause menu.
+- **Limp limbs:** a broken arm or leg hangs loose while its owner fights on (`LimpLimbs.On(fighter, skeleton)`, which swings it by hand, with no physics bodies). Blows go over to the good arm, and with none left to the forehead. Enemies with two limp arms no longer guard. A sword needs the right arm, and picking things up needs both.
+- **Crawling:** one broken leg, or both with `CrawlLegs = 2`, puts them on the floor. They crawl after you, swipe at your shins, drag at your ankles, or bite with no arm left (`LowBlow`). Mount one, or kick it.
+- **For the player:** neither happens to the player unless `PlayerToo` is on. A player who crawls can't use class moves.
+- **Off:** `Wounds.Enabled = false` leaves the single health bar. Joint locks still break limbs then, and those hang limp; blows no longer break any. It is a switch in the demo's pause menu.
 - **Harsher or milder:** `Wounds.Rules` has the damage to heads and limbs, toughness, bleeding, breaks, how much wounds hold you back, and healing. The demo has a slider for each under **Body parts**.
 
 ## Hit impact
@@ -224,9 +228,29 @@ Holding LT on the torso leans on them, and what is ahead decides how (`Hold.Pres
 
 B lets go or stands up. Grabbing the ankles takes them off their feet and drags them.
 Keep the button of a takedown held to go down with them: half guard, then side control, then full mount. When they buck you off you drop to half guard, and from there they get out.
-No chokes and no joint locks.
+No chokes and no joint locks: those are the Jiu-Jitsu Fighter's, below.
 
 `ClassController.EscapeTime` sets how fast enemies get out: `Never` (for testing), `Slow`, `Normal` or `Fast`. It and the four stats are in the demo's pause menu.
+
+## Jiu-Jitsu
+Grabs by where you aim, as in wrestling, and holds with the same `Hold`. **RT held** is the lock or choke that fits where you are. It takes `Submission.Seconds`, longer against heavy people, and drains stamina; let go and you are back to the hold.
+
+| | RT held | LB | X | Y | RB |
+|---|---|---|---|---|---|
+| Nobody held | Flying arm bar | Leg sweep | Push kick | Double leg, into full mount | Roll |
+| Torso | Choke, from behind | | Hip throw, into side control | Drag down, from behind | To their back |
+| Head | Guillotine | Neck twist | Headlock takeover | Snapdown | |
+| Wrists | Arm twist | | | | To their back |
+| Ankles | Heel hook | | Into half guard | | |
+| Half guard | Knee bar | | Punch | Take the back | Next position |
+| Side control | Shoulder lock, then arm bar | | Punch | Take the back | Next position |
+| Full mount | Arm bar | Neck twist | Punch | Take the back | |
+| Back control | Rear choke | Neck twist | Punch | | |
+
+LT holds them down, B lets go or stands up. Grabbing someone who crawls or lies there mounts them. Breaking a limb leaves them alive and fighting; a choke or a neck twist ends it.
+
+Each move stands alone, for a skill tree to hand out. A lock or choke is a `Submission`: data for its time, stamina, damage, where it goes on, its clips. Any kit with a `Hold` (`IHolds`) can use one:
+`Hold.WhyNoLock(Submission.HeelHook)` says why not, `Hold.Lock(Submission.HeelHook)` puts it on, `Hold.Unlock()` takes it off, and `Snapped` or `Finished` tell how it ended. The rest are a method of `JiuJitsuKit` each, with their own cost, cooldown, label and reason.
 
 ## Gunslinger
 
@@ -292,4 +316,4 @@ attacks, blocks, dodges, searches and goes home. Each frame call `Brain.Tick(dt)
 - `EnemyPlaybook` has one entry per class: how far off it stands and its attacks as buttons, such as `"X X Y"` or `"LT*0.9 LT+RT"`. A new class without one fights as the Generalist does.
 - `EnemyTuning` has every switch and slider, and changes count at once.
 - For allies, give the squad a `Leader`, an `AllyTuning` and a `Focus`, which says whom the leader is fighting, and put their `Combatant` on the leader's `Team` with `Leader` set, so that they look and shoot past them. They follow, and choose whom to fight by `AllyTuning.Target`. `demo/ClassAlly.cs` is the example.
-- They steer round walls and hop over low things, but don't climb or plan a route. Fighters and Rogues don't throw knives, and Grapplers and Brawlers strike and charge but don't grab. A Brawler picks up a prop it is standing by, then swings, smashes or throws it.
+- They steer round walls and hop over low things, but don't climb or plan a route. Fighters and Rogues don't throw knives, and Grapplers, Jiu-Jitsu Fighters and Brawlers strike and charge but don't grab. A Brawler picks up a prop it is standing by, then swings, smashes or throws it.

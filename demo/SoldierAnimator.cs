@@ -258,8 +258,9 @@ public partial class SoldierAnimator : Node
 
         if (motor.IsFallen || motor.IsFlipping || motor.IsRagdolling) { _moveTime = 0f; return; }
         if ((_moveTime -= dt) > 0f) { _wasAirborne |= !onFloor; return; }
-        if (Wrestled is { Victim: not null } hold && (hold.Ground != ParkourClasses.GroundPosition.None || hold.Move == ParkourClasses.HoldMove.Swing))
+        if (Wrestled is { Victim: not null } hold && (hold.Ground != ParkourClasses.GroundPosition.None || hold.Locked != null || hold.Move == ParkourClasses.HoldMove.Swing))
         {
+            if (hold.Locked is { } locked) { _lock = 0f; Play(locked.Clip, 1f / hold.LockTime, 0.22f); return; }
             if (Current.StartsWith("ground_") && _lock > 0f) return;
             _lock = 0f;
             Play(hold.Ground switch
@@ -269,7 +270,7 @@ public partial class SoldierAnimator : Node
             }, hold.Ground == ParkourClasses.GroundPosition.None ? 1f + 1.5f * hold.MoveProgress : 0.7f, 0.18f);
             return;
         }
-        if (Current.StartsWith("mount_") || Current is "swing_round" or "elbow_drop" && onFloor) _lock = 0f;
+        if (Current.StartsWith("mount_") || Current.StartsWith("lock_") || Current is "swing_round" or "elbow_drop" && onFloor) _lock = 0f;
         if (shoving && onFloor && Current != "two_hand_shove") { OneShot("two_hand_shove", 0f, 0.99f, shover.Duration * (1f - shover.Progress)); return; }
         if (motor.IsLimbClimbing)
         {
