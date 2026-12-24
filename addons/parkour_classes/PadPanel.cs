@@ -55,7 +55,7 @@ public partial class PadPanel : Control
         Row(o, 2, false, PadSlot.L3); Row(o, 2, true, PadSlot.Y);
         Row(o, 3, true, PadSlot.X);
         Row(o, 4, true, PadSlot.B);
-        Row(o, 3, false, Classes.Kit == null ? (UsingPad ? "R3" : "T") : UsingPad ? "R3" : "Tab", Classes.Kit == null ? "Camera" : Classes.InCombat && Classes.Target != null ? "Weapons away" : "Lock on", false);
+        Row(o, 3, false, Classes.Kit == null ? (UsingPad ? "Back" : "T") : UsingPad ? "R3" : "Tab", Classes.Kit == null ? "Camera" : Classes.InCombat && Classes.Target != null ? "Weapons away" : "Lock on", false);
         bool jump = UsingPad ? Input.IsJoyButtonPressed(0, JoyButton.A) : Input.IsPhysicalKeyPressed(Key.Space);
         Row(o, 4, false, UsingPad ? PadButtons.Name(JoyButton.A) : "Space", Classes.BlocksJump ? "" : Classes.KitHasButtons ? "Jump, vault, climb" : JumpText?.Invoke() ?? "Jump, vault, climb", jump);
 
