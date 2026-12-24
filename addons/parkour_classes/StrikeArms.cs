@@ -112,6 +112,8 @@ public partial class StrikeArms : Node
     {
         bool able = Classes.TriggersLive || Classes.KitHasButtons;
         KitPose want = able ? Classes.Kit.Pose : default;
+        if (want.Kind == KitPoseKind.None && Classes.FacesView && Classes.Kit.Stance != null && !Classes.Self.Guarding && Classes.Self.Body.IsOnFloor() && (Classes.Self.Body.Velocity with { Y = 0f }).Length() > 0.3f)
+            want = new(KitPoseKind.Guard, Classes.Kit.StanceHands);
         if (want.Kind != KitPoseKind.None) _pose = want;
         _posing = Mathf.MoveToward(_posing, want.Kind != KitPoseKind.None && Classes.Striker.Current == null ? 1f : 0f, dt * 9f);
         if (_posing <= 0f) return false;
@@ -132,7 +134,7 @@ public partial class StrikeArms : Node
                 for (int side = 0; side < 2; side++) Push(side, Shoulder(side) + (ahead * Mathf.Lerp(0.35f, 0.9f, a) + Vector3.Up * 0.05f) * _arm, ahead, _posing);
                 break;
             case KitPoseKind.Guard:
-                for (int side = both ? 0 : 1; side < 2; side++) Set(side, Shoulder(side) + (ahead * 0.5f + Vector3.Up * 0.28f - right * (side == 0 ? -0.25f : 0.25f)) * _arm, _posing);
+                for (int side = both ? 0 : 1; side < 2; side++) Set(side, Shoulder(side) + (ahead * 0.5f + Vector3.Up * Mathf.Lerp(-0.45f, 0.28f, a) - right * (side == 0 ? -0.25f : 0.25f)) * _arm, _posing);
                 break;
             case KitPoseKind.Play:
                 float strum = Mathf.Sin(Time.GetTicksMsec() * 0.018f) * 0.1f * a;

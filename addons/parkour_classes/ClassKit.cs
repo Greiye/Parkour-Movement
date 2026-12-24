@@ -49,6 +49,8 @@ public abstract class ClassKit
 
     public virtual bool TriggersInMotion => false;      // LT and RT stay the class's during every parkour move
     public virtual KitPose Pose => default;             // what the arms are doing, beyond striking
+    public virtual string Stance => null;               // a looping clip to stand ready in, instead of the usual one
+    public virtual float StanceHands => 1f;             // how high that keeps the hands, 0 at the belt to 1 at the chin, for when the legs are walking
     public virtual bool Aims => Pose.Kind is KitPoseKind.Bow or KitPoseKind.Cast or KitPoseKind.CastBoth;     // shows where a shot would go
     public virtual KitProp Prop => KitProp.None;        // what is in the hand
     public virtual Control Overlay => null;             // something of its own on the screen. The kit makes it and frees it

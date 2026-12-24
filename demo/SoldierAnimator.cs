@@ -41,7 +41,7 @@ public partial class SoldierAnimator : Node
     public override void _Ready()
     {
         _anim = (AnimationPlayer)Player.Visual.FindChildren("*", "AnimationPlayer", true, false)[0];
-        foreach (var name in new[] { "idle", "slow_walk", "walk", "jog", "sprint", "jump_air", "wall_kick_air", "slide", "wall_run_left", "wall_run_right", "ledge_hang", "drunk_walk", "aerial", "crouch_idle", "crouch_walk", "crawl", "beam_walk", "pole_climb", "strafe_left", "strafe_right", "walk_back", "prone_aim", "guard" })
+        foreach (var name in new[] { "idle", "slow_walk", "walk", "jog", "sprint", "jump_air", "wall_kick_air", "slide", "wall_run_left", "wall_run_right", "ledge_hang", "drunk_walk", "aerial", "crouch_idle", "crouch_walk", "crawl", "beam_walk", "pole_climb", "strafe_left", "strafe_right", "walk_back", "prone_aim", "guard", "box_stance", "karate_front_stance", "karate_back_stance" })
             PoseClips.Loop(_anim.GetAnimation(name));
 
         var motor = Player.Motor;
@@ -149,6 +149,16 @@ public partial class SoldierAnimator : Node
     // A whole-body move that no parkour state cuts short, such as a kick thrown out of a wall run
     public void PlayMove(string clip, float seconds) { OneShot(clip, 0f, 0.99f, seconds); _moveTime = seconds; }
     private float _moveTime;
+
+    // A strike that has to land on time: up to the blow in one stretch of the clip, home again in the other
+    public void WindUp(string clip, float lands, float seconds) => OneShot(clip, 0f, lands, seconds);
+    public void FollowThrough(string clip, float lands, float seconds)
+    {
+        if (Current != clip) return;
+        _anim.Seek(lands, true);
+        _anim.SpeedScale = (0.99f - lands) / seconds;
+        _lock = seconds;
+    }
 
     public void Suplex(float over) => OneShot("suplex", 0f, 0.99f, over / 0.48f);
 
@@ -393,7 +403,7 @@ public partial class SoldierAnimator : Node
         else if (motor.Clumsiness > 0.4f && speed > 0.15f) Play("drunk_walk", Mathf.Max(speed / 0.9f, 0.4f), 0.25f);
         else if (Above(1.1f, "walk", "jog", "sprint")) Play("walk", Pace("walk", speed), 0.2f);
         else if (speed > 0.15f) Play("slow_walk", Mathf.Max(Pace("slow_walk", speed), 0.4f), 0.25f);
-        else Play("idle", 1f, 0.25f);
+        else Play(Player.Classes.FacesView ? Player.Classes.Kit.Stance ?? "idle" : "idle", 1f, 0.25f);
     }
 
     // Waiting in cover at a wall: back to it when looking away from it, else a shoulder on it. Aiming, the body comes off it.
@@ -447,7 +457,7 @@ public partial class SoldierAnimator : Node
         float now = Player.GlobalRotation.Y, turned = Mathf.Wrap(now - _bodyYaw, -Mathf.Pi, Mathf.Pi);
         _bodyYaw = now;
         _turned = Mathf.Abs(turned) > 1f ? 0f : turned;
-        bool still = speed < 0.5f && Player.IsOnFloor() && _lock <= 0f && Current is "idle" && !motor.IsCrouching && !motor.IsBalancing && !motor.IsSkidding
+        bool still = speed < 0.5f && Player.IsOnFloor() && _lock <= 0f && (Current == "idle" || Current == Player.Classes.Kit?.Stance) && !motor.IsCrouching && !motor.IsBalancing && !motor.IsSkidding
             && !motor.IsBracing && !motor.IsDashing && !motor.IsHolding && !motor.IsOnLedge && !motor.IsMantling && !motor.IsVaulting && !motor.IsFlipping
             && !motor.IsLimbClimbing && !motor.IsRolling && !motor.IsSliding && !motor.IsSqueezing && !motor.IsFallen && !motor.IsRagdolling;
         if (!still || Mathf.Abs(turned) > 1f) // moving, or put somewhere else

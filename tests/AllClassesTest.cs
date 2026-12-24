@@ -33,7 +33,7 @@ public partial class AllClassesTest : Node
         _player.Enemies = false;
         Wounds.Roll = () => 0.95f; // nothing bleeds, so damage is to the point
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--class="))?[8..] ?? "";
-        (string Name, Func<Task> Test)[] all = [("Ranger", Ranger), ("Monk", Monk), ("Boxer", Boxer), ("Taekwondo", Taekwondo), ("Brawler", Brawler),
+        (string Name, Func<Task> Test)[] all = [("Ranger", Ranger), ("Monk", Monk), ("Boxer", Boxer), ("Karate", Karate), ("Taekwondo", Taekwondo), ("Brawler", Brawler),
             ("Sorcerer", Sorcerer), ("Trapper", Trapper), ("Tinkerer", Tinkerer), ("Bard", Bard), ("Wizard", Wizard), ("Cartomancer", Cartomancer), ("Generalist", Generalist), ("Gunslinger", Gunslinger)];
         try
         {
@@ -163,7 +163,9 @@ public partial class AllClassesTest : Node
     {
         var kit = Kit<BoxerKit>();
         await Face(Vector3.Forward * 1.1f);
-        await Press("monk_left", 12);
+        await Frames(20);
+        Check("Stands like a boxer", Clip == "box_stance", Clip);
+        await Press("monk_left", 18);
         float jab = Dealt;
         Hold("monk_power");
         await Press("monk_right", 40);
@@ -176,6 +178,47 @@ public partial class AllClassesTest : Node
         Check("Peek-a-boo guards", Self.Guarding && Self.Health > Self.MaxHealth - 5f, $"{Self.Health}");
         Free();
     }
+
+    private async Task Karate()
+    {
+        var kit = Kit<KarateKit>();
+        await Face(Vector3.Forward * 1.1f);
+        await Frames(20);
+        Check("Stands in a front stance", Clip == "karate_front_stance", Clip);
+        await Press("monk_right", 6);
+        Check("The punch is the captured one", Clip == "karate_reverse_punch" && Dealt == 0f, Clip);
+        await Frames(30);
+        float punch = Dealt;
+        Check("Reverse punch", punch > 10f, $"{punch}");
+
+        await Face(Vector3.Forward * 2.2f);
+        Vector3 from = _player.GlobalPosition;
+        await Press("monk_left", 40);
+        float step = _player.GlobalPosition.DistanceTo(from);
+        Check("Lunge punch closes the distance", Dealt > 7f && step is > 0.6f and < 1.5f, $"{Dealt}, stepped {step:0.0} m");
+
+        await Face(Vector3.Forward * 1.1f);
+        Hold("monk_power");
+        await Until(() => kit.Focused, 60);
+        await Press("monk_right", 40);
+        Free();
+        Check("Focused punch", Dealt > punch * 1.7f, $"{Dealt}");
+
+        await Face(Vector3.Forward * 1.1f, DummyMode.Attack);
+        await Until(() => _foe.Striker.IsBusy, 200);
+        await Frames(25);
+        await Tap("monk_parry");
+        await Until(() => kit.Countering, 20);
+        Check("Block opens the counter", kit.Countering && Self.Health == Self.MaxHealth, $"{kit.Label(PadSlot.Y)}, health {Self.Health}");
+        float before = Dealt;
+        await Press("monk_right", 24);
+        Check("Counter punch", Dealt - before > punch * 2f, $"{Dealt - before}");
+
+        await Press("monk_stance", 30);
+        Check("Back stance", kit.BackStance && kit.Stance == "karate_back_stance", kit.Status);
+    }
+
+    private string Clip => _player.Animator.Current;
 
     private async Task Taekwondo()
     {

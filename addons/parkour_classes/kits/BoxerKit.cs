@@ -2,18 +2,18 @@ using Godot;
 
 namespace ParkourClasses;
 
-// The Monk with no kicks: slips, counters and one loaded punch. Long Guard reaches further, Peek-a-boo blocks and slips quicker.
+// Real punches from a boxer in motion capture, out of a boxer's stance. The Monk with no kicks: slips, counters and one loaded punch. Long Guard reaches further, Peek-a-boo blocks and slips quicker.
 public class BoxerKit : MonkKit
 {
     public override ClassDefinition Definition { get; } = Body("Boxer", 10, new(0.95f, 0.85f, 0.1f));
 
     private static readonly Strike
-        Jab = new(1.35f, 1.3f, 5f, 0.05f, 0.12f) { Poise = 4f, Left = true, Weapon = Fists },
-        Cross = new(1.4f, 1.3f, 10f, 0.09f, 0.2f) { Poise = 9f, Weapon = Fists },
-        Hook = new(1.2f, 2f, 12f, 0.13f, 0.24f) { Poise = 14f, Left = true, Knockback = 2.5f, Weapon = Fists },
-        Uppercut = new(1.15f, 1.3f, 13f, 0.14f, 0.28f) { Poise = 18f, Knockback = 2f, Weapon = Fists };
+        Jab = new(1.35f, 1.3f, 6f, 0.09f, 0.17f) { Poise = 5f, Left = true, Weapon = Fists, Clip = "box_jab", Lands = Third, Fist = true },
+        Cross = new(1.4f, 1.3f, 12f, 0.13f, 0.25f) { Poise = 11f, Weapon = Fists, Clip = "box_cross", Lands = Third, Fist = true },
+        Hook = new(1.2f, 2f, 14f, 0.16f, 0.28f) { Poise = 16f, Left = true, Knockback = 2.5f, Weapon = Fists, Clip = "box_hook", Lands = Third, Fist = true },
+        Uppercut = new(1.15f, 1.3f, 15f, 0.18f, 0.32f) { Poise = 20f, Knockback = 2f, Weapon = Fists, Clip = "box_uppercut", Lands = Third, Fist = true };
 
-    private const float CounterTime = 0.35f, LoadTime = 0.35f;
+    private const float CounterTime = 0.35f, LoadTime = 0.35f, Third = 1f / 3f;
 
     public bool PeekABoo { get; private set; }
     private float _counter;
@@ -23,6 +23,7 @@ public class BoxerKit : MonkKit
     protected override bool Armoured => _loadedOnSlip && Striker.IsBusy;
     private bool _loadedOnSlip;
 
+    public override string Stance => "box_stance";
     public override KitPose Pose => PeekABoo && Held("monk_parry") ? new(KitPoseKind.Guard) : base.Pose;
 
     public override string Label(PadSlot slot) => slot switch

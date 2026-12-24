@@ -24,7 +24,7 @@ public partial class ClassEnemy : CombatDummy
         Shirt = kit.Definition.Shirt;
         _facing = -GlobalBasis.Z;
         base._Ready();
-        foreach (var name in new[] { "jog", "sprint", "strafe_left", "strafe_right", "walk_back" }) PoseClips.Loop(_anim.GetAnimation(name));
+        foreach (var name in new[] { "jog", "sprint", "strafe_left", "strafe_right", "walk_back", "box_stance", "karate_front_stance", "karate_back_stance" }) PoseClips.Loop(_anim.GetAnimation(name));
 
         // None of the player's buttons reach it
         PadLayout.Register(ClassController.Unused);
@@ -34,6 +34,8 @@ public partial class ClassEnemy : CombatDummy
         AddChild(Classes = new ClassController { Motor = Motor, Self = Combatant, Striker = Striker, Pad = new VirtualPad() });
         Classes.Use(kit);
         Combatant.MaxHealth = Combatant.Health = kit.Definition.Health * Squad.Tuning.Health;
+        Classes.Performed += (clip, seconds) => OneShot(clip, 0f, 0.99f, seconds);
+        Striker.Thrown += strike => { if (strike.Lands > 0f && Current == strike.Clip) OneShot(strike.Clip, strike.Lands, 0.99f, strike.Recover, 0f); };
         Motor.Dashed += StepAside;
         Motor.Rolled += () => OneShot(Motor.Roll == RollKind.Back ? "back_roll" : "forward_roll", 0f, 0.99f, Motor.ScaleDuration(Motor.RollBaseDuration));
         Combatant.Died += () => { Classes.StandDown(); Motor.CancelAll(); };
@@ -112,7 +114,8 @@ public partial class ClassEnemy : CombatDummy
     protected override void Swing(Strike strike)
     {
         float time = strike.WindUp + strike.Recover;
-        if (strike.Clip != null) OneShot(strike.Clip, 0f, 0.99f, time);
+        if (strike.Lands > 0f) OneShot(strike.Clip, 0f, strike.Lands, strike.WindUp);
+        else if (strike.Clip != null) OneShot(strike.Clip, 0f, 0.99f, time);
         else if (strike.Both) OneShot("two_hand_shove", 0f, 0.99f, time);
     }
 
@@ -130,7 +133,7 @@ public partial class ClassEnemy : CombatDummy
         float speed = velocity.Length() / Size;     // longer legs take fewer steps
         if (Motor.IsProne) Play("prone_aim");
         else if (!IsOnFloor()) Play("jump_air");
-        else if (speed < 0.25f) Play(Classes.InCombat ? "guard" : "idle");
+        else if (speed < 0.25f) Play(Classes.InCombat ? Classes.Kit.Stance ?? "guard" : "idle");
         else
         {
             Vector3 way = GlobalBasis.Inverse() * velocity.Normalized();
