@@ -121,6 +121,27 @@ public partial class ButtonMapTest : Node
             var stray = _player.Classes.Kit.Actions.Where(a => !ButtonMap.Of(a.Name, true).Select(e => e.AsText()).SequenceEqual(ButtonMap.Of(PadLayout.ActionOf(a.Slot), true).Select(e => e.AsText()))).Select(a => a.Name).ToArray();
             Check($"{name}'s moves follow", stray.Length == 0, string.Join(", ", stray));
         }
+        _player.UseClass("Boxer");
+        await Place();
+        await Pad(JoyButton.RightStick);
+        var boxer = (BoxerKit)_player.Classes.Kit;
+        bool rolled = false, ducked = false;
+        async Task Hold(JoyButton button, int frames, System.Action watch)
+        {
+            Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = true });
+            for (int i = 0; i < frames; i++) { await Frames(1); watch(); }
+            Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = false });
+            await Frames(40);
+        }
+        await Hold(JoyButton.RightShoulder, 30, () => rolled |= boxer.Rolling);
+        await Hold(JoyButton.X, 30, () => ducked |= boxer.Rolling);
+        Check("The Boxer rolls with the new button only", ducked && !rolled);
+        string low = "";
+        Input.ActionPress("backward");
+        await Hold(JoyButton.RightShoulder, 8, () => low = _player.Classes.Striker.Current?.Clip ?? low);
+        Input.ActionRelease("backward");
+        Check("And goes to the body", low.Contains("body"), low);
+        await Pad(JoyButton.RightStick);
         _player.UseClass("Monk");
         await Frames(2);
         var sheet = _player.Classes.Kit.Sheet;

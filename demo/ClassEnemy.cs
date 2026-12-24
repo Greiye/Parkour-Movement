@@ -82,6 +82,7 @@ public partial class ClassEnemy : CombatDummy
         Classes.AimPitch = 0f;
         Classes.Running = Brain.Run && new Vector2(v.X, v.Z).Length() > RunSpeed * 0.7f;
         Classes.Tick(dt, wish.LimitLength());
+        Cover(Combatant.IsAlive && Combatant.Stunned <= 0f && Combatant.HeldBy == null && !_floored && !IsCrawling);
         if (Combatant.Carried) { (Velocity, _push) = (Vector3.Zero, Vector3.Zero); return; }
 
         if (Brain.Face.LengthSquared() > 0.01f && Combatant.IsAlive && Combatant.Stunned <= 0f && Motor.FreeToAct)
@@ -142,7 +143,7 @@ public partial class ClassEnemy : CombatDummy
         float speed = velocity.Length() / Size;     // longer legs take fewer steps
         if (Motor.IsProne) Play("prone_aim");
         else if (!IsOnFloor()) Play("jump_air");
-        else if (speed < 0.25f) Play(Classes.InCombat ? Classes.Kit.Stance ?? "guard" : "idle");
+        else if (speed < 0.25f) Play(Classes.InCombat ? Classes.Kit.ReadyClip ?? "guard" : "idle");
         else
         {
             Vector3 way = GlobalBasis.Inverse() * velocity.Normalized();

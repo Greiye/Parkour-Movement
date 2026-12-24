@@ -230,6 +230,13 @@ public partial class EnemyTest : Node
         Check("Blocks what it sees coming", blocks.Turned >= 9, $"{blocks}");
         Check("Dodges with blocking off", dodges.Landed <= 4, $"{dodges}");
         Check("Neither at no chance, nor switched off", none.Turned == 0 && off.Turned == 0 && none.Landed >= 5 && off.Landed >= 5, $"{none}, {off}");
+        var fooled = await One("Boxer", 1.4f);
+        fooled.Combatant.Fool(0.6f);
+        await Frames(6);
+        bool covers = fooled.Combatant.Guarding;
+        await Until(() => fooled.Combatant.Fooled <= 0f, 60);
+        await Frames(3);
+        Check("Covers up against a feint, and only then", covers && !fooled.Combatant.Guarding, $"{covers}");
         (Tuning.BlockChance, Tuning.Block, Tuning.Dodge, Tuning.Reaction, Tuning.Attack) = (0.4f, true, true, 0.25f, true);
     }
 

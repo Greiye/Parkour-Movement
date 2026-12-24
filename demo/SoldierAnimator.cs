@@ -285,6 +285,7 @@ public partial class SoldierAnimator : Node
             }, hold.Ground == ParkourClasses.GroundPosition.None ? 1f + 1.5f * hold.MoveProgress : 0.7f, 0.18f);
             return;
         }
+        if (Wrestled is { Clinching: true } && onFloor && (v with { Y = 0f }).Length() < 0.4f) { _lock = 0f; Play("tie_up", 0.55f, 0.2f); return; }
         if (Current.StartsWith("mount_") || Current.StartsWith("lock_") || Current is "swing_round" or "elbow_drop" && onFloor) _lock = 0f;
         if (shoving && onFloor && Current != "two_hand_shove") { OneShot("two_hand_shove", 0f, 0.99f, shover.Duration * (1f - shover.Progress)); return; }
         if (motor.IsLimbClimbing)
@@ -423,7 +424,7 @@ public partial class SoldierAnimator : Node
         else if (motor.Clumsiness > 0.4f && speed > 0.15f) Play("drunk_walk", Mathf.Max(speed / 0.9f, 0.4f), 0.25f);
         else if (Above(1.1f, "walk", "jog", "sprint")) Play("walk", Pace("walk", speed), 0.2f);
         else if (speed > 0.15f) Play("slow_walk", Mathf.Max(Pace("slow_walk", speed), 0.4f), 0.25f);
-        else Play(Player.Classes.FacesView ? Player.Classes.Kit.Stance ?? "idle" : "idle", 1f, 0.25f);
+        else Play(Player.Classes.FacesView ? Player.Classes.Kit.ReadyClip ?? "idle" : "idle", 1f, 0.25f);
     }
 
     // Waiting in cover at a wall: back to it when looking away from it, else a shoulder on it. Aiming, the body comes off it.
@@ -477,7 +478,7 @@ public partial class SoldierAnimator : Node
         float now = Player.GlobalRotation.Y, turned = Mathf.Wrap(now - _bodyYaw, -Mathf.Pi, Mathf.Pi);
         _bodyYaw = now;
         _turned = Mathf.Abs(turned) > 1f ? 0f : turned;
-        bool still = speed < 0.5f && Player.IsOnFloor() && _lock <= 0f && (Current == "idle" || Current == Player.Classes.Kit?.Stance) && !motor.IsCrouching && !motor.IsBalancing && !motor.IsSkidding
+        bool still = speed < 0.5f && Player.IsOnFloor() && _lock <= 0f && (Current == "idle" || Current == Player.Classes.Kit?.ReadyClip) && !motor.IsCrouching && !motor.IsBalancing && !motor.IsSkidding
             && !motor.IsBracing && !motor.IsDashing && !motor.IsHolding && !motor.IsOnLedge && !motor.IsMantling && !motor.IsVaulting && !motor.IsFlipping
             && !motor.IsLimbClimbing && !motor.IsRolling && !motor.IsSliding && !motor.IsSqueezing && !motor.IsFallen && !motor.IsRagdolling;
         if (!still || Mathf.Abs(turned) > 1f) // moving, or put somewhere else

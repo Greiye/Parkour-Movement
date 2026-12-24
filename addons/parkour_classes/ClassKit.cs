@@ -51,16 +51,46 @@ public abstract class ClassKit
 
     public virtual bool TriggersInMotion => false;      // LT and RT stay the class's during every parkour move
     public virtual KitPose Pose => default;             // what the arms are doing, beyond striking
-    public virtual string Stance => null;               // a looping clip to stand ready in, instead of the usual one
-    public virtual float StanceHands => 1f;             // how high that keeps the hands, 0 at the belt to 1 at the chin, for when the legs are walking
+    public virtual string ReadyClip => null;               // a looping clip to stand ready in, instead of the usual one
+    public virtual float ReadyHands => 1f;             // how high that keeps the hands, 0 at the belt to 1 at the chin, for when the legs are walking
     public virtual bool Aims => Pose.Kind is KitPoseKind.Bow or KitPoseKind.Cast or KitPoseKind.CastBoth;     // shows where a shot would go
     public virtual KitProp Prop => KitProp.None;        // what is in the hand
     public virtual Control Overlay => null;             // something of its own on the screen. The kit makes it and frees it
     public virtual bool MakesMusic => false;           // keeps a beat of its own, so no other music plays over it
     public virtual bool Performing => false;            // the buttons are an instrument just now, so none of them slides or swings
 
-    public virtual void Equip() { }                     // this class is chosen
-    public virtual void Unequip() { }                   // another one is
+    // This class is chosen
+    public virtual void Equip()
+    {
+        if (Hold == null) return;
+        Hold.Fighter = Self;
+        Hold.Released += OnReleased;
+        Host.AddChild(Hold);
+    }
+
+    // Another one is
+    public virtual void Unequip()
+    {
+        if (Hold == null) return;
+        Hold.Released -= OnReleased;
+        Hold.QueueFree();
+        Host.RemoveChild(Hold);
+    }
+
+    // Nobody vaults or climbs with a body in their arms
+    protected bool Seize(Combatant victim, BodyPart part = BodyPart.Torso) => Hold.Take(victim, part) && Carry();
+
+    protected bool Carry()
+    {
+        Striker.Cancel();
+        Host.Motor.TryStand();
+        Host.Motor.Moves = MoveSet.Movement;
+        Host.Motor.AlsoAllow = new Godot.Collections.Array<Maneuver>();
+        return true;
+    }
+
+    protected virtual void OnReleased() => Host.ApplyMoves();
+
     public virtual void Enter() { }                     // the combat stance begins
     public virtual void Exit() { }                      // it ends, or the class changes
     public abstract void Tick(float dt, Vector3 wishDir);   // every physics frame of the combat stance

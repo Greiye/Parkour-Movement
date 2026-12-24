@@ -67,35 +67,9 @@ public partial class JiuJitsuKit : ClassKit, IHolds
         _ => "",
     };
 
-    public override void Equip()
-    {
-        Hold.Fighter = Self;
-        Hold.Released += OnReleased;
-        Host.AddChild(Hold);
-    }
-
-    public override void Unequip()
-    {
-        Hold.Released -= OnReleased;
-        Hold.QueueFree();
-        Host.RemoveChild(Hold);
-    }
-
     public override void Exit() => Hold.Release();
 
-    // Nobody vaults or climbs with a body in their arms
-    private bool Seize(Combatant victim, BodyPart part = BodyPart.Torso) => Hold.Take(victim, part) && Carry();
-
-    private bool Carry()
-    {
-        Striker.Cancel();
-        Host.Motor.TryStand();
-        Host.Motor.Moves = MoveSet.Movement;
-        Host.Motor.AlsoAllow = new Godot.Collections.Array<Maneuver>();
-        return true;
-    }
-
-    private void OnReleased() { (_blowIn, _squeezing) = (0f, null); Host.ApplyMoves(); }
+    protected override void OnReleased() { (_blowIn, _squeezing) = (0f, null); base.OnReleased(); }
 
     public override void Tick(float dt, Vector3 wishDir)
     {

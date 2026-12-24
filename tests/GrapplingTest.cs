@@ -99,6 +99,15 @@ public partial class GrapplingTest : Node
         Check("Headbutt keeps the hold", Dealt == 9f && Hold.Part == BodyPart.Head && Hold.Victim != null, $"{Dealt:0} damage");
 
         await Grab(Head);
+        (Self.Stamina, _foe.Combatant.Stamina) = (10f, 100f);
+        Input.ActionPress("grap_guard_pin");
+        await Frames(60);
+        Check("Clinch out of a headlock", Hold.Clinching && Self.Stamina > 45f && _foe.Combatant.Stamina < 90f, $"own {Self.Stamina:0}, theirs {_foe.Combatant.Stamina:0}");
+        Input.ActionRelease("grap_guard_pin");
+        await Frames(3);
+        Check("Back to the headlock", !Hold.Clinching && Hold.Victim != null, _foe.Combatant.HeldClip);
+
+        await Grab(Head);
         await Press("grap_slam", 40);
         Check("Snapdown puts them on their face", Dealt == 18f && _foe.Combatant.FaceDown && _foe.Combatant.Floored > 0f, $"{Dealt:0} damage");
         await Frames(130);
