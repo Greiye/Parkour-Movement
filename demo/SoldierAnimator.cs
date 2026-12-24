@@ -138,6 +138,10 @@ public partial class SoldierAnimator : Node
     public void ShoveOff(float seconds) { if (Player.IsOnFloor()) OneShot("two_hand_shove", 0f, 0.99f, seconds); }
 
     // Over the shoulders and down, in time with the hold
+    // A whole-body move that no parkour state cuts short, such as a kick thrown out of a wall run
+    public void PlayMove(string clip, float seconds) { OneShot(clip, 0f, 0.99f, seconds); _moveTime = seconds; }
+    private float _moveTime;
+
     public void Suplex(float over) => OneShot("suplex", 0f, 0.99f, over / 0.48f);
 
     private Vector3 Facing => new(Mathf.Sin(_yaw), 0f, Mathf.Cos(_yaw)); // the model's, in the body's own space
@@ -236,7 +240,8 @@ public partial class SoldierAnimator : Node
         _airTime = onFloor || motor.IsLimbClimbing || motor.IsMantling || motor.IsVaulting || motor.IsSteppingUp || motor.IsOnLedge || motor.IsHolding ? 0f : _airTime + dt;
         if (_lock > 0f) _lock -= dt;
 
-        if (motor.IsFallen || motor.IsFlipping || motor.IsRagdolling) return;
+        if (motor.IsFallen || motor.IsFlipping || motor.IsRagdolling) { _moveTime = 0f; return; }
+        if ((_moveTime -= dt) > 0f) { _wasAirborne |= !onFloor; return; }
         if (shoving && onFloor && Current != "two_hand_shove") { OneShot("two_hand_shove", 0f, 0.99f, shover.Duration * (1f - shover.Progress)); return; }
         if (motor.IsLimbClimbing)
         {
