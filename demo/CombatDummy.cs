@@ -26,6 +26,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     public SwordDrill Drill { get; private set; }
     public event System.Action<string> Stepped;      // on what, for footsteps
     public Color? Pants { get; init; }
+    public float Size { get; init; } = 1f;        
     public string Current { get; private set; } = "";
 
     private const float StepLength = 0.68f;
@@ -57,7 +58,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         SetMeta("surface", "body");     // for the sound of hits
         CollisionLayer = Combatant.FighterLayer;
         CollisionMask = 1 | Combatant.FighterLayer;
-        AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.35f, Height = 1.8f }, Position = Vector3.Up * 0.9f });
+        AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.35f * Size, Height = 1.8f * Size }, Position = Vector3.Up * 0.9f * Size });
+        if (Size != 1f) (Combatant.Size, Combatant.Height, Combatant.Radius) = (Size, 1.8f * Size, 0.35f * Size);
         AddChild(Combatant);
         AddChild(Striker);
         Striker.Fighter = Combatant;
@@ -67,7 +69,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
 
         _soldier ??= GD.Load<PackedScene>("res://demo/models/soldier.glb");
         AddChild(_model = _soldier.Instantiate<Node3D>());
-        _model.Scale = Vector3.One * (1.8f / 2.79f);
+        _model.Scale = Vector3.One * (1.8f / 2.79f * Size);
         DressSoldier(_model, Shirt, Pants);
         var skeleton = _skeleton = (Skeleton3D)_model.FindChildren("*", "Skeleton3D", true, false)[0];
         _anim = (AnimationPlayer)_model.FindChildren("*", "AnimationPlayer", true, false)[0];
@@ -87,7 +89,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
             AddChild(new SwordArms { Sword = Sword, Ik = hands, Skeleton = skeleton, Offset = () => Vector3.Down * _reel.HipDrop, Owns = true });
         }
         Arm();
-        AddChild(_mark = new Label3D { Position = Vector3.Up * 2.05f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, PixelSize = 0.004f, FontSize = 48, OutlineSize = 14, Modulate = new Color(1f, 0.45f, 0.3f) });
+        AddChild(_mark = new Label3D { Position = Vector3.Up * 2.05f * Size, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, PixelSize = 0.004f, FontSize = 48, OutlineSize = 14, Modulate = new Color(1f, 0.45f, 0.3f) });
         Play("idle");
         _anim.Advance(GD.Randf() * 2f);
 
@@ -380,7 +382,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         _legs.Left.Shift = _legs.Right.Shift = held > 0f ? Vector3.Zero : Vector3.Up * _reel.HipDrop;
         own = Combatant.Leaning(own);
         if (held > 0f) own = own.InterpolateWith(Combatant.HeldPose.Orthonormalized(), Mathf.SmoothStep(0f, 1f, held));
-        _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f)), own.Origin + Combatant.Shiver);
+        _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f * Size)), own.Origin + Combatant.Shiver);
 
         _mark.Text = Thought + (!Combatant.IsAlive ? "" : Combatant.Staggered > 0f ? "staggered" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : Wounds.Enabled ? Combatant.Wounds.Summary() : "");
     }

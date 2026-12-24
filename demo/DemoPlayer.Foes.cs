@@ -8,7 +8,7 @@ public partial class DemoPlayer
 {
     public static readonly Vector3 FoeArena = new(50f, 0.1f, 43f);
     public const string AnyClass = "Mixed";
-    private static readonly string[] Mix = ["Fighter", "Monk", "Ranger", "Boxer", "Sorcerer", "Rogue", "Taekwondo", "Wizard"];
+    public static readonly string[] Mix = ["Fighter", "Monk", "Ranger", "Boxer", "Sorcerer", "Rogue", "Taekwondo", "Wizard"];
 
     public EnemyTuning FoeTuning { get; } = new();
     public IReadOnlyList<ClassEnemy> Foes => _foes;
@@ -34,8 +34,15 @@ public partial class DemoPlayer
 
     public ClassEnemy AddFoe(string kind, Vector3 at, EnemySquad squad, float yaw = Mathf.Pi)
     {
-        var foe = new ClassEnemy { Kind = kind, Squad = squad, Pants = ClassEnemy.RedPants, Position = at, Rotation = new Vector3(0f, yaw, 0f) };
+        var foe = MakeFoe(kind, at, squad, yaw);
         _foes.Add(foe);
+        return foe;
+    }
+
+    // One that whoever asked looks after: the switches above leave it alone
+    public ClassEnemy MakeFoe(string kind, Vector3 at, EnemySquad squad, float yaw, float size = 1f)
+    {
+        var foe = new ClassEnemy { Kind = kind, Squad = squad, Pants = ClassEnemy.RedPants, Size = size, Position = at, Rotation = new Vector3(0f, yaw, 0f) };
         GetParent().AddChild(foe);
         Hear(foe.Striker, foe.Combatant);
         HearFoe(foe);
