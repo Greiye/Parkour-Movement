@@ -3089,6 +3089,17 @@ public partial class ParkourSmokeTest : Node
         await Frames(120);
         Check("Falls down, then gets up", down && !motor.IsFallen, "up again");
 
+        // Moved away while limp: the next fall is an ordinary one, here onto the back
+        motor.StartRagdoll(Vector3.Zero);
+        await Frames(10);
+        bool limp = motor.IsRagdolling;
+        await Place(new Vector3(20f, 0.1f, 20f), 1);
+        await Frames(10);
+        motor.FallOver(false);
+        await Frames(10);
+        Check("Falls normally after a cancelled ragdoll", limp && _player.Animator.Current == "fall_back", _player.Animator.Current);
+        await Frames(170);
+
         falls = 0;
         await Place(new Vector3(-16f, 4.1f, -12.3f), 1, Mathf.Pi);
         Input.ActionPress("forward");
