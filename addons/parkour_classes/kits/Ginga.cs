@@ -29,7 +29,7 @@ public sealed class Ginga
     public float Phase { get; private set; }
     public bool RightBack => Phase < 0.5f;
     public bool OnBeat => !Rules.Sways || Mathf.Abs(Phase * 2f % 1f - 0.5f) * Rules.Sway * 0.5f <= Rules.Window * 0.5f;
-    public KitStance? Stance => Rules.Sways ? new("ginga", Phase, 1f / Rules.Sway) : null;
+    public KitStance? StandsIn => Rules.Sways ? new("ginga", Phase, 1f / Rules.Sway) : null;
 
     private float _left;
     private bool _wasRight;

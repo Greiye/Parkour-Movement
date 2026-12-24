@@ -277,6 +277,7 @@ public partial class SoldierAnimator : Node
             }, hold.Ground == ParkourClasses.GroundPosition.None ? 1f + 1.5f * hold.MoveProgress : 0.7f, 0.18f);
             return;
         }
+        if (Wrestled is { Clinching: true } && onFloor && (v with { Y = 0f }).Length() < 0.4f) { _lock = 0f; Play("tie_up", 0.55f, 0.2f); return; }
         if (Current.StartsWith("mount_") || Current.StartsWith("lock_") || Current is "swing_round" or "elbow_drop" && onFloor) _lock = 0f;
         if (shoving && onFloor && Current != "two_hand_shove") { OneShot("two_hand_shove", 0f, 0.99f, shover.Duration * (1f - shover.Progress)); return; }
         if (motor.IsLimbClimbing)
@@ -404,7 +405,7 @@ public partial class SoldierAnimator : Node
         if (speed > 0.4f) _together = false;
         if (speed < 0.15f && (_together || motor.IsBalancing)) { Play(_together || motor.BeamDirection == Vector3.Zero ? "feet_together" : "beam_idle", 1f, 0.25f); return; }
 
-        if (Player.Classes is { KitHasButtons: true, Kit.Stance: { } stance } && (speed <= 0.15f || stance.Walks) && !motor.IsBalancing)
+        if (Player.Classes is { KitHasButtons: true, Kit.StandsIn: { } stance } && (speed <= 0.15f || stance.Walks) && !motor.IsBalancing)
         {
             Play(stance.Clip, stance.Rate, 0.15f);
             if (stance.At > 0f && Mathf.Abs(stance.At - (float)_anim.CurrentAnimationPosition) is > 0.08f and < 0.92f) _anim.Seek(stance.At, true);

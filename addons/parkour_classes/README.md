@@ -92,8 +92,8 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Rogue | 12 | 85 | Wall-runs, cat leaps, air dash | Alternate X and Y for up to +40%; double damage from behind; knives stick in walls and can be climbed |
 | Ranger | 11 | 95 | Everything | Arrows that stick in walls as climbing holds and zip lines anyone can use |
 | Monk | 13 | 100 | Everything | Slips and parries open elbow, knee and palm; strikes in every move; floors, never kills |
-| Boxer | 10 | 100 | Everything | A Monk with hands only: slips, counters, a knockout build-up |
-| Taekwondo | 13 | 100 | Everything | A Monk who kicks, further and higher |
+| Boxer | 10 | 100 | Everything | A Monk with hands only: slips, counters, a knockout build-up. Body shots, rolls, feints and a clinch, below |
+| Taekwondo | 13 | 100 | Everything | A Monk who kicks, further and higher, and out of a full turn |
 | Capoeirista | 15 | 100 | Everything | A Monk who never stands still: sways, sweeps from under blows, kicks out of cartwheels and handstands |
 | Gymnast | 17 | 80 | Everything | Links different moves into a routine, bars and walls included, and spends the score on a stuck landing |
 | Brawler | 9 | 120 | Climbs, vaults, rolls, runs up walls | Fights with bottles, chairs and barrels, and sends people into walls, tables and each other. Swinging and rushing don't stop for light blows |
@@ -107,6 +107,19 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Grappler | 8 | 120 | Climbs, vaults, slides, no wall tricks | Grabs go through guard; walls and other people do the damage |
 | Jiu-Jitsu Fighter | 10 | 105 | Climbs, vaults, slides, no wall tricks | Gets them down, then breaks an arm or a leg, or chokes them out |
 | Gunslinger | 11 | 90 | Everything | Shoots in every move; dives; slows time in the middle of one |
+
+The Boxer and Taekwondo, past what the Monk has:
+
+| Buttons | Move |
+|---|---|
+| Boxer: stick back + X, Y or B | Body jab, cross or hook. Drains stamina; at nothing they fold |
+| Boxer: LT + X, Y or B, or RT let go before a loaded punch lands | Feint. They guard high over nothing, and body shots go under it |
+| Boxer: RB held | Rolls under whatever is coming, blades included. A punch out of it comes up as a rising hook |
+| Boxer: LB held | Clinch: own breath back, theirs lost. Let go, or punch, to break. The Grappler's is LT in a headlock |
+| Taekwondo: B | Spinning back kick |
+| Taekwondo: stick back + Y | Spinning hook kick, to the head |
+| Taekwondo: stick forward + Y | Tornado kick, with room to jump. Up close it stays a round kick |
+| Taekwondo: B at a run, RT in a wall run | 540 kick |
 
 The Fighter fights with a knife, and carries two to throw.
 

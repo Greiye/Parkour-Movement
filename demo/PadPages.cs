@@ -17,7 +17,7 @@ public static class PadPages
     private static PadPage Described(ClassKit kit)
     {
         var page = PadSheet.ForClass(kit);
-        kit.Hold?.Free();
+        kit?.Hold?.Free();
         return page;
     }
 

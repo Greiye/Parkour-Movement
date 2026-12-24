@@ -28,6 +28,7 @@ public sealed record Strike(float Range, float Arc, float Damage, float WindUp, 
     public float Floor { get; init; }
     public string Clip { get; init; }                   // an animation of its own, for what isn't done with the hands
     public bool Moving { get; init; }                   // thrown out of a parkour move, which doesn't cut it short
+    public float Drain { get; init; }                   // as in HitInfo
     public float Low { get; init; }                     // passes over anyone who stands lower than this
     public BodyZone[] On { get; init; }                 // always lands there, whatever is aimed at
     public Action OnSwing { get; init; }                // as it would land, whether or not anyone is there
@@ -102,7 +103,7 @@ public partial class Striker : Node
             {
                 Source = Fighter, Direction = new Vector3(way.X, 0f, way.Z).Normalized(), Damage = strike.Damage * (hands ? Fighter.Wounds.Force : 1f), Knockback = strike.Knockback,
                 Stun = strike.Stun, BackstabMult = strike.BackstabMult, Unblockable = strike.Unblockable,
-                Poise = strike.Poise, NeverKills = strike.NeverKills, Slow = strike.Slow, Root = strike.Root, Burn = strike.Burn, Floor = strike.Floor, Recover = strike.Recover,
+                Poise = strike.Poise, NeverKills = strike.NeverKills, Slow = strike.Slow, Root = strike.Root, Burn = strike.Burn, Floor = strike.Floor, Drain = strike.Drain, Recover = strike.Recover,
                 On = strike.On, At = hands && Aim != null ? target.PointOn(Aim(strike)) : null, Cuts = strike.Blade,
                 Along = strike.Blade ? Fighter.Body.GlobalBasis.X * (strike.Left ? 1f : -1f) + Vector3.Down * 0.6f : null,
             });

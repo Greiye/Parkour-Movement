@@ -57,7 +57,7 @@ public partial class StrikeArms : Node
                 if (hold is { Victim: not null, Part: not BodyPart.Torso })
                 {
                     Vector3 body = self.Body.GlobalPosition;
-                    round = hold.Part switch
+                    round = hold.Clinching ? body + ahead * 0.44f + outward * 0.15f + Vector3.Up * 1.4f : hold.Part switch
                     {
                         BodyPart.Head => body + ahead * 0.42f + outward * 0.1f + Vector3.Up * 1.05f,
                         BodyPart.Wrists => body + ahead * 0.5f + outward * 0.2f + Vector3.Up * 1.1f,

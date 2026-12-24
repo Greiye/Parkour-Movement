@@ -34,6 +34,7 @@ public partial class ClassEnemy : CombatDummy
         AddChild(Classes = new ClassController { Motor = Motor, Self = Combatant, Striker = Striker, Pad = new VirtualPad() });
         Classes.Use(kit);
         Combatant.MaxHealth = Combatant.Health = kit.Definition.Health * Squad.Tuning.Health;
+        Classes.Performed += (clip, seconds) => OneShot(clip, 0f, 0.99f, seconds);
         Motor.Dashed += StepAside;
         Motor.Rolled += () => OneShot(Motor.Roll == RollKind.Back ? "back_roll" : "forward_roll", 0f, 0.99f, Motor.ScaleDuration(Motor.RollBaseDuration));
         Motor.CartwheelKicked += () => { var (clip, _, to, blend) = FlipPose.Of(Motor); OneShot(clip, Motor.FlipProgress, to, Motor.FlipDuration * (1f - Motor.FlipProgress), blend); };
@@ -81,6 +82,7 @@ public partial class ClassEnemy : CombatDummy
         Classes.AimPitch = 0f;
         Classes.Running = Brain.Run && new Vector2(v.X, v.Z).Length() > RunSpeed * 0.7f;
         Classes.Tick(dt, wish.LimitLength());
+        Cover(Combatant.IsAlive && Combatant.Stunned <= 0f && Combatant.HeldBy == null && !_floored && !IsCrawling);
         if (Combatant.Carried) { (Velocity, _push) = (Vector3.Zero, Vector3.Zero); return; }
 
         if (Brain.Face.LengthSquared() > 0.01f && Combatant.IsAlive && Combatant.Stunned <= 0f && Motor.FreeToAct)
@@ -142,7 +144,7 @@ public partial class ClassEnemy : CombatDummy
         float speed = velocity.Length() / Size;     // longer legs take fewer steps
         if (Motor.IsProne) Play("prone_aim");
         else if (!IsOnFloor()) Play("jump_air");
-        else if (Classes.KitHasButtons && Classes.Kit.Stance is { } stance && (speed < 0.25f || stance.Walks)) { Play(stance.Clip, stance.Rate); if (!_anim.IsPlaying() || stance.At > 0f && Mathf.Abs(stance.At - (float)_anim.CurrentAnimationPosition) is > 0.08f and < 0.92f) _anim.Seek(stance.At); }
+        else if (Classes.KitHasButtons && Classes.Kit.StandsIn is { } stance && (speed < 0.25f || stance.Walks)) { Play(stance.Clip, stance.Rate); if (!_anim.IsPlaying() || stance.At > 0f && Mathf.Abs(stance.At - (float)_anim.CurrentAnimationPosition) is > 0.08f and < 0.92f) _anim.Seek(stance.At); }
         else if (speed < 0.25f) Play(Classes.InCombat ? "guard" : "idle");
         else
         {

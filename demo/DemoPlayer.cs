@@ -189,6 +189,7 @@ public partial class DemoPlayer : CharacterBody3D
             else if (strike.Both) Animator.ShoveOff(strike.WindUp + strike.Recover);
         };
         Classes.Heard += (name, at, volume, pitch) => HitSounds.Play(name, at, volume, pitch);
+        Classes.Performed += Animator.PlayMove;
         Motor.Ragdoll.Grabbed += (what, _) => { Flash("Grab"); if (what is CombatDummy foe) _grabbed.Add(foe.Combatant); };
         Motor.Ragdoll.LetGo += _ => { if (!Motor.Ragdoll.IsHolding(0) && !Motor.Ragdoll.IsHolding(1)) _grabbed.Clear(); };
         self.Struck += (hit, result, damage) =>

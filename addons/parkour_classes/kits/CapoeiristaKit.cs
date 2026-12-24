@@ -42,7 +42,7 @@ public class CapoeiristaKit : MonkKit
     private ParkourMotor Motor => Host.Motor;
     private string NoHands => Motor.HurtLegs > 1 ? "Not on those legs" : Motor.HurtArms > 0 ? "Not on that arm" : "No room";
     protected override bool Armoured => false;
-    protected override bool HasStances => false;
+    protected override void Stance() { }     // LB does something else
     protected override void WasHurt() => Ginga.Lose();
 
     // ---- On the feet
@@ -195,7 +195,7 @@ public class CapoeiristaKit : MonkKit
     public override float MoveScale => Ducking ? 0.4f : 1f;
     public override bool KeepsButtons => Motor.IsCartwheel || Motor.IsHandstanding;
     protected override float Memory => Motor.IsCartwheel || Striker.IsBusy ? 0.4f : base.Memory;    // a press in one move is for the next
-    public override KitStance? Stance => Ducking ? new($"capoeira_duck_{(_duckRight ? "right" : "left")}", 0f, 0.6f, true) : Ginga.Stance;
+    public override KitStance? StandsIn => Ducking ? new($"capoeira_duck_{(_duckRight ? "right" : "left")}", 0f, 0.6f, true) : Ginga.StandsIn;
 
     public override void Equip() { base.Equip(); Self.Struck += Under; }
     public override void Unequip() { base.Unequip(); Self.Struck -= Under; StandUp(); }

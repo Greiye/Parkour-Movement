@@ -42,6 +42,8 @@ public partial class ClassController : Node
 
     public event Action StanceChanged;
     public event Action<string, Vector3, float, float> Heard;       // a sound the kit makes: which, where, decibels, pitch
+    public event Action<string, float> Performed;                   // an animation that isn't a strike's: which, and for how long
+    public void Perform(string clip, float seconds) => Performed?.Invoke(clip, seconds);
     public void Sound(string name, Vector3 at, float volume = 0f, float pitch = 1f) => Heard?.Invoke(name, at, volume, pitch);
 
     private readonly record struct ButtonNames(StringName Jump, StringName Dash, StringName Slide, StringName Flip, StringName Freerun, StringName Prone, StringName Ragdoll,

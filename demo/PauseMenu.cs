@@ -238,6 +238,13 @@ public partial class PauseMenu : CanvasLayer
         Slide(gunslinger, () => $"Focus fills in: {GunslingerKit.RefillSeconds:0.#} s", 0.5, 20, 0.5, () => GunslingerKit.RefillSeconds, v => GunslingerKit.RefillSeconds = (float)v);
         Slide(gunslinger, () => $"Dive speed: {GunslingerKit.DiveSpeed:0.#} m/s", 4, 12, 0.5, () => GunslingerKit.DiveSpeed, v => GunslingerKit.DiveSpeed = (float)v);
 
+        var boxing = Group(left, "Boxing and clinch");
+        Slide(boxing, () => $"Roll under lasts {BoxerKit.RollTime:0.00} s", 0.3, 1, 0.05, () => BoxerKit.RollTime, v => BoxerKit.RollTime = (float)v);
+        Slide(boxing, () => $"Feint fools them for {BoxerKit.FooledFor:0.0} s", 0, 2, 0.1, () => BoxerKit.FooledFor, v => BoxerKit.FooledFor = (float)v);
+        Slide(boxing, () => $"Body shots tire x{BoxerKit.BodyDrain:0.0}", 0, 3, 0.1, () => BoxerKit.BodyDrain, v => BoxerKit.BodyDrain = (float)v);
+        Slide(boxing, () => $"Clinch gives back {Hold.ClinchRest:0} a second", 0, 60, 2, () => Hold.ClinchRest, v => Hold.ClinchRest = (float)v);
+        Slide(boxing, () => $"Clinch takes {Hold.ClinchDrain:0} a second", 0, 60, 2, () => Hold.ClinchDrain, v => Hold.ClinchDrain = (float)v);
+
         var stats = Group(left, "Stats");
         var self = Player.Classes.Self.Stats;
         Slide(stats, () => $"Agility {motor.Row.Rating} ({motor.Row.Label})", AgilityTable.Min, AgilityTable.Max, 1, () => motor.Row.Rating, v => motor.Agility.Rating = (int)v);

@@ -46,6 +46,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     protected Vector3 _home;
     private Vector3 _goal;
     private Label3D _mark;
+    private bool _covering;
 
     // One coat of paint for all of them
     private static readonly Dictionary<Color, StandardMaterial3D> Cloth = new(), Uniform = new();
@@ -235,7 +236,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         KeepLow(dt);
         bool able = Combatant.IsAlive && Combatant.Stunned <= 0f && Combatant.HeldBy == null && !_floored && Combatant.Yielded <= 0f;
         if (Mode == DummyMode.Guard) Combatant.Guarding = able && !IsCrawling;
-        if (Mode is DummyMode.Attack or DummyMode.Knife && able && !IsCrawling) Attack(dt);
+        if (Sword == null) Cover(able && !IsCrawling);
+        if (Mode is DummyMode.Attack or DummyMode.Knife && able && !IsCrawling && Combatant.Fooled <= 0f) Attack(dt);
         if (Sword != null) Fence(dt, able && !IsCrawling);
         if (Mode is DummyMode.Knife or DummyMode.Sword && !Combatant.Armed && Combatant.IsAlive && (_unarmed += dt) > RearmTime) Arm();
         Vector3 walk = able && IsCrawling ? CrawlAbout(dt) : able && Combatant.Lured > 0f ? Go(Combatant.LuredTo, dt) : Mode == DummyMode.Roam && able ? Roam(dt) : Vector3.Zero;
@@ -315,7 +317,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     {
         Sword.Drawn = Combatant.Armed && Combatant.IsAlive && !IsCrawling && !Combatant.Limp(BodyZone.RightArm);
         Sword.Able = able || Sword.Other != null;
-        if (able && Watch(dt) is var foe) Drill.Tick(dt, foe);
+        if (able && Combatant.Fooled <= 0f && Watch(dt) is var foe) Drill.Tick(dt, foe);
     }
 
     private void Attack(float dt)
@@ -407,7 +409,14 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (held > 0f) own = own.InterpolateWith(Combatant.HeldPose.Orthonormalized(), Mathf.SmoothStep(0f, 1f, held));
         _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f * Size)), own.Origin + Combatant.Shiver);
 
-        _mark.Text = Thought + (!Combatant.IsAlive ? "" : Combatant.Staggered > 0f ? "staggered" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : Wounds.Enabled ? Combatant.Wounds.Summary() : "");
+        _mark.Text = Thought + (!Combatant.IsAlive ? "" : Combatant.Staggered > 0f ? "staggered" : Combatant.Fooled > 0f ? "fooled" : Combatant.Stamina <= 0f ? "winded" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : Wounds.Enabled ? Combatant.Wounds.Summary() : "");
+    }
+
+    // Covers up against a feint, and forgets what it was about to do
+    protected void Cover(bool able)
+    {
+        if (Combatant.Fooled > 0f && able) { Striker.Cancel(); Combatant.Guarding = _covering = true; }
+        else if (_covering) _covering = Combatant.Guarding = Mode == DummyMode.Guard && able;
     }
 
     // For those who move about in ways of their own: true when it has chosen a clip

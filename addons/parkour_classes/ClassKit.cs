@@ -47,7 +47,7 @@ public abstract class ClassKit
     public virtual bool HandsFull => false;             // holding someone, so there is no hand for a sword
 
     // How it stands with its weapons out, where that isn't as anyone does: a clip a second long that loops, how far through it is, and whether it walks in it too
-    public virtual KitStance? Stance => null;
+    public virtual KitStance? StandsIn => null;
     // Dodges to the _left or _right with a clip of its own
     public virtual string StepClip => null;
 
@@ -65,8 +65,38 @@ public abstract class ClassKit
     public virtual bool MakesMusic => false;           // keeps a beat of its own, so no other music plays over it
     public virtual bool Performing => false;            // the buttons are an instrument just now, so none of them slides or swings
 
-    public virtual void Equip() { }                     // this class is chosen
-    public virtual void Unequip() { }                   // another one is
+    // This class is chosen
+    public virtual void Equip()
+    {
+        if (Hold == null) return;
+        Hold.Fighter = Self;
+        Hold.Released += OnReleased;
+        Host.AddChild(Hold);
+    }
+
+    // Another one is
+    public virtual void Unequip()
+    {
+        if (Hold == null) return;
+        Hold.Released -= OnReleased;
+        Hold.QueueFree();
+        Host.RemoveChild(Hold);
+    }
+
+    // Nobody vaults or climbs with a body in their arms
+    protected bool Seize(Combatant victim, BodyPart part = BodyPart.Torso) => Hold.Take(victim, part) && Carry();
+
+    protected bool Carry()
+    {
+        Striker.Cancel();
+        Host.Motor.TryStand();
+        Host.Motor.Moves = MoveSet.Movement;
+        Host.Motor.AlsoAllow = new Godot.Collections.Array<Maneuver>();
+        return true;
+    }
+
+    protected virtual void OnReleased() => Host.ApplyMoves();
+
     public virtual void Enter() { }                     // the combat stance begins
     public virtual void Exit() { }                      // it ends, or the class changes
     public abstract void Tick(float dt, Vector3 wishDir);   // every physics frame of the combat stance

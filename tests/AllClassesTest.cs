@@ -183,6 +183,90 @@ public partial class AllClassesTest : Node
         await Until(() => Self.Health < Self.MaxHealth, 200);
         Check("Peek-a-boo guards", Self.Guarding && Self.Health > Self.MaxHealth - 5f, $"{Self.Health}");
         Free();
+        await Press("monk_stance", 5);
+        Check("Tapping LB still changes stance", !kit.PeekABoo, kit.Status);
+
+        // Down to the body
+        await Face(Vector3.Forward * 1.05f);
+        Hold("backward");
+        await Press("monk_kick", 25);
+        Free();
+        Check("Body hook takes their breath", Foe.Stamina is > 60f and < 75f && Dealt > 0f, $"{Foe.Stamina:0} left");
+        Foe.Stamina = 15f;
+        await Place(Open);
+        Hold("backward");
+        await Press("monk_right", 14);
+        Free();
+        Check("Out of breath, they fold", Foe.Stamina <= 0f && Foe.Stunned > 0.3f, $"{Foe.Stunned:0.0} s");
+
+        // Feints
+        await Face(Vector3.Forward * 1.1f);
+        Hold("monk_parry");
+        await Press("monk_left", 6);
+        Free();
+        Check("A feint draws the guard", Dealt == 0f && Foe.Guarding && Foe.Fooled > 0f, $"{Foe.Fooled:0.0} s");
+        await Frames(10);
+        await Tap("monk_right");
+        await Frames(15);
+        float high = Dealt;
+        await Place(Open);
+        await Face(Vector3.Forward * 1.05f);
+        Hold("monk_power");
+        await Press("monk_right", 8);
+        Free();
+        await Frames(4);
+        Check("Letting go of a loaded punch is one too", Dealt == 0f && Foe.Fooled > 0f, $"{Dealt} dealt");
+        Hold("backward");
+        await Frames(8);
+        await Press("monk_right", 14);
+        Free();
+        Check("Body shots go under that guard", Dealt > high, $"{Dealt} low, {high} high");
+        await Until(() => Foe.Fooled <= 0f, 60);
+        Hold("monk_parry");
+        await Press("monk_left", 6);
+        Free();
+        Check("Not fooled twice running", !Foe.Guarding, $"{Foe.Fooled}");
+
+        // Under all sorts
+        foreach (var (what, hit) in new (string, HitInfo)[]
+        {
+            ("a hook", new() { Damage = 12f, Poise = 14f }), ("a kick", new() { Damage = 18f, Poise = 18f, Knockback = 7f }),
+            ("a sword", new() { Damage = 14f, Swept = true }), ("an unblockable swing", new() { Damage = 20f, Unblockable = true }),
+        })
+        {
+            await Face(Vector3.Forward * 1.1f);
+            Hold("monk_slip");
+            await Until(() => kit.Rolling, 30);
+            await Frames(6);
+            var result = Self.Take(hit with { Source = Foe, Direction = Vector3.Back });
+            Check($"Rolls under {what}", kit.Rolling && result == HitResult.Evaded && Self.Health == Self.MaxHealth, $"{result}");
+        }
+        await Press("monk_right", 45);
+        Free();
+        Check("And comes up punching", Dealt > 20f, $"{Dealt}");
+        await Face(Vector3.Forward * 1.1f);
+        await Press("monk_slip", 20);
+        Check("A tap only slips", !kit.Rolling, kit.Status);
+
+        // Tied up
+        await Face(Vector3.Forward * 1.1f);
+        (Self.Stamina, Foe.Stamina) = (10f, 100f);
+        Hold("monk_stance");
+        await Until(() => Foe.HeldBy != null, 60);
+        await Frames(60);
+        Check("Clinch", kit.Hold.Clinching && Foe.HeldClip == "tie_up" && !kit.PeekABoo, $"{Foe.HeldClip}");
+        Check("Gets breath back out of theirs", Self.Stamina > 45f && Foe.Stamina < 90f, $"own {Self.Stamina:0}, theirs {Foe.Stamina:0}");
+        Free();
+        await Frames(10);
+        Check("Letting go of LB breaks it", Foe.HeldBy == null && Motor.Allows(MoveSet.Parkour), $"{Motor.Moves}");
+        await Away();
+        await Place(Open);
+        await Press("shared_lock", 10);
+        Hold("monk_stance");
+        await Until(() => Classes.Striker.Current != null, 30);
+        Check("Reaches with nobody there", Classes.Striker.Current?.Clip == "reach_in", Classes.Striker.Current?.Clip ?? "nothing");
+        Free();
+        await Frames(40);
     }
 
     private async Task Taekwondo()
@@ -198,6 +282,49 @@ public partial class AllClassesTest : Node
         await Face(Vector3.Forward * 1.7f);
         await Press("monk_right", 25);
         Check("Low kicks slow", Foe.Slowed > 0f, $"{Foe.Slowed:0.0} s");
+        await Press("monk_stance", 5);
+        await Press("monk_stance", 5);      // round to the middle again
+
+        async Task Kick(string clip, string name, string button, string way, float away, float least)
+        {
+            await Face(Vector3.Forward * away);
+            if (way != null) Hold(way);
+            await Press(button, 2);
+            string began = Classes.Striker.Current?.Clip ?? "nothing";
+            if (way != null) Input.ActionRelease(way);
+            await Frames(55);
+            Check(name, began == clip && Dealt >= least, $"{began}, {Dealt} dealt");
+        }
+        await Kick("spin_back_kick", "Spinning back kick", "monk_kick", null, 1.9f, 20f);
+        await Kick("spin_hook_kick", "Spinning hook kick", "monk_right", "backward", 1.6f, 18f);
+        await Kick("tornado_kick", "Tornado kick closes the distance", "monk_right", "forward", 3.6f, 15f);
+        await Kick("round_kick", "Not with someone right there", "monk_right", "forward", 1.1f, 5f);
+        await NewFoe(Open + Vector3.Forward * 7f);
+        await Place(Open);
+        await Frames(10);
+        await Press("shared_lock", 5);
+        Hold("forward");
+        Hold("sprint");
+        await Until(() => Classes.Running && _foe.GlobalPosition.DistanceTo(_player.GlobalPosition) < 4.2f, 120);
+        await Press("monk_kick", 2);
+        string spun = Classes.Striker.Current?.Clip ?? "nothing";
+        Free();
+        await Frames(60);
+        Check("540 out of a run", spun == "kick_540" && Dealt >= 20f, $"{spun}, {Dealt} dealt");
+        await WallRunAt("monk_power", 3f);
+        Check("540 off a wall run", _wasRunning && Dealt >= 20f, $"{Dealt} dealt");
+
+        await Away();
+        await Place(Open);
+        await Press("shared_lock", 10);
+        foreach (string way in new[] { "forward", "backward" })
+        {
+            Hold(way);
+            await Press("monk_right", 2);
+            Check($"Kicks at nobody, {way}", Classes.Striker.Current?.Clip == (way == "forward" ? "tornado_kick" : "spin_hook_kick"), Classes.Striker.Current?.Clip ?? "nothing");
+            Free();
+            await Frames(60);
+        }
     }
 
     private async Task Capoeirista()
@@ -209,7 +336,7 @@ public partial class AllClassesTest : Node
 
         await Face(Vector3.Forward * 1.6f);
         bool right = await Until(() => ginga.RightBack, 90), left = await Until(() => !ginga.RightBack, 90);
-        Check("Sways from foot to foot", right && left && kit.Stance?.Clip == "ginga", $"{kit.Stance}");
+        Check("Sways from foot to foot", right && left && kit.StandsIn?.Clip == "ginga", $"{kit.StandsIn}");
         float off = await Thrown("monk_left", false), on = await Thrown("monk_left", true);
         Check("Harder on the beat", off > 5f && on > off * 1.25f, $"{on} against {off}");
         Check("Compass kick", await Thrown("monk_right", false) > 14f, $"{Dealt}");
@@ -276,7 +403,7 @@ public partial class AllClassesTest : Node
         Ginga.Rules.Sways = false;
         Ginga.Rules.Ducks = false;
         await Face(Vector3.Forward * 1.5f, DummyMode.Attack);
-        bool still = kit.Stance == null && ginga.OnBeat;
+        bool still = kit.StandsIn == null && ginga.OnBeat;
         Hold("monk_parry");
         bool hurt = await Until(() => Self.Health < Self.MaxHealth, 300);
         Free();
