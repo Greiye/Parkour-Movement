@@ -1,6 +1,6 @@
 # Parkour classes
 
-Fourteen classes on top of `ParkourMotor`: Fighter, Rogue, Ranger, Monk, Boxer, Taekwondo, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist and Grappler. Each plays differently on the same pad.
+Fifteen classes on top of `ParkourMotor`: Fighter, Rogue, Ranger, Monk, Boxer, Taekwondo, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist and Grappler. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -33,21 +33,21 @@ The newer classes. LT and RT work in every move but limb climbing and going limp
 |---|---|---|---|---|---|
 | X | Bow shove | Elbow | Quick bolt: feeds the ring | Hatchet | Shove |
 | Y | Kick off: spring back | Knee | Set alight: the next spell burns | Set: the picked trap | Scout: flies along and shoots. Again: call it back |
-| B | Read the ground | Palm | Push | Spring a trap by hand, or take back one close by | Fit: the picked part to the nearest machine |
+| B | Read the ground | Palm. Monk, with the stick sideways: cartwheel kick | Push | Spring a trap by hand, or take back one close by | Fit: the picked part to the nearest machine |
 | RB | Dodge roll | Slip toward the stick, weave without it | Sidestep | Dodge | Dodge |
 | LB | Next arrow: tap. Hold to pick | Iron stance or flow stance | Next shape: tap. Hold to pick | Next trap: tap. Hold to pick | Next part: tap. Hold to pick |
 | LT | Draw (hold) | Parry | Blink | Lure | Lure |
 | RT | Snap shot | Power (hold). In a parkour move: kick | Gather (hold), let go to cast | Throw it. In a parkour move: stick it here, or throw it with nothing in reach | Squire: throw it where it should stand |
 
-| Button | Bard | Wizard | Cartomancer | Generalist |
-|---|---|---|---|---|
-| X | High note: a dart | Fire: burns, bursting, cone | Card cut | Quick shot, cut, bolt or snare |
-| Y | Middle note: a wave ahead | Air: pushes, swift, bolt | Hold a card: keep one aside, or swap it back | Power shot, heavy cut, nova or thrown snare |
-| B | Low note: a ring round you | Water: slows, seeking, ring | Play the hand: pair, run of three, flush of three | Shove |
-| RB | Dodge | Sidestep | Dodge | Dodge roll |
-| LB | Next song: tap. Hold to pick | Earth: stuns, lasting, ward | Next card: tap. Hold to pick | Next tool: tap. Hold to pick |
-| LT | Play again: a song you have played, for 20 | Prepared spells (hold) | Trick: throw and draw | Last tool: swap back |
-| RT | Finale: spends the crescendo | Cast what is written, or the next prepared | Play: the picked card | Use: the tool in hand, in any move |
+| Button | Bard | Wizard | Cartomancer | Generalist | Gymnast |
+|---|---|---|---|---|---|
+| X | High note: a dart | Fire: burns, bursting, cone | Card cut | Quick shot, cut, bolt or snare | Cartwheel kick, toward the stick |
+| Y | Middle note: a wave ahead | Air: pushes, swift, bolt | Hold a card: keep one aside, or swap it back | Power shot, heavy cut, nova or thrown snare | Handspring kick with both feet |
+| B | Low note: a ring round you | Water: slows, seeking, ring | Play the hand: pair, run of three, flush of three | Shove | Leg circles (hold): trips |
+| RB | Dodge | Sidestep | Dodge | Dodge roll | Flip toward the stick. Hold: straight, sideways twists |
+| LB | Next song: tap. Hold to pick | Earth: stuns, lasting, ward | Next card: tap. Hold to pick | Next tool: tap. Hold to pick | Handstand. On your back: kip-up |
+| LT | Play again: a song you have played, for 20 | Prepared spells (hold) | Trick: throw and draw | Last tool: swap back | Spring over someone, off their shoulders |
+| RT | Finale: spends the crescendo | Cast what is written, or the next prepared | Play: the picked card | Use: the tool in hand, in any move | Stick the landing: spends the routine |
 
 RB while sprinting slides in combat, for every class.
 
@@ -66,6 +66,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Monk | 13 | 100 | Everything | Slips and parries open elbow, knee and palm; strikes in every move; floors, never kills |
 | Boxer | 10 | 100 | Everything | A Monk with hands only: slips, counters, a knockout build-up |
 | Taekwondo | 13 | 100 | Everything | A Monk who kicks, further and higher |
+| Gymnast | 17 | 80 | Everything | Links different moves into a routine, bars and walls included, and spends the score on a stuck landing |
 | Sorcerer | 12 | 90 | Everything | Holds one spell in a ring that closes: let go on the gold. Moving fills it faster |
 | Trapper | 10 | 100 | Everything | Bear trap, tripwire, launcher and grease, set, thrown or stuck to a wall; a lure to bring them in |
 | Tinkerer | 10 | 90 | Everything | A Trapper whose traps are machines: a scout that shoots, a squire that holds, parts to fit |

@@ -80,10 +80,13 @@ public partial class SoldierAnimator : Node
         motor.LedgeReleased += () => { _lock = 0f; _airClip = "jump_air"; };
         motor.FlipStarted += kind =>
         {
-            if (kind == FlipKind.Front) OneShot("backflip", 1.12f, 0f, motor.FlipDuration); // reversed; from the very last frame it wouldn't play
-            else if (kind == FlipKind.Back) OneShot("backflip", 0f, 1.15f, motor.FlipDuration);
-            else if (kind is FlipKind.RoundOff or FlipKind.WallSpin) OneShot(kind == FlipKind.RoundOff ? "round_off" : "wall_spin", 0f, 0.99f, motor.FlipDuration);
-            else { _tucked = TuckedAerials != Input.IsActionPressed(motor.SlideAction); OneShot(AerialClip(kind), 0f, 0.99f, motor.FlipDuration); }
+            var (clip, from, to, blend) = FlipPose.Of(motor, _tucked = TuckedAerials != Input.IsActionPressed(motor.SlideAction));
+            if (kind == FlipKind.KipUp)
+            {
+                if (_supine > 0.5f) (_yaw, _roll, blend) = (_yaw + Mathf.Pi, 0f, 0f); // as in GetUp
+                _supine = 0f;
+            }
+            OneShot(clip, from, to, motor.FlipDuration, blend);
             _wasAirborne = true;
         };
         motor.VaultStarted += () => { _lock = 0f; if (motor.IsVaultFlip) OneShot("backflip", 1.12f, 0f, motor.VaultDuration); };
@@ -103,6 +106,7 @@ public partial class SoldierAnimator : Node
         {
             _fellFront = front;
             Reel.Stop();
+            if (motor.IsPronedOut && !front && motor.HasKipUp) { FaceGetUp(motor); Play("sit_up", 0f, 0.05f); return; } // stays on the back, ready to spring up
             if (motor.IsPronedOut) { FaceGetUp(motor); Play("prone_aim", 1f, 0.05f); return; } // rolled onto the front, and lies there a moment
             if (front) OneShot("fall_front", 1.7f, 3.85f, 0.75f); else OneShot("fall_back", 0.06f, 0.56f, 0.6f);
         };
@@ -257,6 +261,7 @@ public partial class SoldierAnimator : Node
         if (_lock > 0f) _lock -= dt;
         if (motor.IsMantling || motor.IsOnLedge || motor.IsVaulting || motor.IsHolding) (_leaping, _airClip) = (false, "jump_air"); // that jump is over
 
+        ShapeFlip(motor);
         if (motor.IsFallen || motor.IsFlipping || motor.IsRagdolling) { _moveTime = 0f; return; }
         if ((_moveTime -= dt) > 0f) { _wasAirborne |= !onFloor; return; }
         if (Wrestled is { Victim: not null } hold && (hold.Ground != ParkourClasses.GroundPosition.None || hold.Move == ParkourClasses.HoldMove.Swing))
@@ -284,11 +289,20 @@ public partial class SoldierAnimator : Node
             Play("strafe_right", speed / 1.6f, 0.2f);
             return;
         }
+        if (motor.IsHandstanding)
+        {
+            float over = motor.GymTurn / Mathf.Pi;
+            if (over < 0.99f) Hold("handstand_up", over);
+            else if (over > 1.01f) Hold("handstand_over", over - 1f);
+            else Play("handstand", 0.25f + 1.1f * speed, 0.2f);
+            (_lock, _wasAirborne) = (0f, false);
+            return;
+        }
         if (motor.IsHolding)
         {
             _wasAirborne = true;
             if (motor.IsClimbingPipe) Play("crouch_idle", 1f, 0.3f);
-            else if (!motor.IsOnPole) Play("ledge_hang", 1f, 0.15f);
+            else if (!motor.IsOnPole) Play(motor.IsGiantSwing ? "giant_swing" : "ledge_hang", 1f, motor.IsGiantSwing ? 0.3f : 0.15f);
             else Play("pole_climb", motor.PoleClimb > -2f ? motor.PoleClimb * 1.2f : 0f, 0.15f);
             return;
         }
@@ -309,7 +323,12 @@ public partial class SoldierAnimator : Node
         }
         if (motor.IsVaulting)
         {
-            if (!motor.IsVaultFlip) 
+            if (motor.Vault == VaultKind.Handspring)
+            {
+                const float push = 3.75f; // where the clip's hands leave the ground
+                Hold("handspring", motor.VaultTurn < push ? motor.VaultTurn / push * 0.42f : Mathf.Lerp(0.42f, 0.99f, (motor.VaultTurn - push) / (Mathf.Tau - push)));
+            }
+            else if (!motor.IsVaultFlip)
             {
                 string side = Player.Weapons.IsRaised || motor.VaultSide < 0f ? "_left" : "_right"; // the hand that goes down
                 Play(motor.Vault switch { VaultKind.Kong => "vault_kong", VaultKind.Step => "vault_step", VaultKind.Speed => "vault_speed" + side, _ => "vault_lazy" + side }, 1f / motor.VaultDuration, 0.09f);
@@ -521,7 +540,7 @@ public partial class SoldierAnimator : Node
         }
         if (motor.IsFallen || motor.IsRagdolling) return;
         if (motor.IsRising) { _yaw -= _turned; return; }
-        if (motor.IsFlipping && motor.Flip == FlipKind.WallSpin) return; // turned in Tilt
+        if (motor.IsFlipping && motor.Flip is FlipKind.WallSpin or FlipKind.KipUp) return; // turned in Tilt
         if (motor.IsSqueezing)
         {
             // Shoulder first
@@ -558,7 +577,7 @@ public partial class SoldierAnimator : Node
         (_backward, Upper.Square) = (false, 0f);
         float strafed = _strafe;
         _strafe = 0f;
-        if (!mantling && !motor.IsFlipping && !motor.IsRolling && !motor.IsWallRunning && !motor.IsSliding && !motor.IsWallJumping && firstPerson)
+        if (!mantling && !motor.IsFlipping && !motor.IsHandstanding && !motor.IsRolling && !motor.IsWallRunning && !motor.IsSliding && !motor.IsWallJumping && firstPerson)
         {
             // Someone held may have swung off to one side: turned to them, with the legs still going the way it walks
             float aside = Wrestled is { Victim: not null } hold ? Player.Classes.Self.Facing.SignedAngleTo(hold.Toward, Vector3.Up) : 0f;
@@ -575,8 +594,8 @@ public partial class SoldierAnimator : Node
         }
         bool drifting = !Player.IsOnFloor() && !mantling && !motor.IsFlipping && !motor.IsWallRunning && !motor.IsWallJumping && !motor.IsVaulting && motor.AirFacing != Vector3.Zero;
         if (drifting) velocity = motor.AirFacing; // steering in the air doesn't turn the body
-        else if (!mantling && !motor.IsFlipping && !motor.IsRolling && speed < 0.5f) return;
-        Vector3 local = motor.IsFlipping ? Player.GlobalBasis.Inverse() * motor.FlipFacing : motor.IsRolling ? Player.GlobalBasis.Inverse() * motor.RollFacing : motor.IsOnLedge ? Player.GlobalBasis.Inverse() * -motor.LedgeNormal : mantling ? Player.GlobalBasis.Inverse() * -motor.MantleNormal : Player.GlobalBasis.Inverse() * velocity;
+        else if (!mantling && !motor.IsFlipping && !motor.IsHandstanding && !motor.IsRolling && speed < 0.5f) return;
+        Vector3 local = motor.IsHandstanding ? Player.GlobalBasis.Inverse() * motor.HandstandFacing : motor.IsFlipping ? Player.GlobalBasis.Inverse() * motor.FlipFacing : motor.IsRolling ? Player.GlobalBasis.Inverse() * motor.RollFacing : motor.IsOnLedge ? Player.GlobalBasis.Inverse() * -motor.LedgeNormal : mantling ? Player.GlobalBasis.Inverse() * -motor.MantleNormal : Player.GlobalBasis.Inverse() * velocity;
         float yaw = Mathf.Atan2(local.X, local.Z);
         if (motor.IsHanging && motor.OneHanded) yaw += OpenAngle(motor);
         _yaw = Mathf.LerpAngle(_yaw, yaw, 1f - Mathf.Exp(-TurnSpeed * dt));
@@ -585,7 +604,7 @@ public partial class SoldierAnimator : Node
     // Leans the whole model: cartwheeling through a side aerial, swaying and lurching when clumsy.
     private void Tilt(float dt, ParkourMotor motor, float speed)
     {
-        float roll = 0f, pitch = 0f, pivot = 0f;
+        float roll = 0f, pitch = 0f, pivot = 0f, lift = 0f;
         float arc = motor.IsVaulting ? Mathf.Sin(motor.VaultProgress * Mathf.Pi) : 0f, spin = 0f, dive = 0f;
         if (motor.IsVaulting)
         {
@@ -635,6 +654,15 @@ public partial class SoldierAnimator : Node
             pivot = 0.95f;
             Player.Visual.Quaternion = new Quaternion(Vector3.Up.Cross(heading).Normalized(), Mathf.Tau * t) * new Quaternion(Vector3.Up, _yaw);
         }
+        else if (motor.IsHandstanding || motor.IsCartwheel || motor.IsFlipping && motor.Flip is FlipKind.Handspring or FlipKind.Webster or FlipKind.KongSpring || motor.IsVaulting && motor.Vault == VaultKind.Handspring)
+        {
+            // Over about the hips. Upside down on straight arms they are a little higher than on the feet
+            Vector3 heading = (Player.GlobalBasis.Inverse() * motor.GymHeading).Normalized();
+            _roll = 0f;
+            pivot = 0.95f;
+            lift = motor.IsFlipping && motor.Flip is FlipKind.Webster or FlipKind.KongSpring ? 0f : 0.13f * Mathf.Pow(Mathf.Sin(motor.GymTurn * 0.5f), 2f);
+            Player.Visual.Quaternion = new Quaternion(Vector3.Up.Cross(heading).Normalized(), motor.GymTurn) * new Quaternion(Vector3.Up, _yaw);
+        }
         else if (motor.IsFlipping && motor.Flip == FlipKind.WallSpin)
         {
             // Flat against the wall, facing it, head leading along it
@@ -665,9 +693,15 @@ public partial class SoldierAnimator : Node
             if (_tipPivot > 0f && !motor.IsVaulting) pivot = _tipPivot;
         }
         Vector3 up = Player.Visual.Basis.Y.Normalized();
-        _tiltOffset = (Vector3.Up - up) * pivot;
+        _tiltOffset = (Vector3.Up - up) * pivot + Vector3.Up * lift;
         _feet.Dropped = _dip + _landDip + _feet.HipDrop + (Player.IsOnFloor() ? Reel.HipDrop : 0f);
         Player.Visual.Position = _wallLean + _tiltOffset + Vector3.Down * _feet.Dropped + Player.GlobalBasis.Inverse() * Player.Smoother.Offset + Player.Camera.Settle;
+        if (motor.FlipTwist == 0f) return;
+        // A twist turns about the body's own length, through the hips, whatever way up they are
+        if (_hipsBone < 0) (_hipsBone, _neckBone) = (Bone("Hips"), Bone("Neck"));
+        Vector3 hips = _skeleton.ToGlobal(_skeleton.GetBoneGlobalPose(_hipsBone).Origin), neck = _skeleton.ToGlobal(_skeleton.GetBoneGlobalPose(_neckBone).Origin);
+        var turn = new Basis((neck - hips).Normalized(), motor.FlipTwist);
+        Player.Visual.GlobalTransform = new Transform3D(turn, hips - turn * hips) * Player.Visual.GlobalTransform;
     }
 
     private Vector3 _wallLean, _tiltOffset;
@@ -689,6 +723,28 @@ public partial class SoldierAnimator : Node
         }
         _anim.SpeedScale = _backward && clip is ("crouch_walk" or "crawl") ? -rate : rate;
         Current = clip;
+    }
+
+    private int _hipsBone = -1, _neckBone = -1;
+    private int Bone(string name) { for (int i = 0; i < _skeleton.GetBoneCount(); i++) if (_skeleton.GetBoneName(i).EndsWith(name)) return i; return 0; }
+
+    // Between the tucked and the straight version of a flip, at the same point of it
+    private void ShapeFlip(ParkourMotor motor)
+    {
+        if (!motor.IsFlipping || Current != (motor.IsLayout ? "backflip" : "backflip_layout")) return;
+        double at = _anim.CurrentAnimationPosition;
+        float rate = _anim.SpeedScale;
+        _anim.Play(Current = motor.IsLayout ? "backflip_layout" : "backflip", 0.0);
+        _inertia.Begin(Settling(0.12f));
+        _anim.Seek(at, true);
+        _anim.SpeedScale = rate;
+    }
+
+    // A clip held at this point of it, for a move that something else times
+    private void Hold(string clip, float at)
+    {
+        Play(clip, 0f, 0.12f);
+        _anim.Seek(Mathf.Clamp(at, 0f, 0.99f), true);
     }
 
     // The other kind of side aerial, from the same point in it

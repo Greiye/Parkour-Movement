@@ -33,7 +33,7 @@ public partial class UpperBody : SkeletonModifier3D
         }
     }
 
-    private bool Free => !(Motor.IsRagdolling || Motor.IsFallen || Motor.IsFlipping || Motor.IsRolling || Motor.IsVaulting || Motor.IsMantling || Motor.IsLedgeClimbing || Motor.IsCrawling || Motor.IsSteppingUp);
+    private bool Free => !(Motor.IsRagdolling || Motor.IsFallen || Motor.IsFlipping || Motor.IsHandstanding || Motor.IsRolling || Motor.IsVaulting || Motor.IsMantling || Motor.IsLedgeClimbing || Motor.IsCrawling || Motor.IsSteppingUp);
 
     public override void _PhysicsProcess(double delta)
     {

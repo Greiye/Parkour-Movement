@@ -21,10 +21,10 @@ public static partial class PoseClips
     private static Pose[] LowTurn => new Pose[]
     {
         new(0f, new(64, 8, 76), new(-36, 9, 26, 28), Swung, Shield) { Bend = 24, Hips = new(0f, -0.25f, 0f) },
-        new(0.25f, new(100, 14, 124), new(34, 30, 40), Down, Floor) { Yaw = -95, Bend = 48, Nod = -20, Hips = new(0f, -0.5f, 0f) },
-        new(0.5f, new(92, 20, 112), new(70, 30, 60), Floor, Floor) { Yaw = -190, Bend = 62, Nod = -30, Hips = new(0f, -0.52f, 0f) },
-        new(0.75f, new(34, 30, 40), new(100, 14, 124), Floor, Down) { Yaw = -285, Bend = 46, Nod = -20, Hips = new(0f, -0.48f, 0f) },
-        new(1f, new(-36, 9, 26, 28), new(64, 8, 76), Shield, Swung) { Yaw = -360, Bend = 24, Hips = new(0f, -0.25f, 0f) },
+        new(0.25f, new(100, 14, 124), new(34, 30, 40), Down, Floor) { Turn = -95, Bend = 48, Nod = -20, Hips = new(0f, -0.5f, 0f) },
+        new(0.5f, new(92, 20, 112), new(70, 30, 60), Floor, Floor) { Turn = -190, Bend = 62, Nod = -30, Hips = new(0f, -0.52f, 0f) },
+        new(0.75f, new(34, 30, 40), new(100, 14, 124), Floor, Down) { Turn = -285, Bend = 46, Nod = -20, Hips = new(0f, -0.48f, 0f) },
+        new(1f, new(-36, 9, 26, 28), new(64, 8, 76), Shield, Swung) { Turn = -360, Bend = 24, Hips = new(0f, -0.25f, 0f) },
     };
 
     // The long right leg up from behind, across in front at head height and down the other side
@@ -42,21 +42,21 @@ public static partial class PoseClips
     private static Pose[] Compass => new Pose[]
     {
         new(0f, new(64, 8, 76), new(-36, 9, 26, 28), Swung, Shield) { Bend = 24, Twist = 10, Hips = new(0f, -0.25f, -0.05f) },
-        new(0.2f, new(82, 10, 60), new(-4, 10, 22, 10), Floor, Floor) { Yaw = -85, Pitch = 40, Bend = 62, Nod = -10, Hips = new(0f, -0.2f, 0f) },
-        new(0.42f, new(82, 8, 26), new(-30, 6, 4, -20), Floor, Floor) { Yaw = -178, Pitch = 68, Bend = 62, Nod = 10, Hips = new(0f, -0.1f, 0f) },
-        new(0.6f, new(80, 8, 36), new(-12, 26, 8, -10), Floor, Down) { Yaw = -262, Pitch = 54, Bend = 54, Hips = new(0f, -0.14f, 0f) },
-        new(0.8f, new(52, 10, 60), new(-20, 14, 24, 20), Loose, Swung) { Yaw = -334, Pitch = 14, Bend = 34, Hips = new(0f, -0.2f, 0f) },
-        new(1f, new(64, 8, 76), new(-36, 9, 26, 28), Swung, Shield) { Yaw = -360, Bend = 24, Twist = 10, Hips = new(0f, -0.25f, -0.05f) },
+        new(0.2f, new(82, 10, 60), new(-4, 10, 22, 10), Floor, Floor) { Turn = -85, Pitch = 40, Bend = 62, Nod = -10, Hips = new(0f, -0.2f, 0f) },
+        new(0.42f, new(82, 8, 26), new(-30, 6, 4, -20), Floor, Floor) { Turn = -178, Pitch = 68, Bend = 62, Nod = 10, Hips = new(0f, -0.1f, 0f) },
+        new(0.6f, new(80, 8, 36), new(-12, 26, 8, -10), Floor, Down) { Turn = -262, Pitch = 54, Bend = 54, Hips = new(0f, -0.14f, 0f) },
+        new(0.8f, new(52, 10, 60), new(-20, 14, 24, 20), Loose, Swung) { Turn = -334, Pitch = 14, Bend = 34, Hips = new(0f, -0.2f, 0f) },
+        new(1f, new(64, 8, 76), new(-36, 9, 26, 28), Swung, Shield) { Turn = -360, Bend = 24, Twist = 10, Hips = new(0f, -0.25f, -0.05f) },
     };
 
     // Sat on the left heel with both hands down on that side, the right leg straight and flat round the floor
     private static Pose[] LowSweep => new Pose[]
     {
         new(0f, new(64, 8, 76), new(-36, 9, 26, 28), Swung, Shield) { Bend = 24, Hips = new(0f, -0.25f, -0.05f) },
-        new(0.2f, new(108, 14, 134), new(38, 44, 16), Down, Floor) { Yaw = -55, Bend = 40, Side = 18, Hips = new(0f, -0.62f, 0f) },
-        new(0.42f, new(112, 12, 138), new(80, 26, 3, 5), Down, Floor) { Yaw = 20, Bend = 40, Side = 24, Hips = new(0f, -0.68f, 0f) },
-        new(0.62f, new(110, 12, 136), new(74, 12, 14), Down, Floor) { Yaw = 85, Bend = 42, Side = 14, Hips = new(0f, -0.64f, 0f) },
-        new(0.82f, new(78, 12, 104), new(44, 20, 80), Loose, Loose) { Yaw = 34, Bend = 32, Hips = new(0f, -0.36f, 0f) },
+        new(0.2f, new(108, 14, 134), new(38, 44, 16), Down, Floor) { Turn = -55, Bend = 40, Side = 18, Hips = new(0f, -0.62f, 0f) },
+        new(0.42f, new(112, 12, 138), new(80, 26, 3, 5), Down, Floor) { Turn = 20, Bend = 40, Side = 24, Hips = new(0f, -0.68f, 0f) },
+        new(0.62f, new(110, 12, 136), new(74, 12, 14), Down, Floor) { Turn = 85, Bend = 42, Side = 14, Hips = new(0f, -0.64f, 0f) },
+        new(0.82f, new(78, 12, 104), new(44, 20, 80), Loose, Loose) { Turn = 34, Bend = 32, Hips = new(0f, -0.36f, 0f) },
         new(1f, new(38, 24, 66), new(38, 24, 66), Loose, Loose) { Bend = 20, Hips = new(0f, -0.16f, 0f) },
     };
 

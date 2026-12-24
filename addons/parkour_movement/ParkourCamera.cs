@@ -181,7 +181,7 @@ public partial class ParkourCamera : Node3D
         Vector3 local = Body.GlobalTransform.AffineInverse() * KeepOutOfWalls(_inside.Eye) - offset - Settle;
         _eye = _eye == Vector3.Zero ? local : _eye.Lerp(local, 1f - Mathf.Exp(-25f * dt)); // takes the jolts out of each step
         // On foot the eyes follow where the head is on average, as people's do; in a move they go with the body
-        bool afoot = Motor is not ({ IsFlipping: true } or { IsRolling: true } or { IsRagdolling: true } or { IsFallen: true } or { IsVaulting: true } or { IsMantling: true }
+        bool afoot = Motor is not ({ IsFlipping: true } or { IsHandstanding: true } or { IsRolling: true } or { IsRagdolling: true } or { IsFallen: true } or { IsVaulting: true } or { IsMantling: true }
             or { IsOnLedge: true } or { IsHolding: true } or { IsLimbClimbing: true } or { IsSliding: true } or { IsWallRunning: true } or { IsWallClimbing: true });
         _calm = _calm == Vector3.Zero ? _eye : _calm.Lerp(_eye, 1f - Mathf.Exp(-(afoot ? 2.5f : 25f) * dt));
         _bob = Mathf.MoveToward(_bob, !afoot ? 1f : Steady || Aiming ? 0f : HeadBob, dt * 5f);
@@ -193,7 +193,7 @@ public partial class ParkourCamera : Node3D
         Vector3 drawn = Body.GlobalTransform.AffineInverse() * _inside.DrawnEye - offset - Settle;
         Settle = (_calm.Lerp(_eye, _bob) - drawn) * (afoot ? BodySteady * inside : 0f);
 
-        bool turning = Motor is { IsFlipping: true } or { IsRolling: true } or { IsRagdolling: true } or { IsVaultFlip: true, IsVaulting: true };
+        bool turning = Motor is { IsFlipping: true } or { IsHandstanding: true } or { IsRolling: true } or { IsRagdolling: true } or { IsVaultFlip: true, IsVaulting: true };
         Quaternion turn = _inside.Turn;
         if (turning && _tilt <= 0f)
         {

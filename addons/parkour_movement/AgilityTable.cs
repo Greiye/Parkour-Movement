@@ -30,6 +30,18 @@ public enum Maneuver
     CatLeap,
     TicTac,
     CornerSwing,
+    Cartwheel,
+    OneHandCartwheel,
+    Handstand,
+    KipUp,
+    Handspring,
+    Webster,
+    GiantSwing,
+    Flyaway,
+    Layout,
+    KongSpring,
+    ReleaseMove,
+    Twist,
 }
 
 public sealed record AgilityRow(
@@ -108,6 +120,18 @@ public static class AgilityTable
             if (r >= 13) unlocked.Add(Maneuver.FrontFlip);
             if (r >= 13) unlocked.Add(Maneuver.Backflip);
             if (r >= 14) unlocked.Add(Maneuver.SideAerial);
+            if (r >= 6) unlocked.Add(Maneuver.Cartwheel);
+            if (r >= 9) unlocked.Add(Maneuver.Handstand);
+            if (r >= 10) unlocked.Add(Maneuver.OneHandCartwheel);
+            if (r >= 10) unlocked.Add(Maneuver.KipUp);
+            if (r >= 11) unlocked.Add(Maneuver.Handspring);
+            if (r >= 13) unlocked.Add(Maneuver.Flyaway);
+            if (r >= 13) unlocked.Add(Maneuver.Layout);
+            if (r >= 14) unlocked.Add(Maneuver.KongSpring);
+            if (r >= 15) unlocked.Add(Maneuver.ReleaseMove);
+            if (r >= 16) unlocked.Add(Maneuver.Twist);
+            if (r >= 14) unlocked.Add(Maneuver.GiantSwing);
+            if (r >= 15) unlocked.Add(Maneuver.Webster);
 
             rows[r - 1] = new AgilityRow(
                 Rating: r,

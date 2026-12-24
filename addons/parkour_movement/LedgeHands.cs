@@ -168,9 +168,10 @@ public partial class LedgeHands : Node
             bool left = RightHandBusy || Motor.VaultSide < 0f;
             float hold = Mathf.SmoothStep(0.05f, 0.25f, Motor.VaultProgress) * (1f - Mathf.SmoothStep(0.55f, 0.75f, Motor.VaultProgress));
             var plant = new HandIK.Hand { Target = Motor.VaultHandPoint + side * (left ? -VaultHandSide : VaultHandSide) + Vector3.Up * 0.05f, Weight = Motor.IsVaultFlip ? 0f : hold };
-            if (Motor.Vault == VaultKind.Kong)
+            if (Motor.Vault is VaultKind.Kong or VaultKind.Handspring)
             {
                 Vector3 apart = side * 0.2f, on = Motor.VaultHandPoint + Vector3.Up * 0.05f;
+                if (Motor.Vault == VaultKind.Handspring) plant.Weight = Mathf.SmoothStep(1.5f, 2.3f, Motor.VaultTurn) * (1f - Mathf.SmoothStep(3.6f, 4.2f, Motor.VaultTurn));
                 (Ik.Left, Ik.Right) = (plant with { Target = on - apart }, RightHandBusy ? default : plant with { Target = on + apart });
                 return;
             }
@@ -185,6 +186,19 @@ public partial class LedgeHands : Node
             float hold = Mathf.SmoothStep(0.15f, 0.35f, Motor.FlipProgress) * (1f - Mathf.SmoothStep(0.6f, 0.8f, Motor.FlipProgress));
             Ik.Left = new HandIK.Hand { Target = Motor.SpinHandPoint - side, Weight = hold };
             Ik.Right = new HandIK.Hand { Target = Motor.SpinHandPoint + side, Weight = hold };
+            return;
+        }
+
+        if (Motor.IsHandstanding || Motor.IsOverHands || Motor.IsFlipping && Motor.Flip == FlipKind.Handspring)
+        {
+            HandIK.Hand On(int hand)
+            {
+                Vector3 fingers = Motor.HandFingers;
+                var pose = HandIK.Palm(Motor.HandPoint(hand) + Vector3.Up * 0.05f - fingers * 0.05f, Motor.HandHold(hand), fingers, Vector3.Down, hand == 1);
+                pose.Reach = 0.1f;
+                return pose;
+            }
+            (Ik.Left, Ik.Right) = (On(0), On(1));
             return;
         }
 

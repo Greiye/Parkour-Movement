@@ -36,6 +36,7 @@ public partial class ClassEnemy : CombatDummy
         Combatant.MaxHealth = Combatant.Health = kit.Definition.Health * Squad.Tuning.Health;
         Motor.Dashed += StepAside;
         Motor.Rolled += () => OneShot(Motor.Roll == RollKind.Back ? "back_roll" : "forward_roll", 0f, 0.99f, Motor.ScaleDuration(Motor.RollBaseDuration));
+        Motor.FlipStarted += _ => { var (clip, from, to, blend) = FlipPose.Of(Motor); OneShot(clip, from, to, Motor.FlipDuration, blend); };
         Combatant.Died += () => { Classes.StandDown(); Motor.CancelAll(); };
 
         var arms = new HandIK();
@@ -98,6 +99,7 @@ public partial class ClassEnemy : CombatDummy
     protected override void Swing(Strike strike)
     {
         float time = strike.WindUp + strike.Recover;
+        if (strike.Whole && Motor.IsFlipping) return;      // the flip is the blow
         if (strike.Clip != null) OneShot(strike.Clip, 0f, 0.99f, time);
         else if (strike.Both) OneShot("two_hand_shove", 0f, 0.99f, time);
     }
@@ -110,6 +112,8 @@ public partial class ClassEnemy : CombatDummy
         else if (way.Z > 0.75f) OneShot("dodge_back", 0.08f, 0.72f, time);
         else OneShot(way.X < 0f ? "side_step_left" : "side_step_right", 0f, 0.99f, time);
     }
+
+    protected override Transform3D Moved(Transform3D body) => FlipPose.Turned(Motor, body);
 
     protected override bool Gait(Vector3 velocity)
     {

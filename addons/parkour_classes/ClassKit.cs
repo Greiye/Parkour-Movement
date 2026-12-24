@@ -12,10 +12,11 @@ public sealed record ClassDefinition(string Name, int Agility, float SpeedScale,
     public Color Shirt { get; init; } = Colors.Gray;    // what tells the class apart
 }
 
-// What the arms are held in. Amount is how far along, 0..1
-public enum KitPoseKind { None, Bow, Cast, CastBoth, Guard, Play }
+// A way of standing: the clip, how far through it is, how many times a second it goes round, and whether it walks in it
 public readonly record struct KitStance(string Clip, float At, float Rate, bool Walks = false);
 
+// What the arms are held in. Amount is how far along, 0..1
+public enum KitPoseKind { None, Bow, Cast, CastBoth, Guard, Play }
 public readonly record struct KitPose(KitPoseKind Kind, float Amount = 1f);
 public enum KitProp { None, Bow, Hatchet, Staff, Lute, Cards }
 
@@ -48,6 +49,9 @@ public abstract class ClassKit
     public virtual KitStance? Stance => null;
     // Dodges to the _left or _right with a clip of its own
     public virtual string StepClip => null;
+
+    public virtual bool KeepsButtons => false;          // still the class's in the parkour move it is in, rather than the motor's
+    protected virtual float Memory => PressMemory;      // seconds a press waits for its chance
     public virtual bool TriggersInMotion => false;      // LT and RT stay the class's during every parkour move
     public virtual KitPose Pose => default;             // what the arms are doing, beyond striking
     public virtual bool Aims => Pose.Kind is KitPoseKind.Bow or KitPoseKind.Cast or KitPoseKind.CastBoth;     // shows where a shot would go
@@ -73,7 +77,7 @@ public abstract class ClassKit
     protected void Cool(string key, float seconds) => _cooldowns[key] = seconds;
 
     protected bool Held(string action) => Live(SlotOf(action).GetValueOrDefault()) && Host.IsHeld(action);
-    protected bool Live(PadSlot slot) => !Host.SwordTakes(slot) && (Host.KitHasButtons || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
+    protected bool Live(PadSlot slot) => !Host.SwordTakes(slot) && (Host.KitListens || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
     internal PadSlot? SlotOf(string action) => Array.Find(Actions, a => a.Name == action)?.Slot;
     internal string ActionOn(PadSlot slot) => Array.Find(Actions, a => a.Slot == slot)?.Name;
 
@@ -124,7 +128,7 @@ public abstract class ClassKit
         foreach (var action in Actions)
         {
             float was = _presses.GetValueOrDefault(action.Name);
-            _presses[action.Name] = Live(action.Slot) && Host.IsJustPressed(action.Name) ? PressMemory : was - dt;
+            _presses[action.Name] = Live(action.Slot) && Host.IsJustPressed(action.Name) ? Memory : was - dt;
             // Nothing took it up
             if (was > 0f && _presses[action.Name] <= 0f && !Choosing && Why(action.Name) is { Length: > 0 } why) Host.Say(why);
         }
@@ -145,6 +149,15 @@ public abstract class ClassKit
         Self.Guarding = false;
         Self.Invulnerable = Mathf.Max(Self.Invulnerable, untouchable);
         Cool("dodge", DodgeCooldown);
+        return true;
+    }
+
+    // Over the hands, the legs sweeping whoever it passes. The stick aims it.
+    protected bool CartwheelKick(Vector3 way, float mult = 1f)
+    {
+        if (!Host.Motor.TryCartwheel(way, true)) return false;
+        float time = Host.Motor.FlipDuration;
+        Striker.Begin(new Strike(1.9f, 7f, 12f * mult, time * 0.4f, time * 0.45f) { Poise = 18f, Knockback = 3f, Stun = 0.3f, Weapon = ParkourWeapons.WeaponFamiliarity.Unarmed, Moving = true, Whole = true });
         return true;
     }
 
