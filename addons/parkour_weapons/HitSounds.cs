@@ -21,7 +21,7 @@ public partial class HitSounds : Node3D
         "shot", "reload", "pistol_draw", "pistol_away", "bullet_stone", "bullet_wood",
         "knife_draw", "knife_away", "knife_drop", "stick_stone", "stick_wood", "stick_metal",
         "hammer_swing", "hammer_stone", "hammer_wood", "hammer_metal", "hammer_body",
-        "seize", "scuffle", "body_fall", "hurt", "death", "war_cry", "taunt",
+        "seize", "scuffle", "body_fall", "bone", "hurt", "death", "war_cry", "taunt",
         "bow_draw", "bow_shot", "arrow_nock", "arrow_stone", "arrow_straw", "arrow_break",
         "trap_set", "trap_snap", "trap_spring", "tool_swap", "lure",
         "spell_bolt", "spell_cast", "spell_fire", "spell_frost", "spell_burst", "spell_blink", "glyph",

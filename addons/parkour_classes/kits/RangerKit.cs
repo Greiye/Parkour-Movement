@@ -124,7 +124,7 @@ public class RangerKit : ClassKit
         Host.Recover(0.22f);
         HitInfo hit = arrow switch
         {
-            Arrow.Broadhead => new() { Damage = damage, Poise = 6f + 10f * draw, Knockback = 1f + 2f * draw, Ranged = true },
+            Arrow.Broadhead => new() { Damage = damage, Cuts = true, Poise = 6f + 10f * draw, Knockback = 1f + 2f * draw, Ranged = true },
             Arrow.Blunt => new() { Damage = 3f, Poise = 35f, Knockback = 6f + 8f * draw, Stun = 0.3f, Ranged = true },
             _ => new() { Damage = damage * 0.4f, Poise = 6f, Ranged = true },
         };

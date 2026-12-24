@@ -236,7 +236,7 @@ public partial class Sword : Node
                 if (node is not Combatant foe || foe == Fighter || foe.Team == Fighter.Team || !foe.IsAlive || _struck.Contains(foe)) continue;
                 Vector3 feet = foe.Body.GlobalPosition;
                 if (feet.DistanceTo(body.Origin) > 3.5f || BladePose.Gap(hilt, tip, feet + Vector3.Up * 0.25f, feet + Vector3.Up * Mathf.Max(0.3f, foe.Height - 0.2f), out float along, out _) > foe.Radius * 0.85f) continue;
-                Strike(foe, body * BladePose.On(Pose, along));
+                Strike(foe, body * BladePose.On(Pose, along), _from == Vector2.Zero ? null : body.Basis * (BladePose.On(Pose, along) - BladePose.On(BladePose.Cut(_from, t - 0.05f), along)));
             }
             if (!Wall(body * Pose.Origin, tip, out Vector3 at, out Vector3 normal)) continue;
             _bounced = t;
@@ -267,14 +267,14 @@ public partial class Sword : Node
     private HitInfo Blow(Combatant foe) => new()
     {
         Source = Fighter, Direction = ((foe.Body.GlobalPosition - Fighter.Body.GlobalPosition) with { Y = 0f }).Normalized(), Swept = true, Poise = 14f, Recover = RecoverTime * _pace,
-        Damage = (_from == Vector2.Zero ? ThrustDamage : Damage) * (Familiarity?.Damage(Item.Id) ?? 1f), Knockback = Knockback, Stun = 0.15f, BackstabMult = _from == Vector2.Zero ? 2f : 1f,
+        Damage = (_from == Vector2.Zero ? ThrustDamage : Damage) * Fighter.Wounds.Force * (Familiarity?.Damage(Item.Id) ?? 1f), Knockback = Knockback, Stun = 0.15f, BackstabMult = _from == Vector2.Zero ? 2f : 1f,
     };
 
-    private void Strike(Combatant foe, Vector3 at)
+    private void Strike(Combatant foe, Vector3 at, Vector3? way)
     {
         _struck.Add(foe);
         float health = foe.Health;
-        var result = foe.Take(Blow(foe));
+        var result = foe.Take(Blow(foe) with { At = at, Cuts = true, Along = way });
         _hurt |= foe.Health < health;
         CombatFx.Burst(Fighter.Body.GetParent(), at, result == HitResult.Hit ? CombatFx.Blood : CombatFx.Steel, 12, 3f, 0.09f);
         Cut?.Invoke(foe, result, health - foe.Health);

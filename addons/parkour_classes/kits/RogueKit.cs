@@ -154,7 +154,7 @@ public class RogueKit : ClassKit
             Weapons.AimAction = "rogue_aim";
             Weapons.AttackAction = "rogue_fire";
             Weapons.AimOverride = Host.Target != null ? Host.Target.Body.GlobalPosition + Vector3.Up * 1.2f : null;
-            if (Input.IsActionJustPressed("rogue_fire")) Reveal();
+            if (Host.IsJustPressed("rogue_fire")) Reveal();
         }
         else if (_aiming) PutKnifeAway();
         // A throw already begun is allowed to finish

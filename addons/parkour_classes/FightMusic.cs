@@ -17,6 +17,7 @@ public partial class FightMusic : Node
     [Export] public float Calm { get; set; } = 12f;             // seconds without blows for the heat to go
 
     public ClassController Classes { get; set; }
+    public bool Threatened { get; set; }                        // set by the host: someone is after them, blows or not
 
     public float Heat { get; private set; }                     // 0..1, how hard the fight is
     public float Loudness { get; private set; }                 // 0..1, of the whole
@@ -52,7 +53,7 @@ public partial class FightMusic : Node
     {
         float dt = (float)delta;
         var self = Classes?.Self;
-        bool alive = self?.IsAlive != false, fighting = Enabled && alive && (Classes?.InCombat == true || _left > 0f);
+        bool alive = self?.IsAlive != false, fighting = Enabled && alive && (Classes?.InCombat == true || Threatened || _left > 0f);
         _left = alive ? Mathf.Max(0f, _left - dt) : 0f;
         Heat = alive ? Mathf.Max(0f, Heat - dt / Calm) : 0f;
 

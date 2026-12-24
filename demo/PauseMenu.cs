@@ -143,10 +143,26 @@ public partial class PauseMenu : CanvasLayer
         Toggle(combat, "Aim sway", () => Player.Camera.AimSway, on => Player.Camera.AimSway = on);
         AddFamiliarity(combat);
 
+        var body = Group(left, "Body parts");
+        Toggle(body, "Health for each body part", () => Player.BodyParts, on => Player.BodyParts = on);    // off is one bar for everyone
+        Toggle(body, "Wounds show on the body", () => WoundMarks.Enabled, on => WoundMarks.Enabled = on);
+        void Rule(string text, float min, float max, float step, System.Func<WoundRules, float> now, System.Action<WoundRules, float> set)
+            => Slide(body, () => $"{text}: {now(Wounds.Rules) * 100f:0}%", min * 100f, max * 100f, step * 100f, () => Mathf.Round(now(Wounds.Rules) * 100f), v => set(Wounds.Rules, (float)v / 100f));
+        Rule("Damage to the head", 0.5f, 5f, 0.25f, r => r.HeadDamage, (r, v) => r.HeadDamage = v);
+        Rule("Damage to arms and legs", 0.1f, 2f, 0.1f, r => r.LimbDamage, (r, v) => r.LimbDamage = v);
+        Rule("Toughness of each part", 0.25f, 4f, 0.25f, r => r.Toughness, (r, v) => r.Toughness = v);
+        Rule("Chance to bleed", 0f, 3f, 0.1f, r => r.BleedChance, (r, v) => r.BleedChance = v);
+        Rule("Blood loss", 0f, 5f, 0.25f, r => r.BloodLoss, (r, v) => r.BloodLoss = v);
+        Rule("Chance to break a limb", 0f, 3f, 0.1f, r => r.BreakChance, (r, v) => r.BreakChance = v);
+        Rule("Slowed by wounds", 0f, 1.5f, 0.1f, r => r.Handicap, (r, v) => r.Handicap = v);
+        Rule("Healing speed", 0f, 5f, 0.25f, r => r.Healing, (r, v) => r.Healing = v);
+        Press(body, "Back to the usual numbers", () => { Wounds.Rules = new(); Refresh(); });
+
         var enemies = Group(left, "Enemies");
         Toggle(enemies, "Practice enemies", () => Player.Enemies, on => Player.Enemies = on);
         Toggle(enemies, "Push enemies by running", () => Player.Classes.Shover.Enabled, on => Player.Classes.Shover.Enabled = on);
         Choice(enemies, () => "Held enemies escape", ["Never", "Slowly", "Normally", "Fast"], () => (int)Player.Classes.EscapeTime, i => Player.Classes.EscapeTime = (EscapeTime)i);
+        AddFightingEnemies(enemies);
 
         var stats = Group(left, "Stats");
         var self = Player.Classes.Self.Stats;
@@ -190,6 +206,33 @@ public partial class PauseMenu : CanvasLayer
     }
 
     // An entry on the left, with its own page on the right
+    // Those that fight back, and how
+    private void AddFightingEnemies(Container group)
+    {
+        var tuning = Player.FoeTuning;
+        string[] kinds = [DemoPlayer.AnyClass, .. DemoPlayer.ClassNames.Where(n => n != "None")];
+        void Percent(string text, int from, int to, System.Func<float> now, System.Action<float> set) =>
+            Slide(group, () => $"{text}: {now() * 100f:0}%", from, to, 5, () => Mathf.Round(now() * 100f), v => set((float)v / 100f));
+        Toggle(group, "Fighting enemies", () => Player.FoesOn, on => Player.FoesOn = on);
+        Choice(group, () => "Their class", kinds, () => System.Array.IndexOf(kinds, Player.FoeKind), i => Player.FoeKind = kinds[i]);
+        Slide(group, () => $"How many: {Player.FoeCount}", 1, 8, 1, () => Player.FoeCount, v => Player.FoeCount = (int)v);
+        Toggle(group, "Chase", () => tuning.Chase, on => tuning.Chase = on);
+        Toggle(group, "Attack", () => tuning.Attack, on => tuning.Attack = on);
+        Toggle(group, "Block", () => tuning.Block, on => tuning.Block = on);
+        Toggle(group, "Dodge", () => tuning.Dodge, on => tuning.Dodge = on);
+        Toggle(group, "Take turns", () => tuning.TakeTurns, on => tuning.TakeTurns = on);
+        Slide(group, () => $"Attack at once: {tuning.AttackAtOnce}", 1, 8, 1, () => tuning.AttackAtOnce, v => tuning.AttackAtOnce = (int)v);
+        Toggle(group, "Get up again", () => tuning.GetUp, on => tuning.GetUp = on);
+        Toggle(group, "Show what they think", () => tuning.ShowThoughts, on => tuning.ShowThoughts = on);
+        Percent("Health", 10, 500, () => tuning.Health, v => tuning.Health = v);
+        Percent("Damage", 0, 300, () => tuning.Damage, v => tuning.Damage = v);
+        Percent("Speed", 20, 200, () => tuning.Speed, v => tuning.Speed = v);
+        Percent("Aggression", 0, 100, () => tuning.Aggression, v => tuning.Aggression = v);
+        Percent("Chance to block or dodge", 0, 100, () => tuning.BlockChance, v => tuning.BlockChance = v);
+        Slide(group, () => $"Reaction time: {tuning.Reaction * 1000f:0} ms", 0, 1000, 50, () => Mathf.Round(tuning.Reaction * 1000f), v => tuning.Reaction = (float)v / 1000f);
+        Slide(group, () => $"See as far as: {tuning.Sight:0} m", 2, 40, 1, () => tuning.Sight, v => tuning.Sight = (float)v);
+    }
+
     private VBoxContainer Group(Container left, string name)
     {
         int index = _groups.Count;

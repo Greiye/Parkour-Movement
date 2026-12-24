@@ -15,6 +15,8 @@ public sealed record PadLayer(string Tag, string When, (PadPart Part, string Tex
     public static PadLayer Of(string tag, string when, params (PadSlot Slot, string Text)[] lines)
         => new(tag, when, Array.ConvertAll(lines, l => (PadSheet.PartOf(l.Slot), l.Text)));
 
+    public PadLayer With(PadPart part, string text) => this with { Lines = [.. Lines, (part, text)] };
+
     // By action, so a rebound button moves its line. Actions without a button on the pad are left out.
     public static PadLayer Bound(string tag, string when, params (string Action, string Text)[] lines)
         => new(tag, when, lines.Select(l => (Part: PadSheet.PartOf(l.Action), l.Text)).Where(l => l.Part != null).Select(l => (l.Part.Value, l.Text)).ToArray());

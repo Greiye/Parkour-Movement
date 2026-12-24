@@ -143,7 +143,7 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.LimbClimbStarted += () => Flash("Limb climbing");
         Motor.Hurt += (amount, cause) =>
         {
-            Classes.Self.Suffer(amount);
+            Classes.Self.Suffer(amount, cause switch { "landing" or "stumble" => Wounds.Legs, "knock on the head" => [BodyZone.Head], "impact" => [BodyZone.Torso], _ => null }, true);
             _sinceHurt = 0f;
             Flash($"{(cause == "" ? "Hurt" : char.ToUpper(cause[0]) + cause[1..])}, {amount:0} damage");
         };
@@ -166,6 +166,9 @@ public partial class DemoPlayer : CharacterBody3D
         AddChild(HitSounds = Weapons.Sounds = new HitSounds());
         AddChild(Ambience = new AudioStreamPlayer { Stream = Looped("res://demo/sounds/hall_loop.wav"), VolumeDb = -4f, Autoplay = true });
         Classes.StanceChanged += () => { if (Classes.Kit is RogueKit) HitSounds.Play(Classes.InCombat ? "knife_draw" : "knife_away", GlobalPosition + Vector3.Up); }; // daggers aren't one of Weapons' own
+        self.Wounds.Worsened += HearBone(self);
+        // A brawl with music under it would go over the top
+        if (AudioServer.GetBusEffectCount(0) == 0) AudioServer.AddBusEffect(0, new AudioEffectHardLimiter { CeilingDb = -1f });
         AddChild(Music = new FightMusic { Classes = Classes });
         Weapons.HitAt += (what, _, damage) => { if (what is CombatDummy) Music.Stir(damage); };
         Hear(striker, self);
@@ -184,8 +187,9 @@ public partial class DemoPlayer : CharacterBody3D
             if (hit.Source != null) Music.Stir(damage);
             Animator.Reel.Hit(hit.Direction, Mathf.Clamp(0.15f + damage / 50f, 0.15f, 0.7f) * (result == HitResult.Blocked ? 0.4f : 1f));
             if (result == HitResult.Hit) Animator.Sounds.Say("grunt");
-            if (result == HitResult.Hit) Flash($"Hit, {damage:0} damage");
+            if (result == HitResult.Hit) Flash($"Hit{(Wounds.Enabled && self.LastHit is { } part ? $" in the {Wounds.Name(part)}" : "")}, {damage:0} damage");
         };
+        self.Wounds.Worsened += what => Flash(what);
         HearSword(Classes.Sword);
         Classes.Sword.Met += (kind, mine, _) => Flash(SwordWord(kind, mine));
         Classes.Sword.LockEnded += won => Flash(won ? "Won the lock" : "Lost the lock");
@@ -202,7 +206,9 @@ public partial class DemoPlayer : CharacterBody3D
         // The demo has no weapon mods yet: the pause menu changes these weights, and how many parts are new
         foreach (var weapon in WeaponNames.Keys) Familiarity.SetWeight(weapon, 1f);
         UseFamiliarity = true;
+        WoundMarks.On(Classes.Self, Weapons.Skeleton);
         AddChild(new StrikeArms { Classes = Classes, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton });
+        AddChild(new GrabGlow { Classes = Classes });
         AddChild(SwordArms = new SwordArms { Sword = Classes.Sword, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
         AddChild(new KitProps { Classes = Classes, Skeleton = Weapons.Skeleton });
         Hud.GetParent().AddChild(Pad = new PadPanel
@@ -226,6 +232,17 @@ public partial class DemoPlayer : CharacterBody3D
     };
 
     public string NameOf(string weapon) => Weapons.Items.Find(i => i.Id == weapon) is { Made: not null } made ? made.Name : (Weapons.Items.Find(i => i.Id == weapon) is { Taken: true } ? "Taken " : "") + WeaponNames[WeaponFamiliarity.KindOf(weapon)];
+
+    // Off is one health bar, for everyone
+    public bool BodyParts
+    {
+        get => Wounds.Enabled;
+        set
+        {
+            Wounds.Enabled = value;
+            foreach (var node in GetTree().GetNodesInGroup(Combatant.Group)) if (node is Combatant c) c.Wounds.Reset();
+        }
+    }
 
     // Off leaves every weapon as it was made
     public bool UseFamiliarity
@@ -321,9 +338,12 @@ public partial class DemoPlayer : CharacterBody3D
         sword.Disarmed += won => { if (won) HitSounds.Play("sword_parry", Chest(), 0f, 0.92f); };
     }
 
+    private Action<string> HearBone(Combatant who) => what => { if (what.StartsWith("Broken")) HitSounds.Play("bone", who.Body.GlobalPosition + Vector3.Up); };
+
     private void HearFoe(CombatDummy foe)
     {
         if (foe.Sword != null) HearSword(foe.Sword);
+        foe.Combatant.Wounds.Worsened += HearBone(foe.Combatant);
         foe.Stepped += on => Animator.Sounds.PlayFor(foe, "step_" + on, -6f);
         foe.Combatant.Struck += (hit, result, damage) => { if (hit.Source == Classes.Self && result != HitResult.None) Music.Stir(damage); if (result == HitResult.Hit && damage >= 4f && foe.Combatant.IsAlive) HitSounds.Say("hurt", foe); };
         foe.Combatant.Died += () =>
@@ -371,6 +391,9 @@ public partial class DemoPlayer : CharacterBody3D
             if (clip is "clothesline" or "dropkick" or "headbutt" or "taunt" or "elbow_drop") Flash(clip == "elbow_drop" ? "Flying elbow" : char.ToUpper(clip[0]) + clip[1..]);
         };
         grappler.Struck += (foe, damage) => HitSounds.Play("punch", foe.Body.GlobalPosition + Vector3.Up, damage >= 14f ? 2f : -1f, damage >= 14f ? 0.85f : 1.05f);
+        grappler.Hold.Yanked += _ => { Flash("Yank"); HitSounds.Play("seize", GlobalPosition + Vector3.Up * 1.2f, 0f, 1.15f); Animator.Sounds.Say("effort"); };
+        grappler.Hold.Pinned += against => { Flash(against == Against.Wall ? "Wall pin" : "Over the edge"); HitSounds.Play(against == Against.Wall ? "body_fall" : "seize", GlobalPosition + Vector3.Up * 1.2f); };
+        grappler.Hold.Cracked += foe => { if (foe.Yielded > 0f) Flash("They give up"); };
         grappler.Hold.Landed += _ => { HitSounds.Play("slam", GlobalPosition + Vector3.Up * 0.3f, 2f); HitSounds.Play("body_fall", GlobalPosition + Vector3.Up * 0.3f, -2f); };
         grappler.Slammed += foe => { HitSounds.Play("slam", foe.Body.GlobalPosition, 2f); HitSounds.Play("body_fall", foe.Body.GlobalPosition, -2f); };
         grappler.Disarmed += foe => { Flash("Disarm"); HitSounds.Play("ring", foe.Body.GlobalPosition + Vector3.Up, -3f, 1.2f); };
@@ -422,6 +445,7 @@ public partial class DemoPlayer : CharacterBody3D
     {
         if (e is InputEventMouseMotion m && Input.MouseMode == Input.MouseModeEnum.Captured)
         {
+            if (Classes.TakesLook) { Classes.Kit.Swept(m.Relative); return; }
             if (Classes.Steering) { Classes.SteerBy(m.Relative); return; }
             if (!Motor.IsWallJumping && !Classes.FacesTarget) RotateY(-m.Relative.X * MouseSensitivity);
             Camera.AddPitch(-m.Relative.Y * MouseSensitivity);
@@ -468,18 +492,24 @@ public partial class DemoPlayer : CharacterBody3D
         (Classes.AimPitch, Classes.Running) = (Camera.Pitch, IsSprinting && new Vector2(v.X, v.Z).Length() > BaseRunSpeed * 0.8f);
         Classes.Tick(dt, wishDir);
         KeepHold();
+        Music.Threatened = _foes.Exists(foe => foe.Combatant.IsAlive && foe.Brain.Fighting);
         _sinceHurt += dt;
         if (!Classes.Self.IsAlive)
         {
             if ((_outCold -= dt) <= 0f) { Respawn(); return; }
             wishDir = Vector3.Zero;
         }
-        else if (_sinceHurt > HealDelay) Classes.Self.Health = Mathf.Min(Classes.Self.MaxHealth, Classes.Self.Health + HealRate * dt);
+        else if (_sinceHurt > HealDelay && !(Wounds.Enabled && Classes.Self.Wounds.Bleeding))
+        {
+            Classes.Self.Health = Mathf.Min(Classes.Self.MaxHealth, Classes.Self.Health + HealRate * dt);
+            Classes.Self.Wounds.Mend(dt);
+        }
         Classes.Shover.Tick(dt, v, wishDir);
         float speed = GaitSpeed(input) * Classes.MoveScale;
         Camera.Aiming = Weapons.IsAiming;
         Camera.Steady = Weapons.IsRaised;
         Weapons.Sway = Camera.Sway;
+        (Weapons.Unsteady, Weapons.Fumble, Motor.WeakArms) = (Classes.Self.Wounds.Unsteady, Classes.Self.Wounds.Fumble, Classes.Self.Wounds.ArmsHurt == 2);
         Weapons.FirstPerson = Camera.Inside;
         Camera.Sprinting = IsSprinting && new Vector2(v.X, v.Z).Length() > Motor.ScaleGroundSpeed(BaseRunSpeed) * 1.05f;
         float lerp = IsOnFloor() ? GroundLerp * Classes.Grip : Motor.ScaleAirControl(BaseAirLerp);
@@ -518,8 +548,7 @@ public partial class DemoPlayer : CharacterBody3D
 
     private void Look(float dt)
     {
-        Vector2 stick = Input.GetVector("look_left", "look_right", "look_up", "look_down");
-        if (Classes.Steering) stick = Vector2.Zero;     // the blade has it
+        Vector2 stick = Classes.TakesLook || Classes.Steering ? Vector2.Zero : Classes.LookStick;     // the class or the blade has it
         stick *= stick.Length(); // finer control near the centre
         if (Classes.FacesTarget)
         {
@@ -535,7 +564,7 @@ public partial class DemoPlayer : CharacterBody3D
     {
         float push = Mathf.Min(input.Length(), 1f);
         if (push < 0.5f || input.Y > -0.3f) _sprintToggled = false;
-        IsSprinting = push > 0.5f && input.Y < -0.3f && (_sprintToggled || Input.IsActionPressed("sprint"));
+        IsSprinting = push > 0.5f && input.Y < -0.3f && (_sprintToggled || Input.IsActionPressed("sprint")) && Classes.Self.Wounds.LegsHurt == 0;
         if (IsSprinting) return Motor.ScaleSprintSpeed(BaseRunSpeed);
         if (Input.IsActionPressed("walk")) push = Mathf.Min(push, 0.65f);
 

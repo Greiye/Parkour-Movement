@@ -141,7 +141,7 @@ public class CartomancerKit : ClassKit
         Cool("trick", TrickWait);
         Host.Recover(0.18f);
         Host.Sound("card_flick", Host.Chest);
-        Shoot(new HitInfo { Damage = 4f, Poise = 3f }, 30f, CombatFx.Steel, 0.06f, look: Face(CombatFx.Steel));
+        Shoot(new HitInfo { Damage = 4f, Poise = 3f, Cuts = true }, 30f, CombatFx.Steel, 0.06f, look: Face(CombatFx.Steel));
         Draw();
     }
 
@@ -158,7 +158,7 @@ public class CartomancerKit : ClassKit
         {
             case Suit.Spades:
                 int arrows = Mathf.Min(8, ace ? 8 : 1 + rank * 7 / 10);
-                for (int i = 0; i < arrows; i++) Shoot(new HitInfo { Damage = 4f * mult, Poise = 3f }, 32f, color, 0.06f, 4f, look: RangerKit.Look(color), aside: (i - (arrows - 1) * 0.5f) * (arrows > 4 ? 2.5f : 1.5f));
+                for (int i = 0; i < arrows; i++) Shoot(new HitInfo { Damage = 4f * mult, Poise = 3f, Cuts = true }, 32f, color, 0.06f, 4f, look: RangerKit.Look(color), aside: (i - (arrows - 1) * 0.5f) * (arrows > 4 ? 2.5f : 1.5f));
                 break;
             case Suit.Diamonds: Spikes(rank, ace, mult); break;
             case Suit.Hearts:

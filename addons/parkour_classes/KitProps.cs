@@ -21,7 +21,7 @@ public partial class KitProps : Node
 
     public override void _Process(double delta)
     {
-        _circle.Visible = Classes.InCombat && Classes.Kit is { Aims: true } && GetViewport().GetCamera3D() is { } camera && !camera.IsPositionBehind(Classes.AimPoint(Classes.Chest));
+        _circle.Visible = Classes.Pad == null && Classes.InCombat && Classes.Kit is { Aims: true } && GetViewport().GetCamera3D() is { } camera && !camera.IsPositionBehind(Classes.AimPoint(Classes.Chest));
         if (_circle.Visible) _circle.Set(GetViewport().GetCamera3D().UnprojectPosition(Classes.AimPoint(Classes.Chest)), 0f);
         var want = Classes.InCombat && Classes.Kit != null && Classes.Self.IsAlive && !Classes.Sword.Drawn ? Classes.Kit.Prop : KitProp.None;
         if (want == _shown) return;
