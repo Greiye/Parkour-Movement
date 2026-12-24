@@ -15,7 +15,7 @@ public sealed record ClassDefinition(string Name, int Agility, float SpeedScale,
 // What the arms are held in. Amount is how far along, 0..1
 public enum KitPoseKind { None, Bow, Cast, CastBoth, Guard, Play }
 public readonly record struct KitPose(KitPoseKind Kind, float Amount = 1f);
-public enum KitProp { None, Bow, Hatchet, Staff, Lute, Cards }
+public enum KitProp { None, Bow, Hatchet, Staff, Lute, Cards, Flute, Violin, Harp, Drum }
 
 // How one class fights: its buttons, and what they do. Make one per player.
 public abstract class ClassKit
@@ -46,6 +46,8 @@ public abstract class ClassKit
     public virtual KitPose Pose => default;             // what the arms are doing, beyond striking
     public virtual bool Aims => Pose.Kind is KitPoseKind.Bow or KitPoseKind.Cast or KitPoseKind.CastBoth;     // shows where a shot would go
     public virtual KitProp Prop => KitProp.None;        // what is in the hand
+    public virtual Control Overlay => null;             // something of its own on the screen. The kit makes it and frees it
+    public virtual bool Performing => false;            // the buttons are an instrument just now, so none of them slides or swings
 
     public virtual void Equip() { }                     // this class is chosen
     public virtual void Unequip() { }                   // another one is
@@ -216,14 +218,14 @@ public abstract class ClassKit
     }
 
     // A ring of force round a point, or a cone of it when there is an arc
-    protected List<Combatant> Blast(Vector3 at, float radius, HitInfo hit, Color color, float arc = 7f, Action<Combatant> each = null)
+    protected List<Combatant> Blast(Vector3 at, float radius, HitInfo hit, Color color, float arc = 7f, Action<Combatant> each = null, float volume = -4f)
     {
         Host.StayInCombat();
         var host = Self.Body.GetParent();
         if (arc > 6.2f) CombatFx.Ring(host, at, radius, color);
         else for (int i = -2; i <= 2; i++) CombatFx.Beam(host, at, at + Self.Facing.Rotated(Vector3.Up, arc * 0.25f * i) * radius, color, 0.35f, 0.07f);
         CombatFx.Burst(host, at, color, 40, radius * 2.2f, 0.16f, arc > 6.2f ? null : Self.Facing);
-        Host.Sound("slam", at, -4f, 1.2f);
+        Host.Sound("slam", at, volume, 1.2f);
         return Area.Hit(Self, at, radius, hit, arc, Self.Facing, foe => { CombatFx.Burst(host, Area.Middle(foe), color, 12); each?.Invoke(foe); });
     }
 
