@@ -136,8 +136,9 @@ public partial class Striker : Node
     public bool CanSee(Combatant other)
     {
         Vector3 chest = Vector3.Up * 1.1f;
-        using var query = PhysicsRayQueryParameters3D.Create(Fighter.Body.GlobalPosition + chest, other.Body.GlobalPosition + chest, WorldMask,
-            new Godot.Collections.Array<Rid> { Fighter.Body.GetRid(), other.Body.GetRid() });
+        var own = Fighter.Own;
+        own.Add(other.Body.GetRid());
+        using var query = PhysicsRayQueryParameters3D.Create(Fighter.Body.GlobalPosition + chest, other.Body.GlobalPosition + chest, WorldMask, own);
         using var hit = Fighter.Body.GetWorld3D().DirectSpaceState.IntersectRay(query);
         return hit.Count == 0;
     }

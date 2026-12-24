@@ -149,7 +149,7 @@ KORI (`demo/models/kori.glb`) is animated with CC0 clips from Mesh2Motion (see `
 ## Pause menu
 The panel at the bottom right shows what each button does at that moment, with a class or without.
 
-The options are in groups on the left: Movement, Combat, Body parts, Hit impact, Enemies, Props, Gunslinger, Stats, Camera and screen, Sound and Practice. The group you stand on shows on the right. Right or the bottom button goes into it, the right button goes back, and LB and RB (Page Up and Page Down) turn to the next group. To add an option, add a line to its group in `AddOptions` in `demo/PauseMenu.cs`: `Toggle(combat, "Parry", () => x.Parry, on => x.Parry = on);`, or `Slide` or `Choice` for a slider or a list.
+The options are in groups on the left: Movement, Combat, Body parts, Hit impact, Enemies, Allies, Props, Gunslinger, Stats, Camera and screen, Sound and Practice. The group you stand on shows on the right. Right or the bottom button goes into it, the right button goes back, and LB and RB (Page Up and Page Down) turn to the next group. To add an option, add a line to its group in `AddOptions` in `demo/PauseMenu.cs`: `Toggle(combat, "Parry", () => x.Parry, on => x.Parry = on);`, or `Slide` or `Choice` for a slider or a list.
 
 On the station slider in Practice, the bottom button (or Enter) goes straight to that station.
 
@@ -277,6 +277,8 @@ To give another weapon its own shape and numbers, set `WeaponItem.Made`. `core/`
 `addons/parkour_classes/` is optional and needs `parkour_movement` and `parkour_weapons`. It adds nineteen classes, from Fighter and Rogue to Bard and Cartomancer, each with its own gamepad layout in combat, its own parkour moves and its own weight. Pick one in the demo's pause menu, then press R3 (Tab) to lock on. Any class can also draw a sword and steer the blade itself. See [its guide](addons/parkour_classes/README.md).
 
 Enemies can have the same classes. Turn on *Fighting enemies* in the pause menu, or go to the station *Enemies that fight*: they wear the class's shirt over red pants, chase, take turns attacking, block and dodge. The menu sets their class, number, health, damage, speed, aggression and more. Nothing is kept after quitting.
+
+Allies with classes can fight beside you. Turn on *Allies* in the pause menu, or go to the station *Allies beside you*. A green ring at the feet and a green arrow overhead mark them. They follow you, fight whoever you fight, keep out of your way and get up 8 seconds after they are beaten. You can't hurt each other. The menu sets their class, number, targets, how close they follow and how far off they fight, and has the enemies' sliders for them too.
 
 **Fight music:** `FightMusic` plays war drums for as long as a fight lasts. Give it `Classes`, and tell it of each blow with `Stir(damage)`: the first brings in a low layer, and the full drums come on top as it gets hard or health runs low. Set `Threatened` while someone is after the player. Put your own two loops of equal length in `Low` and `High`.
 

@@ -57,7 +57,7 @@ public partial class ClassEnemy : CombatDummy
     protected override bool GetsUp => Squad.Tuning.GetUp;
     protected override string Thought => Squad.Tuning.ShowThoughts && Brain.Doing != "" ? $"{Kind}: {Brain.Doing}{(Brain.HasTurn ? " *" : "")}\n" : "";
 
-    private void Tune()
+    protected virtual void Tune()
     {
         float most = Classes.Kit.Definition.Health * Squad.Tuning.Health;
         if (!Mathf.IsEqualApprox(most, Combatant.MaxHealth)) (Combatant.Health, Combatant.MaxHealth) = (Combatant.Health * most / Combatant.MaxHealth, most);
@@ -79,7 +79,7 @@ public partial class ClassEnemy : CombatDummy
         if (_push != Vector3.Zero) v -= _push.Normalized() * Mathf.Clamp(v.Dot(_push.Normalized()), 0f, _push.Length());
         Classes.AimPitch = 0f;
         Classes.Running = Brain.Run && new Vector2(v.X, v.Z).Length() > RunSpeed * 0.7f;
-        Classes.Tick(dt, wish);
+        Classes.Tick(dt, wish.LimitLength());
         if (Combatant.Carried) { (Velocity, _push) = (Vector3.Zero, Vector3.Zero); return; }
 
         if (Brain.Face.LengthSquared() > 0.01f && Combatant.IsAlive && Combatant.Stunned <= 0f && Motor.FreeToAct)

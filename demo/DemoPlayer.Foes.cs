@@ -27,7 +27,7 @@ public partial class DemoPlayer
         foreach (var foe in _foes) if (IsInstanceValid(foe)) { foe.Classes.Props?.PutDown(); foe.QueueFree(); }
         _foes.Clear();
         if (!_foesOn) return;
-        var squad = new EnemySquad(FoeTuning);
+        var squad = new EnemySquad(FoeTuning) { Spares = OffLimits };
         for (int i = 0; i < _foeCount; i++)
             AddFoe(_foeKind == AnyClass ? Mix[i % Mix.Length] : _foeKind, FoeArena + new Vector3((i - (_foeCount - 1) * 0.5f) * 2.4f, -0.05f, -12f), squad);
     }
@@ -43,11 +43,17 @@ public partial class DemoPlayer
     public ClassEnemy MakeFoe(string kind, Vector3 at, EnemySquad squad, float yaw, float size = 1f)
     {
         var foe = new ClassEnemy { Kind = kind, Squad = squad, Pants = ClassEnemy.RedPants, Size = size, Position = at, Rotation = new Vector3(0f, yaw, 0f) };
+        TakeIn(foe);
+        return foe;
+    }
+
+    // Into the scene, and heard
+    private void TakeIn(ClassEnemy foe)
+    {
         GetParent().AddChild(foe);
         Hear(foe.Striker, foe.Combatant);
         HearFoe(foe);
         HearSword(foe.Classes.Sword);
         foe.Classes.Heard += (name, where, volume, pitch) => HitSounds.Play(name, where, volume, pitch);
-        return foe;
     }
 }

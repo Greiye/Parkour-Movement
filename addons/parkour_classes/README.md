@@ -316,4 +316,5 @@ attacks, blocks, dodges, searches and goes home. Each frame call `Brain.Tick(dt)
 
 - `EnemyPlaybook` has one entry per class: how far off it stands and its attacks as buttons, such as `"X X Y"` or `"LT*0.9 LT+RT"`. A new class without one fights as the Generalist does.
 - `EnemyTuning` has every switch and slider, and changes count at once.
+- For allies, give the squad a `Leader`, an `AllyTuning` and a `Focus`, which says whom the leader is fighting, and put their `Combatant` on the leader's `Team` with `Leader` set, so that they look and shoot past them. They follow, and choose whom to fight by `AllyTuning.Target`. `demo/ClassAlly.cs` is the example.
 - They steer round walls and hop over low things, but don't climb or plan a route. Fighters and Rogues don't throw knives, and Grapplers, Jiu-Jitsu Fighters and Brawlers strike and charge but don't grab. A Brawler picks up a prop it is standing by, then swings, smashes or throws it.
