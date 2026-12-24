@@ -146,6 +146,8 @@ Esc or Start lists every move with its button, the rating it needs and its curre
 ## Getting hurt
 Mistakes cost health. A landing hurts by its speed and by the length of the drop: nothing below about 3 m, 14 of 100 from 5 m and 35 from 8 m at rating 8. A landing roll saves 70% of it. Crashes, falls, stumbles and a ragdoll's knocks hurt too. The motor has no health of its own: it raises `Hurt(amount, cause)` and the host takes it off, as `demo/DemoPlayer.cs` does. Tune it under **Getting hurt** on the motor; `FallDamage` turns it off.
 
+With [health for each body part](addons/parkour_classes/README.md#health-for-each-body-part) on, a landing goes to the legs and a knock to the part it hit. `tests/body_part_test.tscn` covers it.
+
 ## Limb climbing
 Off by default (`LimbClimbing`). Jump at a wall with holds or small ledges on it to take hold with hands and feet. Pushing moves whichever limb lags behind most; holding a limb's button moves that one alone, and letting go puts it down. Jump springs up, slide lets go. Bare wall can't be held. Anything that sticks out about 2 cm or more counts as a small ledge (`LedgeQuality`); for other holds, put `Node3D`s in the group `climb_hold`, with an optional `quality` metadata of 0–1. `demo/ClimbingWall.cs` builds a climbing wall this way, with three routes: big holds and ledges, thin ledges and a crack round a bare panel, and small poor holds with one good ledge to rest on. The hands tire faster the less the feet carry and the poorer the holds are.
 

@@ -139,6 +139,7 @@ public partial class PauseMenu : CanvasLayer
 
         var combat = Group(left, "Combat");
         Toggle(combat, "Infinite knives", () => Player.Weapons.InfiniteKnives, on => Player.Weapons.InfiniteKnives = on);
+        Toggle(combat, "Health for each body part", () => Player.BodyParts, on => Player.BodyParts = on);    // off is one bar for everyone
         Toggle(combat, "Aim sway", () => Player.Camera.AimSway, on => Player.Camera.AimSway = on);
         AddFamiliarity(combat);
 

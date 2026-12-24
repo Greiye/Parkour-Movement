@@ -49,6 +49,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         AddChild(Combatant);
         AddChild(Striker);
         Striker.Fighter = Combatant;
+        Striker.Aim = _ => Wounds.Any();
         _attackIn = AttackEvery;
         _home = _goal = GlobalPosition;
 
@@ -93,10 +94,13 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         }
     }
 
-    public float TakeHit(float damage, Vector3 point, Vector3 direction)
+    public float TakeHit(float damage, Vector3 point, Vector3 direction) => Take(damage, point, direction, true);
+    public float TakeBlow(float damage, Vector3 point, Vector3 direction) => Take(damage, point, direction, false);
+
+    private float Take(float damage, Vector3 point, Vector3 direction, bool cuts)
     {
         float health = Combatant.Health;
-        Combatant.Take(new HitInfo { Damage = damage, Direction = new Vector3(direction.X, 0f, direction.Z).Normalized(), BackstabMult = 1.5f });
+        Combatant.Take(new HitInfo { Damage = damage, Direction = new Vector3(direction.X, 0f, direction.Z).Normalized(), BackstabMult = 1.5f, At = point, Cuts = cuts });
         return health - Combatant.Health;
     }
 
@@ -257,6 +261,6 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (held > 0f) own = own.InterpolateWith(Combatant.HeldPose.Orthonormalized(), Mathf.SmoothStep(0f, 1f, held));
         _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f)), own.Origin);
 
-        _mark.Text = !Combatant.IsAlive ? "" : Combatant.Staggered > 0f ? "staggered" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : "";
+        _mark.Text = !Combatant.IsAlive ? "" : Combatant.Staggered > 0f ? "staggered" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : Wounds.Enabled ? Combatant.Wounds.Summary() : "";
     }
 }

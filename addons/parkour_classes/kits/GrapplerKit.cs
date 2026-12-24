@@ -140,7 +140,7 @@ public partial class GrapplerKit : ClassKit
         var victim = Hold.Victim;
         Hold.Release();
         damage = Mathf.Round(damage * Self.Stats.ThrowPower);
-        victim.Take(new HitInfo { Source = Self, Direction = Self.Facing, Damage = damage, Stun = stun, Unblockable = true });
+        victim.Take(new HitInfo { Source = Self, Direction = Self.Facing, Damage = damage, Stun = stun, Unblockable = true, On = Wounds.All });
         victim.Floored = 1.6f;
         Slammed?.Invoke(victim);
         Host.Recover(0.45f);

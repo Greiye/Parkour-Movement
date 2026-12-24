@@ -24,7 +24,7 @@ public static class Area
             Vector3 out_ = (foe.Body.GlobalPosition - at) with { Y = 0f };
             if (arc < 6.2f && out_.LengthSquared() > 0.04f && facing.AngleTo(out_) > arc * 0.5f) continue;
             Vector3 way = hit.Direction != Vector3.Zero ? hit.Direction : out_.LengthSquared() > 0.01f ? out_.Normalized() : self.Facing;
-            if (foe.Take(hit with { Source = self, Direction = way }) is not HitResult.Hit) continue;
+            if (foe.Take(hit with { Source = self, Direction = way, On = hit.On ?? Wounds.All }) is not HitResult.Hit) continue;
             struck.Add(foe);
             each?.Invoke(foe);
         }
