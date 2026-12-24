@@ -56,6 +56,7 @@ public partial class Striker : Node
 
     public void Begin(Strike strike)
     {
+        if (strike.Blade && Fighter.Sword is { Drawn: true } sword) strike = strike with { Weapon = sword.Item.Id };
         if (strike.Weapon != null && Familiarity != null) strike = Practised(strike);
         Current = strike;
         _time = 0f;
@@ -102,6 +103,7 @@ public partial class Striker : Node
                 Stun = strike.Stun, BackstabMult = strike.BackstabMult, Unblockable = strike.Unblockable,
                 Poise = strike.Poise, NeverKills = strike.NeverKills, Slow = strike.Slow, Root = strike.Root, Burn = strike.Burn, Floor = strike.Floor, Recover = strike.Recover,
                 On = strike.On, At = hands && Aim != null ? target.PointOn(Aim(strike)) : null, Cuts = strike.Blade,
+                Along = strike.Blade ? Fighter.Body.GlobalBasis.X * (strike.Left ? 1f : -1f) + Vector3.Down * 0.6f : null,
             });
             hurt |= target.Health < health;
             Landed?.Invoke(strike, target, result);

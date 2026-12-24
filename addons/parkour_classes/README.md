@@ -109,7 +109,28 @@ Every fighter's `Combatant.Wounds` keeps the health of the head, torso, arms and
 - **Aiming:** `Striker.Aim` picks the part a blow with the hands goes for. `ClassController` goes by the camera, as grabs do: up is the head, level the torso, down an arm and then a leg.
 - **Wounds:** blades, bullets and arrows (`Cuts`) can leave a part bleeding, which drains health until it clots. Hard blows and falls break limbs. A part at 0 is crippled.
 - **What they do:** one hurt leg means no sprinting and 70% speed, two mean 50% and no jumping. Each hurt arm weakens blows and makes aim and reloading worse, and two stop climbing. Rest mends them once the bleeding stops. `Restore` makes everything whole.
+- **On the body:** `WoundMarks.On(fighter, skeleton)` leaves a gash, a hole or a bruise where each hit landed. Bleeding ones run, and all fade as the part heals. `HitInfo.Along` is the way a blade went, without it a cut is a hole. Decals need the Forward+ or Mobile renderer.
 - **Off:** `Wounds.Enabled = false` leaves the single health bar. It is a switch in the demo's pause menu.
+- **Harsher or milder:** `Wounds.Rules` has the damage to heads and limbs, toughness, bleeding, breaks, how much wounds hold you back, and healing. The demo has a slider for each under **Body parts**.
+
+## Sword
+
+Any class can draw it: **D-pad right** (4), again for the class's own weapons. The blade is really where it looks to be, and only what it touches counts.
+While it is out it has LT and X, and B when blades are locked or caught. The class keeps its other buttons.
+
+| | Button | |
+|---|---|---|
+| Steer | LT held, right stick or mouse | Puts the blade anywhere round you: upright at your sides, level overhead |
+| Swing | X | From where the blade is to the other side. In the middle it thrusts, with LT let go it cuts down from the right. Walls stop it |
+| Block | LT, the blade in the way | On the wrong side, or with LT let go, it stops nothing. Fists and knives count too |
+| Parry | Move the blade into the cut as it comes | Knocks it away and leaves them open |
+| Blade lock | Both swing at once | Mash X. Strength decides, or B shoves free for stamina |
+| Crossguard | Catch the cut close to the hilt | Their blade is held. B wrenches it from their hand. Caught yourself, mash X |
+
+It is learned like any weapon, fastest by the Fighter. Taken from someone's hand it is a strange one. Knocked from yours, it is back at the hip after `FetchTime`.
+**Sword yard** in the demo has a swordsman, and a practice post that attacks from every side in turn. Its lamp shows which side is next.
+
+In your own game: `Sword` is a node with `Steering`, `Steer`, `Swing`, `Break` and `Tick`, for players and enemies alike. `SwordArms` draws it in a humanoid's hands and `SwordDrill` fences for an enemy. Times, damage and how forgiving blocks and parries are, are its exports.
 
 ## Wrestling
 
