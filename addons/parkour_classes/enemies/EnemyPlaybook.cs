@@ -27,6 +27,7 @@ public sealed record EnemyPlaybook(float Stand, EnemyMove[] Moves, string Guard 
         ["Brawler"] = new(2.5f, [new("X X Y", 0f, 1.5f, 3f), new("Y", 0f, 1.6f, 2f), new("B", 0.6f, 1.9f, 2f, 4f), new("RT", 1.5f, 4.5f, 2f, 5f), new("LB", 0f, 9f, 3f, 3f) { Prop = true }], "LT*0.7"),
         ["Grappler"] = new(2.4f, [new("X X", 0f, 1.4f, 3f), new("X Y", 0f, 1.4f, 2f), new("Y", 1.2f, 2.6f, 2f, 3f)], "LT*0.8"),
         ["Jiu-Jitsu Fighter"] = new(2.4f, [new("X", 0f, 1.7f, 3f), new("LB", 0f, 1.6f, 2f, 3f), new("X LB", 0f, 1.6f, 2f)], "LT*0.8"),
+        ["Shieldbearer"] = new(2.6f, [new("X X X", 0f, 1.5f, 3f), new("Y", 0f, 1.6f, 2f), new("B", 2f, 4.8f, 2f, 4f), new("RT", 3f, 14f, 3f, 3f), new("LB", 0f, 2.2f, 1f, 7f)], "LT*0.8"),
         ["Rogue"] = new(2.8f, [new("X Y X Y", 0f, 1.3f, 3f), new("Y X", 0f, 1.3f, 2f), new("B X Y", 0f, 1.2f, 1f, 5f)]),
         ["Ranger"] = new(10f, [new("LT*0.9 LT+RT", 4f, 22f, 4f), new("RT", 3f, 14f, 1f), new("X", 0f, 1.6f, 4f), new("Y", 0f, 1.6f, 4f, 3f)]),
         ["Gunslinger"] = new(8f, [new("RT ~0.15 RT ~0.15 RT", 3f, 20f, 4f), new("Y", 2f, 9f, 2f, 5f), new("B ~0.12 RT ~0.12 RT ~0.12 RT", 3f, 14f, 2f, 6f), new("X", 0f, 1.6f, 5f)]),
@@ -37,6 +38,7 @@ public sealed record EnemyPlaybook(float Stand, EnemyMove[] Moves, string Guard 
         ["Trapper"] = new(4.5f, [new("RT", 2.5f, 9f, 2f, 3f), new("Y", 0f, 6f, 1f, 5f), new("X X", 0f, 1.7f, 4f)]),
         ["Tinkerer"] = new(6f, [new("RT", 0f, 14f, 2f, 16f), new("Y", 0f, 14f, 2f, 16f), new("X", 0f, 1.6f, 3f), new("B", 3f, 14f, 0.5f, 9f)]),
         ["Generalist"] = new(2.8f, [new("X X", 0f, 1.7f, 3f), new("Y", 0f, 1.9f, 2f), new("X Y", 0f, 1.7f, 2f), new("B", 0f, 1.4f, 1f, 4f), new("LB", 2f, 8f, 0.5f, 8f), new("RT", 2f, 10f, 1f, 3f)]),
+        ["Staff Fighter"] = new(3.4f, [new("X X X", 0f, 2.4f, 3f), new("Y", 0f, 2.3f, 2f), new("B Y", 0f, 2.2f, 2f, 3f), new("LB", 0f, 2f, 1f, 5f), new("RT ~0.45 Y", 3.5f, 7f, 2f, 5f), new("RT ~0.4 B", 3.5f, 7f, 1f, 6f)], "LT*0.7"),
     };
 
     public static EnemyPlaybook For(string kind) => Books.GetValueOrDefault(kind) ?? Books["Generalist"];
