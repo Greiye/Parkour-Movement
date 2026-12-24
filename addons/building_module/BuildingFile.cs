@@ -13,6 +13,10 @@ public sealed record BuildingBox(Transform3D At, Vector3 Size, Color Color, Colo
 // Furniture, baked to simple shapes: b box, c cylinder, s sphere, t torus.
 public sealed record BuildingShape(char Shape, Transform3D At, float[] Dims, Color Color, bool Glows);
 
+// A dungeon prop placed in the sandbox: real GLB model, see BuildingProps. At is its floor
+// position and yaw; the model origin is floor-centre, as in the sandbox.
+public sealed record BuildingProp(string Type, Transform3D At, BuildingPropDef Def);
+
 // Gameplay data from the sandbox: entrance, loot, objective, station…
 public sealed record BuildingMarker(string Kind, Vector3 Position, JsonElement Data)
 {
@@ -33,6 +37,7 @@ public sealed class BuildingFile
     public List<BuildingShape> Fittings { get; } = new();
     public List<BuildingBox> FittingSolids { get; } = new();
     public List<BuildingMarker> Markers { get; } = new();
+    public List<BuildingProp> Props { get; } = new();
     public List<string> Skipped { get; } = new();           // pieces this reader doesn't know
 
     // Colours and footstep sounds of core/catalog.js MATERIALS
@@ -68,6 +73,7 @@ public sealed class BuildingFile
         file.ReadBoxes(world);
         if (file.Solids.Count == 0) throw new FormatException("The building file has no blocks, walls or pieces");
         if (wrapped && root.TryGetProperty("fittings", out var fittings)) file.ReadFittings(fittings);
+        file.ReadProps(world);
         foreach (var m in Rows(world, "markers"))
             if (m.ValueKind == JsonValueKind.Object) file.Markers.Add(new(Text(m, "kind"), new(Number(m, "x"), Number(m, "y"), Number(m, "z")), m.Clone()));
         file.Settle(wrapped ? Text(root, "front") : "-z");
@@ -157,6 +163,23 @@ public sealed class BuildingFile
         return false;
     }
 
+    // Dungeon props ride in the save's decor rows; ordinary furniture is already baked into
+    // fittings, so only prop types are picked up here. A prop this reader doesn't know is
+    // named in Skipped like any unknown piece; other decor is left to the fittings bake.
+    private void ReadProps(JsonElement world)
+    {
+        foreach (var d in Rows(world, "decor"))
+        {
+            if (d.ValueKind != JsonValueKind.Object) continue;
+            string type = Text(d, "type");
+            if (!type.StartsWith("prop")) continue;
+            if (!BuildingProps.TryGet(type, out var def)) { Skipped.Add(type); continue; }
+            Vector3 pos = d.TryGetProperty("pos", out var p) && p.ValueKind == JsonValueKind.Object
+                ? new(Number(p, "x"), Number(p, "y"), Number(p, "z")) : Vector3.Zero;
+            Props.Add(new(type, new(new Basis(Vector3.Up, Number(d, "yaw")), pos), def));
+        }
+    }
+
     private void ReadFittings(JsonElement fittings)
     {
         Color[] colors = Rows(fittings, "colors").Select(c => Html(c.GetString())).ToArray();
@@ -201,6 +224,7 @@ public sealed class BuildingFile
             for (int i = 0; i < list.Count; i++) list[i] = list[i] with { At = move * list[i].At };
         for (int i = 0; i < Fittings.Count; i++) Fittings[i] = Fittings[i] with { At = move * Fittings[i].At };
         for (int i = 0; i < Markers.Count; i++) Markers[i] = Markers[i] with { Position = move * Markers[i].Position };
+        for (int i = 0; i < Props.Count; i++) Props[i] = Props[i] with { At = move * Props[i].At };
     }
 
     // Joins neighbouring cells into as few boxes as a simple sweep finds. Walls only join along and up, never sideways.
