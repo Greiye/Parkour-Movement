@@ -138,6 +138,8 @@ public partial class NoEnemyTest : Node
         if (Classes.Striker.IsBusy) _seen.Add("busy striking");
         // One button can be several of a class's actions
         var names = Kit.Actions.Where(a => a.Slot == slot).Select(a => a.Name).ToList();
+        // and the sword's as well
+        if (slot switch { PadSlot.X => ClassController.SwingAction, PadSlot.LT => ClassController.SteerAction, PadSlot.B => ClassController.BreakAction, _ => null } is { } blade) names.Add(blade);
         names.ForEach(n => Input.ActionPress(n));
         for (int i = 0; i < 8; i++) { await Frames(1); Look(); }
         names.ForEach(n => Input.ActionRelease(n));
@@ -157,6 +159,7 @@ public partial class NoEnemyTest : Node
         if (Motor.IsRolling || Motor.IsDashing) _seen.Add("dodge");
         if (((_player.Velocity - _speed) with { Y = 0f }).Length() > 3f || _player.Velocity.Y > _speed.Y + 1.5f) _seen.Add("moved");
         if (Classes.Self.Guarding) _seen.Add("guard");
+        if (Classes.Sword.IsBusy) _seen.Add("blade");
         if (Kit.Pose.Kind != _pose) _seen.Add("pose");
         if (Kit is MonkKit && Status != _status) _seen.Add("status");
         if (_player.Weapons.IsRaised && !_raised) _seen.Add("aim");
