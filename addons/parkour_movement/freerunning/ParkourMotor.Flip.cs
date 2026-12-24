@@ -49,7 +49,7 @@ public partial class ParkourMotor
 
     private void UpdateFreerun()
     {
-        if (InputMap.HasAction(FreerunAction) && Input.IsActionJustPressed(FreerunAction)) _freerunning = !_freerunning;
+        if (FreerunToggle && InputMap.HasAction(FreerunAction) && Input.IsActionJustPressed(FreerunAction)) _freerunning = !_freerunning;
     }
 
     private bool FreerunJump => IsFreerunning && JumpPressed;

@@ -133,7 +133,9 @@ public partial class PauseMenu : CanvasLayer
         Add("Push enemies by running", () => Player.Classes.Shover.Enabled, on => Player.Classes.Shover.Enabled = on);
         Add("Aim sway", () => Player.Camera.AimSway, on => Player.Camera.AimSway = on);
         Add("Practice enemies", () => Player.Enemies, on => Player.Enemies = on);
-        Add("Hit sounds", () => Player.HitSounds.Enabled, on => Player.HitSounds.Enabled = on);
+        Add("Weapon and fight sounds", () => Player.HitSounds.Enabled, on => Player.HitSounds.Enabled = on);
+        Add("Grunts and effort", () => Player.Animator.Sounds.Voice, on => Player.Animator.Sounds.Voice = on);
+        Add("Hall ambience", () => Player.Ambience.VolumeDb > -60f, on => Player.Ambience.VolumeDb = on ? -4f : -80f);
         Add("Moves panel without a class", () => Player.Pad.AlwaysShown, on => Player.Pad.AlwaysShown = on);
         Add("Pad labels: B at the bottom", () => PadButtons.NintendoStyle, on => PadButtons.NintendoStyle = on);
         _vault = new CheckButton { Text = $"Auto vault (agility {Player.Motor.AutoVaultRating}+)" };

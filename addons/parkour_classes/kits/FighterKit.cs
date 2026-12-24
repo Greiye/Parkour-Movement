@@ -28,7 +28,7 @@ public class FighterKit : ClassKit
         Spin = new(2f, 7f, 14f, 0.12f, 0.35f) { Knockback = 7f, Weapon = Fists, Xp = 15f },
         Leap = new(1.55f, 1.8f, 20f, 0.2f, 0.3f) { Knockback = 5f, Stun = 0.35f, Weapon = Fists, Xp = 25f },
         Bash = new(1.25f, 1.4f, 8f, 0.1f, 0.3f) { Knockback = 8f, Stun = 0.9f, Unblockable = true, Both = true },
-        WarCry = new(3f, 7f, 0f, 0f, 0.1f) { Knockback = 9.5f, Stun = 0.25f };
+        WarCry = new(3f, 7f, 0f, 0f, 0.1f) { Knockback = 9.5f, Stun = 0.25f, Cry = true };
 
     private const float ChainTime = 0.7f;
     private int _chain;
