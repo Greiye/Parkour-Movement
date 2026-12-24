@@ -441,7 +441,7 @@ public partial class ParkourWeapons : Node3D
         if (_swing > 0) { weight = Mathf.Max(_raise, Mathf.SmoothStep(0f, 0.2f, _swingTime / _swingLength) * (1f - Mathf.SmoothStep(0.8f, 1f, _swingTime / _swingLength))); SwingPose(shoulder, out wrist, out blade); }
         else
         {
-            wrist = shoulder + aim * _arm * (Current == Weapon.Knife ? 0.7f : 0.93f);
+            wrist = shoulder + (Motor.IsSupine ? (aim + Vector3.Up * 0.6f).Normalized() : aim) * _arm * (Current == Weapon.Knife ? 0.7f : 0.93f);    // on the back, over the knees
             // Aiming on purpose brings the sights up to the eye, when the body is the right way up
             bool sights = IsAiming && Current == Weapon.Pistol && (Skeleton.GlobalBasis.Y.Normalized().Y > 0.7f) && !Motor.IsFlipping && !Motor.IsRolling && !Motor.IsCrawling && !Motor.IsSliding;
             _sights = Mathf.MoveToward(_sights, sights ? 1f : 0f, dt * 7f);
@@ -460,7 +460,7 @@ public partial class ParkourWeapons : Node3D
             blade = (blade + Vector3.Up * _kick * 0.12f).Normalized();
             if (_low > 0f)
             {
-                Vector3 front = Skeleton.GlobalBasis.Z.Normalized().Lerp(-eyes.Basis.Z, held).Normalized(), right = front.Cross(Vector3.Up).Normalized();
+                Vector3 front = (Motor.IsSupine ? -eyes.Basis.Z with { Y = 0f } : Skeleton.GlobalBasis.Z).Normalized().Lerp(-eyes.Basis.Z, held).Normalized(), right = front.Cross(Vector3.Up).Normalized();
                 Vector3 ready = Shoulder + front * _arm * 0.72f - right * 0.06f + Vector3.Down * (Motor.IsSupine ? 0f : Motor.IsProne ? 0.06f : 0.16f);
                 float raised = _raise / Mathf.Max(_raise, _low);
                 wrist = ready.Lerp(eyes * new Vector3(0.12f, -0.13f, -0.4f), held).Lerp(wrist, raised);
