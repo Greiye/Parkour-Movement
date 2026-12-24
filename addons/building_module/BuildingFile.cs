@@ -29,6 +29,7 @@ public sealed class BuildingFile
     public Vector3 Size { get; private set; }
     public List<BuildingBox> Solids { get; } = new();       // merged for collision, whatever their colour
     public List<BuildingBox> Visuals { get; } = new();      // merged by colour
+    public List<BuildingBox> Cables { get; } = new();       // zip lines, along their own Z. Not solid: see Building.Cables
     public List<BuildingShape> Fittings { get; } = new();
     public List<BuildingBox> FittingSolids { get; } = new();
     public List<BuildingMarker> Markers { get; } = new();
@@ -41,14 +42,17 @@ public sealed class BuildingFile
         ["plaster"] = ("#e4dccb", "stone"), ["thatch"] = ("#c9a75a", "grass"), ["marble"] = ("#e8eaec", "stone"), ["iron"] = ("#5d636b", "metal"),
     };
 
-    // core/catalog.js PIECES. Rise and run are for slopes, which are 2 m wide.
+    // core/catalog.js PIECES. Rise and run are for slopes, which are 2 m wide, and for cables.
     private static readonly Dictionary<string, Vector3> Pieces = new()
     {
         ["floor"] = new(2f, 0.2f, 2f), ["floorS"] = new(1f, 0.2f, 1f), ["wall"] = new(2f, 2f, 0.2f), ["halfWall"] = new(2f, 1f, 0.2f),
         ["beam"] = new(2f, 0.2f, 0.2f), ["pole"] = new(0.2f, 2f, 0.2f), ["poleS"] = new(0.2f, 1f, 0.2f),
         ["bar"] = new(2f, 0.08f, 0.08f), ["climbPole"] = new(0.08f, 3f, 0.08f),
+        ["balanceBeam"] = new(4f, 0.2f, 0.2f), ["pipe"] = new(4f, 0.12f, 0.12f), ["handhold"] = new(2f, 0.2f, 0.3f), ["log"] = new(2f, 0.8f, 0.8f), ["roundTower"] = new(4f, 3f, 4f),
     };
-    private static readonly Dictionary<string, (float run, float rise)> Slopes = new() { ["roof26"] = (2f, 1f), ["roof45"] = (2f, 2f), ["stairs"] = (2f, 2f) };
+    private static readonly Dictionary<string, (float run, float rise)> Slopes = new() { ["roof26"] = (2f, 1f), ["roof45"] = (2f, 2f), ["stairs"] = (2f, 2f), [Cable] = (8f, 2f) };
+    private const string Cable = "zipLine";
+    private const float CableThickness = 0.04f;
 
     public static BuildingFile Parse(string json)
     {
@@ -116,24 +120,29 @@ public sealed class BuildingFile
                 basis *= new Basis(Vector3.Right, -Mathf.Atan2(slope.rise, slope.run));
             else if (!Pieces.ContainsKey(id)) { Skipped.Add(id); continue; }
             Vector3 size = Pieces.TryGetValue(id, out var box) ? box : new(2f, 0.2f, new Vector2(slope.run, slope.rise).Length());
+            if (id == Cable) size = size with { X = CableThickness, Y = CableThickness };
             var piece = new BuildingBox(new(basis, new(row[3].GetSingle(), row[4].GetSingle(), row[5].GetSingle())), size, Html(color), Html(color), surface, id);
-            Solids.Add(piece);
+            (id == Cable ? Cables : Solids).Add(piece);
             Visuals.Add(piece);
         }
-        while (JoinThin()) { }
+        while (JoinThin(Solids) || JoinThin(Cables)) { }
     }
 
     // What hands close round; each needs a body of its own
-    public static bool IsHeld(string part) => part is "beam" or "pole" or "poleS" or "bar" or "climbPole";
+    public static bool IsHeld(string part) => part is "beam" or "balanceBeam" or "pole" or "poleS" or "bar" or "pipe" or "climbPole";
 
-    // Poles and bars placed end to end are one long one to whoever climbs them
-    private bool JoinThin()
+    // The axis of parts that are cylinders, or -1
+    public static int RoundAxis(string part) => part switch { "bar" or "pipe" or "log" => 0, "climbPole" or "roundTower" => 1, _ => -1 };
+
+    // Poles, bars and cables placed end to end are one long one to whoever holds them
+    private static bool JoinThin(List<BuildingBox> parts)
     {
-        for (int i = 0; i < Solids.Count; i++)
-            for (int j = i + 1; IsHeld(Solids[i].Part) && j < Solids.Count; j++)
+        static bool Thin(BuildingBox box) => box.Part == Cable || IsHeld(box.Part);
+        for (int i = 0; i < parts.Count; i++)
+            for (int j = i + 1; Thin(parts[i]) && j < parts.Count; j++)
             {
-                BuildingBox a = Solids[i], b = Solids[j];
-                if (!IsHeld(b.Part)) continue;
+                BuildingBox a = parts[i], b = parts[j];
+                if (!Thin(b)) continue;
                 int axis = (int)a.Size.MaxAxisIndex();
                 Vector3 along = a.At.Basis[axis], gap = b.At.Origin - a.At.Origin;
                 float length = a.Size[axis] + b.Size[axis], side = Mathf.Sign(gap.Dot(along));
@@ -141,8 +150,8 @@ public sealed class BuildingFile
                     || Mathf.Abs(b.At.Basis[axis].Dot(along)) < 0.999f || gap.DistanceTo(along * side * length * 0.5f) > 0.02f) continue;
                 Vector3 size = a.Size;
                 size[axis] = length;
-                Solids[i] = a with { Size = size, At = a.At with { Origin = a.At.Origin + along * side * b.Size[axis] * 0.5f } };
-                Solids.RemoveAt(j);
+                parts[i] = a with { Size = size, At = a.At with { Origin = a.At.Origin + along * side * b.Size[axis] * 0.5f } };
+                parts.RemoveAt(j);
                 return true;
             }
         return false;
@@ -188,7 +197,7 @@ public sealed class BuildingFile
         Vector3 middle = bounds.GetCenter();
         var move = new Transform3D(new Basis(Vector3.Up, turn), Vector3.Zero) * new Transform3D(Basis.Identity, new(-middle.X, -bounds.Position.Y, -middle.Z));
         Size = turn == 0f || front == "+z" ? bounds.Size : new(bounds.Size.Z, bounds.Size.Y, bounds.Size.X);
-        foreach (var list in new[] { Solids, Visuals, FittingSolids })
+        foreach (var list in new[] { Solids, Cables, Visuals, FittingSolids })
             for (int i = 0; i < list.Count; i++) list[i] = list[i] with { At = move * list[i].At };
         for (int i = 0; i < Fittings.Count; i++) Fittings[i] = Fittings[i] with { At = move * Fittings[i].At };
         for (int i = 0; i < Markers.Count; i++) Markers[i] = Markers[i] with { Position = move * Markers[i].Position };

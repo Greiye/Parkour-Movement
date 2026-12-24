@@ -17,6 +17,7 @@
 [ext_resource type="Script" path="res://addons/parkour_movement/ZipLine.cs" id="19_zip"]
 [ext_resource type="Script" path="res://demo/RandomCourse.cs" id="20_random"]
 [ext_resource type="Script" path="res://demo/BuildingYard.cs" id="21_yard"]
+[ext_resource type="Script" path="res://demo/Warehouse.cs" id="22_hall"]
 [ext_resource type="Script" path="res://addons/parkour_movement/GripMeter.cs" id="14_grip"]
 [ext_resource type="Script" path="res://addons/parkour_movement/MotionSmoother.cs" id="15_smooth"]
 
@@ -75,7 +76,10 @@ sky_material = SubResource("skymat")
 [sub_resource type="Environment" id="env"]
 background_mode = 2
 sky = SubResource("sky")
-ambient_light_source = 3
+ambient_light_source = 2
+ambient_light_color = Color(0.7, 0.76, 0.85, 1)
+ambient_light_energy = 0.35
+reflected_light_source = 1
 tonemap_mode = 2
 
 [node name="ParkourTest" type="Node3D"]
@@ -85,6 +89,7 @@ environment = SubResource("env")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 10, 0)
+light_energy = 0.55
 shadow_enabled = true
 
 [node name="Course" type="Node3D" parent="."]
@@ -813,6 +818,14 @@ Player = NodePath("../Player")
 [node name="BuildingYard" type="Node3D" parent="." node_paths=PackedStringArray("Player")]
 script = ExtResource("21_yard")
 Player = NodePath("../Player")
+
+[node name="Warehouse" type="Node3D" parent="." node_paths=PackedStringArray("Floors")]
+script = ExtResource("22_hall")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, -0.01, 2)
+Size = Vector3(128, 18, 88)
+NorthDoor = Vector3(-56, 16, 12)
+Crates = true
+Floors = [NodePath("../Course/Floor"), NodePath("../Course/FloorEast")]
 
 [node name="PauseMenu" type="CanvasLayer" parent="." node_paths=PackedStringArray("Player", "Hud", "Stations", "Course")]
 script = ExtResource("11_pause")

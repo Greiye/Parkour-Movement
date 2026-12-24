@@ -34,6 +34,9 @@ public partial class BuildingTest : Node
             await PostsAndBars();
             await Pole();
             await House();
+            await PlainHouses();
+            await RoundThings();
+            await Indoors();
             await Visiting();
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
@@ -67,6 +70,10 @@ public partial class BuildingTest : Node
         var joined = BuildingFile.Parse(Head + "\"pieces\":[[1,\"pole\",0,0,1,0,0],[2,\"poleS\",0,0,2.5,0,0],[3,\"pole\",0,1,1,0,0],[4,\"beam\",0,0,5,0,1.5708],[5,\"beam\",0,0,5,2,-1.5708]]}");
         Check("Poles and beams end to end become one", joined.Solids.Count == 3 && joined.Solids.Count(s => Mathf.IsEqualApprox(s.Size.Y, 3f)) == 1 && joined.Solids.Count(s => Mathf.IsEqualApprox(s.Size.X, 4f)) == 1, string.Join(", ", joined.Solids.Select(s => s.Size)));
 
+        // Two cables end to end, coming down toward +Z
+        var ride = BuildingFile.Parse(Head + "\"cells\":[[0,0,0,0]],\"pieces\":[[1,\"zipLine\",0,0.25,3.25,4.25,3.1416],[2,\"zipLine\",0,0.25,1.25,12.25,3.1416]]}");
+        Check("Zip lines end to end become one, and stay out of the solids", ride.Cables.Count == 1 && Mathf.Abs(ride.Cables[0].Size.Z - 2f * new Vector2(8f, 2f).Length()) < 0.01f && ride.Solids.Count == 1 && ride.Size.IsEqualApprox(Vector3.One * 0.5f), $"{ride.Cables.Count} of {ride.Cables[0].Size.Z:0.0} m");
+
         int refused = 0;
         foreach (var bad in new[] { "{}", Head + "\"cells\":[]}", row.Replace("\"version\":3", "\"version\":4"), "nonsense" })
             try { BuildingFile.Parse(bad); } catch (Exception) { refused++; }
@@ -74,7 +81,7 @@ public partial class BuildingTest : Node
 
         var yard = _yard.GetNode<Building>("Yard");
         int bodies = yard.GetChildren().OfType<StaticBody3D>().Count();
-        Check("The yard is whole", yard.Data.Skipped.Count == 0 && yard.Data.Markers.Count(m => m.Kind == "station") == 10 && bodies == 14, $"{yard.Data.Solids.Count} solids in {bodies} bodies");
+        Check("The yard is whole", yard.Data.Skipped.Count == 0 && yard.Data.Markers.Count(m => m.Kind == "station") == 17 && bodies == 19, $"{yard.Data.Solids.Count} solids in {bodies} bodies");
     }
 
     private async Task LowWalls()
@@ -249,13 +256,123 @@ public partial class BuildingTest : Node
         Check("Runs up its stairs at agility 8", At.Y > 3.4f, $"at {At.Y:0.0} m, {At - from}");
     }
 
+    private async Task PlainHouses()
+    {
+        Vector3 from = await Go("House: drainpipe", 10);
+        Input.ActionPress("forward");
+        await Frames(6);
+        await Tap("jump");
+        bool on = await Until(() => Motor.IsOnPole, 60);
+        await Until(() => At.Y > 3.9f, 400);
+        float high = At.Y;
+        Input.ActionRelease("forward");
+        await Frames(3);
+        // Round to the roof side, then off it
+        Input.ActionPress("right");
+        await Until(() => At.Z > from.Z + 2.1f + 0.25f, 200);
+        Input.ActionRelease("right");
+        Input.ActionPress("forward");
+        await Tap("jump");
+        await Frames(50);
+        Input.ActionRelease("forward");
+        await Frames(20);
+        Check("Climbs the drainpipe and leaps onto the roof", on && _player.IsOnFloor() && Mathf.Abs(At.Y - 3.5f) < 0.1f, $"on {on}, up to {high:0.0} m, now {At - from}");
+
+        from = await Go("House: handholds", 10);
+        Input.ActionPress("forward");
+        await Frames(4);
+        await Tap("jump");
+        bool held = await Until(() => Motor.IsHanging, 60);
+        float edge = Motor.LedgePoint.Y;
+        for (int i = 0; i < 2; i++)
+        {
+            await Until(() => Motor.IsHanging && Motor.LedgeProgress >= 1f, 60);
+            await Frames(5);
+            await Tap("jump");
+            await Frames(20);
+        }
+        bool up = await Until(() => At.Y > 3.45f && _player.IsOnFloor(), 120);
+        Input.ActionRelease("forward");
+        Check("Up the handholds and over the roof edge", held && Mathf.Abs(edge - 2.9f) < 0.05f && up, $"held {held} at {edge:0.0} m, now {At.Y:0.0} m");
+
+        from = await Go("House: beam between the roofs", 10);
+        Input.ActionPress("forward");
+        bool balanced = await Until(() => Motor.IsBalancing, 300);
+        await Until(() => At.Z > from.Z + 7.5f, 400);
+        Input.ActionRelease("forward");
+        Check("Crosses the beam from roof to roof", balanced && At.Z > from.Z + 7.4f && At.Y > 3.4f, $"{At - from}");
+
+        from = await Go("House: pipe across the alley", 10);
+        Input.ActionPress("forward");
+        await Tap("jump");
+        bool hung = await Until(() => Motor.IsOnPipe, 60);
+        float start = At.Z;
+        await Frames(60);
+        Input.ActionRelease("forward");
+        Check("Hangs along the pipe in the alley", hung && Motor.IsOnPipe && At.Z - start > 0.5f, $"hung {hung}, {At.Z - start:0.0} m");
+
+        from = await Go("House: zip line", 8);
+        Input.ActionPress("forward");
+        await Until(() => At.Z > from.Z + 1.5f, 60);
+        await Tap("jump");
+        bool riding = await Until(() => Motor.IsOnZip, 60);
+        Input.ActionRelease("forward");
+        await Until(() => !Motor.IsOnZip, 400);
+        await Frames(60);
+        Check("Rides both lengths of the zip line to the ground", riding && At.Z > from.Z + 12f && _player.IsOnFloor() && At.Y < 0.1f && !Motor.IsFallen, $"riding {riding}, {At - from}");
+    }
+
+    private async Task RoundThings()
+    {
+        Vector3 from = await Go("Log", 8);
+        int vaults = 0;
+        Action onVault = () => vaults++;
+        Motor.VaultStarted += onVault;
+        Input.ActionPress("forward");
+        await Until(() => At.Z > from.Z + 2.6f, 150);
+        await Tap("jump");
+        await Until(() => At.Z > from.Z + 5.2f, 90);
+        Input.ActionRelease("forward");
+        Motor.VaultStarted -= onVault;
+        Check("Vaults the log", vaults == 1 && At.Z > from.Z + 5.1f, $"{vaults} vaults, {At.Z - from.Z:0.0} m");
+
+        await Go("Round tower", 12);
+        Input.ActionPress("forward");
+        await Tap("jump");
+        bool hung = await Until(() => Motor.IsHanging, 70);
+        Input.ActionRelease("forward");
+        await Frames(15);
+        Vector3 facing = Motor.LedgeNormal;
+        Input.ActionPress("right");
+        for (int i = 0; i < 200; i++) { _player.Rotation = new Vector3(0f, Mathf.Atan2(Motor.LedgeNormal.X, Motor.LedgeNormal.Z), 0f); await Frames(1); }
+        Input.ActionRelease("right");
+        float turned = Mathf.RadToDeg(facing.AngleTo(Motor.LedgeNormal));
+        Check("Shimmies round the tower's rim", hung && Motor.IsHanging && turned > 30f, $"{turned:0} degrees round");
+    }
+
+    // Walls all round and a roof over every station, and the way from hall to hall is open
+    private async Task Indoors()
+    {
+        await Frames(1);
+        var space = _player.GetWorld3D().DirectSpaceState;
+        bool Hits(Vector3 from, Vector3 to) => space.IntersectRay(PhysicsRayQueryParameters3D.Create(from, to)).Count > 0;
+        var outside = TestStations.All.Where(s => !Hits(s.Position + Vector3.Up * 2f, s.Position + Vector3.Up * 30f)
+            || new[] { Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Back }.Any(d => !Hits(s.Position + Vector3.Up, s.Position + Vector3.Up + d * 200f))).Select(s => s.Title).ToArray();
+        Check("Every station is indoors", outside.Length == 0, outside.Length == 0 ? $"{TestStations.All.Length} stations" : string.Join(", ", outside));
+        await Place(new Vector3(-30f, 0.05f, -41f), 8, 0f);
+        Input.ActionPress("forward");
+        await Until(() => At.Z < -46f, 200);
+        Input.ActionRelease("forward");
+        Check("Walks from the main hall into the yard's", At.Z < -45.9f && At.Y > -0.1f, $"at {At}");
+    }
+
     private async Task Visiting()
     {
         bool bad = _yard.Visit("res://project.godot");
         Check("A file that isn't a building changes nothing", !bad && _yard.Visitor == null, "refused");
         bool good = _yard.Visit(BuildingYard.YardFile) && _yard.Visit(BuildingYard.YardFile);
         await Frames(20);
-        Check("A dropped building gets its own ground", good && _player.IsOnFloor() && At.Z < -120f && _yard.GetChildren().OfType<Building>().Count() == 2, $"at {At}");
+        Check("A dropped building gets its own hall", good && _player.IsOnFloor() && At.Z < -120f && _yard.GetChildren().OfType<Building>().Count() == 2, $"at {At}");
     }
 
     private async Task<Vector3> Go(string station, int rating)

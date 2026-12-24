@@ -8,13 +8,13 @@ using Godot;
 public partial class BuildingYard : Node3D
 {
     public const string YardFile = "res://demo/buildings/parkour-yard.building.json";
-    private static readonly Vector3 Yard = new(0f, 0f, -62f);
+    private static readonly Vector3 Yard = new(0f, 0f, -67f);
 
     [Export] public DemoPlayer Player { get; set; }
 
     public Building Visitor { get; private set; }
 
-    private CsgBox3D _pad;
+    private Warehouse _hall;
 
     // The yard's own markers say where to stand and what to try, always facing +Z
     public static TestStations.Station[] Stations()
@@ -33,8 +33,10 @@ public partial class BuildingYard : Node3D
 
     public override void _Ready()
     {
-        AddChild(Ground(new(52f, 1f, 44f), new(0f, -0.5f, -62f)));
-        AddChild(new Building { Name = "Yard", File = YardFile, Position = Yard });
+        AddChild(new Warehouse { Name = "YardHall", Size = new(72f, 12f, 50f), Position = Yard + Vector3.Down * 0.01f, OpenSouth = true });   // joins the main one
+        var yard = new Building { Name = "Yard", File = YardFile, Position = Yard };
+        AddChild(yard);
+        HangLines(yard);
         GetWindow().FilesDropped += OnDropped;
         foreach (var arg in OS.GetCmdlineUserArgs())
             if (arg.StartsWith("--building=")) { string path = arg["--building=".Length..]; Callable.From(() => Visit(path)).CallDeferred(); }
@@ -59,18 +61,20 @@ public partial class BuildingYard : Node3D
             Player.Task = $"{path.GetFile()} is not a building file";
             return false;
         }
-        foreach (Node old in new Node[] { Visitor, _pad }) if (old != null) { RemoveChild(old); old.QueueFree(); }
+        foreach (Node old in new Node[] { Visitor, _hall }) if (old != null) { RemoveChild(old); old.QueueFree(); }
         Visitor = next;
-        Vector3 size = next.Data.Size, middle = new(0f, 0f, -100f - size.Z * 0.5f);
+        HangLines(next);
+        Vector3 size = next.Data.Size, middle = new(0f, 0f, -108f - size.Z * 0.5f);
         next.Position = middle;
-        AddChild(_pad = Ground(new(size.X + 24f, 1f, size.Z + 24f), middle + Vector3.Down * 0.5f));
+        AddChild(_hall = new Warehouse { Size = new(size.X + 24f, Mathf.Max(12f, size.Y + 8f), size.Z + 24f), Position = middle });
         Player.Task = $"{next.Data.Name}, from the BuildingModule";
         Player.GoTo(middle + new Vector3(0f, 0.1f, -size.Z * 0.5f - 4f), Mathf.Pi, Player.Motor.Row.Rating);
         return true;
     }
 
-    private static CsgBox3D Ground(Vector3 size, Vector3 at) => new()
+    // The loader only draws zip lines; these can be ridden
+    private static void HangLines(Building building)
     {
-        Size = size, Position = at, UseCollision = true, Material = new StandardMaterial3D { AlbedoColor = new Color(0.35f, 0.38f, 0.4f) },
-    };
+        foreach (var (from, to) in building.Cables.ToArray()) building.AddChild(new ParkourMovement.ZipLine { Position = from, End = to - from });
+    }
 }

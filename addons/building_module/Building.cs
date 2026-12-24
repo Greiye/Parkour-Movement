@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace BuildingModule;
@@ -14,6 +15,9 @@ public partial class Building : Node3D
     [Export] public bool Furniture { get; set; } = true;
 
     public BuildingFile Data { get; private set; }
+
+    // Both ends of every zip line, in this node's space. They are only drawn here: hang your own ride on them
+    public IEnumerable<(Vector3 From, Vector3 To)> Cables => Data.Cables.Select(c => (c.At * new Vector3(0f, 0f, c.Size.Z * -0.5f), c.At * new Vector3(0f, 0f, c.Size.Z * 0.5f)));
 
     public override void _Ready()
     {
@@ -68,8 +72,16 @@ public partial class Building : Node3D
         return body;
     }
 
-    private static void AddBox(StaticBody3D body, BuildingBox box) =>
-        body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = box.Size }, Transform = box.At });
+    private static void AddBox(StaticBody3D body, BuildingBox box)
+    {
+        int axis = BuildingFile.RoundAxis(box.Part);
+        body.AddChild(axis < 0
+            ? new CollisionShape3D { Shape = new BoxShape3D { Size = box.Size }, Transform = box.At }
+            : new CollisionShape3D { Shape = new CylinderShape3D { Radius = box.Size.Z * 0.5f, Height = box.Size[axis] }, Transform = Upright(box, axis) });
+    }
+
+    // Cylinders stand along Y; this lays one along the part's own axis
+    private static Transform3D Upright(BuildingBox box, int axis) => axis == 0 ? box.At.RotatedLocal(Vector3.Back, Mathf.Pi / 2f) : box.At;
 
     // One mesh for each colour
     private void Draw(BuildingFile data)
@@ -84,7 +96,10 @@ public partial class Building : Node3D
 
         foreach (var box in data.Visuals)
         {
+            int axis = BuildingFile.RoundAxis(box.Part);
             if (box.Part == "stairs") Treads(box, Box);
+            else if (axis >= 0)
+                Add(new CylinderMesh { TopRadius = box.Size.Z * 0.5f, BottomRadius = box.Size.Z * 0.5f, Height = box.Size[axis], RadialSegments = box.Size.Z > 2f ? 48 : 16, Rings = 1 }, Upright(box, axis), box.Color);
             else if (box.Color == box.Back) Box(box.Size, box.At, box.Color);
             else
             {

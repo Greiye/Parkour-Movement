@@ -90,7 +90,9 @@ The motor's code is in one folder per layer (`movement`, `climbing`, `parkour`, 
 ## Try the demo
 Open this folder in Godot 4.8 **.NET** (with the .NET 10 SDK) and press Play (F5). `demo/parkour_test.tscn` loads with a third-person soldier and a test course:
 
-Pick one of 63 test stations in the pause menu (Esc or Start). Each has a sign, sets the agility rating it needs, and shows what to try: running, mantling, vaulting, ledges, running up a wall, stopping at a wall, weak grip, long ledge jump, wall kicks, wall-runs, sliding, landing roll, air dash, flips, round-off and backflip chain, free-running, wall backflip, wall-run side aerial, precision jumps, beams, crouching and crawling, bars, a pole, prone, back and side rolls, the ragdoll, a lunge into a roll and prone, automatic vaulting, the pistol, moving targets, shooting from a ledge, the knife, climbing on knives, a cat leap, a tic-tac, a zip line, a pipe, a corner swing, a tight gap, a window, slide-hops, dropping to hang, steps and stairs, a log and a sloped block, a curved ledge, moves beyond your ability, clumsy running, clumsy landing and a yard of BuildingModule obstacles. R returns to the current station.
+The test map is a warehouse: `demo/Warehouse.cs` puts a floor, walls, roof, lamps and crates round any area (`Size`, `NorthDoor`, `OpenSouth`, `Crates`), and the random course and your own buildings get halls of their own. Its concrete and corrugated iron textures are from [Poly Haven](https://polyhaven.com) (CC0).
+
+Pick one of 70 test stations in the pause menu (Esc or Start). Each has a sign, sets the agility rating it needs, and shows what to try: running, mantling, vaulting, ledges, running up a wall, stopping at a wall, weak grip, long ledge jump, wall kicks, wall-runs, sliding, landing roll, air dash, flips, round-off and backflip chain, free-running, wall backflip, wall-run side aerial, precision jumps, beams, crouching and crawling, bars, a pole, prone, back and side rolls, the ragdoll, a lunge into a roll and prone, automatic vaulting, the pistol, moving targets, shooting from a ledge, the knife, climbing on knives, a cat leap, a tic-tac, a zip line, a pipe, a corner swing, a tight gap, a window, slide-hops, dropping to hang, steps and stairs, a log and a sloped block, a curved ledge, moves beyond your ability, clumsy running, clumsy landing and a yard of BuildingModule obstacles. R returns to the current station.
 
 | Action | Keyboard and mouse | Gamepad (Xbox names) |
 |---|---|---|
@@ -153,7 +155,9 @@ AddChild(new Building { File = "res://buildings/gatehouse.building.json" });    
 - Furniture is drawn and solid (`Furniture`). Shutter doors stand open, and lights stay as they were exported. Vines, terrain, wiring and block textures are left out.
 - When exporting your game, add `*.json` to the export filter, or the files are left behind.
 
-**Building yard:** the last test stations are a yard of the BuildingModule's parkour obstacles (low and high walls, slots to climb, gates, a window, posts, bars, a pole) and a generated house. **Drop your own exported file on the demo's window** to play through it, or start with `-- --building=<path>`.
+**Zip lines** are drawn but not ridden by the loader alone, since it does not know this module. `Building.Cables` gives both ends of each; `demo/BuildingYard.cs` hangs a `ZipLine` on every one.
+
+**Building yard:** the last test stations are a yard of the BuildingModule's parkour obstacles (low and high walls, slots to climb, gates, a window, posts, bars, a pole, a log, a round tower), a generated house, and two plain houses with a drainpipe, handholds, a beam, a pipe and a zip line built in. **Drop your own exported file on the demo's window** to play through it, or start with `-- --building=<path>`.
 
 **Sizes:** the BuildingModule works in 0.5 m steps. From agility 8 a 0.5 m block is stepped onto, stairs of them included, and a 1 m wall is vaulted.
 
