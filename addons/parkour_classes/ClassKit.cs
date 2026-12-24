@@ -15,7 +15,7 @@ public sealed record ClassDefinition(string Name, int Agility, float SpeedScale,
 // What the arms are held in. Amount is how far along, 0..1
 public enum KitPoseKind { None, Bow, Cast, CastBoth, Guard, Play }
 public readonly record struct KitPose(KitPoseKind Kind, float Amount = 1f);
-public enum KitProp { None, Bow, Hatchet, Staff, Lute, Cards }
+public enum KitProp { None, Bow, Hatchet, Staff, Lute, Cards, Flute, Violin, Harp, Drum }
 
 // How one class fights: its buttons, and what they do. Make one per player.
 public abstract class ClassKit
@@ -46,6 +46,8 @@ public abstract class ClassKit
     public virtual KitPose Pose => default;             // what the arms are doing, beyond striking
     public virtual bool Aims => Pose.Kind is KitPoseKind.Bow or KitPoseKind.Cast or KitPoseKind.CastBoth;     // shows where a shot would go
     public virtual KitProp Prop => KitProp.None;        // what is in the hand
+    public virtual Control Overlay => null;             // something of its own on the screen. The kit makes it and frees it
+    public virtual bool Performing => false;            // the buttons are an instrument just now, so none of them slides or swings
 
     public virtual void Equip() { }                     // this class is chosen
     public virtual void Unequip() { }                   // another one is
@@ -57,6 +59,10 @@ public abstract class ClassKit
     protected Striker Striker => Host.Striker;
 
     private readonly Dictionary<string, float> _cooldowns = new(), _presses = new();
+
+    // Why a press of this did nothing, or "" when there is nothing to say
+    protected virtual string WhyNot(string action) => "";
+    protected string Wait(string what, string key) => Ready(key) ? "" : $"{what} again in {CooldownLeft(key):0.0} s";
 
     protected bool Ready(string key) => CooldownLeft(key) <= 0f;
     protected float CooldownLeft(string key) => _cooldowns.GetValueOrDefault(key);
@@ -80,6 +86,10 @@ public abstract class ClassKit
     // One button for a list of things. A tap steps on to the next; while it is held, Choices pick one directly. Returns the new index.
     protected static readonly PadSlot[] Choices = [PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.RB, PadSlot.LT, PadSlot.RT];
     protected bool Choosing => _chooseTime > ChooseAfter;
+    // The label as it is just now: while choosing, only what there is to choose
+    public string TextFor(PadSlot slot) => Choosing && slot != _chooser && Array.IndexOf(Choices, slot) >= _among ? "" : Label(slot);
+    private PadSlot _chooser;
+    private int _among;
     private const float ChooseAfter = 0.2f;
     private float _chooseTime;
     private bool _chose;
@@ -88,15 +98,17 @@ public abstract class ClassKit
     {
         if (Held(action))
         {
+            (_chooser, _among) = (SlotOf(action).GetValueOrDefault(), Mathf.Min(count, Choices.Length));
             _chooseTime += dt;
             if (!Choosing) return now;
-            for (int i = 0; i < Mathf.Min(count, Choices.Length); i++)
-                if (ActionOn(Choices[i]) is { } name && Pressed(name)) { _chose = true; return i; }
+            for (int i = 0; i < _among; i++)
+                if (ActionOn(Choices[i]) is { } name && Pressed(name)) { _chose = true; Host.Say($"{Label(Choices[i])} picked"); return i; }
             return now;
         }
         bool tapped = _chooseTime > 0f && !Choosing && !_chose && Host.KitHasButtons;
         (_chooseTime, _chose) = (0f, false);
         if (tapped) Pressed(action);
+        if (tapped && count < 2) Host.Say("Nothing else to pick");
         return tapped ? (now + 1) % count : now;
     }
 
@@ -107,14 +119,20 @@ public abstract class ClassKit
         foreach (var key in _cooldowns.Keys) _cooldowns[key] = Mathf.Max(0f, _cooldowns[key] - dt);
         foreach (var action in Actions)
         {
-            float left = _presses.GetValueOrDefault(action.Name) - dt;
-            _presses[action.Name] = Live(action.Slot) && Host.IsJustPressed(action.Name) ? PressMemory : left;
+            float was = _presses.GetValueOrDefault(action.Name);
+            _presses[action.Name] = Live(action.Slot) && Host.IsJustPressed(action.Name) ? PressMemory : was - dt;
+            // Nothing took it up
+            if (was > 0f && _presses[action.Name] <= 0f && !Choosing && Why(action.Name) is { Length: > 0 } why) Host.Say(why);
         }
     }
+
+    private string Why(string action) => action != _dodge ? WhyNot(action) : !Ready("dodge") ? Wait("Dodge", "dodge") : Self.Stamina < DodgeCost * 0.5f ? "Too tired" : "";
+    private string _dodge;
 
     // Toward the stick, or straight back. It can cut an attack short once that has landed.
     protected bool Dodge(string action, Vector3 wishDir, Func<Vector3, bool> move, float untouchable)
     {
+        _dodge = action;
         if (!Host.CanDodge || !Ready("dodge") || Self.Stamina < DodgeCost * 0.5f || !Pressed(action)) return false;
         if (!move(wishDir.LengthSquared() > 0.01f ? wishDir : -Self.Facing)) return false;
         Striker.Cancel();
@@ -176,14 +194,14 @@ public abstract class ClassKit
     }
 
     // A ring of force round a point, or a cone of it when there is an arc
-    protected List<Combatant> Blast(Vector3 at, float radius, HitInfo hit, Color color, float arc = 7f, Action<Combatant> each = null)
+    protected List<Combatant> Blast(Vector3 at, float radius, HitInfo hit, Color color, float arc = 7f, Action<Combatant> each = null, float volume = -4f)
     {
         Host.StayInCombat();
         var host = Self.Body.GetParent();
         if (arc > 6.2f) CombatFx.Ring(host, at, radius, color);
         else for (int i = -2; i <= 2; i++) CombatFx.Beam(host, at, at + Self.Facing.Rotated(Vector3.Up, arc * 0.25f * i) * radius, color, 0.35f, 0.07f);
         CombatFx.Burst(host, at, color, 40, radius * 2.2f, 0.16f, arc > 6.2f ? null : Self.Facing);
-        Host.Sound("slam", at, -4f, 1.2f);
+        Host.Sound("slam", at, volume, 1.2f);
         return Area.Hit(Self, at, radius, hit, arc, Self.Facing, foe => { CombatFx.Burst(host, Area.Middle(foe), color, 12); each?.Invoke(foe); });
     }
 
