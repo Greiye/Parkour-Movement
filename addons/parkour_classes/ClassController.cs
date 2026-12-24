@@ -14,7 +14,7 @@ public partial class ClassController : Node
 
     [Export] public float LockRange { get; set; } = 18f;
     [Export] public float NextTargetRange { get; set; } = 12f;
-    [Export] public float StandDownTime { get; set; } = 4f;         // seconds of quiet before weapons go away
+    [Export] public float StandDownTime { get; set; }               // seconds of quiet before weapons go away by themselves, 0 for never
     [Export] public bool FlickTargets { get; set; } = true;         // the right stick changes target while locked on
     [Export] public StringName LookLeftAction { get; set; } = "look_left";
     [Export] public StringName LookRightAction { get; set; } = "look_right";
@@ -53,6 +53,19 @@ public partial class ClassController : Node
     private (float Skid, float PerSpeed, float Start) _feet;
     private float _quiet, _recover, _fall, _landed;
     private bool _flicked;
+
+    // Why the last press came to nothing, or what it picked, for the screen
+    public string Notice => _noticeLeft > 0f ? _notice : "";
+    private string _notice = "";
+    private float _noticeLeft;
+    public void Say(string text) => (_notice, _noticeLeft) = (text, 1.4f);
+
+    // LT and RT, and X where parkour has no use for it, draw weapons and act in the same press. The rest are parkour's until then
+    public bool DrawsAndActs(PadSlot slot) => !InCombat && Kit != null && slot is PadSlot.LT or PadSlot.RT or PadSlot.X && Able && !Limp && (Upright || (Kit.TriggersInMotion && slot != PadSlot.X));
+    private bool Upright => Motor.FreeToAct || Motor.IsRolling || Motor.IsDashing;
+    private bool Limp => Motor.IsLimbClimbing || Motor.IsRagdolling || Motor.IsFallen;
+    // R3 finds nobody to lock on to, so it puts weapons away
+    public bool LockPutsAway => InCombat && (Target != null || Nearest(LockRange) == null);
 
     private bool Able => Self.IsAlive && Self.Stunned <= 0f && Self.HeldBy == null;
     public bool CanAct => KitHasButtons && Able && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && !Sword.IsBusy;
@@ -141,6 +154,7 @@ public partial class ClassController : Node
             return;
         }
         kit.Host = this;
+        Self.TooTired = () => Say("Too tired");
         foreach (var action in kit.Actions) PadLayout.Register(action.Name, action.Slot);
         ApplyMoves();
         Motor.Agility.Rating = kit.Definition.Agility;
@@ -204,21 +218,22 @@ public partial class ClassController : Node
     public void Tick(float dt, Vector3 wishDir)
     {
         Self.Tick(dt);
-        _recover = Mathf.Max(0f, _recover - dt);
+        (_recover, _noticeLeft) = (Mathf.Max(0f, _recover - dt), _noticeLeft - dt);
         if (Kit == null) return;
         FeelLanding();
 
         if (Pad == null && Input.IsActionJustPressed(LockAction)) ToggleLock();
+        else if (Pad == null && Array.Exists(Kit.Actions, a => DrawsAndActs(a.Slot) && Input.IsActionJustPressed(a.Name)) && !ParkourPressed()) Draw();
         if (InCombat)
         {
             KeepTarget();
             Flick();
             if (Target != null) _quiet = 0f;
-            else if ((_quiet += dt) > StandDownTime) StandDown();
+            else if ((_quiet += dt) > StandDownTime && StandDownTime > 0f) StandDown();
         }
-        bool upright = Motor.FreeToAct || Motor.IsRolling || Motor.IsDashing;
+        bool upright = Upright;
         KitHasButtons = InCombat && upright;
-        TriggersLive = InCombat && Able && !Motor.IsLimbClimbing && !Motor.IsRagdolling && !Motor.IsFallen;
+        TriggersLive = InCombat && Able && !Limp;
         if (!upright) { if (Striker.Current is not { Moving: true }) Striker.Cancel(); Self.Guarding = false; }
         Self.Height = Motor.IsProne ? 0.5f : Motor.IsSliding || Motor.IsCrouching ? 1.1f : 1.8f;
 
@@ -251,10 +266,14 @@ public partial class ClassController : Node
         _quiet = 0f;
     }
 
+    // The same button is also a move of the player's own just now
+    private bool ParkourPressed()
+        => Array.Exists([_names.Jump, _names.Dash, _names.Slide, _names.Flip, _names.Freerun, _names.Prone, _names.Ragdoll], a => a != null && Input.IsActionJustPressed(a));
+
     // At a sprint the dodge button slides instead, and the motor hears it as its own
     private string SlideButton()
     {
-        if (!CanDodge || Kit.Performing || !Sprinting || !Self.Body.IsOnFloor() || !Motor.Row.Has(Maneuver.Slide)) return null;
+        if (!CanDodge || Kit.Performing || !Sprinting || !Self.Body.IsOnFloor() || !(Motor.Row.Has(Maneuver.Slide) || Motor.AlsoAllow.Contains(Maneuver.Slide))) return null;
         return Kit.ActionOn(PadSlot.RB) is { } dodge && IsJustPressed(dodge) && (Self.Body.Velocity with { Y = 0f }).Length() >= Motor.SlideMinSpeed ? dodge : null;
     }
 
@@ -326,6 +345,7 @@ public partial class ClassController : Node
     private void Draw()
     {
         InCombat = true;
+        Sword.Drawn = SwordOut;      // or the press that draws goes to the class
         _quiet = 0f;
         Kit.ForgetPresses();
         Kit.Enter();

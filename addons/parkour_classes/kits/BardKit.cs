@@ -78,6 +78,14 @@ public partial class BardKit : ClassKit
         _cues.Clear();
     }
 
+    protected override string WhyNot(string action) => Playing ? "" : action switch
+    {
+        "bard_finale" when Crescendo < 10f => "Needs 10 crescendo",
+        "bard_replay" when !_known[_picked] => $"Play {Names[_picked]} once first",
+        "bard_replay" when Crescendo < ReplayCost => $"Needs {ReplayCost:0} crescendo",
+        _ => "",
+    };
+
     public override void Tick(float dt, Vector3 wishDir)
     {
         if ((_beat += dt) >= Beat) { _beat -= Beat; _beats++; OnTheBeat(); }
