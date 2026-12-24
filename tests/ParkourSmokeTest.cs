@@ -528,7 +528,7 @@ public partial class ParkourSmokeTest : Node
             await run();
             foreach (var c in clips) Check($"Animation '{c}'", seen.Contains(c), "saw " + string.Join(", ", seen));
         }
-        await Expect(() => Mantle(2.0f, 8), "jump_hop", "mantle");
+        await Expect(() => Mantle(2.0f, 8), "jump_up", "mantle");
         await Expect(async () => { await Dash(12); await Frames(90); }, "dash", "idle");
         await Expect(async () => { await WallKick(10); await Frames(120); }, "wall_kick", "wall_kick_air");
         await Expect(() => Roll(10), "jump_air", "forward_roll", "jog");

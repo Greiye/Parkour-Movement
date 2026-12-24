@@ -125,7 +125,7 @@ public partial class SoldierAnimator : Node
         motor.Landed += hard =>
         {
             (_landing, _landClock, _landTime) = (hard, 0f, 0.25f + 0.4f * hard);
-            if (!motor.IsMantling && Current is "jump_air" or "wall_kick_air" or "jump_hop" or "jump_stride_left" or "jump_stride_right") _lock = 0f;
+            if (!motor.IsMantling && Current is "jump_air" or "wall_kick_air" or "jump_up" or "jump_stride_left" or "jump_stride_right") _lock = 0f;
         };
         Player.Jumped += () => Leap(new Vector2(Player.Velocity.X, Player.Velocity.Z).Length() > 1.4f);
     }
@@ -184,7 +184,7 @@ public partial class SoldierAnimator : Node
         _lock = 0f;
         _rise = 1f;
         _leaping = true;
-        _airClip = !running ? "jump_hop" : _feet.LeftAhead ? "jump_stride_right" : "jump_stride_left";
+        _airClip = !running ? "jump_up" : _feet.LeftAhead ? "jump_stride_right" : "jump_stride_left";
         Play(_airClip, 1f, 0.08f);
         _anim.Seek(0.0, true);
     }
@@ -195,7 +195,7 @@ public partial class SoldierAnimator : Node
     private void WindJump(float up)
     {
         _rise = Mathf.Max(_rise, up);
-        float length = _airClip == "jump_hop" ? 0.95f : 0.99f, goal = Mathf.Clamp(0.5f - 0.5f * up / _rise, 0f, 1f) * length;
+        float goal = Mathf.Clamp(0.5f - 0.5f * up / _rise, 0f, 1f) * 0.99f;
         if (up < -1.35f * _rise) { _leaping = false; _airClip = "jump_air"; return; } // a longer drop than it was a jump
         Play(_airClip, 1f, 0.12f);
         _anim.SpeedScale = Mathf.Clamp((goal - (float)_anim.CurrentAnimationPosition) / 0.05f, 0.01f, 5f);
@@ -334,7 +334,7 @@ public partial class SoldierAnimator : Node
         {
             _wasAirborne = true;
             Play("wall_climb", 1.9f, 0.08f);
-            _feet.ClimbPhase = Current == "wall_climb" ? (float)_anim.CurrentAnimationPosition : 0f;
+            Hands.ClimbPhase = _feet.ClimbPhase = Current == "wall_climb" ? (float)_anim.CurrentAnimationPosition : 0f;
             return;
         }
         if (motor.IsWallRunning)
@@ -599,7 +599,7 @@ public partial class SoldierAnimator : Node
         if (_supine > 0f) pivot = 0.17f;
         // A flip that lands or meets a wall early finishes its turn quickly instead of snapping upright
         _roll = motor.IsFlipping || motor.IsRolling ? roll : Mathf.LerpAngle(Mathf.Wrap(_roll, -Mathf.Pi, Mathf.Pi), roll, 1f - Mathf.Exp(-16f * dt));
-        _climbLean = Mathf.Lerp(_climbLean, motor.IsWallClimbing ? -0.45f : 0f, 1f - Mathf.Exp(-14f * dt)); // feet on the wall
+        _climbLean = Mathf.Lerp(_climbLean, motor.IsWallClimbing ? -0.06f : 0f, 1f - Mathf.Exp(-14f * dt)); // feet on the wall
         _brace = Mathf.Lerp(_brace, motor.IsBracing ? 0.3f * Mathf.Sin(motor.BraceProgress * Mathf.Pi) : 0f, 1f - Mathf.Exp(-18f * dt)); // falls into the hands
         _skidLean = Mathf.Lerp(_skidLean, motor.IsSkidding ? -0.24f * (1f - motor.SkidProgress) : 0f, 1f - Mathf.Exp(-16f * dt)); // weight back over the heels
         // Knees give on landing, by how hard it was, then straighten; the first steps of a run lean into it

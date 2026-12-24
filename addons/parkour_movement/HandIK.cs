@@ -99,7 +99,17 @@ public partial class HandIK : SkeletonModifier3D
         float along = (ab * ab - bc * bc + dist * dist) / (2f * dist);
         Vector3 elbow = a + dir * along + bend * Mathf.Sqrt(Mathf.Max(ab * ab - along * along, 0f));
         Vector3 end = a + dir * dist;
-        upper.Basis = new Basis(Arc(b - a, elbow - a)) * upper.Basis;
+        Quaternion swing = Arc(b - a, elbow - a);
+        if (Knees)
+        {
+            // A knee is a hinge: to point somewhere else the whole thigh turns, and the shin with it
+            Vector3 front = upper.Basis.Orthonormalized() * sk.GetBoneGlobalRest(bones[0]).Basis.Orthonormalized().Inverse() * Vector3.Back;
+            float turn = HingeTurn(swing * front, elbow - a, end - elbow) - HingeTurn(front, b - a, c - b);
+            swing = new Quaternion((elbow - a).Normalized(), Mathf.Wrap(turn, -Mathf.Pi, Mathf.Pi)) * swing;
+            lower.Basis = new Basis(swing) * lower.Basis;
+            c = b + swing * (c - b);
+        }
+        upper.Basis = new Basis(swing) * upper.Basis;
         lower = new Transform3D(new Basis(Arc(c - b, end - elbow)) * lower.Basis, elbow);
         wrist.Origin = end;
         if (hand.AimWeight > 0f)
@@ -120,6 +130,15 @@ public partial class HandIK : SkeletonModifier3D
         sk.SetBoneGlobalPose(bones[0], upper);
         sk.SetBoneGlobalPose(bones[1], lower);
         sk.SetBoneGlobalPose(bones[2], wrist);
+    }
+
+    // How far the thigh is from facing the way its knee bends, less so the straighter the leg, where there is no telling
+    private static float HingeTurn(Vector3 front, Vector3 thigh, Vector3 shin)
+    {
+        Vector3 along = thigh.Normalized(), way = -(shin - along * shin.Dot(along));
+        front -= along * front.Dot(along);
+        if (way.LengthSquared() < 1e-8f || front.LengthSquared() < 1e-6f) return 0f;
+        return front.SignedAngleTo(way, along) * Mathf.SmoothStep(0.03f, 0.25f, thigh.AngleTo(shin));
     }
 
     // A hand laid flat: fingers this way, the palm facing that way

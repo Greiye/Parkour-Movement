@@ -76,11 +76,11 @@ public static partial class PoseClips
     // Two steps up a wall, the hands reaching in turn. The model leans back so its feet meet the wall.
     private static readonly Pose[] WallClimb =
     {
-        new(0f, new(118, 7, 88, -15), new(42, 6, 22, 15), A(0.3f, 0.25f, 0.9f, 0f, 0.9f, 0.45f), A(0.15f, 0.95f, 0.45f, 0f, 1f, 0.3f)) { Bend = 24, Nod = -28 },
-        new(0.25f, new(88, 7, 60, -10), new(78, 9, 98), A(0.2f, 0.7f, 0.7f, 0f, 1f, 0.3f), A(0.2f, 0.7f, 0.7f, 0f, 1f, 0.3f)) { Bend = 20, Nod = -28, Hips = new(0f, 0.04f, 0f) },
-        new(0.5f, new(42, 6, 22, 15), new(118, 7, 88, -15), A(0.15f, 0.95f, 0.45f, 0f, 1f, 0.3f), A(0.3f, 0.25f, 0.9f, 0f, 0.9f, 0.45f)) { Bend = 24, Nod = -28 },
-        new(0.75f, new(78, 9, 98), new(88, 7, 60, -10), A(0.2f, 0.7f, 0.7f, 0f, 1f, 0.3f), A(0.2f, 0.7f, 0.7f, 0f, 1f, 0.3f)) { Bend = 20, Nod = -28, Hips = new(0f, 0.04f, 0f) },
-        new(1f, new(118, 7, 88, -15), new(42, 6, 22, 15), A(0.3f, 0.25f, 0.9f, 0f, 0.9f, 0.45f), A(0.15f, 0.95f, 0.45f, 0f, 1f, 0.3f)) { Bend = 24, Nod = -28 },
+        new(0f, new(118, 7, 88, -15), new(42, 6, 22, 15), A(0.3f, 0.25f, 0.9f, 0f, 0.9f, 0.45f), A(0.15f, 0.95f, 0.45f, 0f, 1f, 0.3f)) { Bend = 34, Nod = -34, Hips = new(0f, 0f, -0.09f) },
+        new(0.25f, new(88, 7, 60, -10), new(78, 9, 98), A(0.2f, 0.7f, 0.7f, 0f, 1f, 0.3f), A(0.2f, 0.7f, 0.7f, 0f, 1f, 0.3f)) { Bend = 30, Nod = -34, Hips = new(0f, 0.04f, -0.09f) },
+        new(0.5f, new(42, 6, 22, 15), new(118, 7, 88, -15), A(0.15f, 0.95f, 0.45f, 0f, 1f, 0.3f), A(0.3f, 0.25f, 0.9f, 0f, 0.9f, 0.45f)) { Bend = 34, Nod = -34, Hips = new(0f, 0f, -0.09f) },
+        new(0.75f, new(78, 9, 98), new(88, 7, 60, -10), A(0.2f, 0.7f, 0.7f, 0f, 1f, 0.3f), A(0.2f, 0.7f, 0.7f, 0f, 1f, 0.3f)) { Bend = 30, Nod = -34, Hips = new(0f, 0.04f, -0.09f) },
+        new(1f, new(118, 7, 88, -15), new(42, 6, 22, 15), A(0.3f, 0.25f, 0.9f, 0f, 0.9f, 0.45f), A(0.15f, 0.95f, 0.45f, 0f, 1f, 0.3f)) { Bend = 34, Nod = -34, Hips = new(0f, 0f, -0.09f) },
     };
 
     // Turning over to the right without hands: the left leg is thrown up first, the right follows, arms pulled in
@@ -113,6 +113,17 @@ public static partial class PoseClips
         new(0.5f, new(-8, 6, 62, 20), new(58, 6, 52, 10), Loose, Loose) { Bend = 13 },
         new(0.78f, new(28, 6, 58, 5), new(38, 6, 34), Loose, Loose) { Bend = 12 },
         new(1f, new(20, 6, 46), new(30, 6, 22, -5), Back, Fore) { Bend = 10 },
+    };
+
+    // A jump on the spot: off the toes with the arms swung up, legs hanging easily at the top, then feet out for the ground
+    private static readonly Arm Afloat = A(0.55f, -0.8f, 0.15f, 0.3f, -0.4f, 0.8f);
+    private static readonly Pose[] JumpUp =
+    {
+        new(0f, new(-4, 5, 6, 38), new(-8, 5, 8, 38), Fore, Fore) { Bend = 4 },
+        new(0.22f, new(6, 6, 24, 34), new(-6, 6, 26, 36), A(0.4f, 0.1f, 0.85f, 0.1f, 0.6f, 0.75f), A(0.4f, 0.05f, 0.85f, 0.1f, 0.55f, 0.8f)) { Bend = 3 },
+        new(0.5f, new(34, 7, 60, 22), new(18, 7, 52, 26), Afloat, Afloat) { Bend = 9 },
+        new(0.78f, new(24, 8, 34, 10), new(16, 8, 30, 14), Afloat, Afloat) { Bend = 9 },
+        new(1f, new(22, 7, 32, 4), new(16, 7, 28, 8), Down, Down) { Bend = 10 },
     };
 
     // Off the far foot, wide in the middle, caught on the near one. The chest stays square and the hands stay up.
@@ -304,6 +315,7 @@ public static partial class PoseClips
         Add("side_aerial", SideAerial, true);
         Add("side_aerial_tuck", SideAerialTuck, true);
         Add("jump_stride", JumpStride, true);
+        Add("jump_up", JumpUp, false);
         Add("side_step", SideStep, true);
         Add("supine_aim", Supine, false, true);
         Add("supine_crawl", SupineCrawl, false, true);
