@@ -16,7 +16,7 @@ public partial class GrapplerKit : ClassKit
         new("grap_suplex", PadSlot.RB), new("grap_lift", PadSlot.RT), new("grap_disarm", PadSlot.LB), new("grap_taunt", PadSlot.LB), new("grap_shoulder", PadSlot.LB),
     ];
 
-    public Hold Hold { get; } = new();
+    public override Hold Hold { get; } = new();
 
     private static readonly Strike
         Grab = new(1.15f, 1.3f, 2f, 0.12f, 0.45f) { Knockback = 0f, Unblockable = true, Left = true },

@@ -33,7 +33,7 @@ public partial class AllClassesTest : Node
         _player.Enemies = false;
         Wounds.Roll = () => 0.95f; // nothing bleeds, so damage is to the point
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--class="))?[8..] ?? "";
-        (string Name, Func<Task> Test)[] all = [("Ranger", Ranger), ("Monk", Monk), ("Boxer", Boxer), ("Taekwondo", Taekwondo),
+        (string Name, Func<Task> Test)[] all = [("Ranger", Ranger), ("Monk", Monk), ("Boxer", Boxer), ("Taekwondo", Taekwondo), ("Brawler", Brawler),
             ("Sorcerer", Sorcerer), ("Trapper", Trapper), ("Tinkerer", Tinkerer), ("Bard", Bard), ("Wizard", Wizard), ("Cartomancer", Cartomancer), ("Generalist", Generalist)];
         try
         {
@@ -190,6 +190,77 @@ public partial class AllClassesTest : Node
         await Face(Vector3.Forward * 1.7f);
         await Press("monk_right", 25);
         Check("Low kicks slow", Foe.Slowed > 0f, $"{Foe.Slowed:0.0} s");
+    }
+
+    private async Task Brawler()
+    {
+        await Face(Vector3.Forward * 1.2f);
+        for (int i = 0; i < 2; i++) await Press("brawl_swing", 22);
+        float two = Dealt;
+        await Press("brawl_haymaker", 20);
+        Check("X X Y string", two > 12f && Dealt - two > 18f, $"{two} then {Dealt - two}");
+
+        async Task<float> Kicked(StaticBody3D wall) { await Face(Vector3.Forward * 1.4f); await Press("brawl_boot", 60); wall?.QueueFree(); await Frames(2); return Dealt; }
+        float open = await Kicked(null), wall = await Kicked(Block(new(0f, 1.5f, -3f), new(4f, 3f, 0.4f)));
+        Check("Booted into a wall", wall > open + 10f && open > 5f, $"{open} in the open, {wall} into a wall");
+        await Face(Vector3.Forward * 1.4f);
+        var other = new CombatDummy { Position = Open + Vector3.Forward * 2.9f, Mode = DummyMode.Idle };
+        _scene.AddChild(other);
+        await Frames(10);
+        await Press("brawl_boot", 60);
+        Check("Booted into somebody else", other.Combatant.Health < other.Combatant.MaxHealth && Dealt > open + 4f, $"{Dealt}, the other {other.Combatant.MaxHealth - other.Combatant.Health}");
+        other.QueueFree();
+
+        await Face(Vector3.Forward * 3f);
+        var far = Block(new(0f, 1.5f, -5f), new(4f, 3f, 0.4f));
+        await Press("brawl_rush", 60);
+        Check("Rushed into the wall", Dealt > 17f && Foe.Floored > 0f, $"{Dealt}, floored {Foe.Floored:0.0}, {_player.GlobalPosition.DistanceTo(Open):0.0} m on");
+        far.QueueFree();
+        await Place(Open);
+        await Frames(60);
+
+        var behind = Block(new(0f, 1.5f, 0.9f), new(4f, 3f, 0.4f));
+        await Face(Vector3.Forward * 3.5f);
+        string said = Kit<BrawlerKit>().Label(PadSlot.Y);
+        await Press("brawl_haymaker", 60);
+        Check("Off the wall", said == "Off the wall" && Dealt > 18f, $"{said}, {Dealt}");
+        behind.QueueFree();
+
+        async Task Grab() { await Press("brawl_grab", 30); }
+        await Face(Vector3.Forward * 1.1f);
+        await Grab();
+        Check("By the scruff", Kit<BrawlerKit>().Hold.Victim == Foe && Kit<BrawlerKit>().Hold.Part == BodyPart.Head, $"{Kit<BrawlerKit>().Hold.Part}");
+        float before = Dealt;
+        await Press("brawl_swing", 30);
+        Check("Headbutt", Dealt > before + 8f && Foe.HeldBy == Self, $"{Dealt - before}");
+        before = Dealt;
+        await Press("brawl_dodge", 60);
+        Check("Throw", Foe.HeldBy == null && Foe.Body.GlobalPosition.DistanceTo(_player.GlobalPosition) > 3f, $"{Foe.Body.GlobalPosition.DistanceTo(_player.GlobalPosition):0.0} m");
+
+        await Face(Vector3.Forward * 1.1f);
+        var table = Block(new(0f, 0.45f, -2.1f), new(2f, 0.9f, 0.9f));
+        await Frames(2);
+        Foe.Body.GlobalPosition = Open + Vector3.Forward * 1.1f;
+        await Grab();
+        said = Kit<BrawlerKit>().Label(PadSlot.Y);
+        before = Dealt;
+        await Press("brawl_haymaker", 60);
+        Check("Face into the table", said == "Face smash" && Dealt > before + 18f, $"{said}, {Dealt - before}");
+        table.QueueFree();
+
+        await SlideAt("brawl_rush", 4.5f);
+        Check("Diving tackle out of a slide", Dealt > 8f && Foe.Floored > 0f && _wasRunning, $"{Dealt}, floored {Foe.Floored:0.0}");
+        await WallRunAt("brawl_guard", 3.5f);
+        Check("Flying boot out of a wall run", Dealt > 8f && _wasRunning, $"{Dealt}, running {_wasRunning}");
+    }
+
+    // Something solid to send people into, placed from Open
+    private StaticBody3D Block(Vector3 at, Vector3 size)
+    {
+        var body = new StaticBody3D { Position = Open + at };
+        body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
+        _scene.AddChild(body);
+        return body;
     }
 
     private async Task Sorcerer()

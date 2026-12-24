@@ -351,28 +351,33 @@ public partial class DemoPlayer : CharacterBody3D
         return sound;
     }
 
-    public static readonly string[] ClassNames = { "None", "Fighter", "Rogue", "Ranger", "Monk", "Boxer", "Taekwondo", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Grappler" };
+    public static readonly string[] ClassNames = { "None", "Fighter", "Rogue", "Ranger", "Monk", "Boxer", "Taekwondo", "Brawler", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Grappler" };
 
     public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(),
-        "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Taekwondo" => new TaekwondoKit(),
+        "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Taekwondo" => new TaekwondoKit(), "Brawler" => new BrawlerKit(),
         "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), _ => null };
 
     public void UseClass(string name)
     {
         Classes.Use(KitNamed(name));
         CombatDummy.Dress(Visual, Classes.Kit?.Definition.Shirt);
-        if (Classes.Kit is not GrapplerKit grappler) return;
-        grappler.Hold.Taken += () => HitSounds.Play("seize", GlobalPosition + Vector3.Up * 1.2f);
-        grappler.Hold.MoveStarted += move =>
+        if (Classes.Kit?.Hold is not { } hold) return;
+        hold.Taken += () => HitSounds.Play("seize", GlobalPosition + Vector3.Up * 1.2f);
+        hold.MoveStarted += move =>
         {
             HitSounds.Play("scuffle", GlobalPosition + Vector3.Up);
             Animator.Sounds.Say("effort");
             Flash(Hold.NameOf(move));
-            if (move is HoldMove.Suplex or HoldMove.BellyToBack) Animator.Suplex(grappler.Hold.SuplexTime);
-            else if (grappler.Hold.ClipOf(move) is { } clip) Animator.Wrestle(clip, grappler.Hold.TimeOf(move) / 0.55f);
+            if (move is HoldMove.Suplex or HoldMove.BellyToBack) Animator.Suplex(hold.SuplexTime);
+            else if (hold.ClipOf(move) is { } clip) Animator.Wrestle(clip, hold.TimeOf(move) / 0.55f);
         };
-        grappler.Hold.Shifted += place => { Flash(Hold.NameOf(place)); HitSounds.Play("scuffle", GlobalPosition + Vector3.Up * 0.3f); };
-        grappler.Hold.Broke += () => { Flash("They got loose"); HitSounds.Play("scuffle", GlobalPosition + Vector3.Up, 2f, 1.1f); };
+        hold.Shifted += place => { Flash(Hold.NameOf(place)); HitSounds.Play("scuffle", GlobalPosition + Vector3.Up * 0.3f); };
+        hold.Broke += () => { Flash("They got loose"); HitSounds.Play("scuffle", GlobalPosition + Vector3.Up, 2f, 1.1f); };
+        hold.Yanked += _ => { Flash("Yank"); HitSounds.Play("seize", GlobalPosition + Vector3.Up * 1.2f, 0f, 1.15f); Animator.Sounds.Say("effort"); };
+        hold.Pinned += against => { Flash(against == Against.Wall ? "Wall pin" : "Over the edge"); HitSounds.Play(against == Against.Wall ? "body_fall" : "seize", GlobalPosition + Vector3.Up * 1.2f); };
+        hold.Cracked += foe => { if (foe.Yielded > 0f) Flash("They give up"); };
+        hold.Landed += _ => { HitSounds.Play("slam", GlobalPosition + Vector3.Up * 0.3f, 2f); HitSounds.Play("body_fall", GlobalPosition + Vector3.Up * 0.3f, -2f); };
+        if (Classes.Kit is not GrapplerKit grappler) return;
         grappler.Performed += (clip, seconds) =>
         {
             Animator.Wrestle(clip, seconds);
@@ -380,10 +385,6 @@ public partial class DemoPlayer : CharacterBody3D
             if (clip is "clothesline" or "dropkick" or "headbutt" or "taunt" or "elbow_drop") Flash(clip == "elbow_drop" ? "Flying elbow" : char.ToUpper(clip[0]) + clip[1..]);
         };
         grappler.Struck += (foe, damage) => HitSounds.Play("punch", foe.Body.GlobalPosition + Vector3.Up, damage >= 14f ? 2f : -1f, damage >= 14f ? 0.85f : 1.05f);
-        grappler.Hold.Yanked += _ => { Flash("Yank"); HitSounds.Play("seize", GlobalPosition + Vector3.Up * 1.2f, 0f, 1.15f); Animator.Sounds.Say("effort"); };
-        grappler.Hold.Pinned += against => { Flash(against == Against.Wall ? "Wall pin" : "Over the edge"); HitSounds.Play(against == Against.Wall ? "body_fall" : "seize", GlobalPosition + Vector3.Up * 1.2f); };
-        grappler.Hold.Cracked += foe => { if (foe.Yielded > 0f) Flash("They give up"); };
-        grappler.Hold.Landed += _ => { HitSounds.Play("slam", GlobalPosition + Vector3.Up * 0.3f, 2f); HitSounds.Play("body_fall", GlobalPosition + Vector3.Up * 0.3f, -2f); };
         grappler.Slammed += foe => { HitSounds.Play("slam", foe.Body.GlobalPosition, 2f); HitSounds.Play("body_fall", foe.Body.GlobalPosition, -2f); };
         grappler.Disarmed += foe => { Flash("Disarm"); HitSounds.Play("ring", foe.Body.GlobalPosition + Vector3.Up, -3f, 1.2f); };
     }

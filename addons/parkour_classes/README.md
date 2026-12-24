@@ -1,6 +1,6 @@
 # Parkour classes
 
-Fourteen classes on top of `ParkourMotor`: Fighter, Rogue, Ranger, Monk, Boxer, Taekwondo, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist and Grappler. Each plays differently on the same pad.
+Fifteen classes on top of `ParkourMotor`: Fighter, Rogue, Ranger, Monk, Boxer, Taekwondo, Brawler, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist and Grappler. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -49,6 +49,18 @@ The newer classes. LT and RT work in every move but limb climbing and going limp
 | LT | Play again: a song you have played, for 20 | Prepared spells (hold) | Trick: throw and draw | Last tool: swap back |
 | RT | Finale: spends the crescendo | Cast what is written, or the next prepared | Play: the picked card | Use: the tool in hand, in any move |
 
+| Button | Brawler | Brawler, holding someone |
+|---|---|---|
+| X | Wild swing: wide, one hand and then the other | Headbutt |
+| Y | Haymaker, much sooner after two swings. Back to a wall: off the wall | Face smash at a table, rail, car or wall, else a knee |
+| B | Boot, into a wall or a person | Boot them off |
+| RB | Dodge roll | Throw (toward the stick) |
+| LB | Grab by the scruff | Let go |
+| LT | Guard (hold). In a parkour move: flying boot | |
+| RT | Shoulder rush, into a wall. In a parkour move: diving tackle | Bum's rush, head first |
+
+Hanging from a ledge, LT or RT pulls whoever stands above off it.
+
 RB while sprinting slides in combat, for every class.
 
 These tables are in the demo's pause menu and in [a sheet to print](../../docs/gamepad-sheet.pdf), both made from each kit's `Sheet`. `PadSheetView` shows a page in your own menu.
@@ -66,6 +78,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Monk | 13 | 100 | Everything | Slips and parries open elbow, knee and palm; strikes in every move; floors, never kills |
 | Boxer | 10 | 100 | Everything | A Monk with hands only: slips, counters, a knockout build-up |
 | Taekwondo | 13 | 100 | Everything | A Monk who kicks, further and higher |
+| Brawler | 9 | 120 | Climbs, vaults, rolls, runs up walls | Sends people into walls, furniture and each other. Swinging and rushing don't stop for light blows |
 | Sorcerer | 12 | 90 | Everything | Holds one spell in a ring that closes: let go on the gold. Moving fills it faster |
 | Trapper | 10 | 100 | Everything | Bear trap, tripwire, launcher and grease, set, thrown or stuck to a wall; a lure to bring them in |
 | Tinkerer | 10 | 90 | Everything | A Trapper whose traps are machines: a scout that shoots, a squire that holds, parts to fit |
@@ -86,7 +99,7 @@ Shoves, bashes, cries, grabs and throws teach nothing.
 |---|---|
 | Rogue | Blades x1.5 (daggers, thrown knives) |
 | Fighter | Blades x1.25 (knife), unarmed x1.25 (heavy, spin, leap, left hand) |
-| Grappler | Unarmed x1.5 |
+| Grappler, Brawler | Unarmed x1.5 |
 
 ## Pushing
 
@@ -210,4 +223,4 @@ attacks, blocks, dodges, searches and goes home. Each frame call `Brain.Tick(dt)
 
 - `EnemyPlaybook` has one entry per class: how far off it stands and its attacks as buttons, such as `"X X Y"` or `"LT*0.9 LT+RT"`. A new class without one fights as the Generalist does.
 - `EnemyTuning` has every switch and slider, and changes count at once.
-- They steer round walls and hop over low things, but don't climb or plan a route. Fighters and Rogues don't throw knives, and Grapplers strike and charge but don't grab.
+- They steer round walls and hop over low things, but don't climb or plan a route. Fighters and Rogues don't throw knives, and Grapplers and Brawlers strike and charge but don't grab.

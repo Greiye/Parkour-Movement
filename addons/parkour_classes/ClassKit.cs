@@ -40,6 +40,7 @@ public abstract class ClassKit
     public virtual bool ClaimsFlick => false;           // flicking the right stick is the class's
     public virtual bool TakesLook => false;             // the camera leaves the right stick and mouse alone, and Swept hears the mouse
     public virtual void Swept(Vector2 by) { }
+    public virtual Hold Hold => null;                   // for a class that takes hold of people
     public virtual bool HandsFull => false;             // holding someone, so there is no hand for a sword
 
     public virtual bool TriggersInMotion => false;      // LT and RT stay the class's during every parkour move
