@@ -18,6 +18,7 @@ public partial class Combatant : Node3D
     [Export] public float StaminaRegrowth { get; set; } = 24f;      // per second
     [Export] public float GuardRegrowth { get; set; } = 8f;
     [Export] public float GuardBreakStun { get; set; } = 0.9f;
+    [Export] public CharacterStats Stats { get; set; } = new();     // strength, endurance, wisdom, charisma
 
     public float Health { get; set; } = 100f;
     public float Stamina { get; set; } = 100f;
@@ -97,6 +98,7 @@ public partial class Combatant : Node3D
     // The last move can cost more than is left, but not twice what is left.
     public bool Spend(float stamina)
     {
+        stamina *= Stats.StaminaCost;
         if (Stamina < stamina * 0.5f) return false;
         Stamina = Mathf.Max(0f, Stamina - stamina);
         return true;
@@ -113,7 +115,7 @@ public partial class Combatant : Node3D
         Exposed = Mathf.Max(0f, Exposed - dt);
         Floored = Mathf.Max(0f, Floored - dt);
         if (HeldBy == null) HeldPoseWeight = Mathf.MoveToward(HeldPoseWeight, 0f, dt * 3.5f);
-        if (Resting && IsAlive) Stamina = Mathf.Min(100f, Stamina + (Guarding ? GuardRegrowth : StaminaRegrowth) * dt);
+        if (Resting && IsAlive) Stamina = Mathf.Min(100f, Stamina + (Guarding ? GuardRegrowth : StaminaRegrowth) * Stats.Regrowth * dt);
     }
 
     public void Restore()
