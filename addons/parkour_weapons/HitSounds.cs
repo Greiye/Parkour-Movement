@@ -4,8 +4,9 @@ using Godot;
 
 namespace ParkourWeapons;
 
-// Hits: metal rings, bodies thud, blocks clang. Plays the numbered recordings in the sounds folder, a random one each time.
-// What something is made of comes from metadata "surface" on it or its parents, as for footsteps.
+// Weapons, hits and the voices of a fight. Plays the numbered recordings in the sounds folder, a random one each time.
+// Give it to ParkourWeapons.Sounds and the weapons are heard by themselves; the rest is for the host to play.
+// What something is made of comes from metadata "surface" on it or its parents, as for footsteps: metal, wood, body, or else stone.
 public partial class HitSounds : Node3D
 {
     [Export] public bool Enabled { get; set; } = true;
@@ -14,14 +15,27 @@ public partial class HitSounds : Node3D
 
     public event Action<string, Vector3> Played;
 
+    public static readonly string[] Names =
+    {
+        "ring", "clang", "punch", "swing", "slam", "cut",
+        "shot", "reload", "pistol_draw", "pistol_away", "bullet_stone", "bullet_wood",
+        "knife_draw", "knife_away", "knife_drop", "stick_stone", "stick_wood", "stick_metal",
+        "hammer_swing", "hammer_stone", "hammer_wood", "hammer_metal", "hammer_body",
+        "seize", "scuffle", "body_fall", "hurt", "death", "war_cry", "taunt",
+    };
+
+    private const float VoiceEvery = 0.6f;      // seconds between two cries from the same throat
+
     private readonly Dictionary<string, AudioStream> _takes = new();
-    private readonly AudioStreamPlayer3D[] _voices = new AudioStreamPlayer3D[8];
+    private readonly Dictionary<ulong, double> _spoke = new();
+    private readonly AudioStreamPlayer3D[] _voices = new AudioStreamPlayer3D[16];
     private int _next;
+    private double _clock;
 
     public override void _Ready()
     {
         TopLevel = true;
-        foreach (var name in new[] { "ring", "clang", "punch", "swing", "slam", "cut" })
+        foreach (var name in Names)
         {
             var takes = new AudioStreamRandomizer { RandomPitch = 1.06f, RandomVolumeOffsetDb = 1.5f };
             string Take(int i) => $"{Folder.TrimEnd('/')}/{name}_{i:00}.wav";
@@ -31,7 +45,11 @@ public partial class HitSounds : Node3D
         for (int i = 0; i < _voices.Length; i++) AddChild(_voices[i] = new AudioStreamPlayer3D { UnitSize = 7f, MaxDistance = 50f });
     }
 
-    // name: ring, clang, punch, swing, slam or cut
+    public override void _Process(double delta) => _clock += delta;
+
+    public bool Has(string name) => _takes.ContainsKey(name);
+
+    // name: one of Names
     public void Play(string name, Vector3 at, float louder = 0f, float pitch = 1f)
     {
         if (!Enabled || !IsInsideTree() || !_takes.TryGetValue(name, out var stream)) return;
@@ -39,6 +57,36 @@ public partial class HitSounds : Node3D
         (voice.GlobalPosition, voice.Stream, voice.VolumeDb, voice.PitchScale) = (at, stream, VolumeDb + louder, pitch);
         voice.Play();
         Played?.Invoke(name, at);
+    }
+
+    // Cuts a sound short, such as reloading when the gun is put away
+    public void Stop(string name)
+    {
+        if (!_takes.TryGetValue(name, out var stream)) return;
+        foreach (var voice in _voices) if (voice.Playing && voice.Stream == stream) voice.Stop();
+    }
+
+    // Someone's voice. A dying cry cuts in, the rest wait their turn
+    public void Say(string name, Node3D speaker, float louder = 0f, float pitch = 1f)
+    {
+        ulong id = speaker.GetInstanceId();
+        if (name != "death" && _spoke.TryGetValue(id, out double last) && _clock - last < VoiceEvery) return;
+        _spoke[id] = _clock;
+        Play(name, speaker.GlobalPosition + Vector3.Up * 1.6f, louder, pitch);
+    }
+
+    // What a weapon makes of the thing it meets
+    public void Meet(Weapon weapon, GodotObject what, Vector3 at, float damage, bool thrown = false)
+    {
+        string made = SurfaceOf(what) switch { "metal" => "metal", "wood" => "wood", "body" => "body", _ => "stone" };
+        switch (weapon)
+        {
+            case Weapon.Hammer: Play("hammer_" + made, at); break;
+            case Weapon.Pistol when made == "body": Play("punch", at, 0f, 1.1f); break;
+            case Weapon.Knife when made == "body": Play("cut", at); break;
+            case Weapon.Knife when thrown || made != "metal": Play("stick_" + made, at, thrown ? 0f : -4f, thrown ? 1f : 1.12f); break;
+            default: if (made == "metal") Struck(what, at, damage); else Play("bullet_" + made, at); break;
+        }
     }
 
     // For something struck by a shot or a blade. Things with no metal in them are left to the weapon's own sound.

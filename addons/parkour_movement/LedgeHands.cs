@@ -123,6 +123,12 @@ public partial class LedgeHands : Node
         }
         _barWeight = 0f;
 
+        _climb = Mathf.MoveToward(_climb, Motor.IsWallClimbing && ClimbPhase >= 0f ? 1f : 0f, dt * 9f);
+        if (Motor.IsWallClimbing && ClimbPhase >= 0f)
+        {
+            (Ik.Left, Ik.Right) = (Climbing(0), RightHandBusy ? default : Climbing(1));
+            return;
+        }
         if (Motor.IsBracing)
         {
             // Both palms on the wall, taking the weight, then pushing off
@@ -164,6 +170,32 @@ public partial class LedgeHands : Node
         Ik.Left = new HandIK.Hand { Target = _at[0] + Vector3.Up * tremble * Mathf.Sin(_shake * 61f), Weight = _weight };
         Ik.Right = new HandIK.Hand { Target = _at[1] + Vector3.Up * tremble * Mathf.Sin(_shake * 53f), Weight = _weight };
         for (int i = 0; i < 2; i++) Touch(i, dt);
+    }
+
+    public float ClimbPhase { get; set; } = -1f;    // set by the host while running up a wall: 0..1 through two steps
+    private float _climb;
+    private readonly bool[] _pressing = new bool[2];
+
+    // Running up a wall: each palm presses while the opposite foot pushes, stays where it is as the body goes past, then goes up for the next
+    private HandIK.Hand Climbing(int hand)
+    {
+        Vector3 wall = Motor.WallNormal, right = Vector3.Up.Cross(wall);
+        float t = Mathf.PosMod(ClimbPhase + (hand == 1 ? 0f : 0.5f), 1f), lift = Mathf.Clamp((t - 0.5f) / 0.5f, 0f, 1f);
+        Vector3 from = Motor.Body.GlobalPosition + Vector3.Up * 1.65f + right * (hand == 0 ? -0.2f : 0.2f);
+        _ray ??= new PhysicsRayQueryParameters3D { Exclude = new Godot.Collections.Array<Rid> { Motor.Body.GetRid() } };
+        (_ray.From, _ray.To, _ray.CollisionMask) = (from + wall * 0.2f, from - wall * 1f, Motor.WorldMask);
+        using var hit = Motor.Body.GetWorld3D().DirectSpaceState.IntersectRay(_ray);
+        Vector3 next = hit.Count > 0 ? hit["position"].AsVector3() : _palm[hand] with { Y = from.Y };
+        if (hit.Count == 0 && _climb <= 0.2f) return default; // over the top already
+        bool pressing = t < 0.5f;
+        if (_climb <= 0.2f || (pressing && !_pressing[hand])) _palm[hand] = next;
+        _pressing[hand] = pressing;
+        _palm[hand].Y = Mathf.Max(_palm[hand].Y, Motor.Body.GlobalPosition.Y + 1.15f); // left behind by a fast climb, it slides
+        Vector3 at = pressing ? _palm[hand] : _palm[hand].Lerp(next, Mathf.SmoothStep(0f, 1f, lift)) + wall * 0.1f * Mathf.Sin(lift * Mathf.Pi);
+        var pose = HandIK.Palm(at + wall * 0.045f, _climb, Vector3.Up, -wall, hand == 1);
+        pose.Reach = 0.1f;
+        pose.Joint = Vector3.Down + right * (hand == 0 ? -0.5f : 0.5f) + wall * 0.3f;
+        return pose;
     }
 
     // Standing or walking by a wall, the near hand rests on it, and is moved along a hand's reach at a time

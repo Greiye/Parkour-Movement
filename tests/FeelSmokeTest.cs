@@ -178,7 +178,7 @@ public partial class FeelSmokeTest : Node
     {
         var skeleton = _player.Weapons.Skeleton;
         int Bone(string ending) { for (int i = 0; i < skeleton.GetBoneCount(); i++) if (skeleton.GetBoneName(i).EndsWith(ending)) return i; return -1; }
-        float least = 0f;
+        float least = 0f, aside = 0f;
         void Knees()
         {
             foreach (string side in new[] { "Left", "Right" })
@@ -190,6 +190,7 @@ public partial class FeelSmokeTest : Node
                 Vector3 front = upper.Basis.Orthonormalized() * skeleton.GetBoneGlobalRest(thigh).Basis.Orthonormalized().Inverse() * Vector3.Back;
                 front = (front - along * front.Dot(along)).Normalized();
                 least = Mathf.Min(least, Mathf.RadToDeg(Mathf.Atan2(-shin.Dot(front), shin.Dot(along))));
+                aside = Mathf.Max(aside, Mathf.RadToDeg(Mathf.Asin(Mathf.Min(1f, Mathf.Abs(shin.Dot(along.Cross(front)))))));
             }
         }
         async Task Watch(string move, int rating, Func<Task> act)
@@ -197,7 +198,7 @@ public partial class FeelSmokeTest : Node
             await Place(Open);
             Motor.Agility.Rating = rating;
             await Frames(12);
-            least = 0f;
+            least = aside = 0f;
             skeleton.SkeletonUpdated += Knees;
             await act();
             skeleton.SkeletonUpdated -= Knees;
@@ -206,6 +207,43 @@ public partial class FeelSmokeTest : Node
         async Task Sprint(int frames) { Input.ActionPress("forward"); Input.ActionPress("sprint"); await Frames(frames); }
 
         await Watch("skid", 8, async () => { await Sprint(40); Input.ActionRelease("forward"); Input.ActionRelease("sprint"); await Frames(40); });
+        Check("The thigh turns with the foot in a skid", aside < 15f, $"shin {aside:0} degrees out of line at worst");
+        await Watch("ragdoll into prone", 8, async () =>
+        {
+            Motor.StayDown = true;
+            await Sprint(35);
+            Motor.StartRagdoll(Vector3.Zero);
+            await Frames(110);
+            Motor.StayDown = false;
+            for (int i = 0; i < 300 && (Motor.IsRagdolling || Motor.IsFallen); i++) await Frames(1);
+        });
+        bool climbed = false;
+        float gap = 9f, knee = 9f;
+        int palms = 0, looks = 0;
+        await Watch("run up a wall", 16, async () =>
+        {
+            await Place(new Vector3(-16f, 0.05f, -21f), Mathf.Pi);
+            Input.ActionPress("forward");
+            for (int i = 0; i < 90 && _player.GlobalPosition.Z < -17f; i++) await Frames(1);
+            await Tap("jump");
+            for (int i = 0; i < 90; i++)
+            {
+                await Frames(1);
+                if (!Motor.IsWallClimbing) { if (climbed) break; continue; }
+                climbed = true;
+                if (!_player.IsOnWall()) continue;
+                Vector3 wall = Motor.WallNormal, body = _player.GlobalPosition;
+                gap = float.MaxValue;
+                foreach (string side in new[] { "LeftHand", "RightHand" })
+                    gap = Mathf.Min(gap, (skeleton.GlobalTransform * skeleton.GetBoneGlobalPose(Bone(side)).Origin - body).Dot(wall) + 0.35f);
+                foreach (string side in new[] { "LeftLeg", "RightLeg" })
+                    knee = Mathf.Min(knee, (skeleton.GlobalTransform * skeleton.GetBoneGlobalPose(Bone(side)).Origin - body).Dot(wall) + 0.35f);
+                looks++;
+                if (gap < 0.2f) palms++;
+            }
+        });
+        Check("A palm is on the wall while running up it", climbed && looks > 5 && palms > looks * 0.7f, $"{palms} of {looks} ticks, last {gap:0.00} m off");
+        Check("The knees stay out of the wall", climbed && knee > 0.05f, $"{knee:0.00} m off at the nearest");
         bool slid = false;
         await Watch("slide into prone", 12, async () => { await Sprint(40); await Tap("slide"); await Frames(3); slid = Motor.IsSliding; await Frames(110); });
         Check("It did slide", slid, "sprinting");

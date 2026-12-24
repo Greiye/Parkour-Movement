@@ -15,6 +15,7 @@ public sealed record Strike(float Range, float Arc, float Damage, float WindUp, 
     public bool Left { get; init; }                     // which hand swings
     public bool Both { get; init; }                     // both hands together
     public bool Whole { get; init; }                    // done with the whole body, so the arms are left to its animation
+    public bool Cry { get; init; }                      // shouted, so nothing is swung
     public bool Blade { get; init; }                    // a cut or a stab rather than a blow
     public string Weapon { get; init; }                 // what it is done with, for familiarity. Null teaches nothing
     public float Xp { get; init; } = 10f;               // taught by a hit

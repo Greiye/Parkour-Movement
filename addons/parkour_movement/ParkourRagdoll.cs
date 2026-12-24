@@ -589,7 +589,24 @@ public partial class ParkourRagdoll : SkeletonModifier3D
             pose.Basis = new Basis(pose.Basis.GetRotationQuaternion().Slerp(wanted.Normalized(), weight)).ScaledLocal(scale);
             if (name == "Hips") pose.Origin = pose.Origin.Lerp(local * _last[bone].Origin, weight); // the rest hang from it, so nothing stretches
             skeleton.SetBoneGlobalPose(bone, pose);
+            if (!IsActive && name is "LeftShin" or "RightShin") Straighten(skeleton, bone);
         }
+    }
+
+    // Halfway between two good poses a knee can be bent forward. It stops at straight instead.
+    private static void Straighten(Skeleton3D skeleton, int bone)
+    {
+        int above = skeleton.GetBoneParent(bone), below = -1;
+        foreach (int child in skeleton.GetBoneChildren(bone)) if (skeleton.GetBoneName(child).EndsWith("Foot")) below = child;
+        if (below < 0) return;
+        Transform3D thigh = skeleton.GetBoneGlobalPose(above), shin = skeleton.GetBoneGlobalPose(bone);
+        Vector3 along = (shin.Origin - thigh.Origin).Normalized(), lower = skeleton.GetBoneGlobalPose(below).Origin - shin.Origin;
+        Vector3 front = thigh.Basis.Orthonormalized() * skeleton.GetBoneGlobalRest(above).Basis.Orthonormalized().Inverse() * Vector3.Back;
+        front = (front - along * front.Dot(along)).Normalized();
+        float over = lower.Dot(front);
+        if (over <= 0f) return;
+        shin.Basis = new Basis(new Quaternion(lower.Normalized(), (lower - front * over).Normalized())) * shin.Basis;
+        skeleton.SetBoneGlobalPose(bone, shin);
     }
 
     // A hard knock can still push a joint past its limit for a tick or two. That is never shown.

@@ -528,7 +528,7 @@ public partial class ParkourSmokeTest : Node
             await run();
             foreach (var c in clips) Check($"Animation '{c}'", seen.Contains(c), "saw " + string.Join(", ", seen));
         }
-        await Expect(() => Mantle(2.0f, 8), "jump_hop", "mantle");
+        await Expect(() => Mantle(2.0f, 8), "jump_up", "mantle");
         await Expect(async () => { await Dash(12); await Frames(90); }, "dash", "idle");
         await Expect(async () => { await WallKick(10); await Frames(120); }, "wall_kick", "wall_kick_air");
         await Expect(() => Roll(10), "jump_air", "forward_roll", "jog");
@@ -1539,7 +1539,7 @@ public partial class ParkourSmokeTest : Node
         // Every sound has a recording
         var recorded = MoveRecordings.Load(sounds.Recordings);
         int takes = recorded.Values.Select(r => r.Stream).OfType<AudioStreamRandomizer>().Sum(r => r.StreamsCount);
-        Check("Recordings are found", recorded.Count == 48 && takes > recorded.Count, $"{recorded.Count} sounds, {takes} takes");
+        Check("Recordings are found", recorded.Count == 55 && takes > recorded.Count, $"{recorded.Count} sounds, {takes} takes");
         Check("Without the folder nothing is recorded", MoveRecordings.Load("res://nowhere").Count == 0, "falls back to synthesised");
 
         // The slide goes on for as long as the character slides

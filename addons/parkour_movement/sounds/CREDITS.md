@@ -35,6 +35,7 @@ No attribution is required. The sounds here are edited and layered from them.
 | jump_grunt_01 by arther1974 | https://freesound.org/s/808213/ | voice/jump_grunt |
 | jump_grunt_02 by arther1974 | https://freesound.org/s/808215/ | voice/jump_grunt |
 | jump_grunt_03 by arther1974 | https://freesound.org/s/808216/ | voice/jump_grunt |
+| Tirolina by crooner | https://freesound.org/s/196403/ | zip line |
 
 Synthesized for this pack: wind loops, whoosh air, and low body thumps.
 

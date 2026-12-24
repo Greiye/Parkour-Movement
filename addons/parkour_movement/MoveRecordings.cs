@@ -14,11 +14,14 @@ public static class MoveRecordings
         ("jump", "jump/jump", -2f), ("wall_jump", "jump/wall_jump", -4f),
         ("land_soft", "land/land_soft", 2f), ("land_hard", "land/land_hard", -3f), ("roll", "land/roll", 3f),
         ("grab", "traversal/ledge_grab", 0f), ("vault", "traversal/vault", 1f), ("climb", "traversal/climb_up", 0f), ("wall_step", "traversal/wall_run_step", 4f),
+        ("hold", "traversal/hold", 2f), ("bar_grab", "traversal/bar_grab", 0f), ("slip", "traversal/slip", 0f),
+        ("crawl", "traversal/crawl", 2f), ("prone", "traversal/prone", 1f), ("cover", "traversal/cover", 1f),
         ("effort", "voice/effort", -4f), ("grunt", "voice/grunt", -2f), ("jump_grunt", "voice/jump_grunt", -4f), ("breath", "voice/breath", 7f),
     };
     private static readonly (string Name, string File, float Trim)[] Loops =
     {
         ("wind_run", "wind/wind_run_loop", 0f), ("wind_fast", "wind/wind_fast_loop", 0f), ("wind_fall", "wind/wind_fall_loop", 0f),
+        ("zip", "traversal/zip_loop", 0f),
     };
     private static readonly (string Surface, string File)[] Grounds =
         { ("stone", "concrete"), ("grass", "grass_dirt"), ("gravel", "gravel"), ("metal", "metal"), ("wood", "wood"), ("wet", "wet") };

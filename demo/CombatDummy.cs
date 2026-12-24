@@ -20,8 +20,10 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
 
     public Combatant Combatant { get; } = new() { Team = 1 };
     public Striker Striker { get; } = new();
+    public event System.Action<string> Stepped;      // on what, for footsteps
     public string Current { get; private set; } = "";
 
+    private const float StepLength = 0.68f;
     private static PackedScene _soldier;
     private readonly float _gravity = ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle();
     private Node3D _model, _knife;
@@ -29,6 +31,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     private Reel _reel;
     private Skeleton3D _skeleton;
     private float _attackIn, _down, _lock, _unarmed, _rest, _pace;
+    private float _walked;
     private bool _floored, _onFront;
     private Vector3 _home, _goal;
     private Label3D _mark;
@@ -38,6 +41,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
 
     public override void _Ready()
     {
+        SetMeta("surface", "body");     // for the sound of hits
         CollisionLayer = Combatant.FighterLayer;
         CollisionMask = 1 | Combatant.FighterLayer;
         AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.35f, Height = 1.8f }, Position = Vector3.Up * 0.9f });
@@ -125,6 +129,12 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         Vector3 push = Combatant.Push;
         Velocity = new Vector3(push.X + walk.X, IsOnFloor() ? 0f : Velocity.Y - _gravity * dt, push.Z + walk.Z);
         MoveAndSlide();
+        if (IsOnFloor() && !_floored && (_walked += walk.Length() * dt) > StepLength)
+        {
+            _walked = 0f;
+            string on = GetLastSlideCollision() is { } floor ? HitSounds.SurfaceOf(floor.GetCollider()) : "";
+            Stepped?.Invoke(on == "" ? "stone" : on);
+        }
         if (GlobalPosition.Y < -20f) { GlobalPosition = _home; Velocity = Vector3.Zero; } // thrown off the map
     }
 

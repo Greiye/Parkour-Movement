@@ -88,7 +88,7 @@ A move that is left out can't be attempted at any rating, and its button does no
 The motor's code is in one folder per layer (`movement`, `climbing`, `parkour`, `freerunning`, `magic`). They compile together, so switch layers off rather than deleting folders.
 
 ## Try the demo
-Open this folder in Godot 4.8 **.NET** (with the .NET 10 SDK) and press Play (F5). `demo/parkour_test.tscn` loads with a third-person soldier and a test course:
+Open this folder in Godot 4.8 **.NET** (with the .NET 10 SDK) and press Play (F5). It opens on a menu of modules. Most of them are places on the test map, `demo/parkour_test.tscn`, with a third-person soldier and a test course:
 
 The test map is a warehouse: `demo/Warehouse.cs` puts a floor, walls, roof, lamps and crates round any area (`Size`, `NorthDoor`, `OpenSouth`, `Crates`), and the random course and your own buildings get halls of their own. Its concrete and corrugated iron textures are from [Poly Haven](https://polyhaven.com) (CC0).
 
@@ -127,6 +127,11 @@ The soldier is animated with CC0 clips from Mesh2Motion (see `demo/models/CREDIT
 ## Random course
 **New random course** in the pause menu puts every obstacle once, in random order, on one long track beside the map, at the agility you have. The same seed gives the same order (`RandomCourse.Go(seed)`). R returns to its start.
 
+## Start menu
+`demo/StartMenu.cs` lists the modules: parkour course, climbing wall, weapons range, class arena (with the class picked beside it), random course, building yard and weapon crafting. Mouse, arrow keys and Enter, or a gamepad. **Main menu** in the pause menu comes back to it, and Esc or Start does at the crafting bench. What your hands have learned about each weapon carries over from one module to the next.
+
+`-- --module=<id>` skips it (`parkour`, `climbing`, `weapons`, `arena`, `random`, `buildings`, `crafting`), and so does `-- --building=<path>`. To add a module, add a line to `StartMenu.Modules` and a picture named after its id to `demo/menu/`.
+
 ## Pause menu
 The panel at the bottom right shows what each button does at that moment, with a class or without.
 
@@ -155,7 +160,7 @@ Standing or walking close to a wall, the near hand goes to it and walks along. `
 
 - **Pistol:** 12 rounds, reloads itself. Works in every move, limp included: where a move needs a hand, the left one does it. From a ledge you hang by the left hand and turn out to aim, which tires you faster (`OneHandedDrain`, 1.6). Only lying knocked down stops it.
 - **Knife:** attack slashes twice, then stabs. Aiming holds it by the blade beside the ear, and attack then throws it; you carry three, or any number with `InfiniteKnives` (the last `MostKnivesOut`, 20, stay in the world). A knife drops out of a target after 3 seconds.
-- **Hit sounds:** `HitSounds` plays recordings (CC0) for hits: anything with metadata `surface` set to `metal` rings, bodies thud, blocked blades clang. Pass it `Weapons.HitAt`, as in `demo/DemoPlayer.cs`.
+- **Weapon and fight sounds:** `HitSounds` plays recordings (CC0, see `sounds/CREDITS.md`). Set `Weapons.Sounds` to one and shots, reloading, drawing, swings, thrown knives, the hammer and whatever they hit are heard by themselves. What is hit goes by metadata `surface` on it or its parents: `metal`, `wood`, `body` (someone), or else stone. Voices, scuffles and falls are for the host to play with `Play` and `Say`, as in `demo/DemoPlayer.cs`. `HitSounds.Names` lists them all.
 - **Hammer:** slow and heavy, 45 damage. It cannot be thrown.
 - **Knife as a handhold:** a knife stuck in a wall can be grabbed like a ledge. Jump again to reach the next knife or ledge, or to spring up. Attack beside it, or while hanging from it, pulls it out. Knives on the ground are picked up by walking over them.
 
@@ -183,6 +188,22 @@ Implement `IDamageable` on whatever can be hurt, as in `demo/Target.cs` (which c
 - **Testing:** the demo's pause menu has the rate of gain (Off, Normal, x10, x100, Max), a level, a weight and a number of changed parts for each weapon, and a reset. Nothing is saved on quitting.
 
 Adapted from [Weapon Mastery](https://github.com/AhHanie/Weapon-Mastery) (MIT, notice beside the code).
+
+## Weapon crafting
+`addons/weapon_crafting/` stands alone: whittle a handle or club head, knap a flint blade or groove a hammerstone, and bind them. The **Weapon crafting** module opens its workshop (`demo/Workshop.cs`).
+
+| Place | Mouse and keys |
+|---|---|
+| 1 Bench | Drag along the wood to shave, with the grain or it tears. Wheel: pressure. Q/E: roll. S: saw at the cursor |
+| 2 Mat | Hold near a flint edge, let go at the green mark. Wheel: angle. T: hammerstone or antler. F: turn over. R: other edge. Hold on a cobble to tap a groove |
+| 3 Bind | Hold to pull, let go before the red mark |
+| 4 Stump | Click: strike. R: tighten. H: rework the head. X: take apart. F5: save |
+
+Z undoes and G shows the outline to aim for at 1 and 2 (`Sandbox`, off for a game). Whittling needs something sharp, so take a flint flake first. With a gamepad the left stick moves the cursor and the help line names the buttons (`BenchPad`).
+
+Finished weapons are kept in `user://weapons` as `.weapon.json`, which holds the strokes and replays to the same shape. **Fight with it** takes the one in hand to the weapons range, and the last six are carried in every module (`demo/CraftedWeapons.cs`). There they use their own numbers: damage from the edge or the weight, reach from the length, the time a swing takes from the balance, and weight for familiarity. Blows dull edges, loosen bindings and crack handles, and a broken one has to go back to the bench.
+
+To give another weapon its own shape and numbers, set `WeaponItem.Made`. `core/` has no Godot types. Wear per blow and the damage scale are tuned by feel, in `Weapon.Strike` and `Weapon.Measure`.
 
 ## Classes
 `addons/parkour_classes/` is optional and needs `parkour_movement` and `parkour_weapons`. It adds fourteen classes, from Fighter and Rogue to Bard and Cartomancer, each with its own gamepad layout in combat, its own parkour moves and its own weight. Pick one in the demo's pause menu, then press R3 (Tab) to lock on. See [its guide](addons/parkour_classes/README.md).
@@ -257,12 +278,12 @@ Turn it off with **Stamina** in the pause menu, or `UseStamina`. `StaminaUse`, `
 
 ## Looking, breathing, sound and impact
 - **`UpperBody`** turns the head, neck and chest toward `ViewDirection`, glances up at a wall ahead, and breathes harder the more tired they are. Add it to the skeleton before any `HandIK`. Set `Attention` to 0 while aiming or in first person.
-- **`MoveSounds`** plays footsteps when a foot really comes down, landings, slides, cloth, grabs, wind, effort and tired breathing. Set metadata `surface` on a collider or its parent to `stone`, `metal`, `wood`, `grass`, `gravel` or `wet`. `Played` gives each sound's name and place, e.g. for guards to hear. `Voice` and `Wind` turn those two off. The motor doesn't make the jump itself, so call `Play("jump")` when your controller does.
+- **`MoveSounds`** plays footsteps when a foot really comes down, landings, slides, cloth, grabs, climbing holds, crawling, zip lines, wind, effort and tired breathing. Set metadata `surface` on a collider or its parent to `stone`, `metal`, `wood`, `grass`, `gravel` or `wet`. `Played` gives each sound's name and place, e.g. for guards to hear. `Voice` and `Wind` turn those two off. The motor doesn't make the jump itself, so call `Play("jump")` when your controller does. `PlayFor(someone, "step_stone")` gives others footsteps too.
   - The recordings are in `addons/parkour_movement/sounds`, all CC0 (see its `CREDITS.md`). Each sound picks from numbered takes (`roll_01.wav`, `roll_02.wav`…), so add or delete takes freely. `MoveRecordings.cs` lists them with their levels.
   - Put a stream in `Replace` to override one sound. Clear `Recordings` or delete the folder to go back to simple synthesised sounds.
 - **`ImpactFx`** adds dust, a small camera knock and controller rumble to landings, skids and crashes. `Dust` and `Shake` turn them off.
 
-The pause menu has switches for sounds, and for shake and rumble.
+The pause menu has switches for sounds, grunts, the hall's ambience, and for shake and rumble.
 
 ## Input forgiveness
 A jump pressed up to 0.12 s after running off an edge still counts (`LateJumpTime`), and a jump or slide pressed up to 0.15 s before landing happens on landing (`EarlyPressTime`). This covers every move that starts with the button on the ground. Your controller should do its plain jump when `Step()` returns `Jump`.
@@ -391,7 +412,7 @@ While `IsWallJumping` is true, ignore look input in your controller, as `demo/De
 ```
 godot --headless --fixed-fps 60 --path . res://tests/smoke_test.tscn
 ```
-Drives the demo player through mantle, dash, slide, wall run, wall kick, ledges, flips, backflip chains, vaults, free-running, wallspin, wall climb at any timing, stopping at and crashing into walls, skids, turning on the spot, starts and landings, feet on slopes, late and early presses, steady aiming, stamina, looking round, footsteps, the climbing-only starter, precision jumps, balance, crouch and crawl, bars, poles, momentum, the ragdoll, clumsiness, magic, attempts, grip, weapons, steps, round and sloped obstacles, motion smoothing, rolls by direction of fall, lunges, loose legs, one-handed shooting, moving targets, cat leaps, tic-tacs, zip lines, pipes, corner swings, tight gaps, vault styles, dropping to hang, slide-hops, move sets, the random course, slow motion, the pause menu, test stations, roll, sprint, gamepad input, camera views and speed at several ratings, checks that the matching animations play, and prints PASS/FAIL. It exits with code 1 on any failure. Add `-- --part=1` to `6` to run one part; the six can run at the same time. `res://tests/class_test.tscn` tests the classes the same way, `res://tests/all_classes_test.tscn` tests the newer ones (`-- --class=Bard` for one), `res://tests/grappling_test.tscn` tests the Grappler's grabs, moves, ground positions, escape time and stats (parts 1 to 4), `res://tests/building_test.tscn` tests the building loader and drives the player through the building yard, and `res://tests/feel_test.tscn` tests getting hurt, limb control, lying face up, limb climbing, pushing, wrestling and aim sway. `res://tests/familiarity_test.tscn` tests the rules of weapon familiarity and `res://tests/familiarity_play_test.tscn` tests them in play. The other tests run without it.
+Drives the demo player through mantle, dash, slide, wall run, wall kick, ledges, flips, backflip chains, vaults, free-running, wallspin, wall climb at any timing, stopping at and crashing into walls, skids, turning on the spot, starts and landings, feet on slopes, late and early presses, steady aiming, stamina, looking round, footsteps, the climbing-only starter, precision jumps, balance, crouch and crawl, bars, poles, momentum, the ragdoll, clumsiness, magic, attempts, grip, weapons, steps, round and sloped obstacles, motion smoothing, rolls by direction of fall, lunges, loose legs, one-handed shooting, moving targets, cat leaps, tic-tacs, zip lines, pipes, corner swings, tight gaps, vault styles, dropping to hang, slide-hops, move sets, the random course, slow motion, the pause menu, test stations, roll, sprint, gamepad input, camera views and speed at several ratings, checks that the matching animations play, and prints PASS/FAIL. It exits with code 1 on any failure. Add `-- --part=1` to `6` to run one part; the six can run at the same time. `res://tests/class_test.tscn` tests the classes the same way, `res://tests/all_classes_test.tscn` tests the newer ones (`-- --class=Bard` for one), `res://tests/grappling_test.tscn` tests the Grappler's grabs, moves, ground positions, escape time and stats (parts 1 to 4), `res://tests/building_test.tscn` tests the building loader and drives the player through the building yard, and `res://tests/feel_test.tscn` tests getting hurt, limb control, lying face up, limb climbing, pushing, wrestling and aim sway. `res://tests/familiarity_test.tscn` tests the rules of weapon familiarity and `res://tests/familiarity_play_test.tscn` tests them in play. `res://tests/menu_test.tscn` starts every module from the menu and comes back, then binds a knife, fights with it and takes the worn knife back to the bench. `res://tests/crafting_core_test.tscn` and `res://tests/crafting_bench_test.tscn` test weapon crafting by itself. The other tests run without it.
 
 ## Install
 Copy `addons/parkour_movement/` (and `addons/parkour_weapons/` if wanted) into your Godot C# project, or add this repo as a git submodule at that path. The `.csproj` in this repo exists only to build-check the module.
