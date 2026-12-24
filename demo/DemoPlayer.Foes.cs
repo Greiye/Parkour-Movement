@@ -24,7 +24,7 @@ public partial class DemoPlayer
     // Afresh, in a row across from where the player starts
     public void SpawnFoes()
     {
-        foreach (var foe in _foes) if (IsInstanceValid(foe)) foe.QueueFree();
+        foreach (var foe in _foes) if (IsInstanceValid(foe)) { foe.Classes.Props?.PutDown(); foe.QueueFree(); }
         _foes.Clear();
         if (!_foesOn) return;
         var squad = new EnemySquad(FoeTuning);
@@ -46,6 +46,7 @@ public partial class DemoPlayer
         GetParent().AddChild(foe);
         Hear(foe.Striker, foe.Combatant);
         HearFoe(foe);
+        HearSword(foe.Classes.Sword);
         foe.Classes.Heard += (name, where, volume, pitch) => HitSounds.Play(name, where, volume, pitch);
         return foe;
     }

@@ -76,6 +76,7 @@ public partial class Combatant : Node3D
     public Transform3D HeldPose { get; set; }
     public float HeldPoseWeight { get; set; }
     public Combatant Cover { get; set; }            // someone held in front, who takes what comes from ahead
+    public Func<HitInfo, bool> Screen { get; set; } // something held up in front that stops this one, if it answers true
     public Vector3 Lean { get; set; }               // the way someone being dragged is tipped, in radians
 
     // A model standing here, tipped about its chest with the feet still on the floor
@@ -112,6 +113,7 @@ public partial class Combatant : Node3D
 
         Vector3 here = Body.GlobalPosition, from = hit.Source?.Body.GlobalPosition ?? here - hit.Direction;
         if (Cover is { IsAlive: true } cover && CombatRules.GuardCovers(from, here, Facing)) { cover.Take(hit with { Source = this, Unblockable = true, Knockback = 0f }); return HitResult.Blocked; }
+        if (Screen != null && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing) && Screen(hit)) { Struck?.Invoke(hit, HitResult.Blocked, 0f); return HitResult.Blocked; }
         var (blade, turned) = hit.Swept || hit.Unblockable || Sword is not { Drawn: true } ? default : Sword.Answer(hit);
         if ((Parrying > 0f && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing)) || turned)
         {
@@ -176,6 +178,7 @@ public partial class Combatant : Node3D
     public void Heal(float amount) { if (IsAlive) Health = Mathf.Min(MaxHealth, Health + amount); }
 
     public BodyZone? LastHit { get; private set; }  // null when it was more than one part
+    public Vector3 Shiver { get; set; }            // HitImpact's: how far to draw the body from where it is
     public HitInfo Blow { get; private set; }           // the one that hurt last, none after a fall
 
     // The body as if it stood upright, 1.8 m tall, feet at the origin and facing -Z: from there to where it really is

@@ -34,7 +34,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     protected readonly float _gravity = ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle();
     private Node3D _model, _knife;
     protected AnimationPlayer _anim;
-    private Reel _reel;
+    protected Reel _reel;
     private HandIK _legs;       // keeps the feet on the floor as the knees give
     protected Skeleton3D _skeleton;
     protected float _lock;      // seconds a clip played once still has to go
@@ -179,7 +179,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     private void Feel(HitInfo hit, HitResult result, float damage)
     {
         if (result != HitResult.Hit || !Combatant.IsAlive || Combatant.HeldBy != null) return;
-        _reel.Hit(hit.Direction, Mathf.Clamp(0.2f + damage / 40f + hit.Knockback / 25f, 0.2f, 0.9f));
+        HitImpact.React(_reel, Combatant.LastHit, hit.Direction, Mathf.Clamp(0.2f + damage / 40f + hit.Knockback / 25f, 0.2f, 0.9f));
         if (_floored || Combatant.Floored > 0f || (damage < 4f && hit.Knockback < 5f)) return;
         bool behind = hit.Direction.Dot(Combatant.Facing) > 0.4f;
         OneShot(behind ? "flinch_back" : damage >= 14f ? "flinch_head" : "flinch_body", 0f, 0.99f, 0.6f, 0.05f);
@@ -357,7 +357,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
             else if (Combatant.Guarding || (Mode is DummyMode.Attack or DummyMode.Knife or DummyMode.Sword && Combatant.IsAlive)) Play("guard");
             else Play("idle");
         }
-        _knife.Visible = Combatant.Armed && Sword == null;
+        _knife.Visible = Combatant.Armed && Combatant.Sword is not { Drawn: true } && Sword == null;
 
         // The model faces +Z. Someone who has hold of the body says where it goes
         var own = new Transform3D(GlobalBasis.Orthonormalized() * new Basis(Vector3.Up, Mathf.Pi), GlobalPosition + Vector3.Down * _reel.HipDrop);
@@ -366,7 +366,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         _legs.Left.Shift = _legs.Right.Shift = held > 0f ? Vector3.Zero : Vector3.Up * _reel.HipDrop;
         own = Combatant.Leaning(own);
         if (held > 0f) own = own.InterpolateWith(Combatant.HeldPose.Orthonormalized(), Mathf.SmoothStep(0f, 1f, held));
-        _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f * Size)), own.Origin);
+        _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f * Size)), own.Origin + Combatant.Shiver);
 
         _mark.Text = Thought + (!Combatant.IsAlive ? "" : Combatant.Staggered > 0f ? "staggered" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : Wounds.Enabled ? Combatant.Wounds.Summary() : "");
     }

@@ -61,6 +61,9 @@ public partial class KitProps : Node
                 Box(new(0.035f, 0.05f, 0.5f), wood, new(0f, 0.02f, -0.24f));
                 Box(new(0.03f, 0.09f, 0.1f), wood, new(0f, 0.05f, -0.52f), new(-40f, 0f, 0f));
                 break;
+            case KitProp.Pistol:
+                root.AddChild(ParkourWeapons.WeaponModels.Pistol());
+                break;
             case KitProp.Flute:
                 Box(new(0.03f, 0.03f, 0.62f), pale, new(0f, 0.02f, -0.16f));
                 Box(new(0.045f, 0.035f, 0.06f), wood, new(0f, 0.02f, 0.12f));
