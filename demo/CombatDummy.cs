@@ -1,24 +1,40 @@
+using System.Collections.Generic;
 using Godot;
 using ParkourClasses;
+using ParkourMovement;
 using ParkourWeapons;
 
-public enum DummyMode { Idle, Guard, Attack }
+public enum DummyMode { Idle, Guard, Attack, Roam, Knife }
 
-// Something to try the classes on: it stands there, blocks, or swings every two seconds.
+// Someone to try the classes on: the player's soldier in a red shirt, who stands there, blocks, punches every two seconds,
+// walks about, or has a knife.
 public partial class CombatDummy : CharacterBody3D, IDamageable
 {
     [Export] public DummyMode Mode { get; set; }
     [Export] public float AttackEvery { get; set; } = 2f;
     [Export] public float DownTime { get; set; } = 3f;
+    [Export] public float RoamRadius { get; set; } = 3.5f;
+    [Export] public float RoamSpeed { get; set; } = 1.3f;
+    [Export] public float RearmTime { get; set; } = 10f;        // seconds until a knife that was taken is replaced
+    [Export] public Color Shirt { get; set; } = new(0.62f, 0.07f, 0.06f);
 
     public Combatant Combatant { get; } = new() { Team = 1 };
     public Striker Striker { get; } = new();
+    public string Current { get; private set; } = "";
 
+    private static PackedScene _soldier;
     private readonly float _gravity = ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle();
-    private Node3D _model;
-    private StandardMaterial3D _skin;
-    private float _attackIn, _down;
-    private Vector3 _home;
+    private Node3D _model, _knife;
+    private AnimationPlayer _anim;
+    private Reel _reel;
+    private Skeleton3D _skeleton;
+    private float _attackIn, _down, _lock, _unarmed, _rest, _pace;
+    private bool _floored;
+    private Vector3 _home, _goal;
+    private Label3D _mark;
+
+    // One coat of paint for all of them
+    private static readonly Dictionary<Color, StandardMaterial3D> Cloth = new();
 
     public override void _Ready()
     {
@@ -29,36 +45,90 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         AddChild(Striker);
         Striker.Fighter = Combatant;
         _attackIn = AttackEvery;
-        _home = GlobalPosition;
+        _home = _goal = GlobalPosition;
 
-        _skin = new StandardMaterial3D();
-        AddChild(_model = new Node3D());
-        _model.AddChild(new MeshInstance3D { Mesh = new CapsuleMesh { Radius = 0.3f, Height = 1.8f, Material = _skin }, Position = Vector3.Up * 0.9f });
-        // Shows which way it faces
-        _model.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.12f, 0.12f, 0.35f), Material = _skin }, Position = new Vector3(0f, 1.5f, -0.35f) });
+        _soldier ??= GD.Load<PackedScene>("res://demo/models/soldier.glb");
+        AddChild(_model = _soldier.Instantiate<Node3D>());
+        _model.Scale = Vector3.One * (1.8f / 2.79f);
+        Dress(_model, Shirt);
+        var skeleton = _skeleton = (Skeleton3D)_model.FindChildren("*", "Skeleton3D", true, false)[0];
+        _anim = (AnimationPlayer)_model.FindChildren("*", "AnimationPlayer", true, false)[0];
+        foreach (var name in new[] { "idle", "guard", "walk" }) _anim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
+        _pace = PoseClips.GaitSpeed(_anim, skeleton, "walk") * _model.Scale.X;
+        skeleton.AddChild(_reel = new Reel());
+        _knife = WeaponModels.InHand(skeleton, WeaponModels.Knife());
+        Combatant.Armed = Mode == DummyMode.Knife;
+        AddChild(_mark = new Label3D { Position = Vector3.Up * 2.05f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, PixelSize = 0.004f, FontSize = 48, OutlineSize = 14, Modulate = new Color(1f, 0.45f, 0.3f) });
+        Play("idle");
+        _anim.Advance(GD.Randf() * 2f);
 
-        Combatant.Died += () => { _down = DownTime; Striker.Cancel(); CollisionLayer = 0; };
+        Combatant.Died += () => { _down = DownTime; Striker.Cancel(); CollisionLayer = 0; if (!_floored) OneShot("fall_back", 0.06f, 0.56f, 0.6f); _floored = true; };
+        Combatant.Struck += Feel;
+        Striker.Started += strike => OneShot(Combatant.Armed ? "slash" : "punch_cross", 0f, Combatant.Armed ? 0.95f : 0.85f, strike.WindUp + strike.Recover);
+    }
+
+    // The player's model, told apart by its shirt
+    public static void Dress(Node3D model, Color shirt)
+    {
+        foreach (var node in model.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            var mesh = (MeshInstance3D)node;
+            string name = mesh.Name.ToString();
+            if (name != "body_Cube" && !name.StartsWith("arm")) continue;
+            if (!Cloth.TryGetValue(shirt, out var paint))
+            {
+                paint = mesh.Mesh.SurfaceGetMaterial(0) is StandardMaterial3D was ? (StandardMaterial3D)was.Duplicate() : new StandardMaterial3D();
+                (paint.AlbedoColor, paint.AlbedoTexture) = (shirt, null);
+                Cloth[shirt] = paint;
+            }
+            mesh.SetSurfaceOverrideMaterial(0, paint);
+        }
     }
 
     public void TakeHit(float damage, Vector3 point, Vector3 direction)
         => Combatant.Take(new HitInfo { Damage = damage, Direction = new Vector3(direction.X, 0f, direction.Z).Normalized(), BackstabMult = 1.5f });
 
+    private void Feel(HitInfo hit, HitResult result, float damage)
+    {
+        if (result != HitResult.Hit || !Combatant.IsAlive || Combatant.HeldBy != null) return;
+        _reel.Hit(hit.Direction, Mathf.Clamp(0.2f + damage / 40f + hit.Knockback / 25f, 0.2f, 0.9f));
+        if (_floored || Combatant.Floored > 0f || (damage < 4f && hit.Knockback < 5f)) return;
+        OneShot(damage >= 14f ? "hit_head" : "hit_chest", 0f, 0.95f, 0.45f);
+    }
+
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
-        if (_down > 0f && (_down -= dt) <= 0f) { Combatant.Restore(); CollisionLayer = Combatant.FighterLayer; }
-        bool able = Combatant.IsAlive && Combatant.Stunned <= 0f && Combatant.HeldBy == null;
+        if (_down > 0f && (_down -= dt) <= 0f) { Combatant.Restore(); Combatant.Armed = Mode == DummyMode.Knife; CollisionLayer = Combatant.FighterLayer; }
+        bool able = Combatant.IsAlive && Combatant.Stunned <= 0f && Combatant.HeldBy == null && !_floored;
         if (Mode == DummyMode.Guard) Combatant.Guarding = able;
-        if (Mode == DummyMode.Attack && able) Attack(dt);
+        if (Mode is DummyMode.Attack or DummyMode.Knife && able) Attack(dt);
+        if (Mode == DummyMode.Knife && !Combatant.Armed && Combatant.IsAlive && (_unarmed += dt) > RearmTime) (Combatant.Armed, _unarmed) = (true, 0f);
+        Vector3 walk = Mode == DummyMode.Roam && able ? Roam(dt) : Vector3.Zero;
         Combatant.Tick(dt);
         Striker.Tick(dt);
-        Show();
 
         if (Combatant.Carried) { Velocity = Vector3.Zero; return; }
         Vector3 push = Combatant.Push;
-        Velocity = new Vector3(push.X, IsOnFloor() ? 0f : Velocity.Y - _gravity * dt, push.Z);
+        Velocity = new Vector3(push.X + walk.X, IsOnFloor() ? 0f : Velocity.Y - _gravity * dt, push.Z + walk.Z);
         MoveAndSlide();
         if (GlobalPosition.Y < -20f) { GlobalPosition = _home; Velocity = Vector3.Zero; } // thrown off the map
+    }
+
+    // From one spot near home to another, with a pause at each
+    private Vector3 Roam(float dt)
+    {
+        Vector3 to = (_goal - GlobalPosition) with { Y = 0f };
+        if (to.Length() < 0.3f || (_rest > 0f && IsOnWall()))
+        {
+            if ((_rest -= dt) > 0f) return Vector3.Zero;
+            _rest = (float)GD.RandRange(0.4, 1.4);
+            _goal = _home + Vector3.Forward.Rotated(Vector3.Up, GD.Randf() * Mathf.Tau) * RoamRadius * (float)GD.RandRange(0.4, 1.0);
+            return Vector3.Zero;
+        }
+        Vector3 way = to.Normalized();
+        Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-way.X, -way.Z), 4f * dt), 0f);
+        return Combatant.Facing * RoamSpeed;
     }
 
     private void Attack(float dt)
@@ -72,15 +142,72 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-to.X, -to.Z), 2f * dt), 0f);
         if ((_attackIn -= dt) > 0f) return;
         _attackIn = AttackEvery;
-        Striker.Begin(new Strike(1.45f, 1.6f, 10f, 0.5f, 0.3f));
+        Striker.Begin(Combatant.Armed ? new Strike(1.55f, 1.6f, 16f, 0.5f, 0.45f) { Blade = true } : new Strike(1.45f, 1.6f, 10f, 0.5f, 0.3f));
     }
 
-    private new void Show()
+    // From however they were being held to the clip of lying on the back, without the body moving: the clip lies down by
+    // itself, so the model is turned the other way by as much, and comes upright as the hold's pose fades.
+    private void LieAsHeld()
     {
-        _model.Rotation = new Vector3(Combatant.IsAlive ? 0f : Mathf.Pi / 2f, 0f, 0f);
-        _skin.AlbedoColor = !Combatant.IsAlive ? new Color(0.35f, 0.35f, 0.38f)
-            : Combatant.Stunned > 0f ? new Color(0.95f, 0.85f, 0.3f)
-            : Striker is { IsBusy: true, HasLanded: false } ? new Color(1f, 0.35f, 0.2f)
-            : Combatant.Guarding ? new Color(0.35f, 0.55f, 0.9f) : new Color(0.75f, 0.6f, 0.5f);
+        int hips = Bone("Hips"), neck = Bone("Neck");
+        Vector3 At(int bone) => _skeleton.GetBoneGlobalPose(bone).Origin * _skeleton.GlobalBasis.Scale.X;
+        Basis turned = Combatant.HeldPose.Basis.Orthonormalized();
+        Vector3 middle = Combatant.HeldPose.Origin + turned * At(hips), spine = At(neck) - At(hips);
+        OneShot("fall_back", 0.55f, 0.56f, 0.05f, 0f);
+        _anim.Advance(0);
+        turned *= new Basis(new Quaternion((At(neck) - At(hips)).Normalized(), spine.Normalized()));
+        Combatant.HeldPose = new Transform3D(turned, middle - turned * At(hips));
+    }
+
+    private int Bone(string ending) { for (int i = 0; i < _skeleton.GetBoneCount(); i++) if (_skeleton.GetBoneName(i).EndsWith(ending)) return i; return 0; }
+
+    private void Play(string clip, float rate = 1f, float blend = 0.2f)
+    {
+        if (Current != clip) _anim.SpeedScale = 1f;
+        if (Current != clip || !_anim.IsPlaying()) _anim.Play(clip, blend);
+        _anim.SpeedScale = rate;
+        Current = clip;
+    }
+
+    // Plays part of a clip, backward too, in this many seconds
+    private void OneShot(string clip, float from, float to, float seconds, float blend = 0.1f)
+    {
+        _anim.SpeedScale = 1f;
+        _anim.Play(clip, blend);
+        _anim.Seek(from, true);
+        _anim.SpeedScale = (to - from) / seconds;
+        (Current, _lock) = (clip, seconds);
+    }
+
+    public override void _Process(double delta)
+    {
+        float dt = (float)delta;
+        _lock -= dt;
+        bool flying = Combatant.Carried && Combatant.HeldBy == null;
+        if ((Combatant.Floored > 0f || flying) && !_floored)
+        {
+            _floored = true;
+            if (Combatant.HeldPoseWeight > 0.5f) LieAsHeld(); else OneShot("fall_back", flying ? 0.25f : 0.4f, 0.56f, flying ? 0.35f : 0.15f);
+        }
+        if (_floored && !flying && Combatant.IsAlive && Combatant.Floored <= 0f && Combatant.HeldBy == null) { _floored = false; OneShot("get_up", 0.2f, 1.54f, 1.1f); }
+
+        Vector3 flat = Velocity with { Y = 0f };
+        if (_floored) { if (_lock <= 0f) _anim.SpeedScale = 0f; }
+        else if (_lock <= 0f)
+        {
+            float walking = (flat - Combatant.Push).Dot(Combatant.Facing);
+            if (Mode == DummyMode.Roam && walking > 0.2f && _pace > 0f) Play("walk", walking / _pace);
+            else if (Combatant.Guarding || (Mode is DummyMode.Attack or DummyMode.Knife && Combatant.IsAlive)) Play("guard");
+            else Play("idle");
+        }
+        _knife.Visible = Combatant.Armed;
+
+        // The model faces +Z. Someone who has hold of the body says where it goes
+        var own = new Transform3D(GlobalBasis.Orthonormalized() * new Basis(Vector3.Up, Mathf.Pi), GlobalPosition + Vector3.Down * _reel.HipDrop);
+        float held = Combatant.HeldPoseWeight;
+        if (held > 0f) own = own.InterpolateWith(Combatant.HeldPose.Orthonormalized(), Mathf.SmoothStep(0f, 1f, held));
+        _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f)), own.Origin);
+
+        _mark.Text = !Combatant.IsAlive ? "" : Combatant.Stunned > 0.3f ? "stunned" : Striker is { IsBusy: true, HasLanded: false } ? "!" : "";
     }
 }

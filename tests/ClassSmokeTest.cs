@@ -27,6 +27,7 @@ public partial class ClassSmokeTest : Node
         _player = _scene.GetNode<DemoPlayer>("Player");
         await Frames(2);
         Motor.ClumsyMovement = false;
+        _player.Enemies = false; // each test brings its own
         int part = 0;
         foreach (var arg in OS.GetCmdlineUserArgs()) if (arg.StartsWith("--part=")) part = arg[7..].ToInt();
         try
@@ -287,7 +288,9 @@ public partial class ClassSmokeTest : Node
         Check("The player is knocked back 1 m", at.DistanceTo(_player.GlobalPosition) is > 0.7f and < 1.3f, $"{at.DistanceTo(_player.GlobalPosition):0.0} m");
         Self.Take(new HitInfo { Direction = Vector3.Back, Damage = 500f });
         await Frames(3);
-        Check("Death starts over", Self.IsAlive && Self.Health == 130f && !Classes.InCombat, "respawned");
+        bool limp = Motor.IsRagdolling && !Self.IsAlive;
+        await Frames(150);
+        Check("Death starts over", limp && !Motor.IsRagdolling && Self.IsAlive && Self.Health == 130f && !Classes.InCombat, "goes limp, then respawned");
 
         Classes.Use(null);
         await Frames(2);
@@ -570,7 +573,7 @@ public partial class ClassSmokeTest : Node
         string x = kit.Label(PadSlot.X);
         await Grab(DummyMode.Guard);
         Check("Grab goes through guard", kit.Hold.Victim == _foe.Combatant, "held");
-        Check("Buttons change while holding", x == "Palm strike" && kit.Label(PadSlot.X) == "Throw" && kit.Label(PadSlot.B) == "Drop" && kit.Label(PadSlot.RB) == "", "X throws, B drops");
+        Check("Buttons change while holding", x == "Palm strike" && kit.Label(PadSlot.X) == "Throw" && kit.Label(PadSlot.B) == "Drop" && kit.Label(PadSlot.RB) == "Suplex" && kit.Label(PadSlot.RT) == "Lift overhead", "X throws, B drops, RB suplexes");
         float yaw = _player.Rotation.Y;
         Input.ActionPress("look_right");
         await Frames(20);
@@ -839,15 +842,14 @@ public partial class ClassSmokeTest : Node
         }
         Check("Menu picks each class", string.Join(", ", names) == "Fighter 9, Rogue 12, Grappler 8", string.Join(", ", names));
         await Frames(2);
-        int dummies = GetTree().GetNodesInGroup(Combatant.Group).Count - 1;
         _player.UseClass("Fighter");
         await Frames(3);
-        Check("Three dummies to practise on", dummies == 3 && GetTree().GetNodesInGroup(Combatant.Group).Count == 4, $"{dummies}");
         _scene.GetNode<TestStations>("Stations").Go(0);
         await Frames(3);
         Check("Stations keep the class's agility", Motor.Agility.Rating == 9, $"{Motor.Agility.Rating}");
 
         var pad = _player.Pad;
+        await Frames(3);
         string calm = pad.TextFor(PadSlot.X) + ", " + pad.TextFor(PadSlot.RB);
         await Face(Vector3.Forward * 1.1f);
         string fight = pad.TextFor(PadSlot.X) + ", " + pad.TextFor(PadSlot.RB);
@@ -855,8 +857,8 @@ public partial class ClassSmokeTest : Node
         await Frames(2);
         string skills = pad.TextFor(PadSlot.X) + ", " + pad.TextFor(PadSlot.Y) + ", " + pad.TextFor(PadSlot.B);
         Input.ActionRelease("fighter_palette1");
-        Check("Pad shows L3 still sprints", pad.TextFor(PadSlot.L3) == "Sprint", pad.TextFor(PadSlot.L3));
-        Check("Pad shows what each button does now", calm == "Dash, Flip" && fight == "Light attack, Dodge roll" && skills == "Spin, Leap, Bash", $"{calm} / {fight} / {skills}");
+        Check("Pad shows L3 still sprints", pad.TextFor(PadSlot.L3).StartsWith("Sprint"), pad.TextFor(PadSlot.L3));
+        Check("Pad shows what each button does now", calm == "Dash, lunge (hold), Backflip" && fight == "Light attack, Dodge roll" && skills == "Spin, Leap, Bash", $"{calm} / {fight} / {skills}");
 
         // How far the right wrist gets ahead of its shoulder
         var skeleton = _player.Weapons.Skeleton;
@@ -878,7 +880,7 @@ public partial class ClassSmokeTest : Node
         Check("Changing class mid-attack cancels it", Dealt == 0f, $"{Dealt}");
         _foe.QueueFree();
         await Frames(2);
-        Check("Dummies leave with the class", GetTree().GetNodesInGroup(Combatant.Group).Count == 1 && !pad.Visible, "gone");
+        Check("Pad stays up without a class", pad.Visible && pad.TextFor(PadSlot.RB) == "Backflip" && pad.JumpText() != "", $"{pad.TextFor(PadSlot.X)}, {pad.JumpText()}");
     }
 
     // --- helpers

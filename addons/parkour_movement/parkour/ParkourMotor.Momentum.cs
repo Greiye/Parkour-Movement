@@ -51,7 +51,7 @@ public partial class ParkourMotor
 
     private void UpdateMomentum(float dt, bool onFloor)
     {
-        bool busy = !onFloor || IsMantling || IsVaulting || IsOnLedge || IsHolding || IsPrecisionLanding || IsBalancing;
+        bool busy = !onFloor || IsMantling || IsVaulting || IsOnLedge || IsHolding || IsLimbClimbing || IsPrecisionLanding || IsBalancing;
         if (busy) { _slowTime = 0f; return; }
         float speed = Flat(Body.Velocity).Length();
         if (speed > 4f) { _slowTime = 0f; Momentum = Mathf.Min(1f, Momentum + MomentumPerSecond * (1f - Clumsiness) * dt); return; }

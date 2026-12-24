@@ -10,7 +10,7 @@ public partial class StepFeet : Node
     public HandIK Ik { get; set; }
     public float AnkleHeight { get; set; } = 0.1f;
 
-    public static HandIK LegIk() => new() { LeftBones = new[] { "LeftUpLeg", "LeftLeg", "LeftFoot" }, RightBones = new[] { "RightUpLeg", "RightLeg", "RightFoot" } };
+    public static HandIK LegIk() => new() { Knees = true, LeftBones = new[] { "LeftUpLeg", "LeftLeg", "LeftFoot" }, RightBones = new[] { "RightUpLeg", "RightLeg", "RightFoot" } };
 
     [Export] public bool FitGround { get; set; } = true;
     [Export] public float FitRange { get; set; } = 0.4f;        // the most a foot is raised or lowered, metres
@@ -27,6 +27,9 @@ public partial class StepFeet : Node
     private readonly bool[] _planted = new bool[2];
 
     public bool IsPlanted(int foot) => _planted[foot];
+
+    // Which foot is further along the way the body is going
+    public bool LeftAhead => (Ankle("LeftFoot") - Ankle("RightFoot")).Dot(Motor.Body.Velocity with { Y = 0f }) > 0f;
 
     // Holds each foot where it came down for as long as the animation keeps it on the ground
     private void Lock(float dt)
@@ -66,7 +69,7 @@ public partial class StepFeet : Node
     private PhysicsRayQueryParameters3D _ray;
 
     private bool CanFit => FitGround && Motor.Body.IsOnFloor() && !(Motor.IsCrawling || Motor.IsSliding || Motor.IsRolling || Motor.IsFlipping || Motor.IsVaulting || Motor.IsRagdolling
-        || Motor.IsFallen || Motor.IsBalancing || Motor.IsOnLedge || Motor.IsHolding || Motor.IsMantling || Motor.IsLunging || Motor.IsWallClimbing || Motor.IsWallRunning);
+        || Motor.IsFallen || Motor.IsBalancing || Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing || Motor.IsMantling || Motor.IsLunging || Motor.IsWallClimbing || Motor.IsWallRunning);
 
     // Height of the ground under a foot compared with the body's, and its slope
     private float Ground(Vector3 ankle, out Vector3 normal)
@@ -118,7 +121,7 @@ public partial class StepFeet : Node
     }
 
     private bool _left;
-    private float _plant, _skid;
+    private float _plant, _skid, _climb;
     private float _turn = 1f, _turnTime;
     private bool _leftFirst;
     private Vector3 _leftFrom, _rightFrom;
@@ -180,6 +183,18 @@ public partial class StepFeet : Node
     {
         Fit((float)delta);
         Lock((float)delta);
+        _climb = Mathf.MoveToward(_climb, Motor.IsLimbClimbing ? 1f : 0f, (float)delta * 6f);
+        if (Motor.IsLimbClimbing)
+        {
+            Vector3 right = Vector3.Up.Cross(Motor.ClimbNormal);
+            HandIK.Hand On(int limb, float side) => new()
+            {
+                Target = Motor.Limbs[limb].Point + Motor.ClimbNormal * 0.13f + Vector3.Up * 0.05f, Weight = _climb,
+                Joint = right * side * 0.8f + Motor.ClimbNormal * 0.35f + Vector3.Up * 0.4f, // knees out to the sides, clear of the wall
+            };
+            (Ik.Left, Ik.Right) = (On(2, -1f), On(3, 1f));
+            return;
+        }
         if (ClimbPhase >= 0f && Motor.IsWallClimbing)
         {
             (Ik.Left, Ik.Right) = (OnWall("LeftFoot", ClimbPhase + 0.05f), OnWall("RightFoot", ClimbPhase + 0.55f));
@@ -201,7 +216,7 @@ public partial class StepFeet : Node
         if (_skid > 0f && Motor.Body.IsOnFloor() && !Motor.IsSteppingUp)
         {
             _turn = 1f;
-            (Ik.Left, Ik.Right) = (Dug(0.5f, 0.12f), Dug(0.02f, -0.14f));
+            (Ik.Left, Ik.Right) = (Dug(0.4f, 0.12f), Dug(-0.14f, -0.14f));
             return;
         }
         _skid = 0f;

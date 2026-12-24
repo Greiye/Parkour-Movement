@@ -5,9 +5,10 @@ Usage: retarget.py soldier.glb out.glb CLIP_DIR name=clip.glb[:LIFT][@[START-]EN
 
 LIFT raises the clip by that many metres, @START-END cuts it to that many seconds, ^ takes out the
 path ParkourMotor moves the body along in a climb, ! takes out a jump's arc, and ~ mirrors it left to right.
+With --keep as the first argument, the model's own clips stay and only the named ones are added or replaced.
 
 Clips must be uncompressed (no EXT_meshopt_compression, float samplers). Root motion is
-dropped, because ParkourMotor moves the body. Existing animations in the input are replaced.
+dropped, because ParkourMotor moves the body.
 Needs numpy.
 """
 import json, os, struct, sys
@@ -91,8 +92,9 @@ class Rig:
         return gr, gp
 
 
-def main(model, out, clip_dir, specs):
-    j, b = load(model); tgt = Rig(j, "mixamorig:"); j["animations"] = []
+def main(model, out, clip_dir, specs, keep=False):
+    j, b = load(model); tgt = Rig(j, "mixamorig:"); new = {s.split("=")[0] for s in specs}
+    j["animations"] = [a for a in j.get("animations", []) if keep and a["name"] not in new]
     tr, tp = tgt.fk(1)
 
     def add(arr, typ):
@@ -162,4 +164,5 @@ def main(model, out, clip_dir, specs):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4], sys.argv[4:])
+    args = sys.argv[1:]; keep = args[0] == "--keep"; args = args[keep:]
+    main(*args[:3], args[3:], keep)

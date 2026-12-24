@@ -23,6 +23,7 @@ public partial class ClassController : Node
     public Combatant Self { get; set; }
     public Striker Striker { get; set; }
     public ParkourWeapons.ParkourWeapons Weapons { get; set; }      // optional
+    public Shover Shover { get; set; }                              // likewise
 
     public ClassKit Kit { get; private set; }
     public bool InCombat { get; private set; }
@@ -48,8 +49,8 @@ public partial class ClassController : Node
     public bool CanDodge => KitHasButtons && Able && Motor.FreeToAct && _recover <= 0f && (!Striker.IsBusy || Striker.HasLanded);
 
     public bool BlocksJump => Self.Stunned > 0f || Self.HeldBy != null || (Kit?.BlocksJump ?? false);
-    public float MoveScale => !Able ? 0f : Kit == null ? 1f
-        : Kit.Definition.SpeedScale * (InCombat ? Kit.MoveScale : 1f) * (Striker.IsBusy || _recover > 0f ? 0.35f : 1f) * (Self.Guarding ? 0.5f : 1f);
+    public float MoveScale => !Able ? 0f : Kit == null ? Shover?.MoveScale ?? 1f
+        : (Shover?.MoveScale ?? 1f) * Kit.Definition.SpeedScale * (InCombat ? Kit.MoveScale : 1f) * (Striker.IsBusy || _recover > 0f ? 0.35f : 1f) * (Self.Guarding ? 0.5f : 1f);
 
     // How quickly the feet change speed. The host multiplies its ground acceleration by it.
     public float Grip => 1f / (Self.Weight * Self.Weight);

@@ -22,6 +22,7 @@ public partial class ParkourMotor
 
     private void TouchDown(float fallSpeed)
     {
+        HurtByLanding(fallSpeed);
         if (fallSpeed < 1.5f || InMove) return;
         float hard = Mathf.Clamp((fallSpeed - 2f) / 9f, 0f, 1f);
         if (HeavyLandings && fallSpeed > HeavyFallSpeed) _recover = _recoverFor = ScaleDuration(0.2f + 0.45f * hard);

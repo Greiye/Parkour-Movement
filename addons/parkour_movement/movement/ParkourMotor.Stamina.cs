@@ -40,6 +40,8 @@ public partial class ParkourMotor
     // How long this character lasts compared with a normal one: 0.45 at rating 1, 1 at 8, 3 at 20
     private float Fitness => Row.Rating <= 8 ? Mathf.Lerp(0.45f, 1f, (Row.Rating - 1) / 7f) : Mathf.Lerp(1f, 3f, (Row.Rating - 8) / 12f);
 
+    public float SprintLasts => SprintSeconds * Fitness / StaminaUse;       // seconds of flat-out running in a full tank
+
     // Use up some stamina, as a share of a normal character's. Call it from your own code too, e.g. for a heavy swing.
     public void Tire(float part)
     {

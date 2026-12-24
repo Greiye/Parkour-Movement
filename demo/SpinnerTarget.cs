@@ -76,6 +76,7 @@ public partial class Paddle : AnimatableBody3D, IDamageable
 
     public override void _Ready()
     {
+        SetMeta("surface", "metal");
         SyncToPhysics = false; // moved by the wheel it is on
         CollisionLayer = 2;
         CollisionMask = 0;

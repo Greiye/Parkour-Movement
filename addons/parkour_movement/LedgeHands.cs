@@ -12,6 +12,14 @@ public partial class LedgeHands : Node
     public float StepLength { get; set; } = 0.15f;
     public Vector2 WristOffset { get; set; } = new(0.03f, 0.03f); // out from the wall, up from the ledge
 
+    public bool TouchWalls { get; set; } = true;        // a hand goes to a wall close by, when it has nothing else to do
+    public bool HandsFree { get; set; } = true;         // set by the host: false while fighting or aiming
+    public Vector3 Facing { get; set; }                 // set by the host: which way the body faces, world space
+    public float TouchRange { get; set; } = 0.62f;      // from the shoulder
+
+    // Whether that hand is on a wall in passing: 0 left, 1 right
+    public bool IsTouching(int hand) => _touch[hand] > 0.5f;
+
     public bool RightHandBusy { get; set; }             // holding a weapon up: vault with the left instead
     public float VaultHandSide { get; set; } = 0.35f;   // how far beside the body the vaulting hand lands
 
@@ -20,6 +28,9 @@ public partial class LedgeHands : Node
     private float _weight, _barWeight, _shake;
     private readonly float[] _poleHand = new float[2];
     private float _lineWas;
+    private readonly float[] _touch = new float[2], _slide = { 1f, 1f };
+    private readonly Vector3[] _palm = new Vector3[2], _palmFrom = new Vector3[2], _palmTo = new Vector3[2], _palmNormal = new Vector3[2];
+    private PhysicsRayQueryParameters3D _ray;
 
     public override void _Ready()
     {
@@ -49,6 +60,21 @@ public partial class LedgeHands : Node
         }
         else if (Motor.IsHanging) StepHands(dt);
 
+        if (Motor.IsLimbClimbing)
+        {
+            _barWeight = Mathf.MoveToward(_barWeight, 1f, dt * 7f);
+            Vector3 wall = Motor.ClimbNormal, right = Vector3.Up.Cross(wall);
+            float shake = 0.012f * Mathf.Clamp(1f - Motor.Grip / 0.3f, 0f, 1f) * Mathf.Sin((_shake += dt) * 57f);
+            HandIK.Hand On(int limb, float side)
+            {
+                var hand = HandIK.Palm(Motor.Limbs[limb].Point + wall * 0.05f + Vector3.Up * (shake - 0.06f), _barWeight, Vector3.Up - wall * 0.35f, -wall, side > 0f);
+                hand.Joint = right * side * 0.6f + Vector3.Down * 0.7f + wall * 0.35f;
+                hand.Reach = 0.1f;
+                return hand;
+            }
+            (Ik.Left, Ik.Right) = (On(0, -1f), On(1, 1f));
+            return;
+        }
         if (Motor.IsOnZip || Motor.IsOnPipe)
         {
             // In line along it: still on a zip line, hand over hand along a pipe
@@ -137,6 +163,57 @@ public partial class LedgeHands : Node
         float tremble = Motor.IsHanging ? 0.012f * Mathf.Clamp(1f - Motor.Grip / 0.3f, 0f, 1f) : 0f;
         Ik.Left = new HandIK.Hand { Target = _at[0] + Vector3.Up * tremble * Mathf.Sin(_shake * 61f), Weight = _weight };
         Ik.Right = new HandIK.Hand { Target = _at[1] + Vector3.Up * tremble * Mathf.Sin(_shake * 53f), Weight = _weight };
+        for (int i = 0; i < 2; i++) Touch(i, dt);
+    }
+
+    // Standing or walking by a wall, the near hand rests on it, and is moved along a hand's reach at a time
+    private void Touch(int hand, float dt)
+    {
+        Vector3 v = Motor.Body.Velocity with { Y = 0f }, facing = Facing with { Y = 0f };
+        bool free = TouchWalls && HandsFree && _weight <= 0f && !(hand == 1 && RightHandBusy) && facing != Vector3.Zero && Motor.Body.IsOnFloor() && Motor.FreeToAct
+            && !Motor.IsSkidding && v.Length() < Motor.ScaleGroundSpeed(4f);
+        Vector3 point = default, normal = default;
+        if (free) free = WallBy(hand, facing.Normalized(), out point, out normal);
+        _touch[hand] = Mathf.MoveToward(_touch[hand], free ? 1f : 0f, dt * (free ? 4.5f : 6f));
+        if (_touch[hand] <= 0f) { _slide[hand] = 1f; return; }
+        if (free)
+        {
+            Vector3 lead = v * 0.12f;
+            if (_touch[hand] <= dt * 4.6f) _palm[hand] = _palmTo[hand] = point;
+            else if (_slide[hand] >= 1f && _palm[hand].DistanceTo(point) > 0.24f) (_palmFrom[hand], _palmTo[hand], _slide[hand]) = (_palm[hand], point + lead - normal * lead.Dot(normal), 0f);
+            _palmNormal[hand] = normal;
+        }
+        if (_slide[hand] < 1f)
+        {
+            _slide[hand] = Mathf.Min(1f, _slide[hand] + dt / 0.24f);
+            _palm[hand] = _palmFrom[hand].Lerp(_palmTo[hand], Mathf.SmoothStep(0f, 1f, _slide[hand])) + _palmNormal[hand] * 0.06f * Mathf.Sin(_slide[hand] * Mathf.Pi);
+        }
+        Vector3 wall = _palmNormal[hand], along = facing.Normalized() - wall * facing.Normalized().Dot(wall);
+        float weight = Mathf.SmoothStep(0f, 1f, _touch[hand]);
+        var pose = HandIK.Palm(_palm[hand] + wall * 0.045f, weight, (Vector3.Up + along * 0.7f).Normalized(), -wall, hand == 1);
+        pose.Joint = Vector3.Down + wall * 0.3f - facing.Normalized() * 0.3f;
+        if (hand == 0) Ik.Left = pose; else Ik.Right = pose;
+    }
+
+    // The nearest wall beside or ahead of a shoulder. Straight ahead only one hand goes up.
+    private bool WallBy(int hand, Vector3 facing, out Vector3 point, out Vector3 normal)
+    {
+        (point, normal) = (default, default);
+        Vector3 out_ = facing.Cross(Vector3.Up) * (hand == 0 ? -1f : 1f);
+        Vector3 shoulder = Motor.Body.GlobalPosition + Vector3.Up * (Motor.IsCrouching ? 0.75f : 1.32f) + out_ * 0.16f;
+        float nearest = float.MaxValue;
+        foreach (Vector3 way in new[] { out_ + facing * 0.45f, out_ * 0.35f + facing, facing })
+        {
+            if (hand == 0 && way == facing) continue;
+            _ray ??= new PhysicsRayQueryParameters3D { Exclude = new Godot.Collections.Array<Rid> { Motor.Body.GetRid() } };
+            (_ray.From, _ray.To, _ray.CollisionMask) = (shoulder, shoulder + way.Normalized() * TouchRange, Motor.WorldMask);
+            using var hit = Motor.Body.GetWorld3D().DirectSpaceState.IntersectRay(_ray);
+            if (hit.Count == 0) continue;
+            Vector3 at = hit["position"].AsVector3(), n = hit["normal"].AsVector3();
+            if (Mathf.Abs(n.Y) > 0.3f || at.DistanceTo(shoulder) >= nearest) continue;
+            (point, normal, nearest) = (at, n, at.DistanceTo(shoulder));
+        }
+        return nearest < float.MaxValue;
     }
 
     private void StepHands(float dt)
