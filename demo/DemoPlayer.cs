@@ -37,6 +37,7 @@ public partial class DemoPlayer : CharacterBody3D
     public ClassController Classes { get; private set; }
     public PadPanel Pad { get; private set; }
     public HitSounds HitSounds { get; private set; }
+    public HitImpact Impact { get; private set; }
     public AudioStreamPlayer Ambience { get; private set; }     // the air of the hall
     private readonly List<CombatDummy> _dummies = new();
     private readonly HashSet<Combatant> _grabbed = new();       // held on to while limp
@@ -163,6 +164,7 @@ public partial class DemoPlayer : CharacterBody3D
         AddChild(Classes.Shover = new Shover { Motor = Motor, Classes = Classes });
         Classes.Shover.Shoved += _ => { Flash("Shove"); HitSounds.Play("punch", GlobalPosition + Vector3.Up * 1.3f, -2f, 0.8f); };
         AddChild(HitSounds = Weapons.Sounds = new HitSounds());
+        AddChild(Impact = new HitImpact { Self = self, Time = SlowMotion, Impacts = Animator.Impacts, Sounds = HitSounds });
         AddChild(Ambience = new AudioStreamPlayer { Stream = Looped("res://demo/sounds/hall_loop.wav"), VolumeDb = -4f, Autoplay = true });
         Classes.StanceChanged += () => { if (Classes.Kit is RogueKit) HitSounds.Play(Classes.InCombat ? "knife_draw" : "knife_away", GlobalPosition + Vector3.Up); }; // daggers aren't one of Weapons' own
         Hear(striker, self);
@@ -178,13 +180,17 @@ public partial class DemoPlayer : CharacterBody3D
         {
             if (result == HitResult.Evaded) return;
             _sinceHurt = 0f;
-            Animator.Reel.Hit(hit.Direction, Mathf.Clamp(0.15f + damage / 50f, 0.15f, 0.7f) * (result == HitResult.Blocked ? 0.4f : 1f));
+            HitImpact.React(Animator.Reel, self.LastHit, hit.Direction, Mathf.Clamp(0.15f + damage / 50f, 0.15f, 0.7f) * (result == HitResult.Blocked ? 0.4f : 1f));
             if (result == HitResult.Hit) Animator.Sounds.Say("grunt");
             if (result == HitResult.Hit) Flash($"Hit{(Wounds.Enabled && self.LastHit is { } part ? $" in the {Wounds.Name(part)}" : "")}, {damage:0} damage");
         };
         self.Wounds.Worsened += what => Flash(what);
         HearSword(Classes.Sword);
-        Classes.Sword.Met += (kind, mine, _) => Flash(SwordWord(kind, mine));
+        Classes.Sword.Met += (kind, mine, at) =>
+        {
+            Flash(SwordWord(kind, mine));
+            if (kind == BladeMeeting.Wall) Impact.Feel(at, 0.15f); else Impact.Feel(at, 0.4f, kind == BladeMeeting.Parry ? 1.4f : 1f);
+        };
         Classes.Sword.LockEnded += won => Flash(won ? "Won the lock" : "Lost the lock");
         Classes.Sword.Disarmed += won => Flash(won ? "Disarm" : "Sword lost");
         self.Died += () =>
@@ -295,6 +301,7 @@ public partial class DemoPlayer : CharacterBody3D
     private void Hear(Striker striker, Combatant fighter)
     {
         Vector3 Chest(Combatant c) => c.Body.GlobalPosition + Vector3.Up * 1.25f;
+        Impact.Watch(fighter);
         striker.Started += strike =>
         {
             if (strike.Cry) { HitSounds.Say("war_cry", fighter.Body, 2f); return; }
