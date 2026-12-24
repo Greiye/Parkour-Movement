@@ -49,8 +49,7 @@ public class ShieldbearerKit : ClassKit
         Self.Parried -= OnPerfect;
         Thrown?.QueueFree();
         (_thrown, _charging, IsRaised) = (null, 0f, false);
-        (Self.Covers, Self.Leak, Self.BlockCost) = (null, CombatRules.BlockedDamage, 1f);
-        Self.Struck -= OnBlock;
+        Uncover();
     }
 
     public override void Exit() => (_chain, _charging, IsRaised) = (0, 0f, false);
@@ -127,11 +126,18 @@ public class ShieldbearerKit : ClassKit
         if (IsRaised && _lowered > Rearm) Self.Parrying = Mathf.Max(Self.Parrying, ShieldRules.PerfectWindow);
         _lowered = held ? 0f : _lowered + dt;
         Self.Guarding = IsRaised || IsCharging;
-        Self.Struck -= OnBlock;
+        Uncover();
         if (!Self.Guarding) return;
         Self.Struck += OnBlock;
         (Self.Covers, Self.Leak, Self.BlockCost) = (IsBehindIt, ShieldRules.Through, ShieldRules.Cost);
         Host.StayInCombat();
+    }
+
+    // Another way to guard, when moves are mixed, is not a shield
+    private void Uncover()
+    {
+        Self.Struck -= OnBlock;
+        (Self.Covers, Self.Leak, Self.BlockCost) = (null, CombatRules.BlockedDamage, 1f);
     }
 
     // High it covers the head, body and arms, low the body, arms and legs
