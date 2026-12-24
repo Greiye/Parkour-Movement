@@ -219,12 +219,13 @@ public partial class Combatant : Node3D
         if (!IsAlive) { Guarding = false; Died?.Invoke(); }
     }
 
+    public Action TooTired { get; set; }
     public bool CanSpend(float stamina) => Stamina >= stamina * Stats.StaminaCost * 0.5f;
 
     // The last move can cost more than is left, but not twice what is left.
     public bool Spend(float stamina)
     {
-        if (!CanSpend(stamina)) return false;
+        if (!CanSpend(stamina)) { TooTired?.Invoke(); return false; }
         Stamina = Mathf.Max(0f, Stamina - stamina * Stats.StaminaCost);
         return true;
     }
