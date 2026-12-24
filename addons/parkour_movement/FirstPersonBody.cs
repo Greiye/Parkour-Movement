@@ -96,7 +96,8 @@ public sealed class FirstPersonBody
                 if (part.Count == 0) continue;
                 arrays[(int)Mesh.ArrayType.Index] = part.ToArray();
                 target.AddSurfaceFromArrays(mesh.SurfaceGetPrimitiveType(s), arrays, flags: flags);
-                materials.Add(instance.GetActiveMaterial(s));
+                target.SurfaceSetMaterial(target.GetSurfaceCount() - 1, mesh.SurfaceGetMaterial(s));
+                materials.Add(instance.GetSurfaceOverrideMaterial(s));
             }
         }
         if (headMesh.GetSurfaceCount() == 0) return;

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 using ParkourClasses;
@@ -6,7 +7,7 @@ using ParkourWeapons;
 
 public enum DummyMode { Idle, Guard, Attack, Roam, Knife, Sword }
 
-// Someone to try the classes on: the player's soldier in a red shirt, who stands there, blocks, punches every two seconds,
+// Someone to try the classes on: the player's model, KORI, in red, who stands there, blocks, punches every two seconds,
 // walks about, has a knife, or fights with a sword.
 public partial class CombatDummy : CharacterBody3D, IDamageable
 {
@@ -26,7 +27,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     public string Current { get; private set; } = "";
 
     private const float StepLength = 0.68f;
-    private static PackedScene _soldier;
+    private static PackedScene _figure;
     private readonly float _gravity = ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle();
     private Node3D _model, _knife;
     private AnimationPlayer _anim;
@@ -41,6 +42,10 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
 
     // One coat of paint for all of them
     private static readonly Dictionary<Color, StandardMaterial3D> Cloth = new();
+    // Where the coat, sleeves, shirt, collar and lapels are on KORI's 1024 px texture (CELL in Iron Sparrow's tools/make-kori.py)
+    private static readonly Rect2I[] ClothCells = { new(0, 0, 576, 512), new(0, 512, 256, 288), new(512, 512, 192, 256), new(0, 800, 256, 96), new(0, 960, 256, 64) };
+    private const int TextureSize = 1024, MaskSize = 512;
+    private static ImageTexture _undyed, _clothMask;
 
     public override void _Ready()
     {
@@ -54,8 +59,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         _attackIn = AttackEvery;
         _home = _goal = GlobalPosition;
 
-        _soldier ??= GD.Load<PackedScene>("res://demo/models/soldier.glb");
-        AddChild(_model = _soldier.Instantiate<Node3D>());
+        _figure ??= GD.Load<PackedScene>("res://demo/models/kori.glb");
+        AddChild(_model = _figure.Instantiate<Node3D>());
         _model.Scale = Vector3.One * (1.8f / 2.79f);
         Dress(_model, Shirt);
         var skeleton = _skeleton = (Skeleton3D)_model.FindChildren("*", "Skeleton3D", true, false)[0];
@@ -84,23 +89,65 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         Striker.Started += strike => OneShot(Combatant.Armed ? "slash" : "punch_cross", 0f, Combatant.Armed ? 0.95f : 0.85f, strike.WindUp + strike.Recover);
     }
 
-    // The player's model, told apart by its shirt. None gives it back its own
-    public static void Dress(Node3D model, Color? shirt)
+    // The player's model, told apart by its coat: dyed through a mask, so the seams and folds still show. None gives it back its own
+    public static void Dress(Node3D model, Color? coat)
     {
         foreach (var node in model.FindChildren("*", "MeshInstance3D", true, false))
         {
             var mesh = (MeshInstance3D)node;
-            string name = mesh.Name.ToString();
-            if (name != "body_Cube" && !name.StartsWith("arm")) continue;
-            if (shirt is not { } color) { mesh.SetSurfaceOverrideMaterial(0, null); continue; }
+            if (!mesh.Name.ToString().StartsWith("KORI")) continue;     // not what it holds
+            if (coat is not { } color) { mesh.SetSurfaceOverrideMaterial(0, null); continue; }
             if (!Cloth.TryGetValue(color, out var paint))
             {
-                paint = mesh.Mesh.SurfaceGetMaterial(0) is StandardMaterial3D was ? (StandardMaterial3D)was.Duplicate() : new StandardMaterial3D();
-                (paint.AlbedoColor, paint.AlbedoTexture) = (color, null);
+                if (mesh.Mesh.SurfaceGetMaterial(0) is not StandardMaterial3D was) continue;
+                paint = (StandardMaterial3D)was.Duplicate();
+                paint.AlbedoTexture = _undyed ??= Undyed(was.AlbedoTexture);
+                paint.DetailEnabled = true;
+                paint.DetailBlendMode = BaseMaterial3D.BlendModeEnum.Mul;
+                paint.DetailMask = _clothMask ??= ClothMask();
+                paint.DetailAlbedo = Dye(color);
                 Cloth[color] = paint;
             }
             mesh.SetSurfaceOverrideMaterial(0, paint);
         }
+    }
+
+    private static ImageTexture ClothMask()
+    {
+        var mask = Image.CreateEmpty(MaskSize, MaskSize, false, Image.Format.L8);
+        foreach (var cell in ClothCells)
+            mask.FillRect(new Rect2I(cell.Position * MaskSize / TextureSize, cell.Size * MaskSize / TextureSize), Colors.White);
+        return ImageTexture.CreateFromImage(mask);
+    }
+
+    // KORI's texture with the tan and gray cloth bleached, so that white comes out white and black black
+    private static ImageTexture Undyed(Texture2D worn)
+    {
+        const float Lit = 0.76f, Lift = 0.7f;      // how bright the lit cloth is, and how far the darker cloth comes up to it
+        var image = worn.GetImage();
+        if (image.IsCompressed()) image.Decompress();
+        image.ClearMipmaps();
+        image.Convert(Image.Format.Rgb8);
+        byte[] data = image.GetData(), bleached = new byte[256];
+        for (int v = 0; v < 256; v++) bleached[v] = (byte)(255f * Mathf.Min(1f, Mathf.Pow(v / 255f / Lit, Lift)));
+        int width = image.GetWidth();
+        foreach (var cell in ClothCells)
+            for (int y = cell.Position.Y; y < cell.End.Y; y++)
+                for (int x = cell.Position.X; x < cell.End.X; x++)
+                {
+                    int i = (y * width + x) * 3;
+                    data[i] = data[i + 1] = data[i + 2] = bleached[Math.Max(data[i], Math.Max(data[i + 1], data[i + 2]))];
+                }
+        image = Image.CreateFromData(width, image.GetHeight(), false, Image.Format.Rgb8, data);
+        image.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    private static ImageTexture Dye(Color coat)
+    {
+        var dye = Image.CreateEmpty(1, 1, false, Image.Format.Rgb8);
+        dye.Fill(coat);
+        return ImageTexture.CreateFromImage(dye);
     }
 
     public float TakeHit(float damage, Vector3 point, Vector3 direction)
