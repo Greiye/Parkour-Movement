@@ -67,12 +67,14 @@ public partial class GrapplerKit : ClassKit
         ? $"{(Hold.Shaking ? $"SHAKING {100f * Hold.Fear:0}%" : Hold.Shielding ? "SHIELDED" : Hold.Pinning ? "PINNING" : Hold.Ground != GroundPosition.None ? Hold.NameOf(Hold.Ground) : $"Holding {Hold.HeldFor:0.0}/{Hold.LongestHold:0} s")}   They escape: {(Hold.EscapeTime == EscapeTime.Never ? "never" : $"{100f * Hold.Escape / Hold.EscapeAt:0}%")}"
         : Cooling("command grab", "taunt"));
 
+    public static void BindJerk() => PadLayout.Register(Jerking, key: Key.Ctrl, mouse: MouseButton.Middle);
+
     public override void Equip()
     {
         Hold.Fighter = Self;
         Hold.Released += OnReleased;
         Hold.Cracked += Crack;
-        PadLayout.Register(Jerking, key: Key.Ctrl, mouse: MouseButton.Middle);
+        BindJerk();
         Host.AddChild(Hold);
     }
 

@@ -89,7 +89,7 @@ public partial class ClassController : Node
     public override void _Ready()
     {
         PadLayout.Register(Unused);
-        PadLayout.Register(LockAction, JoyButton.RightStick, key: Key.Tab);
+        PadLayout.Register(LockAction, JoyButton.RightStick, key: Key.Tab, use: ButtonUse.ClassMoving | ButtonUse.ClassFighting);
         Self.Struck += (_, result, _) => { if (Kit != null && result != HitResult.None) { _quiet = 0f; if (!InCombat && Self.IsAlive) Draw(); } };
         Striker.Started += _ => _quiet = 0f;
         Striker.Aim = Aimed;

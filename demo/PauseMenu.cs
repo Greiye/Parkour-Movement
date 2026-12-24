@@ -22,7 +22,10 @@ public partial class PauseMenu : CanvasLayer
     public TabBar Tabs { get; private set; }    // the moves list, then the pages of the gamepad sheet
 
     private RichTextLabel _moves;
+    public ButtonsPage Buttons { get; private set; }
+
     private PadPage[] _pages;
+    private (int Map, bool Style) _pagesFor;        // the buttons they were made with
     private Button _resume, _reference;
     private readonly List<(Button Entry, ScrollContainer Page)> _groups = new();
     private Control _right, _lists;     // options of one group, or the moves list and the gamepad sheet
@@ -56,7 +59,7 @@ public partial class PauseMenu : CanvasLayer
         margin.AddChild(columns);
 
         var left = new VBoxContainer { CustomMinimumSize = new Vector2(250f, 0f) };
-        left.AddThemeConstantOverride("separation", 7);
+        left.AddThemeConstantOverride("separation", 4);
         columns.AddChild(left);
         _right = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         columns.AddChild(_right);
@@ -112,6 +115,7 @@ public partial class PauseMenu : CanvasLayer
             entry.FocusNeighborRight = entry.GetPathTo(controls[0]);
             foreach (var control in controls) control.FocusNeighborLeft = control.GetPathTo(entry);
         }
+        ChainButtons();
     }
 
     // --- the options. One line each, in the group it belongs to
@@ -199,7 +203,14 @@ public partial class PauseMenu : CanvasLayer
         Press(practice, "New random course", () => { Close(); Course.Go(GD.Randi() % 10000); });
         Toggle(practice, "Slow motion button", () => Player.SlowMotion.Allowed, on => Player.SlowMotion.Allowed = on);
         Slide(practice, () => $"Slow motion speed: {Player.SlowMotion.Scale * 100f:0}%", 10, 90, 5, () => Mathf.Round(Player.SlowMotion.Scale * 100f), v => Player.SlowMotion.Scale = (float)v / 100f);
+
+        // Last, so the groups above stay where they are
+        var buttons = Group(left, "Buttons");
+        buttons.AddChild(Buttons = new ButtonsPage { Kit = () => Player.Classes.Kit, Changed = Refresh });
+        _sync.Add(() => { Buttons.Sync(); ChainButtons(); });
     }
+
+    private void ChainButtons() { if (Buttons.IsInsideTree()) Buttons.Chain(_groups.First(g => g.Page.IsAncestorOf(Buttons)).Entry); }
 
     // An entry on the left, with its own page on the right
     // Those that fight back, and how
@@ -339,6 +350,12 @@ public partial class PauseMenu : CanvasLayer
 
     public override void _Input(InputEvent e)
     {
+        if (Visible && Buttons.Listening && e is not InputEventMouseMotion)
+        {
+            Buttons.Hear(e);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         bool pad = e is InputEventJoypadButton or InputEventJoypadMotion { AxisValue: > 0.3f or < -0.3f };
         if (pad || e is InputEventKey or InputEventMouseButton)
         {
@@ -390,6 +407,7 @@ public partial class PauseMenu : CanvasLayer
         Input.MouseMode = Input.MouseModeEnum.Visible;
         _stationPicked = Stations.Current;
         string picked = Player.WeaponInHand ?? PickedWeapon;
+        Buttons.Opened();
         ListWeapons();
         _weaponPicked = Mathf.Max(0, WeaponIds.IndexOf(picked));
         Refresh();
@@ -461,6 +479,7 @@ public partial class PauseMenu : CanvasLayer
         var motor = Player.Motor;
         var row = motor.Row;
         foreach (var read in _sync) read();
+        if (_pagesFor != (ButtonMap.Version, PadButtons.NintendoStyle)) (_pagesFor, _pages) = ((ButtonMap.Version, PadButtons.NintendoStyle), PadPages.All());
         ShowTab(); // the letters may have changed
 
         var text = new StringBuilder("[table=3]");

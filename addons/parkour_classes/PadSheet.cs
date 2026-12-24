@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Godot;
 using ParkourMovement;
 
@@ -13,7 +14,7 @@ public enum PadPart { LT, LB, LeftStick, L3, Up, Left, Right, Down, Back, RT, RB
 public sealed record PadLayer(string Tag, string When, (PadPart Part, string Text)[] Lines)
 {
     public static PadLayer Of(string tag, string when, params (PadSlot Slot, string Text)[] lines)
-        => new(tag, when, Array.ConvertAll(lines, l => (PadSheet.PartOf(l.Slot), l.Text)));
+        => new(tag, when, lines.Select(l => (Part: PadSheet.PartOf(l.Slot), l.Text)).Where(l => l.Part != PadSheet.Nowhere).ToArray());
 
     public PadLayer With(PadPart part, string text) => this with { Lines = [.. Lines, (part, text)] };
 
@@ -45,11 +46,12 @@ public static class PadSheet
         _ => part.ToString(),
     };
 
-    public static PadPart PartOf(PadSlot slot)
-    {
-        var (button, axis, _, _) = PadLayout.For(slot);
-        return (axis == JoyAxis.Invalid ? PartOf(button) : PartOf(axis)).Value;
-    }
+    public const PadPart Nowhere = (PadPart)(-1);       // the player has moved it off the pad, or to a button that isn't in the picture
+
+    public static PadPart PartOf(PadSlot slot) => PartOf(PadLayout.ActionOf(slot)) ?? Nowhere;
+
+    // A kit's words name the buttons as they came. This has them follow the player's
+    private static string Live(string text) => Regex.Replace(text, @"\b(LT|RT|LB|RB|L3|R3)\b", m => $"{{{(m.Value == "R3" ? ClassController.LockAction : PadLayout.ActionOf(Enum.Parse<PadSlot>(m.Value)))}}}");
 
     public static PadPart? PartOf(string action)
     {
@@ -79,11 +81,15 @@ public static class PadSheet
         var layers = kit.Sheet.ToArray();
         var shared = new List<(PadPart, string)>
         {
-            (PadPart.LeftStick, "Move, aim dodges and throws"), (PadPart.RightStick, "Flick: next target"), (PadPart.FaceBottom, "Jump, vault, climb"), (PadPart.R3, "Lock on, or weapons away"),
+            (PadPart.LeftStick, "Move, aim dodges and throws"), (PadPart.RightStick, "Flick: next target"),
         };
-        if (!kit.ClaimsSprintToggle) shared.Add((PadPart.L3, "Sprint"));
+        void Bound(string action, string text) { if (PartOf(action) is { } part) shared.Add((part, text)); }
+        Bound("jump", "Jump, vault, climb");
+        Bound(ClassController.LockAction, "Lock on, or weapons away");
+        if (!kit.ClaimsSprintToggle) Bound("sprint_toggle", "Sprint");
         if (layers.Length > 0) layers[0] = layers[0] with { Lines = [.. layers[0].Lines, .. shared] };
-        return new(kit.Definition.Name, $"R3 draws weapons and starts combat. Before that, and while climbing, the buttons are parkour's.{(kit.SheetNote == "" ? "" : " " + kit.SheetNote)}", layers);
+        layers = Array.ConvertAll(layers, l => l with { Tag = Live(l.Tag), When = Live(l.When), Lines = Array.ConvertAll(l.Lines, line => (line.Part, Live(line.Text))) });
+        return new(kit.Definition.Name, Live($"R3 draws weapons and starts combat. Before that, and while climbing, the buttons are parkour's.{(kit.SheetNote == "" ? "" : " " + kit.SheetNote)}"), layers);
     }
 
     // --- the drawing, for screen and paper alike
