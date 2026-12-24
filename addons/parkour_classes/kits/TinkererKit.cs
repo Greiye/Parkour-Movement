@@ -69,15 +69,21 @@ public class TinkererKit : TrapperKit
     protected override void SetDown()
     {
         Host.Recover(0.35f);
-        if (Scout != null) { Scout.GlobalPosition = Self.Body.GlobalPosition + Vector3.Up * 1.9f - Self.Facing; return; }
-        if (Materials < 5f) return;
+        if (Scout != null) 
+        {
+            Scout.GlobalPosition = Self.Body.GlobalPosition + Vector3.Up * 1.9f - Self.Facing;
+            CombatFx.Beam(Self.Body.GetParent(), Host.Chest, Scout.GlobalPosition, CombatFx.Gold, 0.3f, 0.02f);
+            Host.Sound("ring", Scout.GlobalPosition, -10f, 1.6f);
+            return;
+        }
+        if (!Afford(5f)) return;
         Materials -= 5f;
         _scout = Ally.Call(Self, ScoutStats, Self.Body.GlobalPosition + Vector3.Up * 1.9f + Self.Facing);
     }
 
     protected override void Throw()
     {
-        if (Materials < 6f) { Host.Recover(0.15f); return; }
+        if (!Afford(6f)) { Host.Recover(0.15f); return; }
         Materials -= 6f;
         Host.Recover(0.3f);
         var can = new Node3D();
@@ -94,7 +100,8 @@ public class TinkererKit : TrapperKit
     protected override void Fit()
     {
         var ally = new[] { Scout, Squire }.Where(a => a != null).OrderBy(a => a.GlobalPosition.DistanceTo(Self.Body.GlobalPosition)).FirstOrDefault();
-        if (ally == null || Materials < 3f) return;
+        if (ally == null) { Host.Say("No scout or squire to fit"); return; }
+        if (!Afford(3f)) return;
         Materials -= 3f;
         Host.Recover(0.4f);
         CombatFx.Beam(Self.Body.GetParent(), Host.Chest, ally.GlobalPosition + Vector3.Up, CombatFx.Gold);

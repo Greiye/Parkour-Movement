@@ -15,6 +15,7 @@ public partial class Combatant : Node3D
     [Export] public float MaxHealth { get; set; } = 100f;
     [Export] public float Radius { get; set; } = 0.35f;
     [Export] public float Weight { get; set; } = 1f;               // heavy ones are hard to push and stagger, and push harder
+    [Export] public float Might { get; set; } = 1f;                // multiplies the damage it deals
     [Export] public float StaminaRegrowth { get; set; } = 24f;      // per second
     [Export] public float GuardRegrowth { get; set; } = 8f;
     [Export] public float GuardBreakStun { get; set; } = 0.9f;
@@ -121,6 +122,7 @@ public partial class Combatant : Node3D
         }
         bool blocked = hit.OnBlade || blade || (Guarding && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing));
         float damage = hit.OnBlade ? 0f : CombatRules.Damage(hit, CombatRules.IsBehind(from, here, Facing), blocked, hit.Source is { Buffed: > 0f }, Marked > 0f);
+        if (hit.Source is { Might: not 1f }) damage = Mathf.Round(damage * hit.Source.Might);
         if (Exposed > 0f) damage = Mathf.Round(damage * CombatRules.ExposedMult);
         // A guard is held up with the arms, so they take what gets through
         var on = blocked ? Wounds.Arms : hit.On ?? [BodyZone.Torso];
@@ -210,12 +212,13 @@ public partial class Combatant : Node3D
         if (!IsAlive) { Guarding = false; Died?.Invoke(); }
     }
 
+    public Action TooTired { get; set; }
     public bool CanSpend(float stamina) => Stamina >= stamina * Stats.StaminaCost * 0.5f;
 
     // The last move can cost more than is left, but not twice what is left.
     public bool Spend(float stamina)
     {
-        if (!CanSpend(stamina)) return false;
+        if (!CanSpend(stamina)) { TooTired?.Invoke(); return false; }
         Stamina = Mathf.Max(0f, Stamina - stamina * Stats.StaminaCost);
         return true;
     }

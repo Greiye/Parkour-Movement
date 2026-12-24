@@ -111,6 +111,14 @@ public class CartomancerKit : ClassKit
         return card;
     }
 
+    protected override string WhyNot(string action) => action switch
+    {
+        "cards_trick" => Wait("Trick", "trick"),
+        "cards_play" or "cards_hold" when Now == null => "No cards in hand yet",
+        "cards_hand" when Best().Name == "" => "No pair, run or flush in hand",
+        _ => "",
+    };
+
     public override void Tick(float dt, Vector3 wishDir)
     {
         _picked = Choose("cards_next", _picked, Mathf.Max(1, _hand.Count), dt);
@@ -239,7 +247,9 @@ public class CartomancerKit : ClassKit
         if (name == "run")
         {
             float damage = 6f + cards.Max(c => Mathf.Min(c.Rank, 11));
-            foreach (var foe in Area.Within(Self, Host.Chest, RunReach))
+            var foes = Area.Within(Self, Host.Chest, RunReach);
+            for (int i = -1; i <= 1 && foes.Count == 0; i++) CombatFx.Beam(Self.Body.GetParent(), Host.Chest, Host.Chest + Host.LookFlat.Rotated(Vector3.Up, 0.35f * i) * RunReach, CombatFx.Arcane, 0.5f);
+            foreach (var foe in foes)
             {
                 CombatFx.Beam(Self.Body.GetParent(), Host.Chest, Area.Middle(foe), CombatFx.Arcane, 0.5f);
                 foe.Take(new HitInfo { Source = Self, Damage = damage, Poise = 20f, Slow = 2f, Ranged = true, Direction = (foe.Body.GlobalPosition - Self.Body.GlobalPosition).Normalized(), Knockback = 3f });

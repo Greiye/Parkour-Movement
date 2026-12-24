@@ -58,20 +58,24 @@ public abstract class ClassKit
 
     private readonly Dictionary<string, float> _cooldowns = new(), _presses = new();
 
+    // Why a press of this did nothing, or "" when there is nothing to say
+    protected virtual string WhyNot(string action) => "";
+    protected string Wait(string what, string key) => Ready(key) ? "" : $"{what} again in {CooldownLeft(key):0.0} s";
+
     protected bool Ready(string key) => CooldownLeft(key) <= 0f;
     protected float CooldownLeft(string key) => _cooldowns.GetValueOrDefault(key);
     protected void Cool(string key, float seconds) => _cooldowns[key] = seconds;
 
-    protected bool Held(string action) => Live(SlotOf(action)) && Input.IsActionPressed(action);
+    protected bool Held(string action) => Live(SlotOf(action).GetValueOrDefault()) && Host.IsHeld(action);
     protected bool Live(PadSlot slot) => !Host.SwordTakes(slot) && (Host.KitHasButtons || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
-    private PadSlot SlotOf(string action) => Array.Find(Actions, a => a.Name == action).Slot;
+    internal PadSlot? SlotOf(string action) => Array.Find(Actions, a => a.Name == action)?.Slot;
     internal string ActionOn(PadSlot slot) => Array.Find(Actions, a => a.Slot == slot)?.Name;
 
     // True once per press. It uses the press up for every action on the same button.
     protected bool Pressed(string action)
     {
         if (_presses.GetValueOrDefault(action) <= 0f) return false;
-        Forget(SlotOf(action));
+        Forget(SlotOf(action).GetValueOrDefault());
         return true;
     }
 
@@ -80,6 +84,10 @@ public abstract class ClassKit
     // One button for a list of things. A tap steps on to the next; while it is held, Choices pick one directly. Returns the new index.
     protected static readonly PadSlot[] Choices = [PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.RB, PadSlot.LT, PadSlot.RT];
     protected bool Choosing => _chooseTime > ChooseAfter;
+    // The label as it is just now: while choosing, only what there is to choose
+    public string TextFor(PadSlot slot) => Choosing && slot != _chooser && Array.IndexOf(Choices, slot) >= _among ? "" : Label(slot);
+    private PadSlot _chooser;
+    private int _among;
     private const float ChooseAfter = 0.2f;
     private float _chooseTime;
     private bool _chose;
@@ -88,15 +96,17 @@ public abstract class ClassKit
     {
         if (Held(action))
         {
+            (_chooser, _among) = (SlotOf(action).GetValueOrDefault(), Mathf.Min(count, Choices.Length));
             _chooseTime += dt;
             if (!Choosing) return now;
-            for (int i = 0; i < Mathf.Min(count, Choices.Length); i++)
-                if (ActionOn(Choices[i]) is { } name && Pressed(name)) { _chose = true; return i; }
+            for (int i = 0; i < _among; i++)
+                if (ActionOn(Choices[i]) is { } name && Pressed(name)) { _chose = true; Host.Say($"{Label(Choices[i])} picked"); return i; }
             return now;
         }
         bool tapped = _chooseTime > 0f && !Choosing && !_chose && Host.KitHasButtons;
         (_chooseTime, _chose) = (0f, false);
         if (tapped) Pressed(action);
+        if (tapped && count < 2) Host.Say("Nothing else to pick");
         return tapped ? (now + 1) % count : now;
     }
 
@@ -107,14 +117,20 @@ public abstract class ClassKit
         foreach (var key in _cooldowns.Keys) _cooldowns[key] = Mathf.Max(0f, _cooldowns[key] - dt);
         foreach (var action in Actions)
         {
-            float left = _presses.GetValueOrDefault(action.Name) - dt;
-            _presses[action.Name] = Live(action.Slot) && Input.IsActionJustPressed(action.Name) ? PressMemory : left;
+            float was = _presses.GetValueOrDefault(action.Name);
+            _presses[action.Name] = Live(action.Slot) && Host.IsJustPressed(action.Name) ? PressMemory : was - dt;
+            // Nothing took it up
+            if (was > 0f && _presses[action.Name] <= 0f && !Choosing && Why(action.Name) is { Length: > 0 } why) Host.Say(why);
         }
     }
+
+    private string Why(string action) => action != _dodge ? WhyNot(action) : !Ready("dodge") ? Wait("Dodge", "dodge") : Self.Stamina < DodgeCost * 0.5f ? "Too tired" : "";
+    private string _dodge;
 
     // Toward the stick, or straight back. It can cut an attack short once that has landed.
     protected bool Dodge(string action, Vector3 wishDir, Func<Vector3, bool> move, float untouchable)
     {
+        _dodge = action;
         if (!Host.CanDodge || !Ready("dodge") || Self.Stamina < DodgeCost * 0.5f || !Pressed(action)) return false;
         if (!move(wishDir.LengthSquared() > 0.01f ? wishDir : -Self.Facing)) return false;
         Striker.Cancel();

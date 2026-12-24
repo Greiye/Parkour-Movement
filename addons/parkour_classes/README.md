@@ -5,7 +5,9 @@ Fourteen classes on top of `ParkourMotor`: Fighter, Rogue, Ranger, Monk, Boxer, 
 ## Two stances
 
 **Traversal** is plain parkour. **R3** locks on to the nearest opponent and draws weapons: that is **combat**, and the class takes over
-X, Y, B, RB, LB, LT and RT. Being hit draws weapons too. R3 again puts them away, and so do four quiet seconds with no target.
+X, Y, B, RB, LB, LT and RT. No opponent is needed. **LT** or **RT** (on a keyboard, either mouse button) draws and acts in the same press, and being hit draws too.
+Weapons stay out until R3 puts them away: one press with nobody near, two with someone to lock on to first. `StandDownTime` puts them away by themselves after that many quiet seconds.
+A press that can't do anything says why on the pad panel: a cooldown, no arrows, too little mana. A kit of your own does it with `WhyNot` and `Host.Say`.
 While hanging, vaulting, wall-running or climbing, the buttons are always parkour's, so B still drops from a ledge.
 
 ## Gamepad layout
@@ -22,7 +24,7 @@ The same in every class: left stick moves, **A** jumps, vaults and climbs, **R3*
 | RB | Flip | Dodge roll | Dodge roll | Sidestep | Sidestep | Dodge roll | Suplex. From behind: belly-to-back throw |
 | LB | Ragdoll | War cry | Throw knife | | | Taunt. Disarm, when they have a weapon | Spinebuster |
 | LT | | Guard | | Aim knives | | Guard | Pin |
-| RT | | Skills (hold) | | | Throw knife | Command grab | Lift overhead: X then hurls, Y slams down |
+| RT | | Skills (hold) | | Throw knife | Throw knife | Command grab | Lift overhead: X then hurls, Y slams down |
 | L3 | Sprint | Sprint | Sprint | Stealth | Stealth | Sprint | Sprint |
 
 The newer classes. LT and RT work in every move but limb climbing and going limp, so they are live in a wall run or a slide.
@@ -35,7 +37,7 @@ The newer classes. LT and RT work in every move but limb climbing and going limp
 | RB | Dodge roll | Slip toward the stick, weave without it | Sidestep | Dodge | Dodge |
 | LB | Next arrow: tap. Hold to pick | Iron stance or flow stance | Next shape: tap. Hold to pick | Next trap: tap. Hold to pick | Next part: tap. Hold to pick |
 | LT | Draw (hold) | Parry | Blink | Lure | Lure |
-| RT | Snap shot | Power (hold). In a parkour move: kick | Gather (hold), let go to cast | Throw it. In a parkour move: stick it here | Squire: throw it where it should stand |
+| RT | Snap shot | Power (hold). In a parkour move: kick | Gather (hold), let go to cast | Throw it. In a parkour move: stick it here, or throw it with nothing in reach | Squire: throw it where it should stand |
 
 | Button | Bard | Wizard | Cartomancer | Generalist |
 |---|---|---|---|---|
@@ -198,3 +200,14 @@ and your ground acceleration by `Grip`, add `Self.Push` to the velocity, and jum
 because the motor climbs whatever is on layer 1. `demo/DemoPlayer.cs` is a full example. `Classes.Use(new RogueKit())` picks a class; `Use(null)` is plain parkour.
 
 A new class is one file that extends `ClassKit`: its `Definition` (with a `Shirt` color, so it can be told apart), its `Actions`, a `Label` for each button, the same for its `Sheet`, and `Tick`. `FighterKit` is the simplest to copy.
+
+## Enemies with classes
+
+`enemies/` lets a class run without a player. Give a `ClassController` a `Pad = new VirtualPad()` and it reads that instead of `Input`, so
+every kit works for it as it is. An `EnemyBrain` presses the buttons: a small behavior tree that notices, chases, circles,
+attacks, blocks, dodges, searches and goes home. Each frame call `Brain.Tick(dt)`, then move by `Brain.Wish` and turn to `Brain.Face`; one
+`Squad.Tick(dt)` hands out the turns. `demo/ClassEnemy.cs` is a full example, body included.
+
+- `EnemyPlaybook` has one entry per class: how far off it stands and its attacks as buttons, such as `"X X Y"` or `"LT*0.9 LT+RT"`. A new class without one fights as the Generalist does.
+- `EnemyTuning` has every switch and slider, and changes count at once.
+- They steer round walls and hop over low things, but don't climb or plan a route. Fighters and Rogues don't throw knives, and Grapplers strike and charge but don't grab.
