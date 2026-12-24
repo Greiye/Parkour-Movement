@@ -4,6 +4,7 @@ using System.Text;
 using Godot;
 using ParkourClasses;
 using ParkourMovement;
+using ParkourWeapons;
 
 // Pauses the game and lists what the player can do at the current agility.
 public partial class PauseMenu : CanvasLayer
@@ -27,6 +28,9 @@ public partial class PauseMenu : CanvasLayer
     private HSlider _agility, _station, _slowSpeed;
     private Label _agilityLabel, _stationLabel, _slowLabel;
     private Button _go;
+    private OptionButton _rate, _weapon;
+    private HSlider _familiar, _weight;
+    private Label _familiarLabel, _weightLabel;
     private readonly List<(CheckButton Button, System.Func<bool> Now)> _more = new();
     private bool _stationPressed;
     private readonly List<(CheckButton Button, MoveSet Set)> _sets = new();
@@ -164,6 +168,7 @@ public partial class PauseMenu : CanvasLayer
         _agility = new HSlider { MinValue = AgilityTable.Min, MaxValue = AgilityTable.Max, Step = 1 };
         _agility.ValueChanged += value => { Player.Motor.Agility.Rating = (int)value; Refresh(); };
         left.AddChild(_agility);
+        AddFamiliarity(left);
         var quit = new Button { Text = "Quit" };
         quit.Pressed += () => GetTree().Quit();
         left.AddChild(quit);
@@ -245,6 +250,8 @@ public partial class PauseMenu : CanvasLayer
         _station.SetValueNoSignal(Stations.Current);
         ShowStation();
         ClassPicker.Select(Mathf.Max(0, System.Array.IndexOf(DemoPlayer.ClassNames, Player.Classes.Kit?.Definition.Name)));
+        if (Player.WeaponInHand is { } held) _weapon.Select(WeaponIds.IndexOf(held));
+        ShowFamiliarity();
         ShowMoves();
         _moves.ScrollToLine(0);
         _resume.GrabFocus();
@@ -275,6 +282,49 @@ public partial class PauseMenu : CanvasLayer
         foreach (var (button, set) in _sets) button.SetPressedNoSignal(Player.Motor.Allows(set));
         _agility.SetValueNoSignal(Player.Motor.Row.Rating);
         Refresh();
+    }
+
+    // --- weapon familiarity, for testing
+
+    private static readonly List<string> WeaponIds = DemoPlayer.WeaponNames.Keys.ToList();
+    private string PickedWeapon => WeaponIds[_weapon.Selected];
+
+    private void AddFamiliarity(Container left)
+    {
+        var known = Player.Familiarity;
+        left.AddChild(new Label { Text = "Familiarity gain" });
+        _rate = new OptionButton();
+        foreach (var name in new[] { "Off", "Normal", "x10", "x100", "Max" }) _rate.AddItem(name);
+        _rate.ItemSelected += i => { known.Rate = (GainRate)(int)i; ShowFamiliarity(); };
+        left.AddChild(_rate);
+        _weapon = new OptionButton();
+        foreach (var id in WeaponIds) _weapon.AddItem(DemoPlayer.WeaponNames[id]);
+        _weapon.ItemSelected += _ => ShowFamiliarity();
+        left.AddChild(_weapon);
+        _familiarLabel = new Label();
+        left.AddChild(_familiarLabel);
+        _familiar = new HSlider { MinValue = 0, MaxValue = 100, Step = 5 };
+        _familiar.ValueChanged += value => { known.SetLevel(PickedWeapon, (float)value / 100f); ShowFamiliarity(); };
+        left.AddChild(_familiar);
+        _weightLabel = new Label();
+        left.AddChild(_weightLabel);
+        _weight = new HSlider { MinValue = 50, MaxValue = 150, Step = 10 };
+        _weight.ValueChanged += value => { known.SetWeight(PickedWeapon, (float)value / 100f); ShowFamiliarity(); };
+        left.AddChild(_weight);
+        var reset = new Button { Text = "Reset familiarity" };
+        reset.Pressed += () => { known.Reset(); ShowFamiliarity(); };
+        left.AddChild(reset);
+    }
+
+    private void ShowFamiliarity()
+    {
+        var known = Player.Familiarity;
+        _rate.Select((int)known.Rate);
+        _familiar.Editable = known.Rate != GainRate.Max;
+        _familiar.SetValueNoSignal(known.Learned(PickedWeapon) * 100f);
+        _familiarLabel.Text = Player.FamiliarityText(PickedWeapon);
+        _weight.SetValueNoSignal(known.WeightOf(PickedWeapon) * 100f);
+        _weightLabel.Text = $"Weight, as if modded: {known.WeightOf(PickedWeapon) * 100f:0}%";
     }
 
     private void GoToStation() { Close(); Stations.Go((int)_station.Value); }

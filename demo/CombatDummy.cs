@@ -85,8 +85,12 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         }
     }
 
-    public void TakeHit(float damage, Vector3 point, Vector3 direction)
-        => Combatant.Take(new HitInfo { Damage = damage, Direction = new Vector3(direction.X, 0f, direction.Z).Normalized(), BackstabMult = 1.5f });
+    public float TakeHit(float damage, Vector3 point, Vector3 direction)
+    {
+        float health = Combatant.Health;
+        Combatant.Take(new HitInfo { Damage = damage, Direction = new Vector3(direction.X, 0f, direction.Z).Normalized(), BackstabMult = 1.5f });
+        return health - Combatant.Health;
+    }
 
     private void Feel(HitInfo hit, HitResult result, float damage)
     {

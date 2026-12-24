@@ -88,6 +88,7 @@ public partial class ParkourCamera : Node3D
 
     // How far the aim is off just now, radians right and up. It turns the view too, so what is under the dot is what gets hit.
     public Vector2 Sway { get; private set; }
+    public float SwayScale { get; set; } = 1f;      // set by the host, for a hand that is new to its weapon or used to it
     private float _swayTime, _swaySize;
 
     private void UpdateSway(float dt)
@@ -102,6 +103,7 @@ public partial class ParkourCamera : Node3D
             if (Motor.IsProne) size *= 0.35f; else if (Motor.IsCrouching) size *= 0.6f;
             if (Motor.OneHanded) size *= 1.5f;
             if (Aiming) size *= 0.85f;
+            size *= SwayScale;
         }
         _swaySize = Mathf.Lerp(_swaySize, size, 1f - Mathf.Exp(-4f * dt));
         _swayTime += dt * (1f + (Motor?.Exertion ?? 0f));
@@ -110,6 +112,7 @@ public partial class ParkourCamera : Node3D
             * Mathf.DegToRad(SwayDegrees * _swaySize) * 0.6f;
     }
 
+    public float Pitch => _pitch;
     public void AddPitch(float radians) => _pitch += radians;
 
     public void ResetPitch() => _pitch = 0f;

@@ -7,7 +7,7 @@ namespace ParkourClasses;
 // Takes hold of people and decides where they land. The buttons mean something else while someone is held.
 public class GrapplerKit : ClassKit
 {
-    public override ClassDefinition Definition { get; } = new("Grappler", 8, 0.95f, MoveSet.Climbing, [Maneuver.Vault, Maneuver.Slide], 120f, 1.5f);
+    public override ClassDefinition Definition { get; } = new("Grappler", 8, 0.95f, MoveSet.Climbing, [Maneuver.Vault, Maneuver.Slide], 120f, 1.5f) { Learns = new() { [ParkourWeapons.WeaponFamily.Unarmed] = 1.5f } };
 
     public override KitAction[] Actions { get; } =
     [
@@ -22,8 +22,8 @@ public class GrapplerKit : ClassKit
         Grab = new(1.15f, 1.3f, 2f, 0.12f, 0.45f) { Knockback = 0f, Unblockable = true, Left = true },
         CommandGrab = new(1.45f, 1.1f, 4f, 0.35f, 0.6f) { Knockback = 0f, Unblockable = true },
         Disarm = new(1.5f, 1.6f, 0f, 0.12f, 0.4f) { Knockback = 2f, Stun = 0.9f, Unblockable = true, Both = true },
-        Palm = new(1.3f, 1.4f, 7f, 0.08f, 0.2f),
-        Charge = new(1.4f, 1.6f, 10f, 0.16f, 0.35f) { Knockback = 8f };
+        Palm = new(1.3f, 1.4f, 7f, 0.08f, 0.2f) { Weapon = ParkourWeapons.WeaponFamiliarity.Unarmed },
+        Charge = new(1.4f, 1.6f, 10f, 0.16f, 0.35f) { Knockback = 8f, Weapon = ParkourWeapons.WeaponFamiliarity.Unarmed, Xp = 20f };
 
     public event Action<Combatant> Slammed;
     public event Action<Combatant> Disarmed;    // their weapon is gone

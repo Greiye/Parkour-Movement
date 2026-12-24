@@ -4,18 +4,19 @@
 <meta charset="utf-8">
 <title>Gamepad reference</title>
 <style>
-@page { size: letter landscape; margin: 10mm; }
+@page { size: letter landscape; margin: 8mm; }
 * { box-sizing: border-box; margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-body { font: 9.5pt/1.3 system-ui, "Segoe UI", "Liberation Sans", Arial, sans-serif; color: #16191d; background: #fff; max-width: 260mm; margin: 0 auto; }
+body { font: 9pt/1.2 system-ui, "Segoe UI", "Liberation Sans", Arial, sans-serif; color: #16191d; background: #fff; max-width: 260mm; margin: 0 auto; }
 h1 { font-size: 17pt; margin-bottom: 2mm; }
 h2 { font-size: 13pt; }
-.note { color: #4a525c; margin-bottom: 2mm; }
-section { break-inside: avoid; border-top: 0.5mm solid #16191d; padding: 2mm 0 5mm; }
-.pad { display: grid; grid-template-columns: 1fr 66mm 1fr; gap: 6mm; }
+.note { color: #4a525c; margin-bottom: 1.5mm; }
+section { break-inside: avoid; border-top: 0.5mm solid #16191d; padding: 1mm 0 2mm; }
+section:nth-of-type(3) { break-before: page; }
+.pad { display: grid; grid-template-columns: 1fr 48mm 1fr; gap: 6mm; }
 .middle svg { width: 100%; height: auto; display: block; margin-bottom: 1.5mm; }
 text { font-size: 13px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
 text.small { font-size: 10px; }
-dl { display: grid; grid-template-columns: 17mm 1fr; gap: 1.3mm 2.5mm; align-content: start; }
+dl { display: grid; grid-template-columns: 17mm 1fr; gap: 0.6mm 2.5mm; align-content: start; }
 dt { border: 0.5mm solid; border-radius: 1.5mm; text-align: center; font-weight: 600; font-size: 8.5pt; align-self: start; white-space: nowrap; }
 .moves { break-before: page; }
 .list { columns: 2; column-gap: 7mm; font-size: 8pt; line-height: 1.22; }
@@ -50,12 +51,12 @@ th { width: 29mm; font-weight: 600; }
 <p style="color:#a3420a"><b>Free:</b> free-running on</p>
 </div>
 <dl>
-<dt style="border-color:#8f959d">RT</dt><dd><p style="color:#16191d">Shoot or slash. Aiming a knife: throw</p></dd>
-<dt style="border-color:#8f959d">RB</dt><dd><p style="color:#16191d">Backflip, round-off at a run, side aerial going sideways</p></dd>
+<dt style="border-color:#8f959d">RT</dt><dd><p style="color:#16191d">Shoot, slash, throw</p></dd>
+<dt style="border-color:#8f959d">RB</dt><dd><p style="color:#16191d">Flip: back, round-off, side</p></dd>
 <dt style="border-color:#4c73b6">X</dt><dd><p style="color:#16191d">Free-running on or off</p></dd>
 <dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Crouch, slide at a run. Hold: prone</p><p style="color:#0a6577"><b>Prone:</b> Rise to a crouch</p></dd>
-<dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb, wall run</p><p style="color:#0a6577"><b>Prone:</b> Stand up</p><p style="color:#a3420a"><b>Free:</b> Front flip, vault flip, wallspin</p></dd>
-<dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Dash. Hold: lunge, then roll</p><p style="color:#0a6577"><b>Prone:</b> Roll over, face up or down</p></dd>
+<dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p><p style="color:#0a6577"><b>Prone:</b> Stand up</p><p style="color:#a3420a"><b>Free:</b> Front flip, wallspin</p></dd>
+<dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Dash. Hold: lunge</p><p style="color:#0a6577"><b>Prone:</b> Roll over, face up or down</p></dd>
 <dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Look</p></dd>
 <dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Camera view</p></dd>
 <dt style="border-color:#8f959d">Start</dt><dd><p style="color:#16191d">Pause menu</p></dd>
@@ -229,9 +230,9 @@ th { width: 29mm; font-weight: 600; }
 </table>
 <h3>Weapons</h3>
 <table>
-<tr><th>Slow motion</th><td>DpadLeft on and off</td><td class="at"></td></tr>
-<tr><th>Pistol</th><td>DpadRight draws it, RT fires, LT aims</td><td class="at"></td></tr>
-<tr><th>Knife</th><td>DpadRight draws it, RT slashes twice, then stabs</td><td class="at"></td></tr>
+<tr><th>Slow motion</th><td>D-pad left on and off</td><td class="at"></td></tr>
+<tr><th>Pistol</th><td>D-pad right draws it, RT fires, LT aims</td><td class="at"></td></tr>
+<tr><th>Knife</th><td>D-pad right draws it, RT slashes twice, then stabs</td><td class="at"></td></tr>
 <tr><th>Throw knife</th><td>LT and RT with the knife. Sticks into walls</td><td class="at"></td></tr>
 <tr><th>Climb a stuck knife</th><td>B at it to hang, B again to spring up</td><td class="at">5</td></tr>
 <tr><th>Pull out a knife</th><td>RT beside it</td><td class="at"></td></tr>

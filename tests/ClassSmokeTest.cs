@@ -26,6 +26,7 @@ public partial class ClassSmokeTest : Node
         AddChild(_scene);
         _player = _scene.GetNode<DemoPlayer>("Player");
         await Frames(2);
+        _player.UseFamiliarity = false; // tested on its own
         Motor.ClumsyMovement = false;
         _player.Enemies = false; // each test brings its own
         int part = 0;

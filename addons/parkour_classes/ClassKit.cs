@@ -5,7 +5,10 @@ using ParkourMovement;
 
 namespace ParkourClasses;
 
-public sealed record ClassDefinition(string Name, int Agility, float SpeedScale, MoveSet Moves, Maneuver[] AlsoAllow, float Health, float Weight = 1f);
+public sealed record ClassDefinition(string Name, int Agility, float SpeedScale, MoveSet Moves, Maneuver[] AlsoAllow, float Health, float Weight = 1f)
+{
+    public Dictionary<ParkourWeapons.WeaponFamily, float> Learns { get; init; } = new();    // how much faster than others it gets used to weapons
+}
 
 // How one class fights: its buttons, and what they do. Make one per player.
 public abstract class ClassKit
@@ -22,6 +25,7 @@ public abstract class ClassKit
     // The same for the reference sheet, every situation at once. The words begin as Label's do.
     public virtual PadLayer[] Sheet => [];
     public virtual string SheetNote => "";
+    public virtual string WeaponInHand => ParkourWeapons.WeaponFamiliarity.Unarmed;     // whose familiarity counts just now
     public virtual string Status => "";                 // one line for the screen
     public virtual bool ClaimsSprintToggle => false;    // L3 is the class's in combat
     public virtual float MoveScale => 1f;

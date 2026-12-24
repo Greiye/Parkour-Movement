@@ -65,13 +65,13 @@ public static class PadSheetHtml
         h1 { font-size: 17pt; margin-bottom: 2mm; }
         h2 { font-size: 13pt; }
         .note { color: #4a525c; margin-bottom: 1.5mm; }
-        section { break-inside: avoid; border-top: 0.5mm solid #16191d; padding: 1.5mm 0 2.5mm; }
+        section { break-inside: avoid; border-top: 0.5mm solid #16191d; padding: 1mm 0 2mm; }
         section:nth-of-type(3) { break-before: page; }
-        .pad { display: grid; grid-template-columns: 1fr 56mm 1fr; gap: 6mm; }
+        .pad { display: grid; grid-template-columns: 1fr 48mm 1fr; gap: 6mm; }
         .middle svg { width: 100%; height: auto; display: block; margin-bottom: 1.5mm; }
         text { font-size: 13px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
         text.small { font-size: 10px; }
-        dl { display: grid; grid-template-columns: 17mm 1fr; gap: 1mm 2.5mm; align-content: start; }
+        dl { display: grid; grid-template-columns: 17mm 1fr; gap: 0.6mm 2.5mm; align-content: start; }
         dt { border: 0.5mm solid; border-radius: 1.5mm; text-align: center; font-weight: 600; font-size: 8.5pt; align-self: start; white-space: nowrap; }
         .moves { break-before: page; }
         .list { columns: 2; column-gap: 7mm; font-size: 8pt; line-height: 1.22; }

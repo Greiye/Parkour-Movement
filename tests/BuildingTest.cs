@@ -23,6 +23,7 @@ public partial class BuildingTest : Node
         _player = scene.GetNode<DemoPlayer>("Player");
         _yard = scene.GetNode<BuildingYard>("BuildingYard");
         await Frames(2);
+        _player.UseFamiliarity = false; // tested on its own
         Motor.ClumsyMovement = Motor.AttemptBeyondSkill = Motor.LimitedGrip = Motor.UseStamina = false;
         try
         {

@@ -11,7 +11,7 @@ public enum Weapon { None, Pistol, Knife }
 // Anything that can be hurt by a shot, a slash or a thrown knife
 public interface IDamageable
 {
-    void TakeHit(float damage, Vector3 point, Vector3 direction);
+    float TakeHit(float damage, Vector3 point, Vector3 direction);  // the damage done: 0 if it missed its mark or was already down
 }
 
 // A pistol and throwing knives that work alongside every ParkourMotor move. The right arm is posed by HandIK over
@@ -49,6 +49,9 @@ public partial class ParkourWeapons : Node3D
     public event Action KnifeTaken;
     public event Action<GodotObject, float> Hit;        // what was hit, damage
     public event Action<GodotObject, Vector3, float> HitAt;     // and where
+
+    public WeaponFamiliarity Familiarity { get; set; }  // optional: practice makes them steadier, faster and, for the knife, stronger
+    public const float ShotXp = 10f, SlashXp = 10f, StabXp = 15f, ThrowXp = 20f;
 
     public Weapon Current { get; private set; }
     public int Ammo { get; private set; }
@@ -134,11 +137,17 @@ public partial class ParkourWeapons : Node3D
         if (weapon == Weapon.Knife && Knives == 0) weapon = Weapon.None;
         if (weapon == Current) return;
         Current = weapon;
+        Familiarity?.Drawn(IdOf(weapon));
         _swing = 0;
         _queued = false;
         _hot = _reload = 0f;
-        if (weapon == Weapon.Pistol && Ammo == 0) _reload = ReloadTime;
+        if (weapon == Weapon.Pistol && Ammo == 0) _reload = ReloadTime * Handling(Weapon.Pistol);
     }
+
+    public static string IdOf(Weapon weapon) => weapon switch { Weapon.Pistol => WeaponFamiliarity.Pistol, Weapon.Knife => WeaponFamiliarity.Knife, _ => null };
+
+    private float Handling(Weapon weapon) => Familiarity?.Time(IdOf(weapon)) ?? 1f;
+    private float KnifePower => Familiarity?.Damage(WeaponFamiliarity.Knife) ?? 1f;
 
     // Everything back in place, for a respawn
     public void Restock()
@@ -184,8 +193,8 @@ public partial class ParkourWeapons : Node3D
     {
         _swing = kind;
         _swingTime = 0f;
-        _swingLength = Motor.ScaleDuration(seconds);
-        _released = false;
+        _swingLength = Motor.ScaleDuration(seconds) * Handling(Weapon.Knife);
+        _released = _taught = false;
         _struck.Clear();
     }
 
@@ -341,10 +350,11 @@ public partial class ParkourWeapons : Node3D
         if (Motor.IsRagdolling && barrel.Dot(way) < 0.9f) (from, way) = (muzzle, barrel);
 
         Vector3 end = from + way * Range;
+        bool hurt = false;
         if (Cast(from, end, out Vector3 point, out Vector3 normal, out GodotObject what))
         {
             end = point;
-            Strike(what, ShotDamage, point, way);
+            hurt = Strike(what, ShotDamage, point, way);
             Mark(point, normal);
         }
         Tracer(muzzle, end);
@@ -352,16 +362,20 @@ public partial class ParkourWeapons : Node3D
         _flash.Visible = true;
         CreateTween().TweenCallback(Callable.From(() => _flash.Visible = false)).SetDelay(0.05);
         _bang.Play();
-        if (--Ammo <= 0) _reload = ReloadTime;
+        if (--Ammo <= 0) _reload = ReloadTime * Handling(Weapon.Pistol);
+        Familiarity?.Earn(WeaponFamiliarity.Pistol, ShotXp, hurt);
         Fired?.Invoke();
     }
 
-    private void Strike(GodotObject what, float damage, Vector3 point, Vector3 way)
+    // True if it hurt someone
+    private bool Strike(GodotObject what, float damage, Vector3 point, Vector3 way)
     {
-        if (what is IDamageable target) target.TakeHit(damage, point, way);
+        float dealt = 0f;
+        if (what is IDamageable target) dealt = target.TakeHit(damage, point, way);
         else if (what is RigidBody3D body) body.ApplyImpulse(way * damage * 0.1f, point - body.GlobalPosition);
         Hit?.Invoke(what, damage);
         HitAt?.Invoke(what, point, damage);
+        return dealt > 0f;
     }
 
     private void Tracer(Vector3 from, Vector3 to)
@@ -443,15 +457,26 @@ public partial class ParkourWeapons : Node3D
             Vector3 way = _swing == 3 ? ahead : SlashWay(Mathf.SmoothStep(0.15f, 0.75f, t), ahead, Camera.GlobalBasis.X, Camera.GlobalBasis.Y);
             if (Cast(from, from + way * KnifeReach, out Vector3 point, out Vector3 normal, out GodotObject what) && _struck.Add(what))
             {
-                Strike(what, _swing == 3 ? StabDamage : SlashDamage, point, way);
+                if (Strike(what, (_swing == 3 ? StabDamage : SlashDamage) * KnifePower, point, way)) Teach(true);
                 Mark(point, normal);
                 Thunk(point);
             }
         }
         if (t < 1f) return;
+        if (_swing != 4) Teach(false);
         _swing = 0;
         if (Knives == 0) Draw(Weapon.None);
     }
+
+    // Once a swing: as soon as it hurts someone, or at its end
+    private void Teach(bool hurt)
+    {
+        if (_taught) return;
+        _taught = true;
+        Familiarity?.Earn(WeaponFamiliarity.Knife, _swing == 3 ? StabXp : SlashXp, hurt);
+    }
+
+    private bool _taught;
 
     private void Throw()
     {
@@ -462,7 +487,7 @@ public partial class ParkourWeapons : Node3D
         float time = Mathf.Min(way.Length() / ThrowSpeed, 1f);
         var knife = new ThrownKnife
         {
-            Owner_ = this,
+            Owner_ = this, Damage = ThrowDamage * KnifePower,
             // Lobbed just enough to land where it is aimed
             Velocity = way.Normalized() * ThrowSpeed + Vector3.Up * 0.5f * ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle() * time,
         };
@@ -472,7 +497,7 @@ public partial class ParkourWeapons : Node3D
         KnifeThrown?.Invoke();
     }
 
-    internal void KnifeHit(GodotObject what, Vector3 at) { Hit?.Invoke(what, ThrowDamage); HitAt?.Invoke(what, at, ThrowDamage); }
+    internal void KnifeHit(GodotObject what, Vector3 at, float damage) { Hit?.Invoke(what, damage); HitAt?.Invoke(what, at, damage); }
 
     internal void KnifeLanded(ThrownKnife knife)
     {
