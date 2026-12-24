@@ -98,7 +98,7 @@ public class GunslingerKit : ClassKit
         _raised = Held("gunslinger_aim") ? 0.7f : _raised - dt;
         if (Held("gunslinger_aim")) Host.StayInCombat();
         if (Weapons == null) return;
-        if (Host.Sword.Drawn) { if (Weapons.Current == Weapon.Pistol) Weapons.Draw(Weapon.None); }
+        if (Host.Sword.Drawn || Host.Disarmed > 0f) { if (Weapons.Current == Weapon.Pistol) Weapons.Draw(Weapon.None); }
         else if (Weapons.Current != Weapon.Pistol) Weapons.Draw(Weapon.Pistol);
         Weapons.AimOverride = Host.Target != null ? Host.AimPoint(Host.Chest) : null;
     }

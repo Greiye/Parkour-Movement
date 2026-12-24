@@ -1,6 +1,6 @@
 # Parkour classes
 
-Twenty-three classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Taekwondo, Capoeirista, Brawler, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Grappler, Jiu-Jitsu Fighter, Gunslinger, Shieldbearer, Staff Fighter and Luchador. Each plays differently on the same pad.
+Twenty-four classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Taekwondo, Capoeirista, Brawler, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Stick Fighter, Grappler, Jiu-Jitsu Fighter, Gunslinger, Shieldbearer, Staff Fighter and Luchador. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -94,6 +94,16 @@ A class that fights with props says so with `ClassKit.UsesProps` and gives `Host
 | LT | Raise shield (hold). Look down to guard the legs |
 | RT | Throw shield. Again: call it back |
 
+| Button | Stick Fighter |
+|---|---|
+| X | Left stick |
+| Y | Right stick |
+| B | Disarm. Nothing to take: wrist crack |
+| RB | Side step |
+| LB | Whirl, all round |
+| LT | Cross block (hold), parry as it goes up |
+| RT | Drumroll (hold). In a parkour move: flying double |
+
 Hanging from a ledge, LT or RT pulls whoever stands above off it.
 
 | Button | Luchador | High up, or out of a parkour move |
@@ -137,6 +147,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Wizard | 6 | 85 | Everything | Writes spells a glyph at a time, casts them again, and prepares them for later |
 | Cartomancer | 10 | 95 | Everything | A real deck of 52: suits, court cards that fight, and hands |
 | Generalist | 9 | 105 | Everything | Bow, blade, bolt and snare. A different tool right after another hits harder |
+| Stick Fighter | 12 | 95 | Everything | Two short sticks that never stop: each blow quickens the next, three strings end in something nastier, and B takes the weapon out of a hand |
 | Grappler | 8 | 120 | Climbs, vaults, slides, no wall tricks | Grabs go through guard; walls and other people do the damage |
 | Jiu-Jitsu Fighter | 10 | 105 | Climbs, vaults, slides, no wall tricks | Gets them down, then breaks an arm or a leg, or chokes them out |
 | Gunslinger | 11 | 90 | Everything | Shoots in every move; dives; slows time in the middle of one |
@@ -158,6 +169,15 @@ The Boxer and Taekwondo, past what the Monk has:
 | Taekwondo: B at a run, RT in a wall run | 540 kick |
 
 The Fighter fights with a knife, and carries two to throw.
+
+### Stick Fighter
+
+- **Strings:** X X Y is a temple shot (stuns), X Y X Y a four count (breaks poise), Y Y X a knee breaker (slows). The button that would finish one is named for it on the pad panel.
+- **Tempo:** every blow within 0.8 s of the last makes the next 6% faster, five times over.
+- **Disarm:** `ClassController.Disarm(foe)`, for any class. A knife or sword is taken with `TakeWeapon`, so it starts at no familiarity, and put by. A class's own weapon (bow, staff, hatchet, instrument, sticks, a drawn sword) is knocked away for `PickUpTime` (3 s): it can move and dodge until then, but not attack. Fists are nothing to take. After a parry it is quicker and leaves them reeling.
+- **In motion:** RT is a flying double in the air, a shin rap from a slide, and an ankle rap from a ledge.
+
+`tests/stick_fighter_test.tscn` covers it.
 
 ## The shield
 
@@ -197,6 +217,7 @@ Shoves, bashes, cries, grabs and throws teach nothing.
 | Duelist | Swords x2.5 |
 | Rogue | Blades x1.5 (daggers, thrown knives) |
 | Fighter | Blades x1.25 (knife), unarmed x1.25 (heavy, spin, leap, left hand) |
+| Stick Fighter | Sticks x1.5 |
 | Grappler, Brawler | Unarmed x1.5 |
 | Luchador | Unarmed x1.3 |
 | Gunslinger | Handguns x1.5 |

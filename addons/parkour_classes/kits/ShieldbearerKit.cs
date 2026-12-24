@@ -39,7 +39,7 @@ public class ShieldbearerKit : ClassKit
 
     private ThrownShield _thrown;
     public ThrownShield Thrown => GodotObject.IsInstanceValid(_thrown) && !_thrown.IsQueuedForDeletion() ? _thrown : null;
-    public bool HasShield => Thrown == null;
+    public bool HasShield => Thrown == null && Host.Disarmed <= 0f;
     private const string Out = "The shield is out. Call it back first";
 
     public override void Equip() => Self.Parried += OnPerfect;

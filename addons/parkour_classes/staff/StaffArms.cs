@@ -35,14 +35,21 @@ public partial class StaffArms : Node
     {
         int Bone(string ending) { for (int i = 0; i < Skeleton.GetBoneCount(); i++) if (Skeleton.GetBoneName(i).EndsWith(ending)) return i; return 0; }
         (_shoulder[0], _shoulder[1], _spine) = (Bone("LeftArm"), Bone("RightArm"), Bone("Spine2"));
-        Mesh = new Node3D { TopLevel = true };
+        AddChild(Mesh = Model());
+        Mesh.TopLevel = true;
+    }
+
+    // Along Z, its middle at the origin
+    public static Node3D Model()
+    {
+        var staff = new Node3D();
         Material wood = CombatFx.Matt(new(0.5f, 0.31f, 0.15f)), wrap = CombatFx.Matt(new(0.24f, 0.14f, 0.08f)), cap = CombatFx.Matt(new(0.62f, 0.55f, 0.4f), 0.5f);
         void Add(float radius, float length, Material paint, float along)
-            => Mesh.AddChild(CombatFx.Shape(new CylinderMesh { TopRadius = radius, BottomRadius = radius, Height = length, RadialSegments = 8, Rings = 0 }, paint, new(0f, 0f, along), new(90f, 0f, 0f)));
+            => staff.AddChild(CombatFx.Shape(new CylinderMesh { TopRadius = radius, BottomRadius = radius, Height = length, RadialSegments = 8, Rings = 0 }, paint, new(0f, 0f, along), new(90f, 0f, 0f)));
         Add(0.021f, Length, wood, 0f);
         Add(0.024f, 0.34f, wrap, 0.14f);
         foreach (float end in new[] { -1f, 1f }) Add(0.026f, 0.09f, cap, end * (Length * 0.5f - 0.045f));
-        AddChild(Mesh);
+        return staff;
     }
 
     private Vector3 Shoulder(int side) => Skeleton.GlobalTransform * Skeleton.GetBoneGlobalPose(_shoulder[side]).Origin;
@@ -52,11 +59,11 @@ public partial class StaffArms : Node
         if (Classes.Kit is not IStaffUser { Staff: var staff } || Classes.Self is not { } self) { if (Mesh != null) Mesh.Visible = false; Release(); return; }
         if (Mesh == null) Attach();
         float dt = (float)delta;
-        Mesh.Visible = Skeleton.IsVisibleInTree();
+        Mesh.Visible = Skeleton.IsVisibleInTree() && Classes.Disarmed <= 0f;
         var strike = Classes.Striker.Current;
         bool planted = staff.PlantedFor > 0f, twirling = staff.Twirling > 0f;
         bool kick = strike is { Clip: { } clip } && !clip.StartsWith("staff_");
-        bool held = Classes.InCombat && self.IsAlive && self.HeldBy == null && self.Floored <= 0f && !Classes.Sword.Drawn && Classes.Weapons is not { IsRaised: true } && !Classes.Motor.IsRolling
+        bool held = Classes.InCombat && self.IsAlive && self.HeldBy == null && self.Floored <= 0f && Classes.Disarmed <= 0f && !Classes.Sword.Drawn && Classes.Weapons is not { IsRaised: true } && !Classes.Motor.IsRolling
             && (Classes.KitHasButtons || planted || twirling);
         _up = Mathf.MoveToward(_up, held ? 1f : 0f, dt * (planted ? 14f : 7f));
         var body = self.Body;
