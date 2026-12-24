@@ -1,6 +1,6 @@
 # Parkour classes
 
-Fifteen classes on top of `ParkourMotor`: Fighter, Rogue, Ranger, Monk, Boxer, Taekwondo, Brawler, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist and Grappler. Each plays differently on the same pad.
+Seventeen classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Taekwondo, Brawler, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Grappler and Gunslinger. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -76,6 +76,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | | Agility | Health | On foot | In a fight |
 |---|---|---|---|---|
 | Fighter | 9 | 130 | Climbs, vaults, rolls, runs up walls | Guards, three skills with cooldowns |
+| Duelist | 11 | 100 | Everything | The sword is the class. A cut stopped with the blade opens a riposte, two beats take the weapon |
 | Rogue | 12 | 85 | Wall-runs, cat leaps, air dash | Alternate X and Y for up to +40%; double damage from behind; knives stick in walls and can be climbed |
 | Ranger | 11 | 95 | Everything | Arrows that stick in walls as climbing holds and zip lines anyone can use |
 | Monk | 13 | 100 | Everything | Slips and parries open elbow, knee and palm; strikes in every move; floors, never kills |
@@ -90,6 +91,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Cartomancer | 10 | 95 | Everything | A real deck of 52: suits, court cards that fight, and hands |
 | Generalist | 9 | 105 | Everything | Bow, blade, bolt and snare. A different tool right after another hits harder |
 | Grappler | 8 | 120 | Climbs, vaults, slides, no wall tricks | Grabs go through guard; walls and other people do the damage |
+| Gunslinger | 11 | 90 | Everything | Shoots in every move; dives; slows time in the middle of one |
 
 The Fighter fights with a knife, and carries two to throw.
 
@@ -100,9 +102,11 @@ Shoves, bashes, cries, grabs and throws teach nothing.
 
 | | Learns faster |
 |---|---|
+| Duelist | Swords x2.5 |
 | Rogue | Blades x1.5 (daggers, thrown knives) |
 | Fighter | Blades x1.25 (knife), unarmed x1.25 (heavy, spin, leap, left hand) |
 | Grappler, Brawler | Unarmed x1.5 |
+| Gunslinger | Handguns x1.5 |
 
 ## Pushing
 
@@ -131,6 +135,17 @@ Every fighter's `Combatant.Wounds` keeps the health of the head, torso, arms and
 - **Off:** `Wounds.Enabled = false` leaves the single health bar. It is a switch in the demo's pause menu.
 - **Harsher or milder:** `Wounds.Rules` has the damage to heads and limbs, toughness, bleeding, breaks, how much wounds hold you back, and healing. The demo has a slider for each under **Body parts**.
 
+## Hit impact
+`HitImpact` makes blows land. Damage, stun and knockback stay as they are; it is only what is seen, heard and felt, and it grows with the blow (`Strength`, 0 to 1).
+
+- **Freeze:** the game all but stops for 30 to 120 ms. The last blow freezes longer, blocks, arrows and quick flurries shorter. `SlowMotion.Freeze` does it.
+- **Whoever is hit** shivers in the freeze and is then thrown by the part it landed on: a head whips round, a leg gives way (`React`).
+- **Camera and controller** shake, through `ImpactFx`. Its own switch still turns both off.
+- **Sparks** fly where it touched: pale for fists, red for blades, steel for a parry or a blade on a guard. Heavy ones add a ring and a low thump.
+
+It is for the blows the player deals and takes, less of it from 4 m off and none from 16 m. Add one node with `Self`, `Time`, `Impacts` and `Sounds`, then `Watch` everyone who can be hit, as `DemoPlayer.Hear` does. For anything that isn't a fighter, call `Feel(where, 0 to 1)`.
+`HitImpact.Enabled` and `WhenHit` are switches and `HitImpact.Rules` has a strength for each part. In the demo they are in the pause menu under **Hit impact**. `tests/hit_impact_test.tscn` covers it.
+
 ## Sword
 
 Any class can draw it: **D-pad right** (4), again for the class's own weapons. The blade is really where it looks to be, and only what it touches counts.
@@ -145,10 +160,26 @@ While it is out it has LT and X, and B when blades are locked or caught. The cla
 | Blade lock | Both swing at once | Mash X. Strength decides, or B shoves free for stamina |
 | Crossguard | Catch the cut close to the hilt | Their blade is held. B wrenches it from their hand. Caught yourself, mash X |
 
-It is learned like any weapon, fastest by the Fighter. Taken from someone's hand it is a strange one. Knocked from yours, it is back at the hip after `FetchTime`.
+It is learned like any weapon, fastest by the Duelist. Taken from someone's hand it is a strange one. Knocked from yours, it is back at the hip after `FetchTime`.
 **Sword yard** in the demo has a swordsman, and a practice post that attacks from every side in turn. Its lamp shows which side is next.
 
 In your own game: `Sword` is a node with `Steering`, `Steer`, `Swing`, `Break` and `Tick`, for players and enemies alike. `SwordArms` draws it in a humanoid's hands and `SwordDrill` fences for an enemy. Times, damage and how forgiving blocks and parries are, are its exports.
+
+A move of a class can go through the same blade: `Sword.Do(from, work)` is a cut from any side with its own damage, pace and stamina (`SwordWork`), one with `Beats` knocks a blade aside or disarms, and `Feint` calls a cut off. A kit that says `Fences` draws the sword as its own weapon.
+
+### The Duelist
+
+| | Sword drawn | In a parkour move | Bare hands |
+|---|---|---|---|
+| LT | Steer the blade, 25% faster, and parry a moment longer | Deflect | Hand parry |
+| X | Swing from where the blade is | | Punch |
+| Y | Lunge: a thrust from 2.6 m further off | | Front kick |
+| B | Beat: knocks a guard aside. On someone open it disarms | | Take the weapon of someone open |
+| RB | Step, with the blade still up | | Step |
+| LB | Feint: shows a cut, then the blade is on the other side. In a swing it calls it off | | |
+| RT | Step-in cut. Within 0.9 s of a block, parry or beat: riposte, twice as fast and 1.8 times the damage | Running slash | Draw the sword |
+
+`DuelistKit.Rules` has the numbers, and the demo a slider for each under **Duelist**. The Fighter uses the sword as anyone does; what stands on these buttons is the Duelist's alone.
 
 ## Music
 
@@ -194,6 +225,22 @@ Keep the button of a takedown held to go down with them: half guard, then side c
 No chokes and no joint locks.
 
 `ClassController.EscapeTime` sets how fast enemies get out: `Never` (for testing), `Slow`, `Normal` or `Fast`. It and the four stats are in the demo's pause menu.
+
+## Gunslinger
+
+The pistol is `ParkourWeapons`' own, so the shot circle, getting used to it, reloading and the dot when lying still all hold.
+
+| Button | Move | |
+|---|---|---|
+| RT | Shoot | In any move |
+| LT | Aim, slow time | Held in a slide, dive, roll, lunge, vault or the air, time slows while the focus lasts. Hits give 6% of it back |
+| B | Dive | The way the stick points, or ahead. Backward lands on the back. Ends prone |
+| Y | Fan the hammer | 6 fast shots, in a circle 2.2 times as wide. Goes on through a dive |
+| X | Pistol-whip | |
+| RB | Dodge roll, slide at a sprint | |
+| LB | Reload | |
+
+Each move in `GunslingerKit` keeps its own state, cooldown and reasons under its own heading. They share only the pistol. `ParkourMotor.Dive` is the leap itself, for any class. Slow motion needs `Time` set to the game's `SlowMotion`; an enemy has none, so it never slows the player's. Focus and dive speed are in the demo's pause menu, under Gunslinger.
 
 ## Being held and thrown
 

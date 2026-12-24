@@ -41,6 +41,7 @@ public partial class ClassEnemy : CombatDummy
         var arms = new HandIK();
         _skeleton.AddChild(arms);
         AddChild(new StrikeArms { Classes = Classes, Ik = arms, Skeleton = _skeleton });
+        AddChild(new SwordArms { Sword = Classes.Sword, Ik = arms, Skeleton = _skeleton, Offset = () => Vector3.Down * _reel.HipDrop });
         AddChild(new KitProps { Classes = Classes, Skeleton = _skeleton });
         if (kit.UsesProps) AddChild(new PropHands { Classes = Classes, Ik = arms, Skeleton = _skeleton, Listens = false });
         Brain = new EnemyBrain(Classes, Squad, GlobalPosition, _facing);
@@ -115,7 +116,8 @@ public partial class ClassEnemy : CombatDummy
     {
         velocity.Y = 0f;
         float speed = velocity.Length();
-        if (!IsOnFloor()) Play("jump_air");
+        if (Motor.IsProne) Play("prone_aim");
+        else if (!IsOnFloor()) Play("jump_air");
         else if (speed < 0.25f) Play(Classes.InCombat ? "guard" : "idle");
         else
         {

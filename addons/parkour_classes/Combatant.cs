@@ -177,6 +177,7 @@ public partial class Combatant : Node3D
     public void Heal(float amount) { if (IsAlive) Health = Mathf.Min(MaxHealth, Health + amount); }
 
     public BodyZone? LastHit { get; private set; }  // null when it was more than one part
+    public Vector3 Shiver { get; set; }            // HitImpact's: how far to draw the body from where it is
     public HitInfo Blow { get; private set; }           // the one that hurt last, none after a fall
 
     // The body as if it stood upright, 1.8 m tall, feet at the origin and facing -Z: from there to where it really is

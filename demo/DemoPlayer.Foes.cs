@@ -39,6 +39,7 @@ public partial class DemoPlayer
         GetParent().AddChild(foe);
         Hear(foe.Striker, foe.Combatant);
         HearFoe(foe);
+        HearSword(foe.Classes.Sword);
         foe.Classes.Heard += (name, where, volume, pitch) => HitSounds.Play(name, where, volume, pitch);
         return foe;
     }
