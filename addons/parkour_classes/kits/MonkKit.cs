@@ -10,8 +10,8 @@ namespace ParkourClasses;
 // Boxer and Taekwondo are the same body with other strikes.
 public class MonkKit : ClassKit
 {
-    public override ClassDefinition Definition { get; } = Body("Monk", 13);
-    protected static ClassDefinition Body(string name, int agility) => new(name, agility, 1f, MoveSet.All, [], 100f) { Learns = new() { [WeaponFamily.Unarmed] = 1.5f } };
+    public override ClassDefinition Definition { get; } = Body("Monk", 13, new(0.95f, 0.42f, 0.03f));
+    protected static ClassDefinition Body(string name, int agility, Godot.Color shirt) => new(name, agility, 1f, MoveSet.All, [], 100f) { Shirt = shirt, Learns = new() { [WeaponFamily.Unarmed] = 1.5f } };
 
     public override KitAction[] Actions { get; } =
     [

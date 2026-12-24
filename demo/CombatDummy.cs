@@ -75,19 +75,20 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         Striker.Started += strike => OneShot(Combatant.Armed ? "slash" : "punch_cross", 0f, Combatant.Armed ? 0.95f : 0.85f, strike.WindUp + strike.Recover);
     }
 
-    // The player's model, told apart by its shirt
-    public static void Dress(Node3D model, Color shirt)
+    // The player's model, told apart by its shirt. None gives it back its own
+    public static void Dress(Node3D model, Color? shirt)
     {
         foreach (var node in model.FindChildren("*", "MeshInstance3D", true, false))
         {
             var mesh = (MeshInstance3D)node;
             string name = mesh.Name.ToString();
             if (name != "body_Cube" && !name.StartsWith("arm")) continue;
-            if (!Cloth.TryGetValue(shirt, out var paint))
+            if (shirt is not { } color) { mesh.SetSurfaceOverrideMaterial(0, null); continue; }
+            if (!Cloth.TryGetValue(color, out var paint))
             {
                 paint = mesh.Mesh.SurfaceGetMaterial(0) is StandardMaterial3D was ? (StandardMaterial3D)was.Duplicate() : new StandardMaterial3D();
-                (paint.AlbedoColor, paint.AlbedoTexture) = (shirt, null);
-                Cloth[shirt] = paint;
+                (paint.AlbedoColor, paint.AlbedoTexture) = (color, null);
+                Cloth[color] = paint;
             }
             mesh.SetSurfaceOverrideMaterial(0, paint);
         }

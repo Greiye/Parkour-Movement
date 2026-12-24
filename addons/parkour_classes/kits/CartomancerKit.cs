@@ -15,7 +15,7 @@ public readonly record struct Card(int Rank, Suit Suit)      // 2 to 14, ace hig
 // Plays from a real deck. The suit says what a card does, its rank how much. Court cards step out and fight, and the right cards together make a hand.
 public class CartomancerKit : ClassKit
 {
-    public override ClassDefinition Definition { get; } = new("Cartomancer", 10, 1f, MoveSet.All, [], 95f, 0.95f);
+    public override ClassDefinition Definition { get; } = new("Cartomancer", 10, 1f, MoveSet.All, [], 95f, 0.95f) { Shirt = new(0.72f, 0.52f, 0.1f) };
 
     public override KitAction[] Actions { get; } =
     [

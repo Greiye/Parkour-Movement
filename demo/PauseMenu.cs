@@ -23,17 +23,16 @@ public partial class PauseMenu : CanvasLayer
 
     private RichTextLabel _moves;
     private PadPage[] _pages;
-    private Button _resume;
-    private CheckButton _magic, _speed, _tilt, _slow, _vault, _attempt, _smooth, _knives, _stamina, _sounds, _shake, _hints;
-    private HSlider _agility, _station, _slowSpeed;
-    private Label _agilityLabel, _stationLabel, _slowLabel;
-    private Button _go;
-    private OptionButton _rate, _weapon;
-    private HSlider _familiar, _weight, _parts;
-    private Label _familiarLabel, _weightLabel, _partsLabel;
-    private readonly List<(CheckButton Button, System.Func<bool> Now)> _more = new();
-    private bool _stationPressed;
-    private readonly List<(CheckButton Button, MoveSet Set)> _sets = new();
+    private Button _resume, _reference;
+    private readonly List<(Button Entry, ScrollContainer Page)> _groups = new();
+    private Control _right, _lists;     // options of one group, or the moves list and the gamepad sheet
+    private Label _title;
+    private int _group = -1;            // -1 shows the moves list
+    private readonly List<System.Action> _sync = new();     // reads every option again
+    private HSlider _station, _familiar;
+    private OptionButton _weapon;
+    private int _stationPicked, _weaponPicked;
+    private bool _stationPressed, _backPressed;
     private bool _usingPad;
     private bool _hudWasVisible;
 
@@ -56,136 +55,46 @@ public partial class PauseMenu : CanvasLayer
         columns.AddThemeConstantOverride("separation", 40);
         margin.AddChild(columns);
 
-        var scroll = new ScrollContainer { FollowFocus = true, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, CustomMinimumSize = new Vector2(265f, 0f) };
-        columns.AddChild(scroll);
         var left = new VBoxContainer { CustomMinimumSize = new Vector2(250f, 0f) };
         left.AddThemeConstantOverride("separation", 7);
-        scroll.AddChild(left);
+        columns.AddChild(left);
+        _right = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        columns.AddChild(_right);
+        _right.AddChild(new Control { CustomMinimumSize = new Vector2(0f, 14f) }); // the capture buttons are above
+        _title = new Label();
+        _title.AddThemeFontSizeOverride("font_size", 20);
+        _right.AddChild(_title);
+
         var title = new Label { Text = "Paused" };
         title.AddThemeFontSizeOverride("font_size", 30);
         left.AddChild(title);
-        left.AddChild(new Label { Text = "Class" });
-        ClassPicker = new OptionButton();
-        foreach (var name in DemoPlayer.ClassNames) ClassPicker.AddItem(name);
-        ClassPicker.ItemSelected += i => { Player.UseClass(DemoPlayer.ClassNames[(int)i]); ShowMoves(); };
+        _resume = Press(left, "Resume", Close);
+        _resume.FocusEntered += () => ShowGroup(-1);
+        ClassPicker = new OptionButton { TooltipText = "Class" };
+        foreach (var name in DemoPlayer.ClassNames) ClassPicker.AddItem(name == "None" ? "No class" : name);
+        ClassPicker.ItemSelected += i => { Player.UseClass(DemoPlayer.ClassNames[(int)i]); Refresh(); };
+        ClassPicker.FocusEntered += () => ShowGroup(-1);
+        _sync.Add(() => ClassPicker.Select(Mathf.Max(0, System.Array.IndexOf(DemoPlayer.ClassNames, Player.Classes.Kit?.Definition.Name))));
         left.AddChild(ClassPicker);
-        _resume = new Button { Text = "Resume" };
-        _resume.Pressed += Close;
-        left.AddChild(_resume);
-        _stationLabel = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        left.AddChild(_stationLabel);
-        _station = new HSlider { MinValue = 0, MaxValue = TestStations.All.Length - 1, Step = 1 };
-        _station.ValueChanged += _ => ShowStation();
-        left.AddChild(_station);
-        // Straight from the slider too. On letting go, so the press doesn't also jump
-        _station.GuiInput += e =>
-        {
-            if (e.IsActionPressed("ui_accept")) _stationPressed = true;
-            else if (e.IsActionReleased("ui_accept") && _stationPressed) { _stationPressed = false; _station.AcceptEvent(); GoToStation(); }
-        };
-        _station.FocusExited += () => _stationPressed = false;
-        _go = new Button { Text = "Go to this station" };
-        _go.Pressed += GoToStation;
-        left.AddChild(_go);
-        _magic = new CheckButton { Text = "Magic moves" };
-        _magic.Toggled += on => { Player.Motor.AllowMagic = on; Refresh(); };
-        left.AddChild(_magic);
-        _stamina = new CheckButton { Text = "Stamina" };
-        _stamina.Toggled += on => Player.Motor.UseStamina = on;
-        left.AddChild(_stamina);
-        _hints = new CheckButton { Text = "Move hints" };
-        _hints.Toggled += on => Player.Animator.Hints.Enabled = on;
-        left.AddChild(_hints);
-        _sounds = new CheckButton { Text = "Movement sounds" };
-        _sounds.Toggled += on => Player.Animator.Sounds.Enabled = on;
-        left.AddChild(_sounds);
-        _shake = new CheckButton { Text = "Camera shake and rumble" };
-        _shake.Toggled += on => Player.Animator.Impacts.Shake = on;
-        left.AddChild(_shake);
-        _slow = new CheckButton { Text = "Slow motion button" };
-        _slow.Toggled += on => Player.SlowMotion.Allowed = on;
-        left.AddChild(_slow);
-        _slowLabel = new Label();
-        left.AddChild(_slowLabel);
-        _slowSpeed = new HSlider { MinValue = 10, MaxValue = 90, Step = 5 };
-        _slowSpeed.ValueChanged += value => { Player.SlowMotion.Scale = (float)value / 100f; ShowSlowSpeed(); };
-        left.AddChild(_slowSpeed);
-        void Add(string text, System.Func<bool> now, System.Action<bool> set)
-        {
-            var button = new CheckButton { Text = text };
-            button.Toggled += on => { set(on); Refresh(); };
-            left.AddChild(button);
-            _more.Add((button, now));
-        }
-        var motor = Player.Motor;
-        Add("Limb climbing", () => motor.LimbClimbing, on => motor.LimbClimbing = on);
-        Add("Take cover by itself", () => motor.AutoCover, on => motor.AutoCover = on);
-        Add("Tucked side aerials", () => Player.Animator.TuckedAerials, on => Player.Animator.TuckedAerials = on);
-        Add("Move limbs in ragdoll", () => motor.Ragdoll.LimbControl, on => motor.Ragdoll.LimbControl = on);
-        Add("Grab things in ragdoll", () => motor.Ragdoll.CanGrab, on => motor.Ragdoll.CanGrab = on);
-        Add("Falls and mistakes hurt", () => motor.FallDamage, on => motor.FallDamage = on);
-        Add("Hand on nearby walls", () => Player.Animator.Hands.TouchWalls, on => Player.Animator.Hands.TouchWalls = on);
-        Add("Push enemies by running", () => Player.Classes.Shover.Enabled, on => Player.Classes.Shover.Enabled = on);
-        Add("Aim sway", () => Player.Camera.AimSway, on => Player.Camera.AimSway = on);
-        Add("Practice enemies", () => Player.Enemies, on => Player.Enemies = on);
-        Add("Weapon and fight sounds", () => Player.HitSounds.Enabled, on => Player.HitSounds.Enabled = on);
-        Add("Grunts and effort", () => Player.Animator.Sounds.Voice, on => Player.Animator.Sounds.Voice = on);
-        Add("Hall ambience", () => Player.Ambience.VolumeDb > -60f, on => Player.Ambience.VolumeDb = on ? -4f : -80f);
-        Add("Moves panel without a class", () => Player.Pad.AlwaysShown, on => Player.Pad.AlwaysShown = on);
-        Add("Pad labels: B at the bottom", () => PadButtons.NintendoStyle, on => PadButtons.NintendoStyle = on);
-        _vault = new CheckButton { Text = $"Auto vault (agility {Player.Motor.AutoVaultRating}+)" };
-        _vault.Toggled += on => Player.Motor.AutoVault = on;
-        left.AddChild(_vault);
-        _knives = new CheckButton { Text = "Infinite knives" };
-        _knives.Toggled += on => Player.Weapons.InfiniteKnives = on;
-        left.AddChild(_knives);
-        _attempt = new CheckButton { Text = "Attempt moves you may fail" };
-        _attempt.Toggled += on => { Player.Motor.AttemptBeyondSkill = on; Refresh(); };
-        left.AddChild(_attempt);
-        _smooth = new CheckButton { Text = "Motion smoothing" };
-        _smooth.Toggled += on => Player.Smoother.Enabled = on;
-        left.AddChild(_smooth);
-        _speed = new CheckButton { Text = "Speed effects" };
-        _speed.Toggled += on => Player.Camera.SpeedEffects = on;
-        left.AddChild(_speed);
-        _tilt = new CheckButton { Text = "First-person tilt" };
-        _tilt.Toggled += on => Player.Camera.FirstPersonTilt = on;
-        left.AddChild(_tilt);
-        foreach (var (name, set) in new[] { ("Climbing moves", MoveSet.Climbing), ("Parkour moves", MoveSet.Parkour), ("Free-running moves", MoveSet.Freerunning) })
-        {
-            var layer = new CheckButton { Text = name };
-            layer.Toggled += on => { Player.Motor.Moves = on ? Player.Motor.Moves | set : Player.Motor.Moves & ~set; Refresh(); };
-            left.AddChild(layer);
-            _sets.Add((layer, set));
-        }
-        var random = new Button { Text = "New random course" };
-        random.Pressed += () => { Close(); Course.Go(GD.Randi() % 10000); };
-        left.AddChild(random);
-        _agilityLabel = new Label();
-        left.AddChild(_agilityLabel);
-        _agility = new HSlider { MinValue = AgilityTable.Min, MaxValue = AgilityTable.Max, Step = 1 };
-        _agility.ValueChanged += value => { Player.Motor.Agility.Rating = (int)value; Refresh(); };
-        left.AddChild(_agility);
-        AddFamiliarity(left);
-        AddGrappling(left);
-        AddBodyParts(left);
-        var modules = new Button { Text = "Main menu" };
-        modules.Pressed += () => StartMenu.Back(GetTree());
-        left.AddChild(modules);
-        var quit = new Button { Text = "Quit" };
-        quit.Pressed += () => GetTree().Quit();
-        left.AddChild(quit);
+        left.AddChild(new HSeparator());
+        _reference = Press(left, "Moves and buttons", () => { });
+        _reference.ToggleMode = true;
+        _reference.FocusEntered += () => ShowGroup(-1);
+        AddOptions(left);
+        left.AddChild(new HSeparator());
+        Press(left, "Main menu", () => StartMenu.Back(GetTree()));
+        Press(left, "Quit", () => GetTree().Quit());
 
         _moves = new RichTextLabel { BbcodeEnabled = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None };
         _moves.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
-        var right = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        var right = new VBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         right.AddThemeConstantOverride("separation", 10);
-        columns.AddChild(right);
-        right.AddChild(new Control { CustomMinimumSize = new Vector2(0f, 14f) }); // the capture buttons are above
+        _right.AddChild(right);
+        _lists = right;
         var top = new HBoxContainer();
         right.AddChild(top);
         _pages = PadPages.All();
-        Tabs = new TabBar { FocusMode = Control.FocusModeEnum.None, ClipTabs = false };
+        Tabs = new TabBar { FocusMode = Control.FocusModeEnum.None, ClipTabs = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         Tabs.AddTab("Moves");
         foreach (var page in _pages) Tabs.AddTab(page.Title);
         Tabs.TabChanged += _ => ShowTab();
@@ -195,6 +104,185 @@ public partial class PauseMenu : CanvasLayer
         right.AddChild(_moves);
         Sheet = new PadSheetView { SizeFlagsVertical = Control.SizeFlags.ExpandFill, Visible = false };
         right.AddChild(Sheet);
+
+        Chain(left);
+        foreach (var (entry, page) in _groups)
+        {
+            var controls = Chain(page.GetChild(0));
+            entry.FocusNeighborRight = entry.GetPathTo(controls[0]);
+            foreach (var control in controls) control.FocusNeighborLeft = control.GetPathTo(entry);
+        }
+    }
+
+    // --- the options. One line each, in the group it belongs to
+
+    private void AddOptions(Container left)
+    {
+        var motor = Player.Motor;
+        var animator = Player.Animator;
+
+        var movement = Group(left, "Movement");
+        Toggle(movement, "Stamina", () => motor.UseStamina, on => motor.UseStamina = on);
+        Toggle(movement, "Falls and mistakes hurt", () => motor.FallDamage, on => motor.FallDamage = on);
+        Toggle(movement, "Attempt moves you may fail", () => motor.AttemptBeyondSkill, on => motor.AttemptBeyondSkill = on);
+        Toggle(movement, "Magic moves", () => motor.AllowMagic, on => motor.AllowMagic = on);
+        // The class sets these three too
+        foreach (var (name, set) in new[] { ("Climbing moves", MoveSet.Climbing), ("Parkour moves", MoveSet.Parkour), ("Free-running moves", MoveSet.Freerunning) })
+            Toggle(movement, name, () => motor.Allows(set), on => motor.Moves = on ? motor.Moves | set : motor.Moves & ~set);
+        Toggle(movement, "Limb climbing", () => motor.LimbClimbing, on => motor.LimbClimbing = on);
+        Toggle(movement, $"Auto vault (agility {motor.AutoVaultRating}+)", () => motor.AutoVault, on => motor.AutoVault = on);
+        Toggle(movement, "Take cover by itself", () => motor.AutoCover, on => motor.AutoCover = on);
+        Toggle(movement, "Tucked side aerials", () => animator.TuckedAerials, on => animator.TuckedAerials = on);
+        Toggle(movement, "Hand on nearby walls", () => animator.Hands.TouchWalls, on => animator.Hands.TouchWalls = on);
+        Toggle(movement, "Move limbs in ragdoll", () => motor.Ragdoll.LimbControl, on => motor.Ragdoll.LimbControl = on);
+        Toggle(movement, "Grab things in ragdoll", () => motor.Ragdoll.CanGrab, on => motor.Ragdoll.CanGrab = on);
+
+        var combat = Group(left, "Combat");
+        Toggle(combat, "Infinite knives", () => Player.Weapons.InfiniteKnives, on => Player.Weapons.InfiniteKnives = on);
+        Toggle(combat, "Health for each body part", () => Player.BodyParts, on => Player.BodyParts = on);    // off is one bar for everyone
+        Toggle(combat, "Aim sway", () => Player.Camera.AimSway, on => Player.Camera.AimSway = on);
+        AddFamiliarity(combat);
+
+        var enemies = Group(left, "Enemies");
+        Toggle(enemies, "Practice enemies", () => Player.Enemies, on => Player.Enemies = on);
+        Toggle(enemies, "Push enemies by running", () => Player.Classes.Shover.Enabled, on => Player.Classes.Shover.Enabled = on);
+        Choice(enemies, () => "Held enemies escape", ["Never", "Slowly", "Normally", "Fast"], () => (int)Player.Classes.EscapeTime, i => Player.Classes.EscapeTime = (EscapeTime)i);
+
+        var stats = Group(left, "Stats");
+        var self = Player.Classes.Self.Stats;
+        Slide(stats, () => $"Agility {motor.Row.Rating} ({motor.Row.Label})", AgilityTable.Min, AgilityTable.Max, 1, () => motor.Row.Rating, v => motor.Agility.Rating = (int)v);
+        Slide(stats, () => $"Strength {self.Strength}", 1, 20, 1, () => self.Strength, v => self.Strength = (int)v);
+        Slide(stats, () => $"Endurance {self.Endurance}", 1, 20, 1, () => self.Endurance, v => self.Endurance = (int)v);
+        Slide(stats, () => $"Wisdom {self.Wisdom}", 1, 20, 1, () => self.Wisdom, v => self.Wisdom = (int)v);
+        Slide(stats, () => $"Charisma {self.Charisma}", 1, 20, 1, () => self.Charisma, v => self.Charisma = (int)v);
+
+        var screen = Group(left, "Camera and screen");
+        Toggle(screen, "Camera shake and rumble", () => animator.Impacts.Shake, on => animator.Impacts.Shake = on);
+        Toggle(screen, "Speed effects", () => Player.Camera.SpeedEffects, on => Player.Camera.SpeedEffects = on);
+        Toggle(screen, "First-person tilt", () => Player.Camera.FirstPersonTilt, on => Player.Camera.FirstPersonTilt = on);
+        Toggle(screen, "Motion smoothing", () => Player.Smoother.Enabled, on => Player.Smoother.Enabled = on);
+        Toggle(screen, "Move hints", () => animator.Hints.Enabled, on => animator.Hints.Enabled = on);
+        Toggle(screen, "Moves panel without a class", () => Player.Pad.AlwaysShown, on => Player.Pad.AlwaysShown = on);
+        Toggle(screen, "Pad labels: B at the bottom", () => PadButtons.NintendoStyle, on => PadButtons.NintendoStyle = on);
+
+        var sound = Group(left, "Sound");
+        Toggle(sound, "Movement sounds", () => animator.Sounds.Enabled, on => animator.Sounds.Enabled = on);
+        Toggle(sound, "Grunts and effort", () => animator.Sounds.Voice, on => animator.Sounds.Voice = on);
+        Toggle(sound, "Weapon and fight sounds", () => Player.HitSounds.Enabled, on => Player.HitSounds.Enabled = on);
+        Toggle(sound, "Hall ambience", () => Player.Ambience.VolumeDb > -60f, on => Player.Ambience.VolumeDb = on ? -4f : -80f);
+
+        var practice = Group(left, "Practice");
+        _station = Slide(practice, StationText, 0, TestStations.All.Length - 1, 1, () => _stationPicked, v => _stationPicked = (int)v);
+        // Straight from the slider too. On letting go, so the press doesn't also jump
+        _station.GuiInput += e =>
+        {
+            if (e.IsActionPressed("ui_accept")) _stationPressed = true;
+            else if (e.IsActionReleased("ui_accept") && _stationPressed) { _stationPressed = false; _station.AcceptEvent(); GoToStation(); }
+        };
+        _station.FocusExited += () => _stationPressed = false;
+        Press(practice, "Go to this station", GoToStation);
+        Press(practice, "New random course", () => { Close(); Course.Go(GD.Randi() % 10000); });
+        Toggle(practice, "Slow motion button", () => Player.SlowMotion.Allowed, on => Player.SlowMotion.Allowed = on);
+        Slide(practice, () => $"Slow motion speed: {Player.SlowMotion.Scale * 100f:0}%", 10, 90, 5, () => Mathf.Round(Player.SlowMotion.Scale * 100f), v => Player.SlowMotion.Scale = (float)v / 100f);
+    }
+
+    // An entry on the left, with its own page on the right
+    private VBoxContainer Group(Container left, string name)
+    {
+        int index = _groups.Count;
+        var page = new ScrollContainer { FollowFocus = true, Visible = false, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(PageWidth + 15f, 0f), SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin };
+        _right.AddChild(page);
+        var edge = new MarginContainer();   // room for the frame around the first and last
+        foreach (var side in new[] { "left", "top", "bottom" }) edge.AddThemeConstantOverride("margin_" + side, 3);
+        page.AddChild(edge);
+        var options = new VBoxContainer { CustomMinimumSize = new Vector2(PageWidth, 0f) };
+        edge.AddChild(options);
+        var entry = Press(left, name, () => First(index).GrabFocus());
+        entry.ToggleMode = true;
+        entry.FocusEntered += () => ShowGroup(index);
+        _groups.Add((entry, page));
+        return options;
+    }
+
+    private const float PageWidth = 520f, LabelWidth = 250f;
+
+    private void Toggle(Container group, string text, System.Func<bool> now, System.Action<bool> set)
+    {
+        var button = new CheckButton { Text = text };
+        button.Toggled += on => { set(on); Refresh(); };
+        _sync.Add(() => button.SetPressedNoSignal(now()));
+        group.AddChild(button);
+    }
+
+    private HSlider Slide(Container group, System.Func<string> text, double min, double max, double step, System.Func<double> now, System.Action<double> set)
+    {
+        var slider = new HSlider { MinValue = min, MaxValue = max, Step = step, SizeFlagsVertical = Control.SizeFlags.Fill };
+        slider.ValueChanged += value => { set(value); Refresh(); };
+        _sync.Add(() => slider.SetValueNoSignal(now()));
+        return Row(group, text, slider);
+    }
+
+    private OptionButton Choice(Container group, System.Func<string> text, string[] names, System.Func<int> now, System.Action<int> set)
+    {
+        var choice = new OptionButton();
+        foreach (var name in names) choice.AddItem(name);
+        choice.ItemSelected += i => { set((int)i); Refresh(); };
+        _sync.Add(() => choice.Select(now()));
+        return Row(group, text, choice);
+    }
+
+    private static Button Press(Container group, string text, System.Action pressed)
+    {
+        var button = new Button { Text = text };
+        button.Pressed += pressed;
+        group.AddChild(button);
+        return button;
+    }
+
+    private T Row<T>(Container group, System.Func<string> text, T control) where T : Control
+    {
+        var row = new HBoxContainer { CustomMinimumSize = new Vector2(0f, 31f) };
+        var label = new Label { CustomMinimumSize = new Vector2(LabelWidth, 0f), AutowrapMode = TextServer.AutowrapMode.WordSmart, VerticalAlignment = VerticalAlignment.Center };
+        control.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _sync.Add(() => label.Text = text());
+        // A slider hardly shows that it is picked
+        control.FocusEntered += () => label.Modulate = new Color("#8fd0dc");
+        control.FocusExited += () => label.Modulate = Colors.White;
+        row.AddChild(label);
+        row.AddChild(control);
+        group.AddChild(row);
+        return control;
+    }
+
+    // Up and down stay in the column, and stop at its ends
+    private static Control[] Chain(Node column)
+    {
+        var all = column.FindChildren("*", "Control", true, false).Cast<Control>().Where(c => c.FocusMode == Control.FocusModeEnum.All).ToArray();
+        for (int i = 0; i < all.Length; i++)
+        {
+            all[i].FocusNeighborTop = all[i].GetPathTo(all[Mathf.Max(i - 1, 0)]);
+            all[i].FocusNeighborBottom = all[i].GetPathTo(all[Mathf.Min(i + 1, all.Length - 1)]);
+            all[i].FocusNeighborLeft = all[i].FocusNeighborRight = ".";
+        }
+        return all;
+    }
+
+    private Control First(int group) => (Control)_groups[group].Page.GetChild(0).FindChildren("*", "Control", true, false).First(c => ((Control)c).FocusMode == Control.FocusModeEnum.All);
+
+    private bool InPage => _group >= 0 && GetViewport().GuiGetFocusOwner() is { } at && _groups[_group].Page.IsAncestorOf(at);
+
+    private void ShowGroup(int group)
+    {
+        _group = group;
+        _lists.Visible = group < 0;
+        _title.Visible = group >= 0;
+        _reference.SetPressedNoSignal(group < 0);
+        for (int i = 0; i < _groups.Count; i++)
+        {
+            _groups[i].Entry.SetPressedNoSignal(i == group);
+            _groups[i].Page.Visible = i == group;
+        }
+        if (group >= 0) _title.Text = $"{PadButtons.Name(JoyButton.LeftShoulder)}   {_groups[group].Entry.Text}   {PadButtons.Name(JoyButton.RightShoulder)}";
     }
 
     // Godot's own menu actions have no gamepad buttons by default
@@ -219,12 +307,25 @@ public partial class PauseMenu : CanvasLayer
             : e is InputEventKey { Pressed: true } k ? (k.Keycode == Key.Pagedown ? 1 : k.Keycode == Key.Pageup ? -1 : 0) : 0;
         if (turn != 0)
         {
-            Tabs.CurrentTab = Mathf.PosMod(Tabs.CurrentTab + turn, Tabs.TabCount);
+            if (_group < 0) Tabs.CurrentTab = Mathf.PosMod(Tabs.CurrentTab + turn, Tabs.TabCount);
+            else
+            {
+                bool inside = InPage;
+                int next = Mathf.PosMod(_group + turn, _groups.Count);
+                _groups[next].Entry.GrabFocus();
+                if (inside) First(next).GrabFocus();
+            }
             GetViewport().SetInputAsHandled();
             return;
         }
-        // The right button closes when let go, so the press doesn't also crouch the player
-        bool back = Visible && e is InputEventJoypadButton && e.IsActionReleased("ui_cancel");
+        // The right button goes back when let go, so the press doesn't also crouch the player. A list of choices keeps its own press
+        if (e is InputEventJoypadButton && e.IsActionPressed("ui_cancel")) _backPressed = Visible;
+        bool back = Visible && _backPressed && e is InputEventJoypadButton && e.IsActionReleased("ui_cancel");
+        if (back)
+        {
+            _backPressed = false;
+            if (InPage) { _groups[_group].Entry.GrabFocus(); GetViewport().SetInputAsHandled(); return; }
+        }
         if (!back && !e.IsActionPressed("pause")) return;
         if (Visible) Close(); else Open();
         GetViewport().SetInputAsHandled();
@@ -232,7 +333,7 @@ public partial class PauseMenu : CanvasLayer
 
     public override void _Process(double delta)
     {
-        if (!Visible) return;
+        if (!Visible || _group >= 0) return;
         float scroll = Input.GetAxis("look_up", "look_down") * 900f * (float)delta;
         if (Mathf.Abs(scroll) > 0.5f) (Sheet.Visible ? Sheet.GetVScrollBar() : _moves.GetVScrollBar()).Value += scroll;
     }
@@ -245,30 +346,11 @@ public partial class PauseMenu : CanvasLayer
         Hud.Visible = false;
         GetTree().Paused = true;
         Input.MouseMode = Input.MouseModeEnum.Visible;
-        _magic.SetPressedNoSignal(Player.Motor.AllowMagic);
-        _stamina.SetPressedNoSignal(Player.Motor.UseStamina);
-        _hints.SetPressedNoSignal(Player.Animator.Hints.Enabled);
-        _sounds.SetPressedNoSignal(Player.Animator.Sounds.Enabled);
-        _shake.SetPressedNoSignal(Player.Animator.Impacts.Shake);
-        _speed.SetPressedNoSignal(Player.Camera.SpeedEffects);
-        _slow.SetPressedNoSignal(Player.SlowMotion.Allowed);
-        _vault.SetPressedNoSignal(Player.Motor.AutoVault);
-        _knives.SetPressedNoSignal(Player.Weapons.InfiniteKnives);
-        _attempt.SetPressedNoSignal(Player.Motor.AttemptBeyondSkill);
-        _smooth.SetPressedNoSignal(Player.Smoother.Enabled);
-        _tilt.SetPressedNoSignal(Player.Camera.FirstPersonTilt);
-        foreach (var (button, now) in _more) button.SetPressedNoSignal(now());
-        _slowSpeed.SetValueNoSignal(Mathf.Round(Player.SlowMotion.Scale * 100f));
-        ShowSlowSpeed();
-        _station.SetValueNoSignal(Stations.Current);
-        ShowStation();
-        ClassPicker.Select(Mathf.Max(0, System.Array.IndexOf(DemoPlayer.ClassNames, Player.Classes.Kit?.Definition.Name)));
+        _stationPicked = Stations.Current;
         string picked = Player.WeaponInHand ?? PickedWeapon;
         ListWeapons();
-        _weapon.Select(Mathf.Max(0, WeaponIds.IndexOf(picked)));
-        ShowFamiliarity();
-        ShowGrappling();
-        ShowMoves();
+        _weaponPicked = Mathf.Max(0, WeaponIds.IndexOf(picked));
+        Refresh();
         _moves.ScrollToLine(0);
         _resume.GrabFocus();
     }
@@ -292,50 +374,24 @@ public partial class PauseMenu : CanvasLayer
         Sheet.ScrollVertical = 0;
     }
 
-    // The switches follow the class, which sets both
-    private void ShowMoves()
-    {
-        foreach (var (button, set) in _sets) button.SetPressedNoSignal(Player.Motor.Allows(set));
-        _agility.SetValueNoSignal(Player.Motor.Row.Rating);
-        Refresh();
-    }
-
     // --- weapon familiarity, for testing
 
     private const int Parts = 4;
     private readonly List<string> WeaponIds = new();
-    private string PickedWeapon => WeaponIds[_weapon.Selected];
+    private string PickedWeapon => WeaponIds[_weaponPicked];
 
-    private void AddFamiliarity(Container left)
+    private void AddFamiliarity(Container combat)
     {
         var known = Player.Familiarity;
-        left.AddChild(new Label { Text = "Familiarity gain" });
-        _rate = new OptionButton();
-        foreach (var name in new[] { "Off", "Normal", "x10", "x100", "Max" }) _rate.AddItem(name);
-        _rate.ItemSelected += i => { known.Rate = (GainRate)(int)i; ShowFamiliarity(); };
-        left.AddChild(_rate);
-        _weapon = new OptionButton();
+        Choice(combat, () => "Familiarity gain", ["Off", "Normal", "x10", "x100", "Max"], () => (int)known.Rate, i => known.Rate = (GainRate)i);
+        _weapon = Choice(combat, () => "Weapon", [], () => _weaponPicked, i => _weaponPicked = i);
         ListWeapons();
-        _weapon.ItemSelected += _ => ShowFamiliarity();
-        left.AddChild(_weapon);
-        _familiarLabel = new Label();
-        left.AddChild(_familiarLabel);
-        _familiar = new HSlider { MinValue = 0, MaxValue = 100, Step = 5 };
-        _familiar.ValueChanged += value => { known.SetLevel(PickedWeapon, (float)value / 100f); ShowFamiliarity(); };
-        left.AddChild(_familiar);
-        _weightLabel = new Label();
-        left.AddChild(_weightLabel);
-        _weight = new HSlider { MinValue = 50, MaxValue = 150, Step = 10 };
-        _weight.ValueChanged += value => { known.SetWeight(PickedWeapon, (float)value / 100f); ShowFamiliarity(); };
-        left.AddChild(_weight);
-        _partsLabel = new Label();
-        left.AddChild(_partsLabel);
-        _parts = new HSlider { MinValue = 0, MaxValue = Parts, Step = 1 };
-        _parts.ValueChanged += value => { for (int i = 1; i <= Parts; i++) Fit(PickedWeapon, $"part {i}", i <= (int)value ? "new" : "stock"); ShowFamiliarity(); };
-        left.AddChild(_parts);
-        var reset = new Button { Text = "Reset familiarity" };
-        reset.Pressed += () => { known.Reset(); ShowFamiliarity(); };
-        left.AddChild(reset);
+        _familiar = Slide(combat, () => Player.FamiliarityText(PickedWeapon), 0, 100, 5, () => known.Learned(PickedWeapon) * 100f, v => known.SetLevel(PickedWeapon, (float)v / 100f));
+        _sync.Add(() => _familiar.Editable = known.Rate != GainRate.Max);
+        Slide(combat, () => $"Weight, as if modded: {known.WeightOf(PickedWeapon) * 100f:0}%", 50, 150, 10, () => known.WeightOf(PickedWeapon) * 100f, v => known.SetWeight(PickedWeapon, (float)v / 100f));
+        int Changed() => Enumerable.Range(1, Parts).Count(i => known.PartOf(PickedWeapon, $"part {i}") == "new");
+        Slide(combat, () => $"Changed parts: {Changed()}", 0, Parts, 1, () => Changed(), v => { for (int i = 1; i <= Parts; i++) Fit(PickedWeapon, $"part {i}", i <= (int)v ? "new" : "stock"); });
+        Press(combat, "Reset familiarity", () => { known.Reset(); Refresh(); });
     }
 
     // Everyone's, then those taken from enemies
@@ -354,78 +410,15 @@ public partial class PauseMenu : CanvasLayer
         Player.Familiarity.SetPart(weapon, slot, part);
     }
 
-    private void ShowFamiliarity()
-    {
-        var known = Player.Familiarity;
-        _rate.Select((int)known.Rate);
-        _familiar.Editable = known.Rate != GainRate.Max;
-        _familiar.SetValueNoSignal(known.Learned(PickedWeapon) * 100f);
-        _familiarLabel.Text = Player.FamiliarityText(PickedWeapon);
-        _weight.SetValueNoSignal(known.WeightOf(PickedWeapon) * 100f);
-        _weightLabel.Text = $"Weight, as if modded: {known.WeightOf(PickedWeapon) * 100f:0}%";
-        int changed = Enumerable.Range(1, Parts).Count(i => known.PartOf(PickedWeapon, $"part {i}") == "new");
-        _parts.SetValueNoSignal(changed);
-        _partsLabel.Text = $"Changed parts: {changed}";
-    }
+    private void GoToStation() { Close(); Stations.Go(_stationPicked); }
 
-    private OptionButton _escapes;
-    private readonly List<(Label Label, HSlider Slider, string Name, System.Func<int> Now)> _stats = new();
-
-    // How soon a held enemy gets out, and the player's own stats
-    private void AddGrappling(Container left)
-    {
-        left.AddChild(new Label { Text = "Held enemies escape" });
-        _escapes = new OptionButton();
-        foreach (var name in new[] { "Never", "Slowly", "Normally", "Fast" }) _escapes.AddItem(name);
-        _escapes.ItemSelected += i => Player.Classes.EscapeTime = (EscapeTime)(int)i;
-        left.AddChild(_escapes);
-        var stats = Player.Classes.Self.Stats;
-        void Add(string name, System.Func<int> now, System.Action<int> set)
-        {
-            var label = new Label();
-            var slider = new HSlider { MinValue = 1, MaxValue = 20, Step = 1 };
-            slider.ValueChanged += value => { set((int)value); ShowGrappling(); };
-            left.AddChild(label);
-            left.AddChild(slider);
-            _stats.Add((label, slider, name, now));
-        }
-        Add("Strength", () => stats.Strength, v => stats.Strength = v);
-        Add("Endurance", () => stats.Endurance, v => stats.Endurance = v);
-        Add("Wisdom", () => stats.Wisdom, v => stats.Wisdom = v);
-        Add("Charisma", () => stats.Charisma, v => stats.Charisma = v);
-    }
-
-    // Off is one health bar for everyone
-    private void AddBodyParts(Container left)
-    {
-        var parts = new CheckButton { Text = "Health for each body part" };
-        parts.Toggled += on => Player.BodyParts = on;
-        left.AddChild(parts);
-        _more.Add((parts, () => Player.BodyParts));
-    }
-
-    private void ShowGrappling()
-    {
-        _escapes.Select((int)Player.Classes.EscapeTime);
-        foreach (var (label, slider, name, now) in _stats) { slider.SetValueNoSignal(now()); label.Text = $"{name} {now()}"; }
-    }
-
-    private void GoToStation() { Close(); Stations.Go((int)_station.Value); }
-
-    private void ShowStation()
-    {
-        var station = TestStations.All[(int)_station.Value];
-        _stationLabel.Text = $"Station {(int)_station.Value + 1} of {TestStations.All.Length}: {station.Title}{(_usingPad ? $"  ({PadButtons.Name(JoyButton.A)} goes there)" : "  (Enter goes there)")}";
-    }
-
-    private void ShowSlowSpeed() => _slowLabel.Text = $"Slow motion speed: {_slowSpeed.Value:0}%";
+    private string StationText() => $"Station {_stationPicked + 1} of {TestStations.All.Length}: {TestStations.All[_stationPicked].Title}{(_usingPad ? $"  ({PadButtons.Name(JoyButton.A)} goes there)" : "  (Enter goes there)")}";
 
     private void Refresh()
     {
         var motor = Player.Motor;
         var row = motor.Row;
-        _agilityLabel.Text = $"Agility {row.Rating} ({row.Label})";
-        ShowStation();
+        foreach (var read in _sync) read();
         ShowTab(); // the letters may have changed
 
         var text = new StringBuilder("[table=3]");

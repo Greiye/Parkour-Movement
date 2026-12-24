@@ -7,7 +7,7 @@ namespace ParkourClasses;
 // A bow that works in every parkour move, and arrows that make somewhere to climb. Stay low and still for the longest shots, or run for the quickest.
 public class RangerKit : ClassKit
 {
-    public override ClassDefinition Definition { get; } = new("Ranger", 11, 1f, MoveSet.All, [], 95f, 0.9f);
+    public override ClassDefinition Definition { get; } = new("Ranger", 11, 1f, MoveSet.All, [], 95f, 0.9f) { Shirt = new(0.1f, 0.42f, 0.12f) };
 
     public override KitAction[] Actions { get; } =
     [

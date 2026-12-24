@@ -8,6 +8,7 @@ namespace ParkourClasses;
 public sealed record ClassDefinition(string Name, int Agility, float SpeedScale, MoveSet Moves, Maneuver[] AlsoAllow, float Health, float Weight = 1f)
 {
     public Dictionary<ParkourWeapons.WeaponFamily, float> Learns { get; init; } = new();    // how much faster than others it gets used to weapons
+    public Color Shirt { get; init; } = Colors.Gray;    // what tells the class apart
 }
 
 // What the arms are held in. Amount is how far along, 0..1
