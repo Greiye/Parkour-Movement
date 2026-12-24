@@ -131,10 +131,10 @@ public partial class EnemyTest : Node
         await Frames(5);
         Check("As many as asked for, of that class", _player.Foes.Count == 3 && _player.Foes.All(f => f.Classes.Kit is MonkKit), $"{_player.Foes.Count}");
         var model = _player.Foes[0];
-        var dye = ((StandardMaterial3D)((MeshInstance3D)model.FindChildren("KORI", "MeshInstance3D", true, false)[0]).GetSurfaceOverrideMaterial(0)).DetailAlbedo.GetImage();
-        Color coat = dye.GetPixel(10, 10), pants = dye.GetPixel(dye.GetWidth() * 3 / 8, dye.GetHeight() * 3 / 4);
+        Color Dye(string piece) => ((StandardMaterial3D)((MeshInstance3D)model.FindChildren(piece, "MeshInstance3D", true, false)[0]).GetSurfaceOverrideMaterial(0)).AlbedoColor;
+        Color coat = Dye("body_Cube"), pants = Dye("leg_hi_l*");
         static bool Is(Color a, Color b) => new Vector3(a.R - b.R, a.G - b.G, a.B - b.B).Length() < 0.02f;
-        Check("Its class's coat, and red pants", Is(coat, new MonkKit().Definition.Shirt) && Is(pants, ClassEnemy.RedPants), $"{coat} over {pants}");
+        Check("Its class's shirt, and red pants", Is(coat, new MonkKit().Definition.Shirt) && Is(pants, ClassEnemy.RedPants), $"{coat} over {pants}");
         _player.FoesOn = false;
         await Frames(3);
         Check("And gone again", _player.Foes.Count == 0 && !_player.GetParent().GetChildren().OfType<ClassEnemy>().Any(), "");

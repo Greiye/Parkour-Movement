@@ -28,5 +28,5 @@ The clips in `soldier.glb` and `kori.glb` come from [Mesh2Motion](https://github
 
 The CC0 licence covers the animations only, not the soldier model or its textures.
 
-`kori.glb` is KORI from [Iron Sparrow](https://github.com/Greiye/IronSparrow-DroneGame), built there by `tools/make-kori.py` on the soldier's skeleton, with the soldier's clips copied in. To change KORI, rebuild the file there and copy it here. The game loads `kori.glb`; `soldier.glb` stays as the rig that script reads.
+`kori.glb` is KORI from [Iron Sparrow](https://github.com/Greiye/IronSparrow-DroneGame), built there by `tools/make-kori.py` on the soldier's skeleton, with the soldier's clips copied in. To change KORI, rebuild the file there and copy it here. The player is `kori.glb` and the enemies are `soldier.glb`, which is also the rig that script reads.
 The CC0 licence does not cover KORI's model or texture either.

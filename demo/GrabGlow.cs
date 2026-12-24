@@ -11,8 +11,8 @@ public partial class GrabGlow : Node
     public ClassController Classes { get; set; }
     public (Combatant Foe, BodyPart Part)? Lit { get; private set; }
 
-    private static readonly Dictionary<(Mesh, BodyPart), ArrayMesh> Parts = new();      // the model is one mesh, so its parts are cut out of it once
-    private MeshInstance3D _lit;
+    private static readonly Dictionary<(Mesh, BodyPart), ArrayMesh> Parts = new();      // skinned meshes have their parts cut out once
+    private readonly List<MeshInstance3D> _lit = new();
     private ShaderMaterial _glow;
     private ShaderMaterial Glow => _glow ??= new ShaderMaterial { Shader = new Shader { Code = """
         shader_type spatial;
@@ -28,20 +28,31 @@ public partial class GrabGlow : Node
     {
         var now = (Classes.Kit as GrapplerKit)?.Grabbable;
         if (now == Lit) return;
-        if (IsInstanceValid(_lit)) _lit.Free();
-        _lit = null;
+        foreach (var old in _lit) if (IsInstanceValid(old)) old.Free();
+        _lit.Clear();
         Lit = now;
         if (now is not { } grab) return;
-        if (grab.Foe.Body.FindChildren("KORI", "MeshInstance3D", true, false).FirstOrDefault() is not MeshInstance3D model || model.GetNodeOrNull(model.Skeleton) is not Skeleton3D skeleton) return;
-        if (!Parts.TryGetValue((model.Mesh, grab.Part), out var part))
+        if (grab.Foe.Body.FindChildren("*", "Skeleton3D", true, false).FirstOrDefault() is not Skeleton3D skeleton) return;
+        var bones = new HashSet<int>();
+        for (int i = 0; i < skeleton.GetBoneCount(); i++) if (Belongs(skeleton, i, grab.Part)) bones.Add(i);
+        foreach (var node in skeleton.FindChildren("*_Cube*", "MeshInstance3D", true, false))      // the soldier's own pieces, not what it holds
         {
-            var bones = new HashSet<int>();
-            for (int i = 0; i < skeleton.GetBoneCount(); i++) if (Belongs(skeleton, i, grab.Part)) bones.Add(i);
-            Parts[(model.Mesh, grab.Part)] = part = FirstPersonBody.Cut(model, skeleton, bones)?.Part;
+            var model = (MeshInstance3D)node;
+            MeshInstance3D lit;
+            if (model.GetParent() is BoneAttachment3D held)     // a rigid piece, all of it or nothing
+            {
+                if (!bones.Contains(skeleton.FindBone(held.BoneName))) continue;
+                held.AddChild(lit = new MeshInstance3D { Name = model.Name + "Lit", Mesh = model.Mesh, Transform = model.Transform });
+            }
+            else
+            {
+                if (!Parts.TryGetValue((model.Mesh, grab.Part), out var part)) Parts[(model.Mesh, grab.Part)] = part = FirstPersonBody.Cut(model, skeleton, bones)?.Part;
+                if (part == null || part.GetSurfaceCount() == 0) continue;
+                lit = FirstPersonBody.Beside(model, skeleton, part, "Lit");
+            }
+            (lit.MaterialOverride, lit.CastShadow) = (Glow, GeometryInstance3D.ShadowCastingSetting.Off);
+            _lit.Add(lit);
         }
-        if (part == null) return;
-        _lit = FirstPersonBody.Beside(model, skeleton, part, "Lit");
-        (_lit.MaterialOverride, _lit.CastShadow) = (Glow, GeometryInstance3D.ShadowCastingSetting.Off);
     }
 
     // The torso is the trunk alone, to the shoulders. The others go on to the fingers, the toes and the hair
