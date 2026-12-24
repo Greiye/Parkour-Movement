@@ -28,6 +28,7 @@ public partial class ButtonMapTest : Node
         await Triggers();
         await Classes();
         await Back();
+        await WhileTheBardPlays();
         await PauseStays();
         await NewActions();
         await Everything();
@@ -166,6 +167,25 @@ public partial class ButtonMapTest : Node
         Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.X, Pressed = false });
         await Frames(2);
         Check("Held, it starts over", _player.GlobalPosition.DistanceTo(Spot) > 3f, $"{_player.GlobalPosition}");
+        Reset();
+    }
+
+    // The Bard takes the D-pad and the letters while playing, and gives them back to change
+    private async Task WhileTheBardPlays()
+    {
+        _player.UseClass("Bard");
+        await Frames(2);
+        await Pad(JoyButton.RightStick);
+        await Pad(JoyButton.LeftStick);
+        bool playing = ((BardKit)_player.Classes.Kit).Playing;
+        Check("The Bard has the D-pad", playing && ButtonMap.Name("slowmo", true) == "", ButtonMap.Name("slowmo", true));
+        await Pick("slowmo", true);
+        await Pad(JoyButton.DpadUp);
+        Check("The menu changes the real ones", ButtonMap.Name("slowmo", true) == "D-pad up" && ButtonMap.Name(CaptureTool.CaptureTool.PhotoAction, true) == "D-pad left", Page.Said);
+        await Close();
+        _player.UseClass("");
+        await Frames(2);
+        Check("They are there when it stops", ButtonMap.Name("slowmo", true) == "D-pad up" && ButtonMap.Name("slowmo", false) == "X", ButtonMap.Name("slowmo", true));
         Reset();
     }
 
