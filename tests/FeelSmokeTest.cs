@@ -34,6 +34,7 @@ public partial class FeelSmokeTest : Node
             Motor.ClumsyMovement = false;
             await Hurting();
             await Limp();
+            await KneesInMoves();
             await FaceUp();
             await Tucked();
             await Wall();
@@ -170,6 +171,49 @@ public partial class FeelSmokeTest : Node
         ragdoll.Grabbed -= onGrab;
         foe.QueueFree();
         Motor.StayDown = false;
+    }
+
+    // However the body lies, a heel folds to the back of the thigh, never over the front of it
+    private async Task KneesInMoves()
+    {
+        var skeleton = _player.Weapons.Skeleton;
+        int Bone(string ending) { for (int i = 0; i < skeleton.GetBoneCount(); i++) if (skeleton.GetBoneName(i).EndsWith(ending)) return i; return -1; }
+        float least = 0f;
+        void Knees()
+        {
+            foreach (string side in new[] { "Left", "Right" })
+            {
+                int thigh = Bone(side + "UpLeg");
+                Transform3D upper = skeleton.GetBoneGlobalPose(thigh);
+                Vector3 knee = skeleton.GetBoneGlobalPose(Bone(side + "Leg")).Origin, along = (knee - upper.Origin).Normalized();
+                Vector3 shin = (skeleton.GetBoneGlobalPose(Bone(side + "Foot")).Origin - knee).Normalized();
+                Vector3 front = upper.Basis.Orthonormalized() * skeleton.GetBoneGlobalRest(thigh).Basis.Orthonormalized().Inverse() * Vector3.Back;
+                front = (front - along * front.Dot(along)).Normalized();
+                least = Mathf.Min(least, Mathf.RadToDeg(Mathf.Atan2(-shin.Dot(front), shin.Dot(along))));
+            }
+        }
+        async Task Watch(string move, int rating, Func<Task> act)
+        {
+            await Place(Open);
+            Motor.Agility.Rating = rating;
+            await Frames(12);
+            least = 0f;
+            skeleton.SkeletonUpdated += Knees;
+            await act();
+            skeleton.SkeletonUpdated -= Knees;
+            Check($"Knees bend the right way: {move}", least > -6f, $"{least:0} degrees at worst");
+        }
+        async Task Sprint(int frames) { Input.ActionPress("forward"); Input.ActionPress("sprint"); await Frames(frames); }
+
+        await Watch("skid", 8, async () => { await Sprint(40); Input.ActionRelease("forward"); Input.ActionRelease("sprint"); await Frames(40); });
+        bool slid = false;
+        await Watch("slide into prone", 12, async () => { await Sprint(40); await Tap("slide"); await Frames(3); slid = Motor.IsSliding; await Frames(110); });
+        Check("It did slide", slid, "sprinting");
+        foreach (var (name, way) in new[] { ("back roll", Vector3.Back), ("forward roll", Vector3.Forward), ("side roll", Vector3.Right) })
+            await Watch(name, 9, async () => { Motor.FaceView = true; Motor.TryDodgeRoll(way, 3.5f); await Frames(50); });
+        await Watch("jump", 8, async () => { await Tap("jump"); await Frames(70); });
+        Motor.Agility.Rating = 8;
+        await Place(Open);
     }
 
     private async Task FaceUp()

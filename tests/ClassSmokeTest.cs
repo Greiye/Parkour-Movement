@@ -547,6 +547,7 @@ public partial class ClassSmokeTest : Node
     private async Task GrapplerClass()
     {
         var kit = new GrapplerKit();
+        _player.Camera.ResetPitch(); // looking level grabs the torso
         Classes.Use(kit);
         Vector3 near = Vector3.Forward * 1.1f;
         Landing? landing = null;
