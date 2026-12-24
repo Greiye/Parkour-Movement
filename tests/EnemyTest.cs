@@ -5,7 +5,7 @@ using Godot;
 using ParkourClasses;
 
 // Headless test of the enemies that fight back.
-// Run: godot --headless --fixed-fps 60 --path . res://tests/enemy_test.tscn -- --part=1   (1 to 4, or none for all; --class=Monk for one class in part 4)
+// Run: godot --headless --fixed-fps 60 --path . res://tests/enemy_test.tscn -- --part=1   (1 to 5, or none for all; --class=Monk for one class in part 4)
 public partial class EnemyTest : Node
 {
     private static readonly Vector3 Open = new(50f, 0.05f, 36f);    // empty floor, facing -Z
@@ -33,6 +33,7 @@ public partial class EnemyTest : Node
             if (part is 0 or 3) { await Turns(); await Defends(); await GivesUp(); }
             if (part == 5) await Cost();
             if (part is 0 or 4) foreach (var name in DemoPlayer.ClassNames) if (name != "None" && (only == null || only == name)) await Fights(name);
+            if (part is 0 or 5) await FightsWithProps();
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
@@ -131,8 +132,10 @@ public partial class EnemyTest : Node
         await Frames(5);
         Check("As many as asked for, of that class", _player.Foes.Count == 3 && _player.Foes.All(f => f.Classes.Kit is MonkKit), $"{_player.Foes.Count}");
         var model = _player.Foes[0];
-        Color Paint(string part) => ((StandardMaterial3D)((MeshInstance3D)model.FindChildren(part, "MeshInstance3D", true, false)[0]).GetSurfaceOverrideMaterial(0)).AlbedoColor;
-        Check("Its class's shirt, and red pants", Paint("body_Cube").IsEqualApprox(new MonkKit().Definition.Shirt) && Paint("leg*").IsEqualApprox(ClassEnemy.RedPants), $"{Paint("body_Cube")} over {Paint("leg*")}");
+        var dye = ((StandardMaterial3D)((MeshInstance3D)model.FindChildren("KORI", "MeshInstance3D", true, false)[0]).GetSurfaceOverrideMaterial(0)).DetailAlbedo.GetImage();
+        Color coat = dye.GetPixel(10, 10), pants = dye.GetPixel(dye.GetWidth() * 3 / 8, dye.GetHeight() * 3 / 4);
+        static bool Is(Color a, Color b) => new Vector3(a.R - b.R, a.G - b.G, a.B - b.B).Length() < 0.02f;
+        Check("Its class's coat, and red pants", Is(coat, new MonkKit().Definition.Shirt) && Is(pants, ClassEnemy.RedPants), $"{coat} over {pants}");
         _player.FoesOn = false;
         await Frames(3);
         Check("And gone again", _player.Foes.Count == 0 && !_player.GetParent().GetChildren().OfType<ClassEnemy>().Any(), "");
@@ -240,6 +243,14 @@ public partial class EnemyTest : Node
         Check("Loses someone too far off", foe.Brain.Foe == null && !foe.Classes.InCombat, foe.Brain.Doing);
         await Until(() => foe.GlobalPosition.DistanceTo(home) < 1f, 900);
         Check("And goes back", foe.GlobalPosition.DistanceTo(home) < 1f, $"{foe.GlobalPosition.DistanceTo(home):0.0} m from home");
+        // A fight that drifts past the leash goes on, for as long as they stay close
+        _player.GlobalPosition = Open + new Vector3(0f, 0f, -1f);
+        await Until(() => foe.Brain.Foe != null, 120);
+        foe.GlobalPosition = new Vector3(50f, 0.05f, -9f);
+        _player.GlobalPosition = new Vector3(50f, 0.05f, -11f);
+        await Frames(60);
+        Check("Does not walk off mid-fight", foe.Brain.Foe == Self && home.DistanceTo(_player.GlobalPosition) > 32f, $"{home.DistanceTo(_player.GlobalPosition):0.0} m from home, {foe.Brain.Doing}");
+        _player.GlobalPosition = Open;
         foe.DownTime = 1f;
         foe.Combatant.Suffer(10000f);
         await Frames(120);
@@ -272,6 +283,21 @@ public partial class EnemyTest : Node
         }
         Self.Struck -= Count;
         Check($"{name} fights", blows >= 4 && foe.Brain.Foe == Self, $"{blows} blows, {lost:0} damage in 25 s, from {nearest:0.0} to {farthest:0.0} m{(helpers > 0 ? $", {helpers} helpers" : "")}");
+    }
+
+    // Chairs and bottles all round: a Brawler takes one up and uses it
+    private async Task FightsWithProps()
+    {
+        var foe = await One("Brawler", 5f);
+        Tuning.Damage = 1f;
+        for (int i = 0; i < 16; i++) Prop.Spawn(_player.GetParent(), i % 2 == 0 ? PropKind.Chair : PropKind.Bottle, Open + Vector3.Forward.Rotated(Vector3.Up, Mathf.Tau * i / 16f) * 3f);
+        int taken = 0, thrown = 0, swung = 0;
+        foe.Classes.Props.Taken += _ => taken++;
+        foe.Classes.Props.Thrown += _ => thrown++;
+        foe.Classes.Striker.Started += s => { if (s.Whole && s.Damage > 0f && foe.Classes.Props.Held != null) swung++; };
+        for (int i = 0; i < 1500 && (taken < 2 || swung + thrown < 2); i++) { await Frames(1); Self.Health = Self.MaxHealth; }
+        Check("A Brawler fights with props", taken >= 1 && swung + thrown >= 2, $"{taken} taken, {swung} swung, {thrown} thrown");
+        foreach (var node in GetTree().GetNodesInGroup(Prop.Group)) if (node is Prop p && p.GlobalPosition.DistanceTo(Open) < 14f) p.QueueFree();
     }
 
     private float Far(ClassEnemy foe) => foe.GlobalPosition.DistanceTo(_player.GlobalPosition);

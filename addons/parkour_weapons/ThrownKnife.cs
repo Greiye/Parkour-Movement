@@ -54,6 +54,12 @@ public partial class ThrownKnife : Node3D
             {
                 dealt = target.TakeHit(Damage, point, way);
                 Owner_.KnifeHit(what, point, Damage);
+                if (what is Node n && n.IsQueuedForDeletion())      // it broke
+                {
+                    (IsStuck, Velocity) = (false, Velocity * 0.3f);
+                    Teach(false);
+                    return;
+                }
                 if (what is Node3D body) Reparent(body);
                 _loosens = 3f; // targets move and fall over, so it doesn't stay out of reach
                 _out = normal;
@@ -84,6 +90,9 @@ public partial class ThrownKnife : Node3D
     }
 
     private bool _taught;
+
+    // What it was in has gone
+    public void ShakeLoose() { if (IsStuck) { _out = Vector3.Up; DropOut(); } }
 
     private void DropOut()
     {

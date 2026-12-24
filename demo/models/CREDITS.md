@@ -1,6 +1,6 @@
 # Animation credits
 
-The clips in `soldier.glb` come from [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) (commit `342da14`), which releases its rigs and animations under CC0 1.0. They were retargeted to this rig with `tools/retarget.py`.
+The clips in `soldier.glb` and `kori.glb` come from [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) (commit `342da14`), which releases its rigs and animations under CC0 1.0. They were retargeted to the soldier's rig with `tools/retarget.py`.
 
 | Clip | Source (`static/assets/human/animations/`) |
 |---|---|
@@ -27,3 +27,6 @@ The clips in `soldier.glb` come from [Mesh2Motion](https://github.com/Mesh2Motio
 | hit_chest, hit_head | hit-chest, hit-head |
 
 The CC0 licence covers the animations only, not the soldier model or its textures.
+
+`kori.glb` is KORI from [Iron Sparrow](https://github.com/Greiye/IronSparrow-DroneGame), built there by `tools/make-kori.py` on the soldier's skeleton, with the soldier's clips copied in. To change KORI, rebuild the file there, copy it here and run `tools/fit-kori-coat.py` on it, which keeps the thighs inside the coat. The game loads `kori.glb`; `soldier.glb` stays as the rig that script reads.
+The CC0 licence does not cover KORI's model or texture either.

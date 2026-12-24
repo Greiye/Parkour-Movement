@@ -93,6 +93,7 @@ public partial class Hold
             Hurt(other, YankDamage * force * 0.7f, 0.6f, -off, 6f * force);
             other.Unbalance(45f * force, 0f);
         }
+        else if (hit.GetCollider() is Prop thing) Prop.Rammed(thing, 6f * speed, hit.GetPosition(), -off);
         else if (hit.GetCollider() is RigidBody3D prop) prop.ApplyImpulse(-off * speed * 6f * victim.Weight, hit.GetPosition() - prop.GlobalPosition);
         Landed?.Invoke(other == null ? Landing.Splat : Landing.Crash);
         if (!victim.IsAlive) Release();

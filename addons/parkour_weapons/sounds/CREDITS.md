@@ -44,7 +44,7 @@ Every recording is offered under CC0 (public domain) on OpenGameArt or Freesound
 | Different steps on wood, stone, leaves, gravel and mud | https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud | arrows in straw |
 | Cinematic percussion loop | https://opengameart.org/content/cinematic-percussion-loop | the bard's beat |
 
-Synthesised for this pack: the ringing tail of ring, a struck steel plate.
+Synthesised for this pack: the ringing tail of ring, a struck steel plate. glass_break, for bottles: bursts of noise and small ringing pieces.
 Cloth, hand and step layers come from the movement sounds in `addons/parkour_movement/sounds`. Synthesised too: low body thumps, and the air of hammer swings.
 Freesound files were taken from its public high-quality MP3 previews, not the original uploads.
 The lure's bell and the low swells under the spells are synthesised as well.

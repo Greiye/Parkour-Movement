@@ -28,6 +28,7 @@ public partial class HitSounds : Node3D
         "card_flick", "card_play", "card_hand", "beat",
         "sword_draw", "sword_away", "sword_swing", "sword_clash", "sword_parry", "sword_lock", "sword_wall",
         "whittle", "wood_tear", "saw", "flake", "stone_snap", "peck", "bind", "bench_put", "stump", "handle_snap", "stretch",
+        "glass_break",
     };
 
     private const float VoiceEvery = 0.6f;      // seconds between two cries from the same throat
