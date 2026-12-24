@@ -14,6 +14,7 @@ public partial class Combatant : Node3D
     [Export] public int Team { get; set; }
     [Export] public float MaxHealth { get; set; } = 100f;
     [Export] public float Radius { get; set; } = 0.35f;
+    [Export] public float Size { get; set; } = 1f;                 // next to a grown person of 1.8 m
     [Export] public float Weight { get; set; } = 1f;               // heavy ones are hard to push and stagger, and push harder
     [Export] public float Might { get; set; } = 1f;                // multiplies the damage it deals
     [Export] public float StaminaRegrowth { get; set; } = 24f;      // per second

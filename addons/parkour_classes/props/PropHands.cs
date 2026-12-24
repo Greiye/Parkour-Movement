@@ -152,7 +152,7 @@ public partial class PropHands : Node
         // The bone attachment it hangs from goes with it
         if (IsInstanceValid(_anchor)) (_anchor.GetParent() as BoneAttachment3D ?? _anchor).QueueFree();
         _anchor = null;
-        (IsAiming, Raised, _swing) = (false, false, null);
+        (IsAiming, Raised, _swing, _throw) = (false, false, null, 0f);      // knocked out of them in the middle of a throw too
     }
 
     private void Light(Prop prop)

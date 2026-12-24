@@ -92,7 +92,7 @@ Open this folder in Godot 4.8 **.NET** (with the .NET 10 SDK) and press Play (F5
 
 The test map is a warehouse: `demo/Warehouse.cs` puts a floor, walls, roof, lamps and crates round any area (`Size`, `NorthDoor`, `OpenSouth`, `Crates`), and the random course and your own buildings get halls of their own. Its concrete and corrugated iron textures are from [Poly Haven](https://polyhaven.com) (CC0).
 
-Pick one of 75 test stations in the pause menu (Esc or Start). Each has a sign, sets the agility rating it needs, and shows what to try: running, mantling, vaulting, ledges, running up a wall, stopping at a wall, weak grip, long ledge jump, wall kicks, wall-runs, sliding, landing roll, air dash, flips, round-off and backflip chain, free-running, wall backflip, wall-run side aerial, precision jumps, beams, crouching and crawling, bars, a pole, prone, back and side rolls, the ragdoll, a lunge into a roll and prone, automatic vaulting, the pistol, moving targets, shooting from a ledge, the knife, climbing on knives, a cat leap, a tic-tac, a zip line, a pipe, a corner swing, a tight gap, a window, slide-hops, dropping to hang, steps and stairs, a log and a sloped block, a curved ledge, moves beyond your ability, clumsy running, clumsy landing and a yard of BuildingModule obstacles. R returns to the current station.
+Pick one of 79 test stations in the pause menu (Esc or Start). Each has a sign, sets the agility rating it needs, and shows what to try: running, mantling, vaulting, ledges, running up a wall, stopping at a wall, weak grip, long ledge jump, wall kicks, wall-runs, sliding, landing roll, air dash, flips, round-off and backflip chain, free-running, wall backflip, wall-run side aerial, precision jumps, beams, crouching and crawling, bars, a pole, prone, back and side rolls, the ragdoll, a lunge into a roll and prone, automatic vaulting, the pistol, moving targets, shooting from a ledge, the knife, climbing on knives, a cat leap, a tic-tac, a zip line, a pipe, a corner swing, a tight gap, a window, slide-hops, dropping to hang, steps and stairs, a log and a sloped block, a curved ledge, moves beyond your ability, clumsy running, clumsy landing and a yard of BuildingModule obstacles. R returns to the current station.
 
 The demo names gamepad buttons as on a Nintendo-style pad: B at the bottom, A on the right, Y left, X on top. **Pad labels** in the pause menu switches to Xbox names (`PadButtons.NintendoStyle` in your own game, off by default). The table goes by position.
 
@@ -123,15 +123,15 @@ The demo names gamepad buttons as on a Nintendo-style pad: B at the bottom, A on
 
 Wall runs start on their own: jump alongside a wall while holding forward, then Space to leap off. The on-screen readout shows the current rating, unlocked maneuvers and the last maneuver fired.
 
-KORI (`demo/models/kori.glb`) is animated with CC0 clips from Mesh2Motion (see `demo/models/CREDITS.md`). `soldier.glb`, the earlier character, has the same skeleton and clips: KORI is built on it. `demo/SoldierAnimator.cs` shows how to drive clips from the motor's events. `tools/retarget.py` bakes more clips onto any Mixamo-rigged GLB.
+KORI (`demo/models/kori.glb`) is animated with CC0 clips from Mesh2Motion (see `demo/models/CREDITS.md`). The enemies are `soldier.glb`, which has the same skeleton and clips: KORI is built on it. `demo/SoldierAnimator.cs` shows how to drive clips from the motor's events. `tools/retarget.py` bakes more clips onto any Mixamo-rigged GLB.
 
 ## Random course
 **New random course** in the pause menu puts every obstacle once, in random order, on one long track beside the map, at the agility you have. The same seed gives the same order (`RandomCourse.Go(seed)`). R returns to its start.
 
 ## Start menu
-`demo/StartMenu.cs` lists the modules: parkour course, climbing wall, weapons range, class arena (with the class picked beside it), sword yard, random course, building yard and weapon crafting. Mouse, arrow keys and Enter, or a gamepad. **Main menu** in the pause menu comes back to it, and Esc or Start does at the crafting bench. What your hands have learned about each weapon carries over from one module to the next.
+`demo/StartMenu.cs` lists the modules: tavern campaign, parkour course, climbing wall, weapons range, class arena (with the class picked beside it), sword yard, random course, building yard and weapon crafting. Mouse, arrow keys and Enter, or a gamepad. **Main menu** in the pause menu comes back to it, and Esc or Start does at the crafting bench. What your hands have learned about each weapon carries over from one module to the next.
 
-`-- --module=<id>` skips it (`parkour`, `climbing`, `weapons`, `arena`, `random`, `buildings`, `crafting`), and so does `-- --building=<path>`. To add a module, add a line to `StartMenu.Modules` and a picture named after its id to `demo/menu/`.
+`-- --module=<id>` skips it (`campaign`, `parkour`, `climbing`, `weapons`, `arena`, `random`, `buildings`, `crafting`), and so does `-- --building=<path>`. To add a module, add a line to `StartMenu.Modules` and a picture named after its id to `demo/menu/`.
 
 ## Pause menu
 The panel at the bottom right shows what each button does at that moment, with a class or without.
@@ -220,6 +220,21 @@ player.PropHands.Take(chair); player.PropHands.Swing(); player.PropHands.Throw(p
 ```
 
 A new sort is one more line in `PropKind.cs`: a model (or a size and a form), its weight, its health and its blow. `res://tests/prop_test.tscn` tests them (parts 1 to 3).
+
+## Tavern campaign
+The first campaign, with any class: walk in from the street, through the taproom to the back room, where the door shuts and enemies come out of the two side dens in waves. Beat them all and the next door opens on the landlord, Big Bram, a third bigger than the rest, who calls for help at half health. Beat him to win. Down in a fight, the same wave or the boss starts over in that room.
+
+Start it from the start menu, the pause menu (Campaign), its test station or `-- --module=campaign`. Its enemies come whether or not *Fighting enemies* is on.
+
+Every room is laid with [props](#props) at random: tables with chairs, stools and bottles, bottles on the bar, crates, boxes and barrels. Another layout each time, or a fixed one by number. The Campaign group in the pause menu sets the waves, how many come first and how many more each time, health and damage of the enemies and the boss, his helpers, how much furniture there is and its layout. Nothing is saved.
+
+| File | What it does |
+|---|---|
+| `demo/campaign/TavernCampaign.cs` | the rooms' events, waves, boss, win, random props |
+| `demo/campaign/CampaignRules.cs` | the numbers |
+| `tools/tavern.mjs` | builds `demo/buildings/tavern.building.json` with the BuildingModule: `node tools/tavern.mjs <path to BuildingModule>`. Where things stand is in its markers |
+
+`res://tests/campaign_test.tscn` tests it (parts 1 to 4).
 
 ## Weapon crafting
 `addons/weapon_crafting/` needs only `WeaponFamiliarity.cs` from `parkour_weapons`: pull a handle to length, whittle it or a club head, knap a flint blade or groove a hammerstone, and bind them. Or pull and string a bow. The **Weapon crafting** module opens its workshop (`demo/Workshop.cs`).

@@ -47,14 +47,14 @@ public partial class CombatDummy
             OneShot("prone_flat", 0f, 1f, TurnOver * 0.7f, 0f);
         }
         Shift(Combatant.Facing * Middle);
-        (_capsule.Height, _collider.Position) = (0.7f, Vector3.Up * 0.35f);
+        (_capsule.Height, _collider.Position) = (0.7f * Size, Vector3.Up * 0.35f * Size);
     }
 
     private void StopCrawling()
     {
         IsCrawling = false;
         _over = 0f;
-        (_capsule.Height, _collider.Position) = (1.8f, Vector3.Up * 0.9f);
+        (_capsule.Height, _collider.Position) = (1.8f * Size, Vector3.Up * 0.9f * Size);
         if (Combatant.HeldBy == null && !Combatant.Carried) Shift(-Combatant.Facing * Middle);
     }
 

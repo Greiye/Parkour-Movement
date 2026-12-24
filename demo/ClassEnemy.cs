@@ -94,12 +94,24 @@ public partial class ClassEnemy : CombatDummy
         Motor.FaceView = true;
         var step = Motor.Step(delta, v, IsOnFloor() ? wish : Vector3.Zero);
         if (step.TookOver) _push = Vector3.Zero;
-        else { Velocity = step.Velocity; MoveAndSlide(); }
+        else { Velocity = step.Velocity; MoveAndSlide(); Prop.RunInto(this, step.Velocity); SlideOffHeads(); }
         // It can't work its way out of a ledge or a bar it happened to catch
         _stuckInMove = Motor.FreeToAct ? 0f : _stuckInMove + dt;
         if (_stuckInMove > 1.5f) Motor.CancelAll();
         Tread((Velocity with { Y = 0f }).Length() * dt);
         if (GlobalPosition.Y < -20f) { GlobalPosition = _home; Velocity = Vector3.Zero; Motor.CancelAll(); }
+    }
+
+    // Come down on someone after a leap, it would stand there
+    private void SlideOffHeads()
+    {
+        for (int i = 0; i < GetSlideCollisionCount(); i++)
+        {
+            var hit = GetSlideCollision(i);
+            if (hit.GetNormal().Y < 0.5f || hit.GetCollider() is not CharacterBody3D under) continue;
+            Vector3 off = (GlobalPosition - under.GlobalPosition) with { Y = 0f };
+            Velocity = (off.LengthSquared() > 0.001f ? off.Normalized() : GlobalBasis.X) * 4f;
+        }
     }
 
     protected override void Swing(Strike strike)
@@ -121,13 +133,13 @@ public partial class ClassEnemy : CombatDummy
     {
         if (IsCrawling) return false;
         velocity.Y = 0f;
-        float speed = velocity.Length();
+        float speed = velocity.Length() / Size;     // longer legs take fewer steps
         if (Motor.IsProne) Play("prone_aim");
         else if (!IsOnFloor()) Play("jump_air");
         else if (speed < 0.25f) Play(Classes.InCombat ? "guard" : "idle");
         else
         {
-            Vector3 way = GlobalBasis.Inverse() * velocity / speed;
+            Vector3 way = GlobalBasis.Inverse() * velocity.Normalized();
             string clip = Mathf.Abs(way.X) > 0.75f ? way.X < 0f ? "strafe_left" : "strafe_right" : way.Z > 0f ? "walk_back" : speed > 4.4f ? "sprint" : speed > 2.6f ? "jog" : "walk";
             Play(clip, clip.StartsWith("strafe") ? Mathf.Max(speed / 1.6f, 0.4f) : speed / Pace(clip));
         }
