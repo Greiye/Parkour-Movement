@@ -38,6 +38,7 @@ public class RangerKit : ClassKit
     public float Drawn => _draw;
 
     public override bool TriggersInMotion => true;
+    internal protected override bool TakesOver(PadSlot slot) => (slot == PadSlot.RT && (_draw > 0f || Held("ranger_draw"))) || base.TakesOver(slot);
     public override float MoveScale => _draw > 0f ? 0.6f : 1f;
     public override KitPose Pose => _draw > 0f ? new(KitPoseKind.Bow, _draw) : default;
     public override KitProp Prop => KitProp.Bow;

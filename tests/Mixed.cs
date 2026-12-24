@@ -1,0 +1,34 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using ParkourClasses;
+
+// Runs a class's own tests on it as a mix, with its skills on other buttons: godot ... tests/all_classes_test.tscn -- --mixed
+public static class Mixed
+{
+    public static readonly bool On = OS.GetCmdlineUserArgs().Contains("--mixed");
+    private static DemoPlayer _player;
+
+    public static void Use(DemoPlayer player, string name)
+    {
+        _player = player;
+        player.UseClass(name);
+        if (!On || player.Loadout is not { } loadout) return;
+        foreach (var (a, b) in new[] { (PadSlot.X, PadSlot.Y), (PadSlot.Y, PadSlot.B), (PadSlot.B, PadSlot.LB), (PadSlot.LT, PadSlot.RT) })
+            if (loadout.Skills.GetValueOrDefault(b) is { } skill) loadout.Put(a, skill);
+        player.UseLoadout(loadout);
+    }
+
+    // The button a class's action is on now
+    private static string Key(string action)
+    {
+        if (_player?.Classes.Kit is not MixKit mix) return action;
+        foreach (var kit in mix.Kits)
+            if (kit.Actions.Where(a => a.Name == action).Select(a => (PadSlot?)a.Slot).FirstOrDefault() is { } home)
+                return _player.Loadout.Skills.Where(s => s.Value.Class == kit.Definition.Name && s.Value.Home == home).Select(s => mix.ActionOn(s.Key)).FirstOrDefault() ?? action;
+        return action;
+    }
+
+    public static void Press(string action, float strength = 1f) => Input.ActionPress(Key(action), strength);
+    public static void Release(string action) => Input.ActionRelease(Key(action));
+}

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using ParkourClasses;
 using ParkourMovement;
@@ -164,7 +165,7 @@ public partial class DemoPlayer : CharacterBody3D
         Classes.Shover.Shoved += _ => { Flash("Shove"); HitSounds.Play("punch", GlobalPosition + Vector3.Up * 1.3f, -2f, 0.8f); };
         AddChild(HitSounds = Weapons.Sounds = new HitSounds());
         AddChild(Ambience = new AudioStreamPlayer { Stream = Looped("res://demo/sounds/hall_loop.wav"), VolumeDb = -4f, Autoplay = true });
-        Classes.StanceChanged += () => { if (Classes.Kit is RogueKit) HitSounds.Play(Classes.InCombat ? "knife_draw" : "knife_away", GlobalPosition + Vector3.Up); }; // daggers aren't one of Weapons' own
+        Classes.StanceChanged += () => { if (Classes.Kit?.As<RogueKit>() != null) HitSounds.Play(Classes.InCombat ? "knife_draw" : "knife_away", GlobalPosition + Vector3.Up); }; // daggers aren't one of Weapons' own
         Hear(striker, self);
         striker.Started += strike =>
         {
@@ -357,11 +358,21 @@ public partial class DemoPlayer : CharacterBody3D
         "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Taekwondo" => new TaekwondoKit(),
         "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), _ => null };
 
-    public void UseClass(string name)
+    // Every class's buttons, for mixing
+    public static readonly System.Lazy<Skill[]> Skills = new(() => ClassNames.Select(KitNamed).Where(k => k != null).SelectMany(k => { var skills = SkillBook.Of(k); k.Discard(); return skills; }).ToArray());
+
+    public Loadout Loadout { get; private set; }     // null without a class
+
+    // The class as it is, whatever was mixed in before
+    public void UseClass(string name) => UseLoadout(ClassNames.Skip(1).Contains(name) ? new Loadout(name, Skills.Value) : null);
+
+    // Call it again after changing the loadout
+    public void UseLoadout(Loadout loadout)
     {
-        Classes.Use(KitNamed(name));
+        Loadout = loadout;
+        Classes.Use(loadout?.Kit(KitNamed));
         CombatDummy.Dress(Visual, Classes.Kit?.Definition.Shirt);
-        if (Classes.Kit is not GrapplerKit grappler) return;
+        if (Classes.Kit?.As<GrapplerKit>() is not { } grappler) return;
         grappler.Hold.Taken += () => HitSounds.Play("seize", GlobalPosition + Vector3.Up * 1.2f);
         grappler.Hold.MoveStarted += move =>
         {

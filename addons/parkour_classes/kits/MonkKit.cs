@@ -42,6 +42,8 @@ public class MonkKit : ClassKit
     public override bool TriggersInMotion => true;
     public override string WeaponInHand => Fists;
     public override KitPose Pose => Self.Parrying > 0f || (Held("monk_parry") && Host.KitHasButtons) || (Power && !InMotion) ? new(KitPoseKind.Guard) : default;
+    // Power is for its own strikes, so it brings them along to a mix that has none
+    internal protected override bool TakesOver(PadSlot slot) => (slot is PadSlot.X or PadSlot.Y or PadSlot.B && HasNone(PadSlot.X, PadSlot.Y, PadSlot.B) && !InMotion && Held("monk_power")) || base.TakesOver(slot);
     public override float MoveScale => Held("monk_power") ? 0.8f : 1f;
     protected bool Power => Host.KitHasButtons && Held("monk_power");
     protected bool InMotion => !Host.Motor.FreeToAct || !Self.Body.IsOnFloor();

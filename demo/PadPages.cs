@@ -13,11 +13,11 @@ public static class PadPages
 
     public static string Printed() => PadSheetHtml.Write("Gamepad reference", All(), MoveList.All.Append(PauseMenu.SlowMove).Concat(ParkourWeapons.ParkourWeapons.Moves));
 
-    // The kit is only asked, not used, so a Grappler's arms go again
+    // The kit is only asked, not used, so it goes again
     private static PadPage Described(ClassKit kit)
     {
         var page = PadSheet.ForClass(kit);
-        if (kit is GrapplerKit grappler) grappler.Hold.Free();
+        kit.Discard();
         return page;
     }
 

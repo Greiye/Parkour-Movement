@@ -66,7 +66,30 @@ public abstract class ClassKit
     protected float CooldownLeft(string key) => _cooldowns.GetValueOrDefault(key);
     protected void Cool(string key, float seconds) => _cooldowns[key] = seconds;
 
-    protected bool Held(string action) => Live(SlotOf(action).GetValueOrDefault()) && Host.IsHeld(action);
+    // In a mix only some of its buttons are its own, and perhaps not where the class has them. Null when it stands alone
+    internal MixKit Mix { get; set; }
+    // This class if it is a T, or the part of a mix that is
+    public virtual T As<T>() where T : ClassKit => this as T;
+    public virtual bool Includes(ClassKit kit) => kit == this;
+    public virtual string Title => Definition.Name;
+    // Whatever this is in the middle of needs that button of its own, also in a mix that has another class's skill there
+    internal protected virtual bool TakesOver(PadSlot slot) => Choosing ? Array.IndexOf(Choices, slot) is >= 0 and var i && i < _among : HandsFull;
+    protected bool HasNone(params PadSlot[] slots) => Mix != null && !Array.Exists(slots, s => Mix.Picked(this, s));
+    // The one whose weapon is in the hands
+    protected bool Leads => Mix == null || Mix.Front == this;
+    // Made only to be asked about, never used
+    public virtual void Discard() { }
+
+    protected bool Held(string action) => Heard(action) is { } input && Host.IsHeld(input) && !(Mix?.IsStale(input) ?? false);
+    protected bool JustPressed(string action) => Heard(action) is { } input && Host.IsJustPressed(input);
+    // The input an action listens to, wherever its button is. For handing to the weapons module
+    protected string InputOf(string action) => Mix == null ? action : SlotOf(action) is { } home && Mix.ButtonOf(this, home) is { } slot ? Mix.ActionOn(slot) : ClassController.Unused;
+    private string Heard(string action)
+    {
+        if (SlotOf(action) is not { } home) return null;
+        if (Mix == null) return Live(home) ? action : null;
+        return Mix.ButtonOf(this, home) is { } slot && Live(slot) && (Host.KitHasButtons || home is PadSlot.LT or PadSlot.RT) ? Mix.ActionOn(slot) : null;
+    }
     protected bool Live(PadSlot slot) => !Host.SwordTakes(slot) && (Host.KitHasButtons || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
     internal PadSlot? SlotOf(string action) => Array.Find(Actions, a => a.Name == action)?.Slot;
     internal string ActionOn(PadSlot slot) => Array.Find(Actions, a => a.Slot == slot)?.Name;
@@ -76,16 +99,17 @@ public abstract class ClassKit
     {
         if (_presses.GetValueOrDefault(action) <= 0f) return false;
         Forget(SlotOf(action).GetValueOrDefault());
+        Mix?.Acted(this);
         return true;
     }
 
-    internal void Forget(PadSlot slot) { foreach (var other in Actions) if (other.Slot == slot) _presses[other.Name] = 0f; }
+    internal virtual void Forget(PadSlot slot) { foreach (var other in Actions) if (other.Slot == slot) _presses[other.Name] = 0f; }
 
     // One button for a list of things. A tap steps on to the next; while it is held, Choices pick one directly. Returns the new index.
     protected static readonly PadSlot[] Choices = [PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.RB, PadSlot.LT, PadSlot.RT];
     protected bool Choosing => _chooseTime > ChooseAfter;
     // The label as it is just now: while choosing, only what there is to choose
-    public string TextFor(PadSlot slot) => Choosing && slot != _chooser && Array.IndexOf(Choices, slot) >= _among ? "" : Label(slot);
+    public virtual string TextFor(PadSlot slot) => Choosing && slot != _chooser && Array.IndexOf(Choices, slot) >= _among ? "" : Label(slot);
     private PadSlot _chooser;
     private int _among;
     private const float ChooseAfter = 0.2f;
@@ -110,15 +134,15 @@ public abstract class ClassKit
         return tapped ? (now + 1) % count : now;
     }
 
-    internal void ForgetPresses() => _presses.Clear();
+    internal virtual void ForgetPresses() => _presses.Clear();
 
-    internal void Advance(float dt)
+    internal virtual void Advance(float dt)
     {
         foreach (var key in _cooldowns.Keys) _cooldowns[key] = Mathf.Max(0f, _cooldowns[key] - dt);
         foreach (var action in Actions)
         {
             float was = _presses.GetValueOrDefault(action.Name);
-            _presses[action.Name] = Live(action.Slot) && Host.IsJustPressed(action.Name) ? PressMemory : was - dt;
+            _presses[action.Name] = JustPressed(action.Name) ? PressMemory : was - dt;
             // Nothing took it up
             if (was > 0f && _presses[action.Name] <= 0f && !Choosing && Why(action.Name) is { Length: > 0 } why) Host.Say(why);
         }

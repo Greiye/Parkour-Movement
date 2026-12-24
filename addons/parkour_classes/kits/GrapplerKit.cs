@@ -84,6 +84,7 @@ public partial class GrapplerKit : ClassKit
         Host.RemoveChild(Hold);
     }
 
+    public override void Discard() => Hold.Free();
     public override void Exit() { _slamIn = _dodged = 0f; _elbow = false; Hold.Release(); }
 
     // Nobody vaults or climbs with a body in their arms
