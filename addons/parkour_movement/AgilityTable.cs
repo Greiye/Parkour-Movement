@@ -117,7 +117,7 @@ public static class AgilityTable
                 AirControl: 1f + 0.06f * d,                             // 0.58 .. 1.72
                 ManeuverTime: Math.Max(0.4f, 1f - 0.04f * d),           // 1.28 .. 0.52
                 VaultHeight: 0.8f + 0.03f * (r - 1),                    // 0.80 .. 1.37 m
-                StepUpHeight: 0.28f + 0.0275f * (r - 1),                // 0.28 .. 0.80 m
+                StepUpHeight: 0.3f + 0.03f * (r - 1),                   // 0.30 .. 0.87 m; 0.51 at 8, so the BuildingModule's 0.5 m steps are walked up
                 MantleMaxHeight: r >= 6 ? 0.9f + 0.05f * (r - 6) : 0f,  // 0.90 .. 1.60 m
                 WallClimbHeight: r >= 9 ? 2.1f + 0.05f * (r - 9) : 0f,  // 2.10 .. 2.65 m
                 BalanceSpeed: r <= 8 ? 0.7f + 0.1f * (r - 1) : 1.4f + 0.3f * (r - 8), // 0.7 .. 5.0 m/s

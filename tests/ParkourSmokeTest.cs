@@ -2970,7 +2970,7 @@ public partial class ParkourSmokeTest : Node
         motor.Rolled -= onRoll;
 
         // Falling too fast to save: letting go only helps after the landing
-        await Place(new Vector3(20f, 30f, 20f), 10);
+        await Place(new Vector3(20f, 50f, 20f), 10);     // above the roof, for room to fall
         Input.ActionPress("ragdoll");
         await Frames(100);
         Input.ActionRelease("ragdoll");

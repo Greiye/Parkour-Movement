@@ -10,7 +10,7 @@ public partial class TestStations : Node3D
     public readonly record struct Station(string Title, string Hint, int Rating, Vector3 Position, float Yaw);
 
     public static readonly Station[] All =
-    {
+    [
         new("Walk, run, sprint", "Tilt the stick or hold Alt / Shift", 8, new(0f, 0.1f, 0f), 0f),
         new("Mantle", "Jump at the 1 to 2 m boxes", 8, new(0f, 0.1f, -4f), 0f),
         new("Vault", "Run at the low walls and jump just before each one", 8, new(-31f, 0.1f, 26f), -Mathf.Pi / 2f),
@@ -69,7 +69,8 @@ public partial class TestStations : Node3D
         new("Clumsy running", "Rating 1: run or sprint and try to stay up", 1, new(-10f, 0.1f, 32f), -Mathf.Pi / 2f),
         new("Clumsy landing", "Rating 1: step off the edge", 1, new(-16f, 4.1f, -14f), Mathf.Pi / 2f),
         new("Class arena", "Pick a class in the pause menu, then lock on with {shared_lock}. One of them walks about, one has a knife the Grappler can take", 8, DemoPlayer.Arena, 0f),
-    };
+        .. BuildingYard.Stations(),
+    ];
 
     public int Current { get; private set; }
 

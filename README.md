@@ -9,7 +9,7 @@ Rating 8 is normal movement. Rating 1 is a ponderous character: unfit and in hea
 |---|---|---|
 | Vault (speed, step, kong, lazy, window dive) | 1 | Obstacles 0.4 m up to 0.80–1.37 m high and 1.2 m thick, with no loss of speed |
 | Ledge grab, hang, shimmy, climb up, drop | 5 | Shimmy and climb speed. Hands give out after 2 s at 1, 10 s at 8, 139 s at 20 |
-| Step up, stairs | 1 | Blocks up to 0.28–0.80 m (0.47 m at 8), automatic and without slowing |
+| Step up, stairs | 1 | Blocks up to 0.30–0.87 m (0.51 m at 8), automatic and without slowing |
 | Beam balance | 1 | Walking speed 0.7–5 m/s. Below 8 you tip over unless you steer against the lean |
 | Crouch, crawl, prone | 1 | – |
 | Zip line | 4 | – |
@@ -90,7 +90,9 @@ The motor's code is in one folder per layer (`movement`, `climbing`, `parkour`, 
 ## Try the demo
 Open this folder in Godot 4.8 **.NET** (with the .NET 10 SDK) and press Play (F5). `demo/parkour_test.tscn` loads with a third-person soldier and a test course:
 
-Pick one of 58 test stations in the pause menu (Esc or Start). Each has a sign, sets the agility rating it needs, and shows what to try: running, mantling, vaulting, ledges, running up a wall, stopping at a wall, weak grip, long ledge jump, wall kicks, wall-runs, sliding, landing roll, air dash, flips, round-off and backflip chain, free-running, wall backflip, wall-run side aerial, precision jumps, beams, crouching and crawling, bars, a pole, prone, back and side rolls, the ragdoll, a lunge into a roll and prone, automatic vaulting, the pistol, moving targets, shooting from a ledge, the knife, climbing on knives, a cat leap, a tic-tac, a zip line, a pipe, a corner swing, a tight gap, a window, slide-hops, dropping to hang, steps and stairs, a log and a sloped block, a curved ledge, moves beyond your ability, clumsy running and clumsy landing. R returns to the current station.
+The test map is a warehouse: `demo/Warehouse.cs` puts a floor, walls, roof, lamps and crates round any area (`Size`, `NorthDoor`, `OpenSouth`, `Crates`), and the random course and your own buildings get halls of their own. Its concrete and corrugated iron textures are from [Poly Haven](https://polyhaven.com) (CC0).
+
+Pick one of 75 test stations in the pause menu (Esc or Start). Each has a sign, sets the agility rating it needs, and shows what to try: running, mantling, vaulting, ledges, running up a wall, stopping at a wall, weak grip, long ledge jump, wall kicks, wall-runs, sliding, landing roll, air dash, flips, round-off and backflip chain, free-running, wall backflip, wall-run side aerial, precision jumps, beams, crouching and crawling, bars, a pole, prone, back and side rolls, the ragdoll, a lunge into a roll and prone, automatic vaulting, the pistol, moving targets, shooting from a ledge, the knife, climbing on knives, a cat leap, a tic-tac, a zip line, a pipe, a corner swing, a tight gap, a window, slide-hops, dropping to hang, steps and stairs, a log and a sloped block, a curved ledge, moves beyond your ability, clumsy running, clumsy landing and a yard of BuildingModule obstacles. R returns to the current station.
 
 The demo names gamepad buttons as on a Nintendo-style pad: B at the bottom, A on the right, Y left, X on top. **Pad labels** in the pause menu switches to Xbox names (`PadButtons.NintendoStyle` in your own game, off by default). The table goes by position.
 
@@ -158,6 +160,24 @@ Implement `IDamageable` on whatever can be hurt, as in `demo/Target.cs` (which c
 
 ## Classes
 `addons/parkour_classes/` is optional and needs `parkour_movement` and `parkour_weapons`. It adds a Fighter, a Rogue and a Grappler, each with its own gamepad layout in combat, its own parkour moves and its own weight. Pick one in the demo's pause menu, then press R3 (Tab) to lock on. See [its guide](addons/parkour_classes/README.md).
+
+## Buildings from the BuildingModule
+`addons/building_module/` loads what the [BuildingModule](https://github.com/Greiye/BuildingModule) sandbox exports (`.building.json`, the same files Iron Sparrow uses) or a bare save from it. It stands alone and needs neither this module nor the other addons.
+
+```csharp
+AddChild(new Building { File = "res://buildings/gatehouse.building.json" });    // or Load(path) for a file on disk
+```
+
+- The node's origin is the middle of the footprint at ground level, door side toward -Z, as in Iron Sparrow. `Data` holds its size, solids and markers (entrance, loot, stations).
+- Blocks and walls are merged into few solids and tagged with a `surface` for footsteps. Bars, beams and poles are bodies of their own, and ones placed end to end become one, so they can be swung on and climbed past the joints.
+- Furniture is drawn and solid (`Furniture`). Shutter doors stand open, and lights stay as they were exported. Vines, terrain, wiring and block textures are left out.
+- When exporting your game, add `*.json` to the export filter, or the files are left behind.
+
+**Zip lines** are drawn but not ridden by the loader alone, since it does not know this module. `Building.Cables` gives both ends of each; `demo/BuildingYard.cs` hangs a `ZipLine` on every one.
+
+**Building yard:** the last test stations are a yard of the BuildingModule's parkour obstacles (low and high walls, slots to climb, gates, a window, posts, bars, a pole, a log, a round tower), a generated house, and two plain houses with a drainpipe, handholds, a beam, a pipe and a zip line built in. **Drop your own exported file on the demo's window** to play through it, or start with `-- --building=<path>`.
+
+**Sizes:** the BuildingModule works in 0.5 m steps. From agility 8 a 0.5 m block is stepped onto, stairs of them included, and a 1 m wall is vaulted.
 
 ## Slow motion
 Add a `SlowMotion` node. Its action eases the game to 35% speed and back. Set `Allowed` to false to disable it.
@@ -342,7 +362,7 @@ While `IsWallJumping` is true, ignore look input in your controller, as `demo/De
 ```
 godot --headless --fixed-fps 60 --path . res://tests/smoke_test.tscn
 ```
-Drives the demo player through mantle, dash, slide, wall run, wall kick, ledges, flips, backflip chains, vaults, free-running, wallspin, wall climb at any timing, stopping at and crashing into walls, skids, turning on the spot, starts and landings, feet on slopes, late and early presses, steady aiming, stamina, looking round, footsteps, the climbing-only starter, precision jumps, balance, crouch and crawl, bars, poles, momentum, the ragdoll, clumsiness, magic, attempts, grip, weapons, steps, round and sloped obstacles, motion smoothing, rolls by direction of fall, lunges, loose legs, one-handed shooting, moving targets, cat leaps, tic-tacs, zip lines, pipes, corner swings, tight gaps, vault styles, dropping to hang, slide-hops, move sets, the random course, slow motion, the pause menu, test stations, roll, sprint, gamepad input, camera views and speed at several ratings, checks that the matching animations play, and prints PASS/FAIL. It exits with code 1 on any failure. Add `-- --part=1` to `6` to run one part; the six can run at the same time. `res://tests/class_test.tscn` tests the classes the same way, and `res://tests/feel_test.tscn` tests getting hurt, limb control, lying face up, limb climbing, pushing, wrestling and aim sway.
+Drives the demo player through mantle, dash, slide, wall run, wall kick, ledges, flips, backflip chains, vaults, free-running, wallspin, wall climb at any timing, stopping at and crashing into walls, skids, turning on the spot, starts and landings, feet on slopes, late and early presses, steady aiming, stamina, looking round, footsteps, the climbing-only starter, precision jumps, balance, crouch and crawl, bars, poles, momentum, the ragdoll, clumsiness, magic, attempts, grip, weapons, steps, round and sloped obstacles, motion smoothing, rolls by direction of fall, lunges, loose legs, one-handed shooting, moving targets, cat leaps, tic-tacs, zip lines, pipes, corner swings, tight gaps, vault styles, dropping to hang, slide-hops, move sets, the random course, slow motion, the pause menu, test stations, roll, sprint, gamepad input, camera views and speed at several ratings, checks that the matching animations play, and prints PASS/FAIL. It exits with code 1 on any failure. Add `-- --part=1` to `6` to run one part; the six can run at the same time. `res://tests/class_test.tscn` tests the classes the same way, `res://tests/building_test.tscn` tests the building loader and drives the player through the building yard, and `res://tests/feel_test.tscn` tests getting hurt, limb control, lying face up, limb climbing, pushing, wrestling and aim sway.
 
 ## Install
 Copy `addons/parkour_movement/` (and `addons/parkour_weapons/` if wanted) into your Godot C# project, or add this repo as a git submodule at that path. The `.csproj` in this repo exists only to build-check the module.

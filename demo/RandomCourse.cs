@@ -67,7 +67,6 @@ public partial class RandomCourse : Node3D
         // A fresh copy, so nothing that has happened on the map (scores, shots) comes along
         var map = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate();
         var source = map.GetNode("Course");
-        var grey = ((CsgBox3D)source.GetNode("Floor")).Material;
 
         float at = 3f;
         while (left.Count > 0)
@@ -101,7 +100,8 @@ public partial class RandomCourse : Node3D
         map.Free();
 
         Length = at + 5f;
-        AddChild(new CsgBox3D { Name = "Track", Size = new Vector3(Length + 6f, 1f, Width), Position = Start + new Vector3(Length * 0.5f, -0.5f, 0f), UseCollision = true, Material = grey });
+        AddChild(new CsgBox3D { Name = "Track", Size = new Vector3(Length + 6f, 1f, Width), Position = Start + new Vector3(Length * 0.5f, -0.5f, 0f), UseCollision = true, Material = Warehouse.Concrete });
+        AddChild(new Warehouse { Name = "Hall", Size = new Vector3(Length + 14f, 18f, Width + 4f), Position = Start + new Vector3(Length * 0.5f, -0.01f, 0f) });
         AddChild(Sign("Finish", Start + new Vector3(Length - 3f, 2.9f, 0f)));
     }
 
