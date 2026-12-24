@@ -155,7 +155,7 @@ public partial class DemoPlayer : CharacterBody3D
         CollisionLayer |= Combatant.FighterLayer;
         CollisionMask |= Combatant.FighterLayer;
         Weapons.TargetLayers |= Combatant.FighterLayer;
-        var self = new Combatant { Body = this };
+        var self = new Combatant { Body = this, IsPlayer = true };
         var striker = new Striker { Fighter = self };
         AddChild(self);
         AddChild(striker);
@@ -480,6 +480,7 @@ public partial class DemoPlayer : CharacterBody3D
         Classes.Sprinting = IsSprinting;
         (Classes.AimPitch, Classes.Running) = (Camera.Pitch, IsSprinting && new Vector2(v.X, v.Z).Length() > BaseRunSpeed * 0.8f);
         Classes.Tick(dt, wishDir);
+        Motor.StayDown = Classes.Self.Crawling;
         KeepHold();
         _sinceHurt += dt;
         if (!Classes.Self.IsAlive)
