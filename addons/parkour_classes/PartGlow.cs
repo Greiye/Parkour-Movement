@@ -9,25 +9,30 @@ public partial class PartGlow : Node
 {
     public ClassController Classes { get; set; }
     [Export] public Color Color { get; set; } = new(1f, 0.62f, 0.12f);
-    [Export] public float Steady { get; set; } = 0.4f;          // how bright, 0..1. Brighter for a moment when it moves
+    [Export] public float Steady { get; set; } = 0.55f;         // how bright, 0..1. Brighter for a moment when it moves
 
-    private StandardMaterial3D _light;
+    private readonly ShaderMaterial _light = new() { Shader = new Shader { Code = """
+        shader_type spatial;
+        render_mode unshaded, blend_add, shadows_disabled;
+        uniform vec3 color : source_color;
+        uniform float strength;
+        // Along the edges, so what is under it can still be seen
+        void fragment() { ALBEDO = color; ALPHA = strength * mix(0.22, 1.0, pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.6)); }
+        """ } };
     private readonly List<GeometryInstance3D> _lit = [];
     private Combatant _on;
     private BodyZone _zone;
     private float _new;
 
-    public override void _Ready() => _light = new StandardMaterial3D
-    {
-        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add,
-    };
+    public override void _Ready() => _light.SetShaderParameter("color", Color);
 
     public (Combatant Foe, BodyZone Zone)? Lit => IsInstanceValid(_on) && _lit.Count > 0 ? (_on, _zone) : null;
 
     public override void _Process(double delta)
     {
         var aimed = Classes?.AimedAt;
-        if (aimed is not { } at) { Clear(); return; }
+        // The middle of someone, with nothing picked, goes without saying
+        if (aimed is not { } at || (at.Zone == BodyZone.Torso && Classes.Called == null && (IsInstanceValid(Classes.Target) || !Classes.Kit.Aims))) { Clear(); return; }
         if (at.Foe != _on || at.Zone != _zone || !IsInstanceValid(_on))
         {
             Clear();
@@ -36,7 +41,7 @@ public partial class PartGlow : Node
                 if (node is MeshInstance3D mesh && ZoneOf(mesh.Name) == _zone) { mesh.MaterialOverlay = _light; _lit.Add(mesh); }
         }
         _new = Mathf.MoveToward(_new, 0f, (float)delta * 3f);
-        _light.AlbedoColor = Color with { A = Mathf.Lerp(Steady, 1f, _new * _new) };
+        _light.SetShaderParameter("strength", Mathf.Lerp(Steady, 1f, _new * _new));
     }
 
     public override void _ExitTree() => Clear();

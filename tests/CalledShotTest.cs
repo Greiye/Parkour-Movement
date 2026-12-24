@@ -39,7 +39,7 @@ public partial class CalledShotTest : Node
         _player.UseClass("Boxer");
         await Face(Vector3.Forward * 1.1f);
         float pitch = _player.Camera.Pitch;
-        Check("Nothing is called at first", Classes.Called == null && Classes.AimedAt?.Zone == BodyZone.Torso, $"{Classes.Called}, {Classes.AimedAt?.Zone}");
+        Check("Nothing is called at first", Classes.Called == null && Classes.AimedAt?.Zone == BodyZone.Torso && Glow.Lit == null, $"{Classes.Called}, {Classes.AimedAt?.Zone}");
         // They face us, so their left is on our right
         foreach (var (way, zone) in new[] { ("look_up", BodyZone.Head), ("look_down", BodyZone.Torso), ("look_right", BodyZone.LeftArm), ("look_down", BodyZone.LeftLeg), ("look_left", BodyZone.RightLeg),
             ("look_up", BodyZone.Torso), ("look_left", BodyZone.RightArm), ("look_right", BodyZone.Torso) })
