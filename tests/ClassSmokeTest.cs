@@ -201,9 +201,19 @@ public partial class ClassSmokeTest : Node
         await Frames(3);
         Check("Class sets agility and moves", Motor.Agility.Rating == 9 && Motor.Moves == (MoveSet.Climbing | MoveSet.Parkour) && Self.MaxHealth == 130f, "applied");
         Check("Traversal keeps the dash button", Motor.DashAction == "dash" && !Classes.InCombat, $"{Motor.DashAction}");
+        // X on a pad is both
+        Input.ActionPress("dash");
+        await Tap("test_hit");
+        Input.ActionRelease("dash");
+        await Frames(3);
+        Check("Parkour's buttons stay its own in traversal", kit.Presses == 0 && !Classes.InCombat, $"{kit.Presses}");
+        await Frames(60);
         await Tap("test_hit");
         await Frames(3);
-        Check("Class buttons do nothing in traversal", kit.Presses == 0, $"{kit.Presses}");
+        Check("A button parkour has no use for draws and acts", kit.Presses == 1 && Classes.InCombat, $"{kit.Presses}");
+        Classes.StandDown();
+        kit.Presses = 0;
+        await Frames(30);
 
         var foe = Fighter(Open + new Vector3(3f, 0f, -3f), Mathf.Pi, 1);
         var second = Fighter(Open + new Vector3(-4f, 0f, -4f), Mathf.Pi, 1);
@@ -232,7 +242,11 @@ public partial class ClassSmokeTest : Node
         await Frames(3);
         Check("Lock survives a removed target", Classes.Target == null && Classes.InCombat, "none left");
         await Frames(250);
-        Check("Weapons put away after 4 s", !Classes.InCombat && Motor.DashAction == "dash", "back to traversal");
+        Check("Weapons stay out with nobody left", Classes.InCombat, "after 4 s");
+        Classes.StandDownTime = 1f;
+        await Frames(70);
+        Check("StandDownTime puts them away", !Classes.InCombat && Motor.DashAction == "dash", "back to traversal");
+        Classes.StandDownTime = 0f;
         second.QueueFree();
 
         Self.Take(new HitInfo { Direction = Vector3.Back, Damage = 5f, Knockback = 0f });
@@ -472,8 +486,6 @@ public partial class ClassSmokeTest : Node
         Check("Sidestep passes the target", _player.GlobalPosition.Z < _foe.GlobalPosition.Z, $"{_foe.GlobalPosition.Z - _player.GlobalPosition.Z:0.0} m past");
 
         await Face(Vector3.Forward * 6f);
-        await Press("rogue_fire", 40);
-        Check("RT without aiming does nothing", Dealt == 0f && weapons.Current == Weapon.None && weapons.Knives == 5, "nothing");
         Input.ActionPress("rogue_aim");
         await Frames(15);
         string rt = kit.Label(PadSlot.RT);
@@ -491,6 +503,9 @@ public partial class ClassSmokeTest : Node
         await Press("rogue_fire", 60);
         Input.ActionRelease("rogue_aim");
         Check("Thrown knife in the back", Dealt == 14f, $"{Dealt}");
+        await Face(Vector3.Forward * 6f);
+        await Press("rogue_fire", 60);
+        Check("RT throws from the hip", Dealt == 9f && weapons.Current == Weapon.None, $"{Dealt}, {weapons.Current}");
         _foe.QueueFree();
 
         // Knives in a wall, then climbed

@@ -92,7 +92,7 @@ public class GeneralistKit : ClassKit
     private void Use(bool heavy)
     {
         float mult = Mult(_tool), cost = (heavy ? 14f : 7f) * (Now == Tool.Snare ? 0.5f : 1f);
-        if (Now == Tool.Snare && Materials < SnareCost) { Host.Recover(0.15f); return; }
+        if (Now == Tool.Snare && Materials < SnareCost) { Host.Say($"Needs {SnareCost:0} materials"); Host.Recover(0.15f); return; }
         if (!Self.Spend(cost)) return;
         if (mult > 1f) CombatFx.Burst(Self.Body, Host.Chest, CombatFx.Gold, 16, 2f);
         (_follow, _last, _followLeft) = (_last >= 0 && _last != _tool ? Mathf.Min(_follow + 1, MostFollow) : 0, _tool, FollowTime);
@@ -115,9 +115,11 @@ public class GeneralistKit : ClassKit
             default:
                 Materials -= SnareCost;
                 Host.Recover(0.35f);
-                if (heavy) Shoot(new HitInfo { Damage = 2f }, 14f, CombatFx.Stone, 0.09f, 12f, ends: (at, normal, foe) => Set(foe != null ? Area.Floor(Self, at) : at, foe != null ? Vector3.Up : normal, mult));
+                // Thrown when there is nothing to put it on
+                Vector3 wall = default, up = default;
+                if (heavy || (InMotion && !Touching(1.3f, out wall, out up))) Shoot(new HitInfo { Damage = 2f }, 14f, CombatFx.Stone, 0.09f, 12f, ends: (at, normal, foe) => Set(foe != null ? Area.Floor(Self, at) : at, foe != null ? Vector3.Up : normal, mult));
                 else if (!InMotion) Set(Area.Floor(Self, Self.Body.GlobalPosition + Self.Facing * 1.1f), Vector3.Up, mult);
-                else if (Touching(1.3f, out var wall, out var up)) Set(wall, up, mult);
+                else Set(wall, up, mult);
                 break;
         }
     }

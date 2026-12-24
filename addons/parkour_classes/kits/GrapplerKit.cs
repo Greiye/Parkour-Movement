@@ -115,7 +115,8 @@ public partial class GrapplerKit : ClassKit
         else if (Pressed("grap_grab")) { var part = AimedPart; Striker.Begin(Grab with { OnHit = v => { if (Seize(v, part) && part == BodyPart.Ankles) Hold.Begin(HoldMove.AnklePick); } }); }
         else if (Pressed("grap_command_grab"))
         {
-            if (!Ready("command grab") || !Self.Spend(20f)) return;
+            if (!Ready("command grab")) { Host.Say(Wait("Command grab", "command grab")); return; }
+            if (!Self.Spend(20f)) return;
             Cool("command grab", 4f);
             Striker.Begin(CommandGrab with { OnHit = v => { if (Seize(v)) _slamIn = 0.08f; } });
         }

@@ -41,12 +41,13 @@ public class RogueKit : ClassKit
 
     public override string Label(PadSlot slot) => slot switch
     {
+        PadSlot.X or PadSlot.Y or PadSlot.B when _aiming => "",
         PadSlot.X => _lastHand == "rogue_mainhand" ? "Off hand (+flow)" : "Off hand",
         PadSlot.Y => _lastHand == "rogue_offhand" ? "Main hand (+flow)" : "Main hand",
         PadSlot.B => Unaware() != null ? "Takedown" : "Shove",
         PadSlot.RB => "Sidestep",
         PadSlot.LT => "Aim knives (hold)",
-        PadSlot.RT => _aiming ? "Throw knife" : "",
+        PadSlot.RT => "Throw knife",
         PadSlot.L3 => Host.Motor.IsCrouching ? "Stand up" : "Stealth",
         _ => "",
     };
@@ -54,7 +55,7 @@ public class RogueKit : ClassKit
     public override PadLayer[] Sheet { get; } =
     [
         PadLayer.Of("", "In combat", (PadSlot.X, "Off hand"), (PadSlot.Y, "Main hand"), (PadSlot.B, "Shove. From behind: takedown"), (PadSlot.RB, "Sidestep"),
-            (PadSlot.LT, "Aim knives (hold)"), (PadSlot.L3, "Stealth, stand up")),
+            (PadSlot.LT, "Aim knives (hold)"), (PadSlot.RT, "Throw knife"), (PadSlot.L3, "Stealth, stand up")),
         PadLayer.Of("+LT", "while LT is held", (PadSlot.RT, "Throw knife")),
     ];
     public override string SheetNote => $"Alternate {PadLayout.Name(PadSlot.X, true)} and {PadLayout.Name(PadSlot.Y, true)} to build flow.";
@@ -114,6 +115,7 @@ public class RogueKit : ClassKit
         if (_aiming) return;
         if (Pressed("rogue_offhand")) Blade("rogue_offhand", OffHand);
         else if (Pressed("rogue_mainhand")) Blade("rogue_mainhand", MainHand);
+        else if (Pressed("rogue_fire")) Flick();
         else if (Pressed("rogue_takedown"))
         {
             var target = Unaware();
@@ -121,6 +123,21 @@ public class RogueKit : ClassKit
             Reveal();
             Striker.Begin(target != null ? Takedown with { Damage = damage, Only = target } : Shove);
         }
+    }
+
+    private bool HasKnife => Weapons.Items.Exists(i => i.Slot == Weapon.Knife && i.Count > 0);
+
+    // A knife from the hip, without aiming first
+    private void Flick()
+    {
+        if (Weapons == null) return;
+        if (!HasKnife) { Host.Say("No knives left"); return; }
+        Weapons.Draw(Weapon.Knife);
+        Weapons.AimOverride = Host.Target != null ? Host.Target.Body.GlobalPosition + Vector3.Up * 1.2f : null;
+        if (!Weapons.TryThrow()) return;
+        Reveal();
+        Host.StayInCombat();
+        Host.Recover(0.5f);
     }
 
     private void Blade(string hand, Strike strike)
@@ -145,7 +162,8 @@ public class RogueKit : ClassKit
     private void Aim()
     {
         if (Weapons == null) return;
-        bool aim = Held("rogue_aim") && Self.Stunned <= 0f && !Striker.IsBusy && (_aiming || Host.CanAct);
+        if (!HasKnife && Held("rogue_aim")) Host.Say("No knives left");
+        bool aim = Held("rogue_aim") && HasKnife && Self.Stunned <= 0f && !Striker.IsBusy && (_aiming || Host.CanAct);
         if (aim)
         {
             if (!_aiming) Weapons.Draw(Weapon.Knife);

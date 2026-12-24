@@ -115,7 +115,7 @@ public partial class GrapplerKit
     // Everyone in earshot loses their composure, and the beaten give up
     private void Taunt()
     {
-        if (!Ready("taunt")) return;
+        if (!Ready("taunt")) { Host.Say(Wait("Taunt", "taunt")); return; }
         Cool("taunt", 6f);
         Performed?.Invoke("taunt", 1.1f);
         Host.Recover(0.8f);

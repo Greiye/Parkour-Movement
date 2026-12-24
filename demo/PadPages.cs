@@ -31,9 +31,9 @@ public static class PadPages
             ("dash", "Dash. Hold: lunge"), ("freerun", "Free-running on or off"), ("flip", "Flip: back, round-off, side"),
             ("ragdoll", "Hold: go limp"), ("sprint_toggle", "Sprint"), ("camera_view", "Camera view"), ("aim", "Aim"), ("attack", "Shoot, slash, throw"),
             ("weapon_next", "Pistol, knives, hammer, none"), ("slowmo", "Slow motion"), ("reset", "Hold: start over"), ("pause", "Pause menu"));
-        plain = plain with { Lines = [.. plain.Lines, (PadPart.R3, "With a class: lock on, draw weapons")] };
+        plain = plain with { Lines = [.. plain.Lines, (PadPart.R3, "With a class: lock on, draw or put away weapons")] };
         if (photo is { } p && record is { } r) plain = plain with { Lines = [.. plain.Lines, (p, "Photo"), (r, "Record")] };
-        return new("On foot", "Without a class, or with one before weapons are drawn. A class has no pistol, and R3 draws its weapons.",
+        return new("On foot", "Without a class, or with one before weapons are drawn. A class has no pistol. Its LT and RT draw its weapons and act at once, and R3 draws them or puts them away.",
         [
             plain,
             PadLayer.Bound("Prone", "lying down", ("jump", "Stand up"), ("slide", "Rise to a crouch"), ("dash", "Roll over, face up or down")),

@@ -81,7 +81,7 @@ public static class PadSheet
         };
         if (!kit.ClaimsSprintToggle) shared.Add((PadPart.L3, "Sprint"));
         if (layers.Length > 0) layers[0] = layers[0] with { Lines = [.. layers[0].Lines, .. shared] };
-        return new(kit.Definition.Name, $"R3 draws weapons and starts combat. Before that, and while climbing, the buttons are parkour's.{(kit.SheetNote == "" ? "" : " " + kit.SheetNote)}", layers);
+        return new(kit.Definition.Name, $"{PadLayout.Name(PadSlot.LT, true)} or {PadLayout.Name(PadSlot.RT, true)} draws weapons and acts. R3 draws or stows them. Without them, the rest are parkour's.{(kit.SheetNote == "" ? "" : " " + kit.SheetNote)}", layers);
     }
 
     // --- the drawing, for screen and paper alike
