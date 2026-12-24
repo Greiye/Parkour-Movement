@@ -125,16 +125,16 @@ public partial class GrapplerKit
         Cool("headbutt", 0.55f);
         Performed?.Invoke("headbutt", 0.5f);
         Hold.Jolt(1f);
-        Blow(9f);
+        Blow(9f, BodyZone.Head);
     }
 
     // They lose it, and it is the Grappler's
     private void TakeWeapon(Combatant foe) { Host.TakeWeapon(foe); Disarmed?.Invoke(foe); }
 
-    private void Blow(float damage)
+    private void Blow(float damage, BodyZone on = BodyZone.Torso)
     {
         var victim = Hold.Victim;
-        var result = victim.Take(new HitInfo { Source = Self, Direction = Self.Facing, Damage = Mathf.Round(damage * Self.Stats.ThrowPower), Unblockable = true });
+        var result = victim.Take(new HitInfo { Source = Self, Direction = Self.Facing, Damage = Mathf.Round(damage * Self.Stats.ThrowPower), Unblockable = true, On = [on] });
         Struck?.Invoke(victim, damage);
         Striker.Familiarity?.Earn(ParkourWeapons.WeaponFamiliarity.Unarmed, 6f, result == HitResult.Hit);
     }

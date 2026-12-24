@@ -34,7 +34,11 @@ public partial class ParkourMotor
         _ => MoveSet.Parkour,
     };
 
-    public bool Allows(MoveSet set) => (Moves & set) == set;
+    // Arms that can't carry the body: no climbing until they can
+    public bool WeakArms { get => _weakArms; set { if (_weakArms != value) (_weakArms, _allowed) = (value, -1); } }
+    private bool _weakArms;
+
+    public bool Allows(MoveSet set) => (Moves & set) == set && !(WeakArms && (set & MoveSet.Climbing) != 0);
     public bool Allows(Maneuver m) => !NeverAllow.Contains(m) && (Allows(SetOf(m)) || AlsoAllow.Contains(m));
 
     private MoveSet _moves = MoveSet.All;

@@ -12,6 +12,8 @@ public enum Weapon { None, Pistol, Knife, Hammer, Sword }
 public interface IDamageable
 {
     float TakeHit(float damage, Vector3 point, Vector3 direction);  // the damage done: 0 if it missed its mark or was already down
+    float TakeBlow(float damage, Vector3 point, Vector3 direction) => TakeHit(damage, point, direction);     // the same from something blunt
+    float TakeCut(float damage, Vector3 point, Vector3 direction, Vector3 along) => TakeHit(damage, point, direction);  // and from an edge drawn along it
 }
 
 // A pistol, throwing knives and a hammer that work alongside every ParkourMotor move. The right arm is posed by HandIK over
@@ -83,6 +85,8 @@ public partial class ParkourWeapons : Node3D
     public bool IsShown => Current != Weapon.None && CanUse;
     public Vector3 AimPoint { get; private set; }
     public Vector3? AimOverride { get; set; }           // aims here instead of where the camera looks, for a lock-on
+    public float Unsteady { get; set; } = 1f;           // set by the host: times the shot circle, for hurt arms
+    public float Fumble { get; set; } = 1f;             // and times how long a reload takes
     public Vector2 Sway { get; set; }                   // set by the host: how far a hand aiming at AimOverride wanders, radians right and up
     public float FirstPerson { get; set; }              // set by the host, 0..1: the weapon is then held to the view instead of the bobbing body
 
@@ -172,7 +176,7 @@ public partial class ParkourWeapons : Node3D
 
     private void Reload()
     {
-        _reload = ReloadTime * Handling;
+        _reload = ReloadTime * Handling * Fumble;
         Sounds?.Play("reload", Shoulder, 0f, Mathf.Clamp(1f / Handling, 0.75f, 1.25f));
     }
 
@@ -339,8 +343,8 @@ public partial class ParkourWeapons : Node3D
 
     private float WantedSpread()
     {
-        if (Item == null || Familiarity == null || IsPinpoint) return 0f;
-        return Familiarity.Spread(Item.Id) * (1f + MovingSpread * Pace) * (Motor.IsProne ? ProneSpread : Motor.IsCrouching ? CrouchSpread : 1f);
+        if (Item == null || Familiarity == null || (IsPinpoint && Unsteady <= 1f)) return 0f;
+        return Familiarity.Spread(Item.Id) * (1f + MovingSpread * Pace) * (Motor.IsProne ? ProneSpread : Motor.IsCrouching ? CrouchSpread : 1f) * Unsteady;
     }
 
     // Anywhere in the circle, every spot as likely
@@ -509,7 +513,7 @@ public partial class ParkourWeapons : Node3D
         {
             end = point;
             hurt = Strike(what, ShotDamage, point, way);
-            Mark(point, normal);
+            Mark(point, normal, what is CharacterBody3D);
             Sounds?.Meet(Weapon.Pistol, what, point, ShotDamage);
         }
         Shot?.Invoke(from, end);
@@ -527,7 +531,8 @@ public partial class ParkourWeapons : Node3D
     private bool Strike(GodotObject what, float damage, Vector3 point, Vector3 way)
     {
         float dealt = 0f;
-        if (what is IDamageable target) dealt = target.TakeHit(damage, point, way);
+        if (what is IDamageable target) dealt = Current == Weapon.Hammer ? target.TakeBlow(damage, point, way) : Current == Weapon.Knife && _swing is 1 or 2
+            ? target.TakeCut(damage, point, way, way.Cross(Vector3.Up) * (_swing == 1 ? -1f : 1f) + Vector3.Down * 0.4f) : target.TakeHit(damage, point, way);
         else if (what is RigidBody3D body) body.ApplyImpulse(way * damage * 0.1f, point - body.GlobalPosition);
         Hit?.Invoke(what, damage);
         HitAt?.Invoke(what, point, damage);
@@ -549,11 +554,11 @@ public partial class ParkourWeapons : Node3D
     }
 
     // A small scar with a puff of chips
-    private void Mark(Vector3 point, Vector3 normal)
+    private void Mark(Vector3 point, Vector3 normal, bool someone)
     {
         var scar = new MeshInstance3D
         {
-            Mesh = new CylinderMesh { TopRadius = 0.02f, BottomRadius = 0.03f, Height = 0.004f, RadialSegments = 8, Rings = 1, Material = new StandardMaterial3D { AlbedoColor = new Color(0.08f, 0.08f, 0.08f) } },
+            Mesh = someone ? null : new CylinderMesh { TopRadius = 0.02f, BottomRadius = 0.03f, Height = 0.004f, RadialSegments = 8, Rings = 1, Material = new StandardMaterial3D { AlbedoColor = new Color(0.08f, 0.08f, 0.08f) } },
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
         AddChild(scar);
@@ -617,7 +622,7 @@ public partial class ParkourWeapons : Node3D
                 float damage = Current == Weapon.Hammer ? made?.Swing ?? HammerDamage : _swing == 3 ? made?.Stab ?? StabDamage : made?.Swing ?? SlashDamage;
                 if (Strike(what, damage * Power, point, way)) Teach(true);
                 made?.Struck?.Invoke(what);
-                Mark(point, normal);
+                Mark(point, normal, what is CharacterBody3D);
                 Thunk(point, what, Current == Weapon.Hammer ? HammerDamage : SlashDamage);
             }
         }
