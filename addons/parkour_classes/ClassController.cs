@@ -43,6 +43,9 @@ public partial class ClassController : Node
     public event Action<string, Vector3, float, float> Heard;       // a sound the kit makes: which, where, decibels, pitch
     public void Sound(string name, Vector3 at, float volume = 0f, float pitch = 1f) => Heard?.Invoke(name, at, volume, pitch);
 
+    public event Action<string, float> Performed;                   // an animation of the whole body that isn't a strike's: which clip, and seconds
+    public void Perform(string clip, float seconds) => Performed?.Invoke(clip, seconds);
+
     private readonly record struct ButtonNames(StringName Jump, StringName Dash, StringName Slide, StringName Flip, StringName Freerun, StringName Prone, StringName Ragdoll,
         StringName Attack, StringName Aim, StringName Pistol, StringName Knife, StringName Hammer, StringName Next);
     private ButtonNames _names;

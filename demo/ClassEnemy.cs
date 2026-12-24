@@ -42,6 +42,8 @@ public partial class ClassEnemy : CombatDummy
         _skeleton.AddChild(arms);
         AddChild(new StrikeArms { Classes = Classes, Ik = arms, Skeleton = _skeleton });
         AddChild(new KitProps { Classes = Classes, Skeleton = _skeleton });
+        AddChild(new StaffArms { Classes = Classes, Ik = arms, Skeleton = _skeleton, Owns = true });
+        Classes.Performed += (clip, seconds) => OneShot(clip, 0f, 0.99f, seconds);
         Brain = new EnemyBrain(Classes, Squad, GlobalPosition, _facing);
         Squad.Brains.Add(Brain);
     }

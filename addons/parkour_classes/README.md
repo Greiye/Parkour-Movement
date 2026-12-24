@@ -1,6 +1,6 @@
 # Parkour classes
 
-Fourteen classes on top of `ParkourMotor`: Fighter, Rogue, Ranger, Monk, Boxer, Taekwondo, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist and Grappler. Each plays differently on the same pad.
+Fifteen classes on top of `ParkourMotor`: Fighter, Rogue, Ranger, Monk, Boxer, Taekwondo, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Grappler and Staff Fighter. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -39,15 +39,15 @@ The newer classes. LT and RT work in every move but limb climbing and going limp
 | LT | Draw (hold) | Parry | Blink | Lure | Lure |
 | RT | Snap shot | Power (hold). In a parkour move: kick | Gather (hold), let go to cast | Throw it. In a parkour move: stick it here, or throw it with nothing in reach | Squire: throw it where it should stand |
 
-| Button | Bard | Wizard | Cartomancer | Generalist |
-|---|---|---|---|---|
-| X | High note: a dart | Fire: burns, bursting, cone | Card cut | Quick shot, cut, bolt or snare |
-| Y | Middle note: a wave ahead | Air: pushes, swift, bolt | Hold a card: keep one aside, or swap it back | Power shot, heavy cut, nova or thrown snare |
-| B | Low note: a ring round you | Water: slows, seeking, ring | Play the hand: pair, run of three, flush of three | Shove |
-| RB | Dodge | Sidestep | Dodge | Dodge roll |
-| LB | Next song: tap. Hold to pick | Earth: stuns, lasting, ward | Next card: tap. Hold to pick | Next tool: tap. Hold to pick |
-| LT | Play again: a song you have played, for 20 | Prepared spells (hold) | Trick: throw and draw | Last tool: swap back |
-| RT | Finale: spends the crescendo | Cast what is written, or the next prepared | Play: the picked card | Use: the tool in hand, in any move |
+| Button | Bard | Wizard | Cartomancer | Generalist | Staff Fighter |
+|---|---|---|---|---|---|
+| X | High note: a dart | Fire: burns, bursting, cone | Card cut | Quick shot, cut, bolt or snare | Long sweep, side to side. The third knocks back |
+| Y | Middle note: a wave ahead | Air: pushes, swift, bolt | Hold a card: keep one aside, or swap it back | Power shot, heavy cut, nova or thrown snare | Overhead smash. In the air: drop smash |
+| B | Low note: a ring round you | Water: slows, seeking, ring | Play the hand: pair, run of three, flush of three | Shove | Low sweep: takes the legs. In the air: vault kick |
+| RB | Dodge | Sidestep | Dodge | Dodge roll | Dodge roll |
+| LB | Next song: tap. Hold to pick | Earth: stuns, lasting, ward | Next card: tap. Hold to pick | Next tool: tap. Hold to pick | Whirl: all round |
+| LT | Play again: a song you have played, for 20 | Prepared spells (hold) | Trick: throw and draw | Last tool: swap back | Block (hold). In the air or a parkour move: spinning guard |
+| RT | Finale: spends the crescendo | Cast what is written, or the next prepared | Play: the picked card | Use: the tool in hand, in any move | Pole vault, out of any parkour move too |
 
 RB while sprinting slides in combat, for every class.
 
@@ -74,6 +74,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Cartomancer | 10 | 95 | Everything | A real deck of 52: suits, court cards that fight, and hands |
 | Generalist | 9 | 105 | Everything | Bow, blade, bolt and snare. A different tool right after another hits harder |
 | Grappler | 8 | 120 | Climbs, vaults, slides, no wall tricks | Grabs go through guard; walls and other people do the damage |
+| Staff Fighter | 12 | 105 | Everything | A long staff in both hands: wide sweeps, and pole vaults out of any parkour move |
 
 The Fighter fights with a knife, and carries two to throw.
 
@@ -87,6 +88,7 @@ Shoves, bashes, cries, grabs and throws teach nothing.
 | Rogue | Blades x1.5 (daggers, thrown knives) |
 | Fighter | Blades x1.25 (knife), unarmed x1.25 (heavy, spin, leap, left hand) |
 | Grappler | Unarmed x1.5 |
+| Staff Fighter | Staffs x1.5 |
 
 ## Pushing
 
@@ -133,6 +135,12 @@ It is learned like any weapon, fastest by the Fighter. Taken from someone's hand
 **Sword yard** in the demo has a swordsman, and a practice post that attacks from every side in turn. Its lamp shows which side is next.
 
 In your own game: `Sword` is a node with `Steering`, `Steer`, `Swing`, `Break` and `Tick`, for players and enemies alike. `SwordArms` draws it in a humanoid's hands and `SwordDrill` fences for an enemy. Times, damage and how forgiving blocks and parries are, are its exports.
+
+## Pole vaults
+
+RT plants the staff and goes up `StaffFighterKit.VaultHeight` metres (3), toward the stick: from a stand, a run, a slide, an obstacle, a bar, a pole, a zip line or a wall climb. From a wall run it goes off the wall, from a ledge straight up and over. In the air it needs ground close under the feet, so vaults chain one into the next.
+It leaves the body flying as after any jump, so ledges, walls and bars catch it. `VaultDistance` scales the speed forward, and `VaultFromMoves` turned off leaves only vaults from the ground; all three are in the demo's pause menu under Combat.
+`StaffArms` draws a staff in the hands of anyone whose kit is an `IStaffUser`.
 
 ## Wrestling
 

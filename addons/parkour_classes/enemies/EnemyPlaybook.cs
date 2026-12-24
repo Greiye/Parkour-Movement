@@ -28,6 +28,7 @@ public sealed record EnemyPlaybook(float Stand, EnemyMove[] Moves, string Guard 
         ["Trapper"] = new(4.5f, [new("RT", 2.5f, 9f, 2f, 3f), new("Y", 0f, 6f, 1f, 5f), new("X X", 0f, 1.7f, 4f)]),
         ["Tinkerer"] = new(6f, [new("RT", 0f, 14f, 2f, 16f), new("Y", 0f, 14f, 2f, 16f), new("X", 0f, 1.6f, 3f), new("B", 3f, 14f, 0.5f, 9f)]),
         ["Generalist"] = new(2.8f, [new("X X", 0f, 1.7f, 3f), new("Y", 0f, 1.9f, 2f), new("X Y", 0f, 1.7f, 2f), new("B", 0f, 1.4f, 1f, 4f), new("LB", 2f, 8f, 0.5f, 8f), new("RT", 2f, 10f, 1f, 3f)]),
+        ["Staff Fighter"] = new(3.4f, [new("X X X", 0f, 2.4f, 3f), new("Y", 0f, 2.3f, 2f), new("B Y", 0f, 2.2f, 2f, 3f), new("LB", 0f, 2f, 1f, 5f), new("RT ~0.45 Y", 3.5f, 7f, 2f, 5f), new("RT ~0.4 B", 3.5f, 7f, 1f, 6f)], "LT*0.7"),
     };
 
     public static EnemyPlaybook For(string kind) => Books.GetValueOrDefault(kind) ?? Books["Generalist"];
