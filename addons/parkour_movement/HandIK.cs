@@ -27,9 +27,16 @@ public partial class HandIK : SkeletonModifier3D
     public bool Knees { get; set; }
     public float MaxFold { get; set; } = 135f;      // degrees from straight
 
+    // For legs: an animated ankle is kept at least this high above the model's own floor, metres. 0 leaves it alone
+    public float Floor { get; set; }
+
     // Bone name endings, matching Mixamo rigs by default: upper arm, forearm, hand
     public string[] LeftBones = { "LeftArm", "LeftForeArm", "LeftHand" };
     public string[] RightBones = { "RightArm", "RightForeArm", "RightHand" };
+
+    // Where the hands or feet were before being moved, in the skeleton's own space, when it was last worked out
+    public Vector3 LeftWas { get; private set; }
+    public Vector3 RightWas { get; private set; }
 
     private int[] _left, _right;
 
@@ -53,14 +60,19 @@ public partial class HandIK : SkeletonModifier3D
 
     public override void _ProcessModificationWithDelta(double delta)
     {
+        if (_left[2] >= 0) LeftWas = GetSkeleton().GetBoneGlobalPose(_left[2]).Origin;
+        if (_right[2] >= 0) RightWas = GetSkeleton().GetBoneGlobalPose(_right[2]).Origin;
         Solve(_left, Left);
         Solve(_right, Right);
     }
 
     private void Solve(int[] bones, Hand hand)
     {
-        if ((hand.Weight <= 0.001f && hand.Shift == Vector3.Zero && hand.Tilt == null) || Array.IndexOf(bones, -1) >= 0) return;
+        if (Array.IndexOf(bones, -1) >= 0) return;
         var sk = GetSkeleton();
+        float sunk = Floor > 0f && sk.GlobalBasis.Y.Normalized().Y > 0.97f ? Floor / sk.GlobalBasis.Scale.Y - sk.GetBoneGlobalPose(bones[2]).Origin.Y : 0f;
+        if (sunk > 0f) hand.Shift += sk.GlobalBasis.Y * sunk * (1f - Mathf.Min(hand.Weight, 1f));
+        if (hand.Weight <= 0.001f && hand.Shift == Vector3.Zero && hand.Tilt == null) return;
         Transform3D upper = sk.GetBoneGlobalPose(bones[0]), lower = sk.GetBoneGlobalPose(bones[1]), wrist = sk.GetBoneGlobalPose(bones[2]);
         Vector3 a = upper.Origin, b = lower.Origin, c = wrist.Origin;
         Vector3 target = c.Lerp(sk.GlobalTransform.AffineInverse() * hand.Target, Mathf.Min(hand.Weight, 1f)) + sk.GlobalTransform.AffineInverse().Basis * hand.Shift;

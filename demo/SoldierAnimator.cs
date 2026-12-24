@@ -198,6 +198,7 @@ public partial class SoldierAnimator : Node
     }
 
     public Reel Reel { get; private set; }
+    private PoseInertia _inertia;
     public LedgeHands Hands { get; private set; }
 
     private void SetUpHands(ParkourMotor motor)
@@ -205,13 +206,14 @@ public partial class SoldierAnimator : Node
         var skeleton = _skeleton = (Skeleton3D)Player.Visual.FindChildren("*", "Skeleton3D", true, false)[0];
         foreach (var gait in new[] { "slow_walk", "walk", "jog", "sprint", "crouch_walk" }) _gaits[gait] = PoseClips.GaitSpeed(_anim, skeleton, gait);
         _gaits["walk_back"] = PoseClips.GaitSpeed(_anim, skeleton, "walk_back", -1f);
+        skeleton.AddChild(_inertia = new PoseInertia());
         skeleton.AddChild(Upper = new UpperBody { Motor = motor });
         skeleton.AddChild(Reel = new Reel());
         var ik = new HandIK();
         skeleton.AddChild(ik);
         var legs = StepFeet.LegIk();
         skeleton.AddChild(legs);
-        AddChild(_feet = new StepFeet { Motor = motor, Ik = legs });
+        AddChild(_feet = new StepFeet { Motor = motor, Ik = legs, Inertia = _inertia });
         skeleton.AddChild(new LooseLegs { Motor = motor });
         skeleton.AddChild(new ParkourRagdoll { Motor = motor });
         AddChild(Sounds = new MoveSounds { Motor = motor, Skeleton = skeleton });
@@ -245,9 +247,10 @@ public partial class SoldierAnimator : Node
         if (motor.Ragdoll != null) (motor.Ragdoll.View, motor.Ragdoll.RightHandBusy) = (Player.Camera.GlobalBasis, Player.Weapons.IsShown);
         if (motor.IsFlipping && motor.Flip is FlipKind.SideLeft or FlipKind.SideRight && motor.FlipProgress < 0.3f && Input.IsActionJustPressed(motor.SlideAction)) SwapAerial(motor);
 
-        bool onFloor = Player.IsOnFloor();
+        bool onFloor = Player.IsOnFloor() && !(_leaping && v.Y > 1f); // pressed to a wall, the floor can still count for a moment after a jump
         _airTime = onFloor || motor.IsLimbClimbing || motor.IsMantling || motor.IsVaulting || motor.IsSteppingUp || motor.IsOnLedge || motor.IsHolding ? 0f : _airTime + dt;
         if (_lock > 0f) _lock -= dt;
+        if (motor.IsMantling || motor.IsOnLedge || motor.IsVaulting || motor.IsHolding) (_leaping, _airClip) = (false, "jump_air"); // that jump is over
 
         if (motor.IsFallen || motor.IsFlipping || motor.IsRagdolling) return;
         if (Wrestled is { Victim: not null } hold && (hold.Ground != ParkourClasses.GroundPosition.None || hold.Move == ParkourClasses.HoldMove.Swing))
@@ -657,12 +660,17 @@ public partial class SoldierAnimator : Node
     private float _roll, _climbLean, _lunge, _brace, _skidLean, _dip, _oneHand, _landing, _landClock = 10f, _landTime = 1f, _landDip, _startLean, _tipPivot, _turned;
     private Quaternion _tip = Quaternion.Identity;
 
+    // What a cross-fade of this long comes to when speeds are kept: it starts gently, so it takes longer to settle
+    private static float Settling(float blend) => blend <= 0f ? 0f : Mathf.Clamp(blend * 1.6f + 0.08f, 0.16f, 0.6f);
+
     private void Play(string clip, float rate, float blend)
     {
         if (Current != clip)
         {
             _anim.SpeedScale = 1f; // a clip begun while the last one still runs backward counts as already over, and never plays
-            _anim.Play(clip, blend);
+            _anim.Play(clip, 0.0);
+            _anim.Advance(0.0);
+            _inertia.Begin(Settling(blend));
         }
         _anim.SpeedScale = _backward && clip is ("crouch_walk" or "crawl") ? -rate : rate;
         Current = clip;
@@ -673,7 +681,8 @@ public partial class SoldierAnimator : Node
     {
         float at = (float)_anim.CurrentAnimationPosition, rate = _anim.SpeedScale;
         _tucked = !_tucked;
-        _anim.Play(Current = AerialClip(motor.Flip), 0.12);
+        _anim.Play(Current = AerialClip(motor.Flip), 0.0);
+        _inertia.Begin(Settling(0.12f));
         _anim.Seek(at, true);
         _anim.SpeedScale = rate;
     }
@@ -682,7 +691,9 @@ public partial class SoldierAnimator : Node
     private void OneShot(string clip, float from, float to, float duration, float blend = 0.08f)
     {
         _anim.SpeedScale = 1f; // as in Play
-        _anim.Play(clip, blend);
+        _anim.Play(clip, 0.0);
+        _inertia.Begin(Settling(blend));
+        _anim.Advance(0.0);
         _anim.Seek(from, true);
         _anim.SpeedScale = (to - from) / duration;
         _lock = duration;
