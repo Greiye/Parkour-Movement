@@ -91,6 +91,8 @@ public partial class ParkourMotor : Node
             return result;
         }
 
+        if (HoldIsGone) ReleaseLedge();
+        if (StepLaunch(ref result)) return result;
         if (IsOnLedge)
         {
             StepLedge(dt, row, wishDir, ref result);
