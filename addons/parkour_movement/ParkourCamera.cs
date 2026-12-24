@@ -25,6 +25,8 @@ public partial class ParkourCamera : Node3D
     [Export] public bool SpeedEffects { get; set; } = true;     // off: the view keeps its width and shape, for anyone it makes sick
     [Export] public bool ShowBodyInFirstPerson { get; set; } = true;    // hides only the head, and carries the camera on the upper body
     [Export] public bool FirstPersonTilt { get; set; }          // turn the view with the body in flips, rolls and ragdolls
+    [Export] public bool AimSway { get; set; } = true;          // the aim wanders a little, more for the unfit, the tired and the moving
+    [Export] public float SwayDegrees { get; set; } = 0.6f;     // standing still at rating 8
     [Export] public float HeadBob { get; set; } = 0.25f;        // first person: how much of the body's bobbing reaches the eyes, 0..1
     [Export] public float MorphTime { get; set; } = 0.35f;
     [Export(PropertyHint.Layers3DPhysics)] public uint WorldMask { get; set; } = 1;
@@ -84,6 +86,30 @@ public partial class ParkourCamera : Node3D
 
     private float _knock, _knockTime;
 
+    // How far the aim is off just now, radians right and up. It turns the view too, so what is under the dot is what gets hit.
+    public Vector2 Sway { get; private set; }
+    private float _swayTime, _swaySize;
+
+    private void UpdateSway(float dt)
+    {
+        float size = 0f;
+        if (AimSway && Motor != null && (Aiming || Steady))
+        {
+            int rating = Motor.Row.Rating;
+            size = rating <= 8 ? Mathf.Lerp(2.6f, 1f, (rating - 1) / 7f) : Mathf.Lerp(1f, 0.2f, (rating - 8) / 12f);
+            size *= 1f + 1.6f * Motor.Exertion;
+            size *= 1f + 0.8f * Mathf.Clamp((Body.Velocity with { Y = 0f }).Length() / 5f, 0f, 1f);
+            if (Motor.IsProne) size *= 0.35f; else if (Motor.IsCrouching) size *= 0.6f;
+            if (Motor.OneHanded) size *= 1.5f;
+            if (Aiming) size *= 0.85f;
+        }
+        _swaySize = Mathf.Lerp(_swaySize, size, 1f - Mathf.Exp(-4f * dt));
+        _swayTime += dt * (1f + (Motor?.Exertion ?? 0f));
+        float t = _swayTime;
+        Sway = new Vector2(Mathf.Sin(t * 0.9f) + 0.55f * Mathf.Sin(t * 2.3f + 1f) + 0.18f * Mathf.Sin(t * 6.1f), 0.8f * Mathf.Sin(t * 1.3f + 2f) + 0.5f * Mathf.Sin(t * 2.9f) + 0.18f * Mathf.Sin(t * 5.3f + 1f))
+            * Mathf.DegToRad(SwayDegrees * _swaySize) * 0.6f;
+    }
+
     public void AddPitch(float radians) => _pitch += radians;
 
     public void ResetPitch() => _pitch = 0f;
@@ -96,7 +122,8 @@ public partial class ParkourCamera : Node3D
         _now = Pose.Lerp(_from, PoseFor(_target), _t * _t * (3f - 2f * _t));
 
         _pitch = Mathf.Clamp(_pitch, _now.MinPitch, _now.MaxPitch);
-        Rotation = new Vector3(_pitch, 0f, 0f);
+        UpdateSway(dt);
+        Rotation = new Vector3(_pitch + Sway.Y, -Sway.X, 0f);
 
         // Only a close camera follows the body down, so it doesn't end up in the ceiling of a low gap
         float low = Motor is { IsSliding: true } or { IsRolling: true } or { IsFallen: true } or { IsRagdolling: true } ? 0.9f
@@ -148,7 +175,7 @@ public partial class ParkourCamera : Node3D
         _eye = _eye == Vector3.Zero ? local : _eye.Lerp(local, 1f - Mathf.Exp(-25f * dt)); // takes the jolts out of each step
         // On foot the eyes follow where the head is on average, as people's do; in a move they go with the body
         bool afoot = Motor is not ({ IsFlipping: true } or { IsRolling: true } or { IsRagdolling: true } or { IsFallen: true } or { IsVaulting: true } or { IsMantling: true }
-            or { IsOnLedge: true } or { IsHolding: true } or { IsSliding: true } or { IsWallRunning: true } or { IsWallClimbing: true });
+            or { IsOnLedge: true } or { IsHolding: true } or { IsLimbClimbing: true } or { IsSliding: true } or { IsWallRunning: true } or { IsWallClimbing: true });
         _calm = _calm == Vector3.Zero ? _eye : _calm.Lerp(_eye, 1f - Mathf.Exp(-(afoot ? 2.5f : 25f) * dt));
         _bob = Mathf.MoveToward(_bob, !afoot ? 1f : Steady || Aiming ? 0f : HeadBob, dt * 5f);
         // With a weapon up they stay level and dead centre

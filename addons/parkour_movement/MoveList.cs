@@ -15,6 +15,7 @@ public static class MoveList
         new("Ground", "Skid", null, "Let go at a run, or pull straight back to turn round"),
         new("Ground", "Crouch", null, "{slide} while standing or walking"),
         new("Ground", "Prone", null, "Hold {slide}, or {prone}. {slide} rises to a crouch, {jump} stands up"),
+        new("Ground", "Lie on your back", null, "{dash} while prone rolls over, and back again. You can aim, shoot and throw from there"),
         new("Ground", "Slide", Maneuver.Slide, "{slide} while running"),
         new("Ground", "Slide-hop", Maneuver.Slide, "{jump} out of a slide keeps the speed. {slide} again as you land adds to it"),
         new("Ground", "Landing roll", Maneuver.Roll, "Automatic when landing from a height"),
@@ -39,6 +40,7 @@ public static class MoveList
         new("Obstacles", "Bar swing", Maneuver.BarSwing, "{jump} at a bar, push with the swing, {jump} lets go"),
         new("Walls", "Run up a wall", Maneuver.WallClimb, "{jump} while running straight at a wall, then hold forward"),
         new("Walls", "Stop at a wall", null, "Automatic at a run. Sprinting into one is a crash"),
+        new("Walls", "Limb climbing", null, "When switched on: {jump} at a wall to take hold. Push to climb; hold {limb_left_hand}, {limb_right_hand}, {limb_left_leg} or {limb_right_leg} to place one limb. {slide} lets go", Set: MoveSet.Climbing),
         new("Walls", "Tic-tac", Maneuver.TicTac, "{jump} while running at a wall at a slant"),
         new("Walls", "Corner swing", Maneuver.CornerSwing, "{jump} while running along a wall and steering into it, just before its corner"),
         new("Walls", "Wall kick", Maneuver.WallKick, "{jump} in the air against a wall"),
@@ -49,10 +51,11 @@ public static class MoveList
         new("Flips", "Free-running", null, "{freerun} on and off: jumps become stunts", Set: MoveSet.Freerunning),
         new("Flips", "Round-off", Maneuver.RoundOff, "{flip} while running"),
         new("Flips", "Backflip", Maneuver.Backflip, "{flip} while standing. {flip} again on landing chains them"),
-        new("Flips", "Side aerial", Maneuver.SideAerial, "{flip} while holding left or right"),
+        new("Flips", "Side aerial", Maneuver.SideAerial, "{flip} while holding left or right. Tucked or straight is set in the menu, {slide} as you take off does the other"),
         new("Flips", "Front flip", Maneuver.FrontFlip, "Free-running on ({freerun}): {jump} while running"),
         new("Flips", "Vault flip", Maneuver.FrontFlip, "Free-running on ({freerun}): {jump} at a low obstacle. At an angle it is a spin"),
         new("Falling", "Ragdoll", null, "Hold {ragdoll} to go limp, let go to recover"),
+        new("Falling", "Reach and grab", null, "While limp, hold {limb_left_hand}, {limb_right_hand}, {limb_left_leg} or {limb_right_leg} for one limb: it goes where you look and steer. Hands hold on to what they touch, {slide} pulls up"),
         new("Falling", "Tuck, spread, reach", null, "While limp: {slide} tucks, {jump} spreads out, a direction reaches out"),
     };
 
@@ -71,6 +74,12 @@ public static class MoveList
     {
         string text = move.How;
         if (ButtonFor("prone", gamepad) == "(not bound)") text = text.Replace(", or {prone}", "");
+        return Fill(text, gamepad);
+    }
+
+    // Puts button names in place of {action}
+    public static string Fill(string text, bool gamepad)
+    {
         foreach (string action in Actions(text)) text = text.Replace("{" + action + "}", ButtonFor(action, gamepad));
         return text;
     }
@@ -86,20 +95,11 @@ public static class MoveList
         if (gamepad && action is ("pistol" or "knife") && InputMap.HasAction("weapon_next") && !InputMap.ActionGetEvents(action).Any(e => e is InputEventJoypadButton)) action = "weapon_next";
         foreach (var e in InputMap.ActionGetEvents(action))
         {
-            if (gamepad && e is InputEventJoypadButton b) return PadButton(b.ButtonIndex);
+            if (gamepad && e is InputEventJoypadButton b) return PadButtons.Name(b.ButtonIndex);
             if (gamepad && e is InputEventJoypadMotion m) return m.Axis switch { JoyAxis.TriggerLeft => "LT", JoyAxis.TriggerRight => "RT", _ => m.Axis.ToString() };
             if (!gamepad && e is InputEventKey k) return OS.GetKeycodeString(k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode);
             if (!gamepad && e is InputEventMouseButton mouse) return $"{mouse.ButtonIndex} mouse";
         }
         return "(not bound)";
     }
-
-    private static string PadButton(JoyButton button) => button switch
-    {
-        JoyButton.LeftShoulder => "LB",
-        JoyButton.RightShoulder => "RB",
-        JoyButton.LeftStick => "L3",
-        JoyButton.RightStick => "R3",
-        _ => button.ToString(),
-    };
 }

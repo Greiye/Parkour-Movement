@@ -28,6 +28,15 @@ public partial class ParkourMotor
     private Vector3 _mantleEdge, _mantleNormal, _wish;
     private float _mantleDuration;
 
+    // On the way up the hands go onto the top as soon as it is about waist high, if the jump won't clear it.
+    // Waiting for the top of the jump would leave the body hanging in the air beside something it could already lean on.
+    private bool TimeToMantle(Vector3 velocity, Vector3 top)
+    {
+        if (velocity.Y <= 0.5f) return true;
+        float up = top.Y - Body.GlobalPosition.Y, rise = velocity.Y * velocity.Y / (2f * ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle());
+        return up <= 1.05f && rise < up + 0.05f;
+    }
+
     private bool TryFindLedge(AgilityRow row, out Vector3 top)
     {
         top = default;

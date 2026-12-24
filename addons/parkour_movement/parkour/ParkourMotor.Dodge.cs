@@ -7,8 +7,10 @@ public partial class ParkourMotor
 {
     private float _dashPace;    // speed of the dash under way
 
+    public Vector3 DashDirection => _dashDir;       // of the last dash or dodge step, world space
+
     // On their own two feet, or simply in the air: no move here has hold of the body. Crouching upright counts as free.
-    public bool FreeToAct => !(IsMantling || IsOnLedge || IsVaulting || IsSteppingUp || IsHolding || IsRolling || IsDashing || IsLunging
+    public bool FreeToAct => !(IsMantling || IsOnLedge || IsVaulting || IsSteppingUp || IsHolding || IsLimbClimbing || IsRolling || IsDashing || IsLunging
         || IsFlipping || IsSliding || IsWallRunning || IsWallClimbing || IsWallJumping || IsCatLeaping || IsTicTac || IsCornerSwinging
         || IsSqueezing || IsPrecisionJumping || IsPrecisionLanding || IsBalancing || IsCrawling || IsStumbling || IsFallen || IsRagdolling);
 

@@ -17,10 +17,15 @@ public partial class HandIK : SkeletonModifier3D
         public float AimWeight; // 0 = the hand just follows the forearm
         public float Reach;     // how far the shoulder may give, in metres, to get a target the arm is too short for
         public Vector3 Shift;   // moves the animated pose by this much, world space, on top of any target
+        public Vector3 Joint;   // the way the elbow or knee points, world space. Zero keeps the animation's
         public Quaternion? Tilt;    // turns the hand or foot by this, world space, e.g. onto a slope
     }
 
     public Hand Left, Right;
+
+    // For legs: the joint in the middle only ever points ahead of the body, and folds no further than a knee does
+    public bool Knees { get; set; }
+    public float MaxFold { get; set; } = 135f;      // degrees from straight
 
     // Bone name endings, matching Mixamo rigs by default: upper arm, forearm, hand
     public string[] LeftBones = { "LeftArm", "LeftForeArm", "LeftHand" };
@@ -70,11 +75,25 @@ public partial class HandIK : SkeletonModifier3D
             (a, b, c, to) = (a + give, b + give, c + give, to - give);
             upper.Origin = a;
         }
-        float dist = Mathf.Clamp(to.Length(), Mathf.Abs(ab - bc) * 1.01f, (ab + bc) * 0.999f);
+        float least = Knees ? Mathf.Sqrt(ab * ab + bc * bc + 2f * ab * bc * Mathf.Cos(Mathf.DegToRad(MaxFold))) : Mathf.Abs(ab - bc) * 1.01f;
+        float dist = Mathf.Clamp(to.Length(), least, (ab + bc) * 0.999f);
         Vector3 dir = to.Normalized();
         Vector3 bend = (b - a) - dir * (b - a).Dot(dir);
         if (bend.LengthSquared() < 1e-8f) bend = dir.Cross(Vector3.Right).Cross(dir);
         bend = bend.Normalized();
+        if (hand.Joint != Vector3.Zero)
+        {
+            Vector3 way = sk.GlobalTransform.AffineInverse().Basis * hand.Joint;
+            way -= dir * way.Dot(dir);
+            if (way.LengthSquared() > 1e-4f) bend = bend.Lerp(way.Normalized(), Mathf.Min(hand.Weight, 1f)).Normalized();
+        }
+        else if (Knees)
+        {
+            // A nearly straight leg may lean either way by a hair, which the solver would turn into a knee bent backward
+            Vector3 front = Square(Vector3.Back, dir);
+            float ahead = bend.Dot(front);
+            if (ahead < 0.35f) bend = (bend + front * (0.7f - ahead)).Normalized();
+        }
 
         float along = (ab * ab - bc * bc + dist * dist) / (2f * dist);
         Vector3 elbow = a + dir * along + bend * Mathf.Sqrt(Mathf.Max(ab * ab - along * along, 0f));
@@ -101,6 +120,10 @@ public partial class HandIK : SkeletonModifier3D
         sk.SetBoneGlobalPose(bones[1], lower);
         sk.SetBoneGlobalPose(bones[2], wrist);
     }
+
+    // A hand laid flat: fingers this way, the palm facing that way
+    public static Hand Palm(Vector3 at, float weight, Vector3 fingers, Vector3 facing, bool right)
+        => new() { Target = at, Weight = weight, Aim = fingers, Up = right ? fingers.Cross(facing) : facing.Cross(fingers), AimWeight = weight };
 
     // The thumb side of a hand lying along this direction in the rest pose, for a rig facing +Z with its arms down
     public static Vector3 Thumb(Vector3 along) => Square(Vector3.Back, along);

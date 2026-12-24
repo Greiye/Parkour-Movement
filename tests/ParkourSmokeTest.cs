@@ -19,6 +19,8 @@ public partial class ParkourSmokeTest : Node
         AddChild(scene);
         _player = scene.GetNode<DemoPlayer>("Player");
         await Frames(2);
+        _player.Enemies = false;
+        _player.Motor.FallDamage = false; // tested on its own
         Check("Magic is off by default", !_player.Motor.AllowMagic, "off");
         _player.Motor.AllowMagic = true; // most of these tests go up to the full table
         _player.Motor.ClumsyMovement = false; // random stumbles are tested on their own
@@ -522,7 +524,7 @@ public partial class ParkourSmokeTest : Node
             await run();
             foreach (var c in clips) Check($"Animation '{c}'", seen.Contains(c), "saw " + string.Join(", ", seen));
         }
-        await Expect(() => Mantle(2.0f, 8), "jump_start", "mantle");
+        await Expect(() => Mantle(2.0f, 8), "jump_hop", "mantle");
         await Expect(async () => { await Dash(12); await Frames(90); }, "dash", "idle");
         await Expect(async () => { await WallKick(10); await Frames(120); }, "wall_kick", "wall_kick_air");
         await Expect(() => Roll(10), "jump_air", "roll", "jog");
@@ -2098,7 +2100,7 @@ public partial class ParkourSmokeTest : Node
         for (int i = 0; i < 3; i++) await Button(JoyButton.DpadDown); // past the station picker
         await Button(JoyButton.A);
         string pad = menu.MovesText;
-        Check("Gamepad toggles magic in the menu", !_player.Motor.AllowMagic && pad.Contains("Hold B. B rises") && !pad.Contains("not bound"), "off, gamepad buttons shown");
+        Check("Gamepad toggles magic in the menu", !_player.Motor.AllowMagic && pad.Contains("Hold A. A rises") && !pad.Contains("not bound"), "off, gamepad buttons shown");
         await Button(JoyButton.A);
         await Button(JoyButton.B);
         await Frames(2);
@@ -2114,8 +2116,7 @@ public partial class ParkourSmokeTest : Node
         await Button(JoyButton.Start);
         await Button(JoyButton.DpadDown);
         for (int i = 0; i < 3; i++) await Button(JoyButton.DpadRight);
-        await Button(JoyButton.DpadDown);
-        await Button(JoyButton.A);
+        await Button(JoyButton.A); // straight from the slider
         await Frames(3);
         var third = TestStations.All[3];
         Check("Picks a test station in the menu", !menu.Visible && _player.Motor.Row.Rating == third.Rating && _player.GlobalPosition.DistanceTo(third.Position) < 0.3f, third.Title);

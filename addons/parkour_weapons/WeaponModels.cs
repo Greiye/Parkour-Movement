@@ -40,6 +40,22 @@ public static class WeaponModels
         return knife;
     }
 
+    // Puts a weapon in the right hand of a Mixamo-style skeleton, in metres whatever the skeleton's scale
+    public static Node3D InHand(Skeleton3D skeleton, Node3D weapon)
+    {
+        int Bone(string ending) { for (int i = 0; i < skeleton.GetBoneCount(); i++) if (skeleton.GetBoneName(i).EndsWith(ending)) return i; return 0; }
+        int hand = Bone("RightHand");
+        float scale = skeleton.GlobalBasis.Scale.X;
+        Transform3D wrist = skeleton.GetBoneGlobalRest(hand);
+        Vector3 along = (wrist.Origin - skeleton.GetBoneGlobalRest(Bone("RightForeArm")).Origin).Normalized(), thumb = ParkourMovement.HandIK.Thumb(along);
+        var grip = new Transform3D(new Basis(along.Cross(thumb), thumb, -along) * Basis.FromScale(Vector3.One / scale), wrist.Origin + along * (0.09f / scale));
+        var holder = new BoneAttachment3D { BoneName = skeleton.GetBoneName(hand) };
+        skeleton.AddChild(holder);
+        holder.AddChild(weapon);
+        weapon.Transform = wrist.AffineInverse() * grip;
+        return weapon;
+    }
+
     public static AudioStreamWav Shot() => Noise(0.35f, 16f, 0.9f, 90f);
     public static AudioStreamWav Thunk() => Noise(0.12f, 45f, 0.5f, 160f);
 

@@ -97,6 +97,12 @@ public partial class ParkourMotor : Node
             return result;
         }
 
+        if (IsLimbClimbing)
+        {
+            StepLimbClimb(dt, row, wishDir, ref result);
+            return result;
+        }
+
         if (IsVaulting)
         {
             StepVault(dt, ref result);
@@ -161,6 +167,8 @@ public partial class ParkourMotor : Node
         if (IsWallClimbing && StepWallClimb(dt, wishDir, ref result)) return result;
         if (IsWallRunning && StepWallRun(dt, onFloor, row, wishDir, ref result)) return result;
 
+        if (!IsDashing && TryStartLimbClimb(dt, wishDir, ref result)) return result;
+
         if (!onFloor && (TryGrabBar(dt, row, result.Velocity, wishDir) || TryGrabZip(dt, row, result.Velocity, wishDir)))
         {
             result.Velocity = Vector3.Zero;
@@ -210,7 +218,7 @@ public partial class ParkourMotor : Node
         StepWeight(dt, onFloor, wasSkidding, wishDir, ref result);
 
         // Mantle when falling or at the top of a jump into a ledge
-        if (!onFloor && result.Velocity.Y <= 0.5f && _mantleCooldown <= 0f && TryFindLedge(row, out Vector3 top))
+        if (!onFloor && _mantleCooldown <= 0f && TryFindLedge(row, out Vector3 top) && TimeToMantle(result.Velocity, top))
         {
             if (FumbleMantle(ref result)) return result;
             BeginMantle(top, row);
@@ -269,6 +277,7 @@ public partial class ParkourMotor : Node
         ReleaseZip();
         ReleasePipe();
         EndWallClimb();
+        EndLimbClimb(0f);
         EndCrouch();
         EndBalance();
         IsPrecisionJumping = false;

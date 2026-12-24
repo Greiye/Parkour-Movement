@@ -90,20 +90,24 @@ The motor's code is in one folder per layer (`movement`, `climbing`, `parkour`, 
 ## Try the demo
 Open this folder in Godot 4.8 **.NET** (with the .NET 10 SDK) and press Play (F5). `demo/parkour_test.tscn` loads with a third-person soldier and a test course:
 
-Pick one of 52 test stations in the pause menu (Esc or Start). Each has a sign, sets the agility rating it needs, and shows what to try: running, mantling, vaulting, ledges, running up a wall, stopping at a wall, weak grip, long ledge jump, wall kicks, wall-runs, sliding, landing roll, air dash, flips, round-off and backflip chain, free-running, wall backflip, wall-run side aerial, precision jumps, beams, crouching and crawling, bars, a pole, prone, back and side rolls, the ragdoll, a lunge into a roll and prone, automatic vaulting, the pistol, moving targets, shooting from a ledge, the knife, climbing on knives, a cat leap, a tic-tac, a zip line, a pipe, a corner swing, a tight gap, a window, slide-hops, dropping to hang, steps and stairs, a log and a sloped block, a curved ledge, moves beyond your ability, clumsy running and clumsy landing. R returns to the current station.
+Pick one of 58 test stations in the pause menu (Esc or Start). Each has a sign, sets the agility rating it needs, and shows what to try: running, mantling, vaulting, ledges, running up a wall, stopping at a wall, weak grip, long ledge jump, wall kicks, wall-runs, sliding, landing roll, air dash, flips, round-off and backflip chain, free-running, wall backflip, wall-run side aerial, precision jumps, beams, crouching and crawling, bars, a pole, prone, back and side rolls, the ragdoll, a lunge into a roll and prone, automatic vaulting, the pistol, moving targets, shooting from a ledge, the knife, climbing on knives, a cat leap, a tic-tac, a zip line, a pipe, a corner swing, a tight gap, a window, slide-hops, dropping to hang, steps and stairs, a log and a sloped block, a curved ledge, moves beyond your ability, clumsy running and clumsy landing. R returns to the current station.
 
-| Action | Keyboard and mouse | Gamepad (Xbox names) |
+The demo names gamepad buttons as on a Nintendo-style pad: B at the bottom, A on the right, Y left, X on top. **Pad labels** in the pause menu switches to Xbox names (`PadButtons.NintendoStyle` in your own game, off by default). The table goes by position.
+
+| Action | Keyboard and mouse | Gamepad (by position) |
 |---|---|---|
 | Move | WASD (Alt to walk) | Left stick: tilt sets slow walk, walk or run |
 | Look | Mouse | Right stick |
 | Sprint | Hold Shift | Click left stick, until you slow down |
-| Jump, wall kick, wall-run leap | Space | A |
-| Slide (while running), crouch (when slow), drop from a ledge, bar or pole | C or Ctrl | B |
-| Dash; hold to lunge, keep holding to roll, hold slide to end prone | E | X |
+| Jump, wall kick, wall-run leap | Space | Bottom |
+| Slide (while running), crouch (when slow), drop from a ledge, bar or pole | C or Ctrl | Right |
+| Dash; hold to lunge, keep holding to roll, hold slide to end prone | E | Left |
 | Backflip; round-off while running; side aerial while holding left or right, or during a wall-run | F | RB |
-| Free-running mode on and off | Q | Y |
-| Prone | Z, or hold C | Hold B |
+| Free-running mode on and off | Q | Top |
+| Prone | Z, or hold C | Hold right |
+| Turn face up or face down while prone | E | Left |
 | Ragdoll while held, recover on release | G | LB |
+| Move one limb while limp or limb climbing: left hand, right hand, left leg, right leg | Left mouse, right mouse, Q, E | LT, RT, left, top |
 | Pistol / knife (again to put away) | 1 / 2 | D-pad right cycles |
 | Attack / aim | Left / right mouse | RT / LT |
 | Slow motion on and off | X | D-pad left |
@@ -122,7 +126,20 @@ The soldier is animated with CC0 clips from Mesh2Motion (see `demo/models/CREDIT
 **New random course** in the pause menu puts every obstacle once, in random order, on one long track beside the map, at the agility you have. The same seed gives the same order (`RandomCourse.Go(seed)`). R returns to its start.
 
 ## Pause menu
+The panel at the bottom right shows what each button does at that moment, with a class or without.
+
+On the station slider, the bottom button (or Enter) goes straight to that station.
+
 Esc or Start lists every move with its button, the rating it needs and its current limits. Pick a test station and set the slow motion speed (10–90%) there too. Switches turn the climbing, parkour and free-running layers on and off, turn on infinite knives, magic moves and automatic vaulting (these last two are off by default), and turn off the slow motion button, attempts beyond your agility, motion smoothing, speed effects and first-person tilt. The list comes from `MoveList` in the addon, so your own menu can use it.
+
+## Getting hurt
+Mistakes cost health. A landing hurts by its speed and by the length of the drop: nothing below about 3 m, 14 of 100 from 5 m and 35 from 8 m at rating 8. A landing roll saves 70% of it. Crashes, falls, stumbles and a ragdoll's knocks hurt too. The motor has no health of its own: it raises `Hurt(amount, cause)` and the host takes it off, as `demo/DemoPlayer.cs` does. Tune it under **Getting hurt** on the motor; `FallDamage` turns it off.
+
+## Limb climbing
+Off by default (`LimbClimbing`). Jump at any steep wall to take hold with both hands and feet. Pushing moves whichever limb lags behind most; holding a limb's button moves that one alone, and letting go puts it down. Jump springs up, slide lets go. Bare wall is poor to hold. For good holds, put `Node3D`s in the group `climb_hold`, with an optional `quality` metadata of 0–1, as `demo/ClimbingWall.cs` does. The hands tire faster the less the feet carry and the poorer the holds are.
+
+## A hand on the wall
+Standing or walking close to a wall, the near hand goes to it and walks along. `LedgeHands` does it: set its `Facing` and `HandsFree` every frame, as `demo/SoldierAnimator.cs` does. `TouchWalls` turns it off.
 
 ## Attempts and grip
 - **Attempts:** `AttemptBeyondSkill` lets a character try moves that aren't unlocked. `NearlyThere` (3) is how many ratings short still only stumbles. `MoveFailed` says which move went wrong. Turned off, locked moves do nothing. A landing roll is never attempted, since it is automatic.
@@ -133,7 +150,8 @@ Esc or Start lists every move with its button, the rating it needs and its curre
 `addons/parkour_weapons/` is optional and needs `parkour_movement`. `demo/SoldierAnimator.cs` shows the setup. The right arm is posed over whatever the body is doing, so no weapon animations are needed.
 
 - **Pistol:** 12 rounds, reloads itself. Works in every move, limp included: where a move needs a hand, the left one does it. From a ledge you hang by the left hand and turn out to aim, which tires you faster (`OneHandedDrain`, 1.6). Only lying knocked down stops it.
-- **Knife:** attack slashes twice, then stabs. Aim and attack throws it; you carry three, or any number with `InfiniteKnives` (the last `MostKnivesOut`, 20, stay in the world). A knife drops out of a target after 3 seconds.
+- **Knife:** attack slashes twice, then stabs. Aiming holds it by the blade beside the ear, and attack then throws it; you carry three, or any number with `InfiniteKnives` (the last `MostKnivesOut`, 20, stay in the world). A knife drops out of a target after 3 seconds.
+- **Hit sounds:** `HitSounds` plays recordings (CC0) for hits: anything with metadata `surface` set to `metal` rings, bodies thud, blocked blades clang. Pass it `Weapons.HitAt`, as in `demo/DemoPlayer.cs`.
 - **Knife as a handhold:** a knife stuck in a wall can be grabbed like a ledge. Jump again to reach the next knife or ledge, or to spring up. Attack beside it, or while hanging from it, pulls it out. Knives on the ground are picked up by walking over them.
 
 Implement `IDamageable` on whatever can be hurt, as in `demo/Target.cs` (which can slide on a rail with `Travel`) and `demo/SpinnerTarget.cs` (two turning wheels of paddles that count hits). Physics layer 2 (`TargetLayers`) is for things that can be hit but not bumped into or climbed. For other handholds, call `AddHandhold(point, normal)` and `RemoveHandhold()` on the motor.
@@ -229,6 +247,8 @@ Jump toward a small top (posts, rails, beam ends) and the jump is aimed to land 
 ## Crouching, crawling and prone
 The slide action crouches when standing or moving slowly, and again to stand. A crouched character goes down to a crawl by themselves under gaps lower than 1.05 m, down to 0.7 m, and stays low until there is headroom. The prone action, or holding slide, lies down; slide rises to a crouch and jump stands up.
 
+Dash while prone rolls onto the back and over again (`IsSupine`, `RolledOver`). Feet toward the view, the character can aim, shoot, throw and push along from there.
+
 ## Bars and poles
 Jump at a thin horizontal bar to swing on it. Hold forward to build the swing, jump to let go, slide to drop. On a thin upright pole, forward and back climb, left and right go round it, slide slides down and jump leaps off. Both are recognized from thin cylinder, capsule or box collision shapes. State: `IsOnBar`, `SwingAngle`, `IsOnPole`.
 
@@ -252,7 +272,9 @@ When a fall goes beyond saving, physics takes over and you steer the body until 
 | Forward / back | Legs out in front / arms overhead |
 | Slide + direction | Stay tucked and put out only that limb |
 
-The muscles only push limbs against each other, so the change in spin comes from the physics. You can shape a spin but not create one. A hard hit makes the body go limp for a moment. Once it lies still, the character gets up from the way they are lying.
+The muscles only push limbs against each other, so the change in spin comes from the physics. You can shape a spin but not create one. A hard hit makes the body go limp for a moment. Joints stop where a person's do, so knees and elbows never bend backward. Once it lies still, a body on its back rolls onto its front, lies prone a moment (`ProneRest`) and gets up from there. Holding slide or prone stays down.
+
+The limb buttons reach one hand or leg toward where the camera looks, and a hand closes on whatever it touches: a ledge, a pole, a person. Slide then pulls toward it. `LimbControl` and `CanGrab` turn these off; set `View` to the camera's basis each frame.
 
 Add a `ParkourRagdoll` under the `Skeleton3D` of a Mixamo-style humanoid that faces +Z and set its `Motor`, as in `demo/SoldierAnimator.cs`. Without one, falls work as before. `StartRagdoll(spin)` starts it from code, for example when hit by a car. Its `Impact` event gives the body part and the speed lost, for sound or damage. Tune with `RagdollFallSpeed` and `RagdollFallSpeedPerRating` on the motor.
 
@@ -261,7 +283,7 @@ Flip while running does a round-off that lands facing backwards. Press flip agai
 
 - A press counts from 0.2 s before touchdown to 0.1 s after. The early part shrinks along the chain, down to 0.1 s.
 - Pressing too early ends in a ragdoll (`BotchedFlipRagdolls` off: a stumble). Not pressing just lands.
-- The hint is a thin ring on the ground that closes in and brightens, plus a light tap on the gamepad. It comes from the `FlipCue` node: leave the node out for no hint, or build your own from `LandingCue`, `IsLandingWindow` and `LandingPoint`.
+- The hint is a thin ring on the ground that closes in: red while a press would be too early, white when it counts, plus a light tap on the gamepad. It comes from the `FlipCue` node: leave the node out for no hint, or build your own from `LandingCue`, `IsLandingWindow` and `LandingPoint`.
 
 Change the timing with `LandingWindow` and `LandingGrace`.
 
@@ -288,6 +310,8 @@ A stunt that isn't unlocked yet is attempted and fails, except vault flips, whic
 - **During a wall-run**, flip does a side aerial away from the wall and carries up to 4.5 m/s of the run's speed along it. If another wall is within reach, holding forward lands you running on it (if you have a wall-run left).
 - **In the air beside a wall**, flip does a side aerial straight away from it.
 
+Side aerials go straight-legged or tucked. The pause menu sets which, and slide held as it starts does the other.
+
 In the air, the first and last count as wall kicks: they share that limit and need a different wall each time. Tune them with `WallFlipUp` and `WallFlipOut`.
 
 ## Clumsiness
@@ -304,7 +328,7 @@ A kick bounces the view direction off the wall, up to `WallKickMaxAngle` (50°) 
 While `IsWallJumping` is true, ignore look input in your controller, as `demo/DemoPlayer.cs` does. Set `TurnBodyOnWallKick` to false if your body's yaw isn't the view.
 
 ## Camera
-`ParkourCamera` goes on a pivot node under the body, with a `SpringArm3D` child holding the `Camera3D`. Set `View` or call `Cycle()` to morph between views. It drops low during slides and rolls and pulls in beside walls. In first person `HeadBob` (0–1, default 0.25) sets how much of the body's bobbing reaches the eyes; set `Steady` while a weapon is up to take it out altogether, and pass `Inside` on to `ParkourWeapons.FirstPerson` so the weapon is held to the view. First person hides only the head and rides on the upper body, so you see your own body (`ShowBodyInFirstPerson`, `FirstPersonTilt`). Sprinting widens the view with a slight fisheye (`SpeedEffects`, `SprintFov`, `SprintLens`). Your controller yaws the body and passes pitch to `AddPitch()`.
+`ParkourCamera` goes on a pivot node under the body, with a `SpringArm3D` child holding the `Camera3D`. Set `View` or call `Cycle()` to morph between views. It drops low during slides and rolls and pulls in beside walls. In first person `HeadBob` (0–1, default 0.25) sets how much of the body's bobbing reaches the eyes; set `Steady` while a weapon is up to take it out altogether, and pass `Inside` on to `ParkourWeapons.FirstPerson` so the weapon is held to the view. First person hides only the head and rides on the upper body, so you see your own body (`ShowBodyInFirstPerson`, `FirstPersonTilt`). Sprinting widens the view with a slight fisheye (`SpeedEffects`, `SprintFov`, `SprintLens`). While aiming, the view wanders a little (`AimSway`, `SwayDegrees`): about 1.3° at rating 1, 0.5° at 8 and 0.1° at 20, more when tired or moving, less when crouched or prone. Your controller yaws the body and passes pitch to `AddPitch()`.
 
 ## Screenshots and clips
 `addons/capture_tool/` is a separate, reusable addon adapted from the Photo and Record buttons in [Module-Language-Learning](https://github.com/Greiye/Module-Language-Learning). Add a `CaptureTool` node to any scene.
@@ -318,12 +342,12 @@ While `IsWallJumping` is true, ignore look input in your controller, as `demo/De
 ```
 godot --headless --fixed-fps 60 --path . res://tests/smoke_test.tscn
 ```
-Drives the demo player through mantle, dash, slide, wall run, wall kick, ledges, flips, backflip chains, vaults, free-running, wallspin, wall climb at any timing, stopping at and crashing into walls, skids, turning on the spot, starts and landings, feet on slopes, late and early presses, steady aiming, stamina, looking round, footsteps, the climbing-only starter, precision jumps, balance, crouch and crawl, bars, poles, momentum, the ragdoll, clumsiness, magic, attempts, grip, weapons, steps, round and sloped obstacles, motion smoothing, rolls by direction of fall, lunges, loose legs, one-handed shooting, moving targets, cat leaps, tic-tacs, zip lines, pipes, corner swings, tight gaps, vault styles, dropping to hang, slide-hops, move sets, the random course, slow motion, the pause menu, test stations, roll, sprint, gamepad input, camera views and speed at several ratings, checks that the matching animations play, and prints PASS/FAIL. It exits with code 1 on any failure. Add `-- --part=1` to `6` to run one part; the six can run at the same time. `res://tests/class_test.tscn` tests the classes the same way.
+Drives the demo player through mantle, dash, slide, wall run, wall kick, ledges, flips, backflip chains, vaults, free-running, wallspin, wall climb at any timing, stopping at and crashing into walls, skids, turning on the spot, starts and landings, feet on slopes, late and early presses, steady aiming, stamina, looking round, footsteps, the climbing-only starter, precision jumps, balance, crouch and crawl, bars, poles, momentum, the ragdoll, clumsiness, magic, attempts, grip, weapons, steps, round and sloped obstacles, motion smoothing, rolls by direction of fall, lunges, loose legs, one-handed shooting, moving targets, cat leaps, tic-tacs, zip lines, pipes, corner swings, tight gaps, vault styles, dropping to hang, slide-hops, move sets, the random course, slow motion, the pause menu, test stations, roll, sprint, gamepad input, camera views and speed at several ratings, checks that the matching animations play, and prints PASS/FAIL. It exits with code 1 on any failure. Add `-- --part=1` to `6` to run one part; the six can run at the same time. `res://tests/class_test.tscn` tests the classes the same way, and `res://tests/feel_test.tscn` tests getting hurt, limb control, lying face up, limb climbing, pushing, wrestling and aim sway.
 
 ## Install
 Copy `addons/parkour_movement/` (and `addons/parkour_weapons/` if wanted) into your Godot C# project, or add this repo as a git submodule at that path. The `.csproj` in this repo exists only to build-check the module.
 
-Add input actions `jump`, `dash`, `slide` and `flip`, and optionally `freerun`, `ragdoll`, `prone`, `slowmo`, `attack`, `aim`, `pistol`, `knife` and `weapon_next`. The names can be changed on the motor.
+Add input actions `jump`, `dash`, `slide` and `flip`, and optionally `limb_left_hand`, `limb_right_hand`, `limb_left_leg`, `limb_right_leg` (bound for you if missing), `freerun`, `ragdoll`, `prone`, `slowmo`, `attack`, `aim`, `pistol`, `knife` and `weapon_next`. The names can be changed on the motor.
 
 ## Use
 1. Add a `ParkourMotor` node as a child of your `CharacterBody3D`. Set `Body` and `Collider` (the body's capsule, lowered while sliding), and assign a `ParkourAgility` resource with a `Rating`.
@@ -358,7 +382,7 @@ public override void _PhysicsProcess(double delta)
 
 Call `CancelAll()` after teleporting or respawning the body.
 
-Hook animation, sound or camera shake to the events `Dashed`, `Lunged`, `LungeEnded`, `WallKicked`, `MantleStarted`, `MantleEnded`, `SlideStarted`, `SlideEnded`, `WallRunStarted`, `WallRunEnded`, `Rolled`, `RollEnded`, `LedgeGrabbed`, `LedgeJumped`, `LedgeClimbStarted`, `LedgeClimbEnded`, `LedgeReleased`, `LedgeSlipped`, `FlipStarted`, `FlipEnded`, `FlipTimed`, `FlipBotched`, `VaultStarted`, `VaultEnded`, `WallClimbStarted`, `WallClimbEnded`, `Stumbled`, `Fell`, `GettingUp`, `GotUp`, `JumpBotched`, `CrouchStarted`, `CrouchEnded`, `BarGrabbed`, `BarReleased`, `PoleGrabbed`, `PoleReleased`, `RagdollStarted`, `RagdollEnded`, `RagdollRecovered`, `ProneStarted`, `MoveFailed`, `Winded`, `CaughtBreath`, `PushedOff`, `Landed`, `Skidded`, `Braced`, `Crashed`, `CatLeaped`, `TicTacked`, `CornerSwung`, `SqueezeStarted`, `SqueezeEnded`, `ZipStarted`, `ZipEnded`, `PipeGrabbed`, `PipeReleased`, `LedgeLowered`, `SlideHopped`, `SteppedUp` and `MagicBurst`. `IsSliding`, `IsRolling`, `IsWallJumping`, `IsWallRunning`, `WallNormal`, `IsFlipping`, `Flip` and `IsWallFlip` give the current state.
+Hook animation, sound or camera shake to the events `Dashed`, `Lunged`, `LungeEnded`, `WallKicked`, `MantleStarted`, `MantleEnded`, `SlideStarted`, `SlideEnded`, `WallRunStarted`, `WallRunEnded`, `Rolled`, `RollEnded`, `LedgeGrabbed`, `LedgeJumped`, `LedgeClimbStarted`, `LedgeClimbEnded`, `LedgeReleased`, `LedgeSlipped`, `FlipStarted`, `FlipEnded`, `FlipTimed`, `FlipBotched`, `VaultStarted`, `VaultEnded`, `WallClimbStarted`, `WallClimbEnded`, `Stumbled`, `Fell`, `GettingUp`, `GotUp`, `JumpBotched`, `CrouchStarted`, `CrouchEnded`, `BarGrabbed`, `BarReleased`, `PoleGrabbed`, `PoleReleased`, `RagdollStarted`, `RagdollEnded`, `RagdollRecovered`, `ProneStarted`, `MoveFailed`, `Winded`, `CaughtBreath`, `PushedOff`, `Landed`, `Skidded`, `Braced`, `Crashed`, `CatLeaped`, `TicTacked`, `CornerSwung`, `SqueezeStarted`, `SqueezeEnded`, `ZipStarted`, `ZipEnded`, `PipeGrabbed`, `PipeReleased`, `LedgeLowered`, `SlideHopped`, `SteppedUp`, `RolledOver`, `Hurt`, `LimbClimbStarted`, `LimbClimbEnded`, `LimbPlaced` and `MagicBurst`. `IsSliding`, `IsRolling`, `IsWallJumping`, `IsWallRunning`, `WallNormal`, `IsFlipping`, `Flip` and `IsWallFlip` give the current state.
 
 Assumptions: the body's origin is at its feet, and `WorldMask` covers the climbable geometry.
 

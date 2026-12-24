@@ -58,6 +58,7 @@ public partial class ParkourMotor
             hard = Flat(hard).Normalized();
             _fastTime = 0f;
             Crashed?.Invoke();
+            Pain(CrashHurts, "crash");
             Topple(hard * Mathf.Min(_runSpeed * 0.25f, 2.5f) + Vector3.Up * 0.8f, Vector3.Up.Cross(hard) * 2.5f, ref result); // thrown back off it
             return true;
         }

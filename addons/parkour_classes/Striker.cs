@@ -12,6 +12,8 @@ public sealed record Strike(float Range, float Arc, float Damage, float WindUp, 
     public float BackstabMult { get; init; } = 1f;
     public bool Unblockable { get; init; }
     public bool Left { get; init; }                     // which hand swings
+    public bool Both { get; init; }                     // both hands together
+    public bool Blade { get; init; }                    // a cut or a stab rather than a blow
     public Combatant Only { get; init; }                // hits nobody else
     public Action<Combatant> OnHit { get; init; }       // not called when blocked or evaded
 }
@@ -29,6 +31,7 @@ public partial class Striker : Node
     public float Progress => Current == null ? 0f : Mathf.Clamp(_time / Mathf.Max(Current.WindUp + Current.Recover, 0.001f), 0f, 1f);
 
     public event Action<Strike> Started;
+    public event Action<Strike, Combatant, HitResult> Landed;   // once for each one reached
 
     private float _time;
 
@@ -62,6 +65,7 @@ public partial class Striker : Node
                 Source = Fighter, Direction = new Vector3(way.X, 0f, way.Z).Normalized(), Damage = strike.Damage, Knockback = strike.Knockback,
                 Stun = strike.Stun, BackstabMult = strike.BackstabMult, Unblockable = strike.Unblockable,
             });
+            Landed?.Invoke(strike, target, result);
             if (result == HitResult.Hit) strike.OnHit?.Invoke(target);
         }
     }

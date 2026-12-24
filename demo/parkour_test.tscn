@@ -18,6 +18,7 @@
 [ext_resource type="Script" path="res://demo/RandomCourse.cs" id="20_random"]
 [ext_resource type="Script" path="res://addons/parkour_movement/GripMeter.cs" id="14_grip"]
 [ext_resource type="Script" path="res://addons/parkour_movement/MotionSmoother.cs" id="15_smooth"]
+[ext_resource type="Script" path="res://demo/ClimbingWall.cs" id="30_climb"]
 
 [sub_resource type="Resource" id="agility"]
 script = ExtResource("3_agility")
@@ -722,6 +723,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50, 1.75, 15.8)
 use_collision = true
 size = Vector3(0.3, 3.5, 2)
 material = SubResource("grey")
+
+[node name="ClimbingWall" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 73, 0, 24)
+script = ExtResource("30_climb")
 
 [node name="Player" type="CharacterBody3D" parent="." node_paths=PackedStringArray("Motor", "Camera", "Visual", "Hud", "Capture", "SlowMotion", "Smoother")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)

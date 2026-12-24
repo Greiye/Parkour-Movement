@@ -30,10 +30,18 @@ public partial class Combatant : Node3D
     public float Marked { get; set; }               // takes more damage
     public float Buffed { get; set; }               // deals more damage
 
+    public float Exposed { get; set; }              // off balance after a shove: blows hurt far more
+    public float Floored { get; set; }              // on their back after a throw. For the body's owner to show and to get up from
+    public bool Armed { get; set; }                 // has a blade that can be taken away
+
     public bool Hidden { get; set; }                // opponents shouldn't notice it from a distance
 
     public Combatant HeldBy { get; set; }
     public bool Carried { get; set; }               // held or thrown: something else moves the body, so the host shouldn't
+
+    // While someone else moves this body about: where its model should be (feet at the origin, facing +Z), and how far it is there
+    public Transform3D HeldPose { get; set; }
+    public float HeldPoseWeight { get; set; }
 
     public bool IsAlive => Health > 0f;
     public Vector3 Facing => new Vector3(-Body.GlobalBasis.Z.X, 0f, -Body.GlobalBasis.Z.Z).Normalized();
@@ -58,6 +66,7 @@ public partial class Combatant : Node3D
         Vector3 here = Body.GlobalPosition, from = hit.Source?.Body.GlobalPosition ?? here - hit.Direction;
         bool blocked = Guarding && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing);
         float damage = CombatRules.Damage(hit, CombatRules.IsBehind(from, here, Facing), blocked, hit.Source is { Buffed: > 0f }, Marked > 0f);
+        if (Exposed > 0f) damage = Mathf.Round(damage * CombatRules.ExposedMult);
         Health = Mathf.Max(0f, Health - damage);
         Push = new Vector3(hit.Direction.X, 0f, hit.Direction.Z).Normalized() * hit.Knockback * (blocked ? 0.4f : 1f) * (hit.Source?.Weight ?? 1f) / Weight;
         if (blocked)
@@ -77,6 +86,14 @@ public partial class Combatant : Node3D
         return result;
     }
 
+    // Harm that is no one's attack, such as a fall. Nothing blocks it.
+    public void Suffer(float damage)
+    {
+        if (!IsAlive || damage <= 0f) return;
+        Health = Mathf.Max(0f, Health - damage);
+        if (!IsAlive) { Guarding = false; Died?.Invoke(); }
+    }
+
     // The last move can cost more than is left, but not twice what is left.
     public bool Spend(float stamina)
     {
@@ -93,6 +110,9 @@ public partial class Combatant : Node3D
         Invulnerable = Mathf.Max(0f, Invulnerable - dt);
         Marked = Mathf.Max(0f, Marked - dt);
         Buffed = Mathf.Max(0f, Buffed - dt);
+        Exposed = Mathf.Max(0f, Exposed - dt);
+        Floored = Mathf.Max(0f, Floored - dt);
+        if (HeldBy == null) HeldPoseWeight = Mathf.MoveToward(HeldPoseWeight, 0f, dt * 3.5f);
         if (Resting && IsAlive) Stamina = Mathf.Min(100f, Stamina + (Guarding ? GuardRegrowth : StaminaRegrowth) * dt);
     }
 
@@ -102,7 +122,8 @@ public partial class Combatant : Node3D
         Stamina = 100f;
         Guarding = false;
         Resting = true;
-        Stunned = Invulnerable = Marked = Buffed = 0f;
+        Stunned = Invulnerable = Marked = Buffed = Exposed = Floored = 0f;
+        HeldPoseWeight = 0f;
         Push = Vector3.Zero;
     }
 }

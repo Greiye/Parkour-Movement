@@ -11,6 +11,12 @@ public partial class ParkourMotor
     [Export] public float RagdollFallSpeed { get; set; } = 12.5f;           // about an 8 m drop, at rating 8
     [Export] public float RagdollFallSpeedPerRating { get; set; } = 0.4f;
 
+    [Export] public float ProneRest { get; set; } = 0.45f;                  // seconds lying on the front before getting up. Slide or prone, held, stays down
+
+    public bool StayDown { get; set; }                                      // set by the host: limp until told otherwise, as when out cold
+
+    public bool IsPronedOut { get; private set; }                            // that moment
+
     public event Action RagdollStarted;
     public event Action RagdollEnded;
     public event Action RagdollRecovered;                                    // back on their feet, or in control in the air
@@ -27,7 +33,7 @@ public partial class ParkourMotor
 
     private void TrackRagdollButton()
     {
-        bool held = InputMap.HasAction(RagdollAction) && Input.IsActionPressed(RagdollAction);
+        bool held = StayDown || (InputMap.HasAction(RagdollAction) && Input.IsActionPressed(RagdollAction));
         if (held) RagdollReleased = false;
         else if (RagdollHeld) RagdollReleased = true;
         RagdollHeld = held;
@@ -45,6 +51,7 @@ public partial class ParkourMotor
         _airUsed = used;
         RagdollHeld = RagdollReleased = false;
         IsRagdolling = true;
+        _knockHurt = 0f;
         Collider.SetDeferred(CollisionShape3D.PropertyName.Disabled, true);
         Ragdoll.Launch(velocity, spin);
         RagdollStarted?.Invoke();
@@ -89,11 +96,12 @@ public partial class ParkourMotor
         Body.GlobalPosition = feet;
         StopRagdoll();
         GetUpFacing = facing;
-        IsFallen = _gettingUp = true;
-        _fallTimer = 0.6f + DownTime;
+        IsFallen = true;
+        _fallTimer = 0.6f + DownTime - ProneRest;
+        _gettingUp = false;
+        IsPronedOut = true;
         LoseMomentum(1f);
         Fell?.Invoke(onFront);
-        GettingUp?.Invoke();
         return true;
     }
 

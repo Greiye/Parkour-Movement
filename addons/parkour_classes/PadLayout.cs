@@ -1,8 +1,9 @@
 using Godot;
+using ParkourMovement;
 
 namespace ParkourClasses;
 
-// The buttons a class may use. A always jumps, R3 always locks on, and the D-pad, Start and Back are never a class's.
+// The buttons a class may use, named as on an Xbox pad: X left, Y top, B right. The bottom one always jumps, R3 always locks on, and the D-pad, Start and Back are never a class's.
 public enum PadSlot { X, Y, B, RB, LB, LT, RT, L3 }
 
 public sealed record KitAction(string Name, PadSlot Slot);
@@ -22,11 +23,11 @@ public static class PadLayout
         _ => (JoyButton.LeftStick, JoyAxis.Invalid, Key.Z, MouseButton.None),
     };
 
-    // "X" on a pad, "Left mouse" on a keyboard
+    // "X" on a pad, or what is printed there on the player's, "Left mouse" on a keyboard
     public static string Name(PadSlot slot, bool pad)
     {
-        if (pad) return slot.ToString();
-        var (_, _, key, mouse) = For(slot);
+        var (button, _, key, mouse) = For(slot);
+        if (pad) return button == JoyButton.Invalid ? slot.ToString() : PadButtons.Name(button);
         return mouse == MouseButton.Left ? "Left mouse" : mouse == MouseButton.Right ? "Right mouse" : key.ToString();
     }
 

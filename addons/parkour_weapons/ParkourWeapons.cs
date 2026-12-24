@@ -48,6 +48,7 @@ public partial class ParkourWeapons : Node3D
     public event Action KnifeStuck;
     public event Action KnifeTaken;
     public event Action<GodotObject, float> Hit;        // what was hit, damage
+    public event Action<GodotObject, Vector3, float> HitAt;     // and where
 
     public Weapon Current { get; private set; }
     public int Ammo { get; private set; }
@@ -67,6 +68,7 @@ public partial class ParkourWeapons : Node3D
     public bool IsShown => Current != Weapon.None && CanUse;
     public Vector3 AimPoint { get; private set; }
     public Vector3? AimOverride { get; set; }           // aims here instead of where the camera looks, for a lock-on
+    public Vector2 Sway { get; set; }                   // set by the host: how far a hand aiming at AimOverride wanders, radians right and up
     public float FirstPerson { get; set; }              // set by the host, 0..1: the weapon is then held to the view instead of the bobbing body
 
     // One hand is enough for every move here: the other holds on. Only lying flat out stops it.
@@ -115,20 +117,16 @@ public partial class ParkourWeapons : Node3D
     private void Attach()
     {
         int Bone(string ending) => Enumerable.Range(0, Skeleton.GetBoneCount()).First(i => Skeleton.GetBoneName(i).EndsWith(ending));
-        (_upperArm, _hand, _head) = (Bone("RightArm"), Bone("RightHand"), Bone("Head"));
+        (_upperArm, _hand, _head, _leftArm) = (Bone("RightArm"), Bone("RightHand"), Bone("Head"), Bone("LeftArm"));
         int fore = Bone("RightForeArm");
         float scale = Skeleton.GlobalBasis.Scale.X;
         Transform3D wrist = Skeleton.GetBoneGlobalRest(_hand);
         Vector3 elbow = Skeleton.GetBoneGlobalRest(fore).Origin;
         _arm = (Skeleton.GetBoneGlobalRest(_upperArm).Origin.DistanceTo(elbow) + elbow.DistanceTo(wrist.Origin)) * scale;
 
-        Vector3 along = (wrist.Origin - elbow).Normalized(), thumb = HandIK.Thumb(along);
-        var grip = new Transform3D(new Basis(along.Cross(thumb), thumb, -along) * Basis.FromScale(Vector3.One / scale), wrist.Origin + along * (0.09f / scale));
-        var holder = new BoneAttachment3D { BoneName = Skeleton.GetBoneName(_hand) };
-        Skeleton.AddChild(holder);
-        holder.AddChild(_pistol = WeaponModels.Pistol());
-        holder.AddChild(_knife = WeaponModels.Knife());
-        _pistol.Transform = _knife.Transform = wrist.AffineInverse() * grip;
+        _pistol = WeaponModels.InHand(Skeleton, WeaponModels.Pistol());
+        _knife = WeaponModels.InHand(Skeleton, WeaponModels.Knife());
+        _knifeGrip = _knife.Transform;
     }
 
     public void Draw(Weapon weapon)
@@ -174,6 +172,23 @@ public partial class ParkourWeapons : Node3D
         if (_hot > 0f) _hot -= dt;
     }
 
+    // Throws the knife at AimPoint, for a host with its own button for it. False when there is none, or the hand is busy.
+    public bool TryThrow()
+    {
+        if (Current != Weapon.Knife || Knives == 0 || !CanUse || _swing > 0) return false;
+        BeginSwing(4, 0.45f);
+        return true;
+    }
+
+    private void BeginSwing(int kind, float seconds)
+    {
+        _swing = kind;
+        _swingTime = 0f;
+        _swingLength = Motor.ScaleDuration(seconds);
+        _released = false;
+        _struck.Clear();
+    }
+
     private void Attack()
     {
         if (Current != Weapon.Pistol && PullOut()) return;
@@ -185,12 +200,9 @@ public partial class ParkourWeapons : Node3D
         }
         else if (Current == Weapon.Knife && _swing == 0)
         {
-            _swing = Input.IsActionPressed(AimAction) ? 4 : _combo % 3 + 1;
+            bool toss = Input.IsActionPressed(AimAction);
+            BeginSwing(toss ? 4 : _combo % 3 + 1, toss ? 0.4f : 0.32f);
             if (_swing < 4) { _combo = _swing; _comboTimer = 0.9f; Slashed?.Invoke(_swing); }
-            _swingTime = 0f;
-            _swingLength = Motor.ScaleDuration(_swing == 4 ? 0.4f : 0.32f);
-            _released = false;
-            _struck.Clear();
         }
     }
 
@@ -198,7 +210,12 @@ public partial class ParkourWeapons : Node3D
 
     private void FindAim()
     {
-        if (AimOverride is { } at) { AimPoint = at; return; }
+        if (AimOverride is { } at)
+        {
+            Vector3 to = at - Shoulder;
+            AimPoint = at + (to.Cross(Vector3.Up).Normalized() * Sway.X + Vector3.Up * Sway.Y) * to.Length();
+            return;
+        }
         Vector3 from = Camera.GlobalPosition, way = -Camera.GlobalBasis.Z;
         from += way * Mathf.Max(0f, (Shoulder - from).Dot(way)); // skip what is between the camera and the player
         AimPoint = Cast(from, from + way * Range, out Vector3 point, out _, out _) ? point : from + way * Range;
@@ -232,6 +249,9 @@ public partial class ParkourWeapons : Node3D
         bool up = shown && _reload <= 0f && (IsAiming || (Current == Weapon.Pistol && _hot > 0f));
         _raise = Mathf.MoveToward(_raise, up ? 1f : 0f, dt * 9f);
         _kick = Mathf.MoveToward(_kick, 0f, dt * 7f);
+        bool tossing = Current == Weapon.Knife && (_swing == 4 || (_swing == 0 && up));
+        _cocked = Mathf.MoveToward(_cocked, tossing ? 1f : 0f, dt * 8f);
+        _pinch = tossing ? Mathf.MoveToward(_pinch, 1f, dt * 8f) : _swing > 0 ? 0f : Mathf.MoveToward(_pinch, 0f, dt * 8f);
         Hands.RightHandBusy = shown && IsRaised;
         Motor.OneHanded = Hands.RightHandBusy && (Motor.IsHanging || Motor.IsOnZip || Motor.IsOnPipe);
         if (Motor.Ragdoll != null) Motor.Ragdoll.AimAt = Motor.IsRagdolling && shown && IsRaised ? AimPoint : null;
@@ -248,19 +268,19 @@ public partial class ParkourWeapons : Node3D
         else
         {
             wrist = shoulder + aim * _arm * (Current == Weapon.Knife ? 0.7f : 0.93f);
-            if (Current == Weapon.Knife) wrist += Vector3.Up * 0.12f;
             // Aiming on purpose brings the sights up to the eye, when the body is the right way up
             bool sights = IsAiming && Current == Weapon.Pistol && (Skeleton.GlobalBasis.Y.Normalized().Y > 0.7f) && !Motor.IsFlipping && !Motor.IsRolling && !Motor.IsCrawling && !Motor.IsSliding;
             _sights = Mathf.MoveToward(_sights, sights ? 1f : 0f, dt * 7f);
             Vector3 eye = Skeleton.GlobalTransform * Skeleton.GetBoneGlobalPose(_head).Origin + Vector3.Up * 0.03f;
             wrist = wrist.Lerp(eye + aim * _arm * 0.95f + aim.Cross(Vector3.Up).Normalized() * 0.02f, _sights);
             blade = (AimPoint - wrist).Normalized();
+            if (Current == Weapon.Knife) Cock(aim, out wrist, out blade);
             if (held > 0f)
             {
                 // Fixed in the view: sights just under the middle, or lower and to the side from the hip
-                Vector3 ahead = -eyes.Basis.Z, hand = Current == Weapon.Knife ? new Vector3(0.15f, -0.15f, -0.4f) : new Vector3(0.1f, -0.16f, -0.4f).Lerp(new Vector3(0f, -0.083f, -0.42f), _sights);
+                Vector3 ahead = -eyes.Basis.Z, hand = Current == Weapon.Knife ? new Vector3(0.24f, -0.1f, -0.38f) : new Vector3(0.1f, -0.16f, -0.4f).Lerp(new Vector3(0f, -0.083f, -0.42f), _sights);
                 wrist = wrist.Lerp(eyes * hand - ahead * 0.09f, held);
-                blade = blade.Lerp(ahead, held).Normalized();
+                blade = blade.Lerp(Current == Weapon.Knife ? (Vector3.Up * 0.9f - ahead * 0.25f).Normalized() : ahead, held).Normalized();
             }
             wrist -= aim * _kick * 0.05f;
             blade = (blade + Vector3.Up * _kick * 0.12f).Normalized();
@@ -272,7 +292,21 @@ public partial class ParkourWeapons : Node3D
         {
             Target = was.Weight > 0.01f ? was.Target.Lerp(wrist, weight) : wrist, Weight = Mathf.Max(was.Weight, weight),
             Aim = blade, Up = thumb, AimWeight = weight, Reach = 0.35f * held,
+            Joint = _cocked > 0f ? aim * 0.55f + aim.Cross(Vector3.Up).Normalized() * 0.75f - Vector3.Up * 0.15f : Vector3.Zero, // the elbow leads the throw
         };
+        // The knife is thrown by its blade: the hand turns it round as it goes up beside the ear
+        _knife.Transform = _knifeGrip * new Transform3D(new Basis(Vector3.Right, Mathf.Pi * _pinch), new Vector3(0f, 0f, -0.13f * _pinch));
+        // The free arm points the way, and balances the throw
+        if (Current == Weapon.Knife && _cocked > 0f && Ik.Left.Weight < 0.01f && !Motor.IsRolling && !Motor.IsFlipping && !Motor.IsVaulting)
+        {
+            Vector3 other = Skeleton.GlobalTransform * Skeleton.GetBoneGlobalPose(_leftArm).Origin;
+            float along = _swing == 4 ? Mathf.SmoothStep(0.25f, 0.7f, _swingTime / _swingLength) : 0f;    // pulled in as the other comes over
+            Ik.Left = new HandIK.Hand
+            {
+                Target = other + (aim * Mathf.Lerp(0.86f, 0.35f, along) - Vector3.Up * Mathf.Lerp(0.04f, 0.45f, along)) * _arm, Weight = _cocked * (1f - held),
+                Aim = aim, Up = Vector3.Up, AimWeight = _cocked * (1f - held),
+            };
+        }
         // The other hand steadies the pistol when it has nothing else to do
         bool free = Ik.Left.Weight < 0.01f && Current == Weapon.Pistol && _swing == 0 && Motor.Body.IsOnFloor()
             && !(Motor.IsRolling || Motor.IsFlipping || Motor.IsBalancing || Motor.IsVaulting || Motor.IsSliding);
@@ -281,7 +315,17 @@ public partial class ParkourWeapons : Node3D
             Ik.Left = new HandIK.Hand { Target = wrist - blade.Cross(Vector3.Up).Normalized() * 0.07f - Vector3.Up * 0.04f + blade * 0.02f, Weight = _steady, Reach = 0.35f * held };
     }
 
-    private float _sights, _steady, _view;
+    private float _sights, _steady, _view, _cocked, _pinch;
+    private Transform3D _knifeGrip;
+    private int _leftArm;
+
+    // Drawn back to throw: the hand up beside the ear, the elbow ahead of it, the handle of the knife up and back
+    private void Cock(Vector3 aim, out Vector3 wrist, out Vector3 blade)
+    {
+        Vector3 head = Skeleton.GlobalTransform * Skeleton.GetBoneGlobalPose(_head).Origin, side = aim.Cross(Vector3.Up).Normalized();
+        wrist = head + side * 0.24f - aim * 0.04f + Vector3.Up * 0.06f;
+        blade = (Vector3.Up - aim * 0.45f).Normalized();
+    }
 
     // --- pistol
 
@@ -317,6 +361,7 @@ public partial class ParkourWeapons : Node3D
         if (what is IDamageable target) target.TakeHit(damage, point, way);
         else if (what is RigidBody3D body) body.ApplyImpulse(way * damage * 0.1f, point - body.GlobalPosition);
         Hit?.Invoke(what, damage);
+        HitAt?.Invoke(what, point, damage);
     }
 
     private void Tracer(Vector3 from, Vector3 to)
@@ -366,9 +411,12 @@ public partial class ParkourWeapons : Node3D
         }
         else if (_swing == 4)
         {
-            float turn = Mathf.Lerp(2.1f, 0.1f, Mathf.SmoothStep(0.3f, 0.65f, t));
-            wrist = shoulder + (ahead * Mathf.Cos(turn) + up * Mathf.Sin(turn)) * _arm * 0.85f + right * 0.05f;
-            blade = ahead * Mathf.Cos(turn) + up * Mathf.Sin(turn);
+            // From beside the ear: the elbow comes through, the forearm whips over it, and the arm follows on down
+            float turn = Mathf.Lerp(1.9f, -0.35f, Mathf.SmoothStep(0.25f, 0.85f, t)), far = Mathf.Lerp(0.5f, 0.95f, Mathf.SmoothStep(0.25f, 0.6f, t));
+            Cock((AimPoint - shoulder).Normalized(), out Vector3 from, out Vector3 back);
+            float gone = Mathf.SmoothStep(0.05f, 0.4f, t);
+            wrist = from.Lerp(shoulder + (ahead * Mathf.Cos(turn) + up * Mathf.Sin(turn)) * _arm * far + right * 0.05f, gone);
+            blade = back.Slerp((ahead * Mathf.Cos(turn - 0.2f) + up * Mathf.Sin(turn - 0.2f)).Normalized(), gone).Normalized();
         }
         else
         {
@@ -423,6 +471,8 @@ public partial class ParkourWeapons : Node3D
         Motor.Body.GetParent().AddChild(knife);
         KnifeThrown?.Invoke();
     }
+
+    internal void KnifeHit(GodotObject what, Vector3 at) { Hit?.Invoke(what, ThrowDamage); HitAt?.Invoke(what, at, ThrowDamage); }
 
     internal void KnifeLanded(ThrownKnife knife)
     {

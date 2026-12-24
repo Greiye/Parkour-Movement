@@ -19,10 +19,10 @@ public class RogueKit : ClassKit
     public override float MoveScale => _aiming ? 0.6f : 1f;
 
     private static readonly Strike
-        OffHand = new(1.25f, 1.4f, 7f, 0.05f, 0.13f) { BackstabMult = 2f, Left = true },
-        MainHand = new(1.25f, 1.4f, 9f, 0.07f, 0.16f) { BackstabMult = 2f },
-        Takedown = new(1.6f, 7f, 30f, 0.05f, 0.4f) { Stun = 0.6f, Unblockable = true },
-        Shove = new(1.1f, 1.2f, 3f, 0.06f, 0.25f) { Knockback = 6f, Left = true };
+        OffHand = new(1.25f, 1.4f, 7f, 0.05f, 0.13f) { BackstabMult = 2f, Left = true, Blade = true },
+        MainHand = new(1.25f, 1.4f, 9f, 0.07f, 0.16f) { BackstabMult = 2f, Blade = true },
+        Takedown = new(1.6f, 7f, 30f, 0.05f, 0.4f) { Stun = 0.6f, Unblockable = true, Blade = true },
+        Shove = new(1.1f, 1.2f, 3f, 0.06f, 0.25f) { Knockback = 6f, Both = true };
 
     private const float FlowTime = 1.2f, TakedownRange = 1.5f, StealthMult = 1.3f;
     private const int MostFlow = 5;
