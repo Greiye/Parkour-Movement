@@ -88,7 +88,7 @@ A move that is left out can't be attempted at any rating, and its button does no
 The motor's code is in one folder per layer (`movement`, `climbing`, `parkour`, `freerunning`, `magic`). They compile together, so switch layers off rather than deleting folders.
 
 ## Try the demo
-Open this folder in Godot 4.8 **.NET** (with the .NET 10 SDK) and press Play (F5). It opens on a menu of modules. Most of them are places on the test map, `demo/parkour_test.tscn`, with a third-person soldier and a test course:
+Open this folder in Godot 4.8 **.NET** (with the .NET 10 SDK) and press Play (F5). It opens on a menu of modules. Most of them are places on the test map, `demo/parkour_test.tscn`, with a third-person character, KORI, and a test course:
 
 The test map is a warehouse: `demo/Warehouse.cs` puts a floor, walls, roof, lamps and crates round any area (`Size`, `NorthDoor`, `OpenSouth`, `Crates`), and the random course and your own buildings get halls of their own. Its concrete and corrugated iron textures are from [Poly Haven](https://polyhaven.com) (CC0).
 
@@ -123,7 +123,7 @@ The demo names gamepad buttons as on a Nintendo-style pad: B at the bottom, A on
 
 Wall runs start on their own: jump alongside a wall while holding forward, then Space to leap off. The on-screen readout shows the current rating, unlocked maneuvers and the last maneuver fired.
 
-The soldier is animated with CC0 clips from Mesh2Motion (see `demo/models/CREDITS.md`). `demo/SoldierAnimator.cs` shows how to drive clips from the motor's events. `tools/retarget.py` bakes more clips onto any Mixamo-rigged GLB.
+KORI (`demo/models/kori.glb`) is animated with CC0 clips from Mesh2Motion (see `demo/models/CREDITS.md`). `soldier.glb`, the earlier character, has the same skeleton and clips: KORI is built on it. `demo/SoldierAnimator.cs` shows how to drive clips from the motor's events. `tools/retarget.py` bakes more clips onto any Mixamo-rigged GLB.
 
 ## Random course
 **New random course** in the pause menu puts every obstacle once, in random order, on one long track beside the map, at the agility you have. The same seed gives the same order (`RandomCourse.Go(seed)`). R returns to its start.
