@@ -55,14 +55,14 @@ public partial class SoldierAnimator : Node
         motor.SlideStarted += () => OneShot("slide_start", 0.2f, 0.45f, 0.18f);
         motor.SlideEnded += () => _lock = 0f;
         motor.WallRunStarted += () => { _lock = 0f; _airClip = "jump_air"; };
-        motor.RollEnded += () => { if (Current is "roll" or "crouch_idle") _lock = 0f; };
+        motor.RollEnded += () => { if (Current is "roll" or "back_roll" or "crouch_idle") _lock = 0f; };
         motor.MantleStarted += () => OneShot("mantle", 0f, 0.62f, motor.ScaleDuration(motor.MantleBaseDuration));
         motor.MantleEnded += () => { _lock = 0f; _wasAirborne = false; _airTime = 0f; };
         motor.Rolled += () =>
         {
             float time = motor.ScaleDuration(motor.RollBaseDuration);
             if (motor.Roll == RollKind.Forward) OneShot("roll", 0.5f, 1.3f, time);
-            else if (motor.Roll == RollKind.Back) OneShot("roll", 1.3f, 0.5f, time);
+            else if (motor.Roll == RollKind.Back) OneShot("back_roll", 0f, 0.99f, time);
             else { Play("crouch_idle", 1f, 0.1f); _lock = time; }
             _wasAirborne = false; };
         motor.LedgeGrabbed += () => _lock = 0f;

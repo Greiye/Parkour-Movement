@@ -261,7 +261,7 @@ public partial class DemoPlayer : CharacterBody3D
         set { _enemies = value; if (IsInsideTree()) SpawnEnemies(); }
     }
     private bool _enemies = true;
-    public static readonly Vector3 Arena = new(54f, 0.1f, 34f);
+    public static readonly Vector3 Arena = new(68f, 0.1f, 8f);
 
     private void SpawnEnemies()
     {
@@ -270,7 +270,7 @@ public partial class DemoPlayer : CharacterBody3D
         var modes = new[] { DummyMode.Idle, DummyMode.Guard, DummyMode.Attack, DummyMode.Knife, DummyMode.Roam };
         for (int i = 0; i < modes.Length; i++)
         {
-            Vector3 at = modes[i] == DummyMode.Roam ? new Vector3(63f, 0.05f, 31f) : Arena + new Vector3(-6f + 4f * i, -0.05f, -8f);
+            Vector3 at = modes[i] == DummyMode.Roam ? new Vector3(68f, 0.05f, -9f) : Arena + new Vector3(-6f + 4f * i, -0.05f, -8f);
             var dummy = new CombatDummy { Mode = modes[i], Position = at, Rotation = new Vector3(0f, Mathf.Pi, 0f) };
             _dummies.Add(dummy);
             GetParent().AddChild(dummy);

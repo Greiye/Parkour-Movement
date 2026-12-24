@@ -134,6 +134,18 @@ public static class PoseClips
         new(1f, new(42, 9, 95, 10), new(35, 9, 85, 10), Ready, Ready) { Pitch = 90, Bend = 10, Nod = 42, Hips = new(0f, -0.8f, 0f) },
     };
 
+    // Down onto the seat, over the shoulders with the hands beside the head, and onto the feet
+    private static readonly Arm Balled = A(0.25f, -0.5f, 0.7f, -0.3f, 0.4f, 0.8f), Beside = A(0.3f, 0.45f, 0.75f, 0.1f, 0.85f, -0.45f);
+    private static readonly Pose[] BackRoll =
+    {
+        new(0f, new(72, 9, 100, 10), new(66, 9, 96, 10), Balled, Balled) { Pitch = 14, Bend = 26, Nod = 10, Hips = new(0f, -0.42f, 0f) },
+        new(0.18f, new(112, 9, 122), new(108, 9, 120), Balled, Balled) { Pitch = -24, Bend = 42, Nod = 25, Hips = new(0f, -0.76f, -0.05f) },
+        new(0.38f, new(128, 9, 125), new(124, 9, 122), Beside, Beside) { Pitch = -98, Bend = 48, Nod = 38, Hips = new(0f, -0.74f, 0f) },
+        new(0.58f, new(128, 8, 118), new(124, 8, 116), Beside, Beside) { Pitch = -188, Bend = 50, Nod = 40, Hips = new(0f, -0.45f, 0f) },
+        new(0.76f, new(122, 8, 105), new(116, 8, 108), Beside, Beside) { Pitch = -282, Bend = 40, Nod = 15, Hips = new(0f, -0.38f, 0f) },
+        new(1f, new(74, 8, 92, 8), new(62, 8, 88, 8), Fore, Fore) { Pitch = -346, Bend = 20, Hips = new(0f, -0.34f, 0f) },
+    };
+
     // A step into someone with both palms out, the back leg driving
     private static readonly Pose[] TwoHandShove =
     {
@@ -211,6 +223,7 @@ public static class PoseClips
         Add("supine_aim", Supine, false, true);
         Add("supine_crawl", SupineCrawl, false, true);
         Add("suplex", Suplex, false);
+        Add("back_roll", BackRoll, false);
         Add("two_hand_shove", TwoHandShove, false);
         Add("round_off", RoundOff, false);
         Add("wall_spin", WallSpin, false);
