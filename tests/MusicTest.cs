@@ -181,7 +181,7 @@ public partial class MusicTest : Node
         await Press(Key.A, true);
         await Press(Key.D, true);
         await Press(Key.G, true);
-        Check("Three keys at once are a chord", Heard == "C4 E4 G4", Heard);
+        Check("Three keys at once are a chord", Heard == "C4 E4 G4" && Kit.Stage.Staff.Last.Replace("n", "") == "C E G", $"{Heard}, written {Kit.Stage.Staff.Last}");
         foreach (var key in new[] { Key.A, Key.D, Key.G }) await Press(key, false);
         Vector3 at = _player.GlobalPosition;
         await Press(Key.W, true);

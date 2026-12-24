@@ -60,8 +60,10 @@ public partial class Combatant : Node3D
 
     public float Shield { get; set; }               // taken before health
     public float Height { get; set; } = 1.8f;       // how tall it stands just now, for what passes over the low
-    public float Pace => Rooted > 0f ? 0f : (Slowed > 0f ? CombatRules.SlowPace : 1f) * (Hasted > 0f ? CombatRules.HastePace : 1f);
+    public float Pace => Rooted > 0f ? 0f : (Slowed > 0f ? CombatRules.SlowPace : 1f) * (Hasted > 0f ? CombatRules.HastePace : 1f) * Wounds.Pace;
     private float _burn;
+
+    public Wounds Wounds { get; } = new();          // the state of each part of the body
 
     public bool Hidden { get; set; }                // opponents shouldn't notice it from a distance
 
@@ -71,6 +73,18 @@ public partial class Combatant : Node3D
     // While someone else moves this body about: where its model should be (feet at the origin, facing +Z), and how far it is there
     public Transform3D HeldPose { get; set; }
     public float HeldPoseWeight { get; set; }
+    public Combatant Cover { get; set; }            // someone held in front, who takes what comes from ahead
+    public Vector3 Lean { get; set; }               // the way someone being dragged is tipped, in radians
+
+    // A model standing here, tipped about its chest with the feet still on the floor
+    public Transform3D Leaning(Transform3D model)
+    {
+        float tip = Lean.Length();
+        if (tip < 0.01f) return model;
+        var turn = new Basis(Vector3.Up.Cross(Lean / tip), tip);
+        Vector3 chest = model.Origin + Vector3.Up;
+        return new(turn * model.Basis, chest - turn * Vector3.Up - Vector3.Up * (1f - Mathf.Cos(tip)));
+    }
     public string HeldClip { get; set; } = "";      // what its limbs do in the meantime. Empty is up to the host
 
     public bool IsAlive => Health > 0f;
@@ -95,6 +109,7 @@ public partial class Combatant : Node3D
         if (Invulnerable > 0f) { Struck?.Invoke(hit, HitResult.Evaded, 0f); return HitResult.Evaded; }
 
         Vector3 here = Body.GlobalPosition, from = hit.Source?.Body.GlobalPosition ?? here - hit.Direction;
+        if (Cover is { IsAlive: true } cover && CombatRules.GuardCovers(from, here, Facing)) { cover.Take(hit with { Source = this, Unblockable = true, Knockback = 0f }); return HitResult.Blocked; }
         var (blade, turned) = hit.Swept || hit.Unblockable || Sword is not { Drawn: true } ? default : Sword.Answer(hit);
         if ((Parrying > 0f && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing)) || turned)
         {
@@ -107,9 +122,17 @@ public partial class Combatant : Node3D
         bool blocked = hit.OnBlade || blade || (Guarding && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing));
         float damage = hit.OnBlade ? 0f : CombatRules.Damage(hit, CombatRules.IsBehind(from, here, Facing), blocked, hit.Source is { Buffed: > 0f }, Marked > 0f);
         if (Exposed > 0f) damage = Mathf.Round(damage * CombatRules.ExposedMult);
+        // A guard is held up with the arms, so they take what gets through
+        var on = blocked ? Wounds.Arms : hit.On ?? [BodyZone.Torso];
+        float costs = 1f;
+        if (Wounds.Enabled && !blocked && hit.At is { } point && ZoneAt(point) is { } zone) (on, costs) = ([zone], Wounds.Costs(zone));
+        damage = Mathf.Round(damage * costs);
         float soaked = Mathf.Min(Shield, damage);
         (Shield, damage) = (Shield - soaked, damage - soaked);
         Health = Mathf.Max(hit.NeverKills ? 1f : 0f, Health - damage);
+        LastHit = on.Length == 1 ? on[0] : null;
+        Blow = blocked ? hit with { At = null, Along = null } : hit;
+        if (Wounds.Enabled) Wounds.Take(damage / costs, on, hit.Cuts && !blocked, false);
         Push = new Vector3(hit.Direction.X, 0f, hit.Direction.Z).Normalized() * hit.Knockback * (blocked ? 0.4f : 1f) * (hit.Source?.Weight ?? 1f) / Weight;
         if (blocked)
         {
@@ -149,20 +172,51 @@ public partial class Combatant : Node3D
 
     public void Heal(float amount) { if (IsAlive) Health = Mathf.Min(MaxHealth, Health + amount); }
 
-    // Harm that is no one's attack, such as a fall. Nothing blocks it.
-    public void Suffer(float damage)
+    public BodyZone? LastHit { get; private set; }  // null when it was more than one part
+    public HitInfo Blow { get; private set; }           // the one that hurt last, none after a fall
+
+    // The body as if it stood upright, 1.8 m tall, feet at the origin and facing -Z: from there to where it really is
+    private Transform3D Frame()
+    {
+        if (HeldPoseWeight > 0.5f) return HeldPose.Orthonormalized() * new Transform3D(new Basis(Vector3.Up, Mathf.Pi), Vector3.Zero);
+        Vector3 feet = Body.GlobalPosition, ahead = Facing;
+        Transform3D Lying(Vector3 head, Vector3 chest, Vector3 from) => new(new Basis(chest.Cross(head), head, -chest), from);
+        if (Floored > 0f) return FaceDown ? Lying(ahead, Vector3.Down, feet) : Lying(-ahead, Vector3.Up, feet);
+        if (Height < 0.7f) return Lying(ahead, Vector3.Down, feet - ahead * 0.9f);
+        return new(new Basis(ahead.Cross(Vector3.Up), Vector3.Up * Height / 1.8f, -ahead), feet);
+    }
+
+    // The part a point is on, or null when it is nowhere near the body
+    public BodyZone? ZoneAt(Vector3 point)
+    {
+        Vector3 p = Frame().AffineInverse() * point;
+        return new Vector2(p.X, p.Z).Length() > 0.9f || p.Y is < -0.4f or > 2.3f ? null : Wounds.At(p);
+    }
+
+    public Vector3 PointOn(BodyZone zone) => Frame() * Wounds.Middle(zone);
+
+    // Harm that is no one's attack, such as a fall. Nothing blocks it. Over the whole body, unless it says where.
+    public void Suffer(float damage, BodyZone[] on = null, bool fall = false)
     {
         if (!IsAlive || damage <= 0f) return;
+        Blow = null;
+        if (Wounds.Enabled) Wounds.Take(damage, on ?? Wounds.All, false, fall);
+        Lose(damage);
+    }
+
+    private void Lose(float damage)
+    {
         Health = Mathf.Max(0f, Health - damage);
         if (!IsAlive) { Guarding = false; Died?.Invoke(); }
     }
 
+    public bool CanSpend(float stamina) => Stamina >= stamina * Stats.StaminaCost * 0.5f;
+
     // The last move can cost more than is left, but not twice what is left.
     public bool Spend(float stamina)
     {
-        stamina *= Stats.StaminaCost;
-        if (Stamina < stamina * 0.5f) return false;
-        Stamina = Mathf.Max(0f, Stamina - stamina);
+        if (!CanSpend(stamina)) return false;
+        Stamina = Mathf.Max(0f, Stamina - stamina * Stats.StaminaCost);
         return true;
     }
 
@@ -188,14 +242,16 @@ public partial class Combatant : Node3D
             Burning = Mathf.Max(0f, Burning - dt);
             if ((_burn += dt) >= CombatRules.BurnEvery) { _burn = 0f; Suffer(CombatRules.BurnDamage); }
         }
+        if (Wounds.Enabled && IsAlive && Wounds.Tick(dt) is > 0f and var lost) Lose(lost);
         Yielded = Mathf.Max(0f, Yielded - dt);
-        if (HeldBy == null) HeldPoseWeight = Mathf.MoveToward(HeldPoseWeight, 0f, dt * 3.5f);
+        if (HeldBy == null) (HeldPoseWeight, Lean) = (Mathf.MoveToward(HeldPoseWeight, 0f, dt * 3.5f), Lean * Mathf.Exp(-8f * dt));
         if (Resting && IsAlive) Stamina = Mathf.Min(100f, Stamina + (Guarding ? GuardRegrowth : StaminaRegrowth) * Stats.Regrowth * dt);
     }
 
     public void Restore()
     {
         Health = MaxHealth;
+        Wounds.Reset();
         Stamina = 100f;
         Guarding = false;
         Resting = true;

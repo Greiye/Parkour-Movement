@@ -62,6 +62,16 @@ public partial class StaffView : Control
             _altered[n.Step] = n.Alter;
             return now == n.Alter ? "" : n.Alter switch { 1 => "#", -1 => "b", 2 => "##", -2 => "bb", _ => "n" };
         }).ToArray();
+        // Keys pressed together on the keyboard are one chord, on one stem
+        if (!tune && _notes.LastOrDefault(n => !n.Tune) is { } last && Beat - last.At < 0.22 && last.Octave == octave && !notes.Any(n => last.Notes.Any(o => o.Step == n.Step)))
+        {
+            var both = last.Notes.Zip(last.Signs).Concat(notes.Zip(signs)).OrderBy(n => n.First.Midi).ToArray();
+            (last.Notes, last.Signs) = (both.Select(n => n.First).ToArray(), both.Select(n => n.Second).ToArray());
+            last.Chord = Chords.Name(last.Notes);
+            Last = string.Join(" ", both.Select(n => n.Second + n.First.Name));
+            Count++;
+            return;
+        }
         if (length <= 0 && _notes.LastOrDefault(n => !n.Tune) is { Until: < 0 } before) before.Until = Beat;
         _notes.Add(new() { At = Beat, Until = length > 0 ? Beat + length : -1, Notes = notes, Signs = signs, Chord = notes.Length > 1 ? Chords.Name(notes) : "", Octave = octave, Color = color, Tune = tune });
         Last = string.Join(" ", notes.Select((n, i) => signs[i] + n.Name));

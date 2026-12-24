@@ -175,7 +175,7 @@ public class WizardKit : ClassKit
     {
         if (how == Glyph.Fire) Self.GetTree().CreateTimer(0.25, false).Timeout += () => { if (GodotObject.IsInstanceValid(Self) && Host.Kit == this) Blast(at, 2.6f, hit with { Damage = hit.Damage * 0.4f }, color); };
         else if (how == Glyph.Earth)
-            Placed.Put(new Placed { Source = Self, Kind = "ground", Radius = 2f, Every = 0.6f, Life = 5f, ArmTime = 0f, Color = color, Sprung = (_, who) => who.Take(hit with { Source = Self, Direction = Vector3.Up, Damage = hit.Damage * 0.2f, Knockback = 0f, Stun = 0f }) }, Area.Floor(Self, at), null);
+            Placed.Put(new Placed { Source = Self, Kind = "ground", Radius = 2f, Every = 0.6f, Life = 5f, ArmTime = 0f, Color = color, Sprung = (_, who) => who.Take(hit with { Source = Self, Direction = Vector3.Up, Damage = hit.Damage * 0.2f, Knockback = 0f, Stun = 0f, On = Wounds.Legs }) }, Area.Floor(Self, at), null);
     }
 
     // On the wall or ledge being touched, or at the feet. It goes off on whoever comes near, and shields whoever wrote it.

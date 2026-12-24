@@ -60,8 +60,8 @@ public partial class ClassController : Node
     // An attack out of a wall run, a slide, a hang
     public bool CanActMoving => TriggersLive && !Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f;
 
-    public bool BlocksJump => Self.Stunned > 0f || Self.Rooted > 0f || Self.HeldBy != null || Sword.Other != null || (Kit?.BlocksJump ?? false);
-    public float MoveScale => !Able ? 0f : Kit == null ? Shover?.MoveScale ?? 1f
+    public bool BlocksJump => Self.Stunned > 0f || Self.Rooted > 0f || Self.Wounds.LegsHurt == 2 || Self.HeldBy != null || Sword.Other != null || (Kit?.BlocksJump ?? false);
+    public float MoveScale => !Able ? 0f : Kit == null ? (Shover?.MoveScale ?? 1f) * Self.Wounds.Pace
         : Self.Pace * (Shover?.MoveScale ?? 1f) * Kit.Definition.SpeedScale * (InCombat ? Kit.MoveScale : 1f) * (Striker.IsBusy || _recover > 0f ? 0.35f : 1f) * (Self.Guarding ? 0.5f : 1f) * SwordPace;
 
     // How quickly the feet change speed. The host multiplies its ground acceleration by it.
@@ -91,8 +91,18 @@ public partial class ClassController : Node
         PadLayout.Register(LockAction, JoyButton.RightStick, key: Key.Tab);
         Self.Struck += (_, result, _) => { if (Kit != null && result != HitResult.None) { _quiet = 0f; if (!InCombat && Self.IsAlive) Draw(); } };
         Striker.Started += _ => _quiet = 0f;
+        Striker.Aim = Aimed;
         ReadySword();
     }
+
+    // Where the camera looks picks the part, as it does for a grab: level is the torso. A right hand reaches their left side.
+    private BodyZone Aimed(Strike strike) => GrapplerKit.PartAt(AimPitch) switch
+    {
+        BodyPart.Head => BodyZone.Head,
+        BodyPart.Wrists => strike.Left ? BodyZone.RightArm : BodyZone.LeftArm,
+        BodyPart.Ankles => strike.Left ? BodyZone.RightLeg : BodyZone.LeftLeg,
+        _ => BodyZone.Torso,
+    };
 
     // Null goes back to plain parkour.
     public void Use(ClassKit kit)
@@ -352,11 +362,15 @@ public partial class ClassController : Node
         return foe != null && foe != Self && foe.Team != Self.Team && foe.IsAlive && !foe.IsQueuedForDeletion() && !foe.Body.IsQueuedForDeletion();
     }
 
+    public bool TakesLook => Kit is { TakesLook: true };
+    public Vector2 LookStick => InputMap.HasAction(LookLeftAction) && InputMap.HasAction(LookRightAction) && InputMap.HasAction(LookUpAction) && InputMap.HasAction(LookDownAction)
+        ? Input.GetVector(LookLeftAction, LookRightAction, LookUpAction, LookDownAction) : Vector2.Zero;
+
     // The stick has to come back to the middle before it can change target again
     private void Flick()
     {
         if (Steering) { _flicked = true; return; }
-        if (!FlickTargets || !FacesTarget || !InputMap.HasAction(LookLeftAction) || !InputMap.HasAction(LookRightAction)) return;
+        if (!FlickTargets || !FacesTarget || Kit.ClaimsFlick || !InputMap.HasAction(LookLeftAction) || !InputMap.HasAction(LookRightAction)) return;
         float push = Input.GetAxis(LookLeftAction, LookRightAction);
         if (Mathf.Abs(push) < 0.3f) { _flicked = false; return; }
         if (_flicked || Mathf.Abs(push) < 0.7f) return;

@@ -21,6 +21,13 @@ public sealed record HitInfo
     public bool Swept { get; init; }                // a steered sword's: it has already got past any blade in its way
     public bool OnBlade { get; init; }              // and this one didn't: a steered blade stopped it
 
+    // Where on the body. A point that was touched counts for more or less by the part it is on; parts named by the move share its
+    // damage as written. With neither it is the torso.
+    public Vector3? At { get; init; }
+    public BodyZone[] On { get; init; }
+    public bool Cuts { get; init; }                 // can leave them bleeding
+    public Vector3? Along { get; init; }            // the way the edge went through them, for the mark it leaves. None: a point
+
     // Seconds of each, when it isn't blocked
     public float Slow { get; init; }
     public float Root { get; init; }
