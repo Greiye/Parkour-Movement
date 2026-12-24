@@ -90,9 +90,9 @@ public partial class ParkourRagdoll : SkeletonModifier3D
         ("Chest", "Spine1", "Neck", "Hips", 22f, 0.13f),
         ("Head", "Head", "HeadTop_End", "Chest", 5f, 0.09f),
         ("LeftArm", "LeftArm", "LeftForeArm", "Chest", 2.5f, 0.05f),
-        ("LeftHand", "LeftForeArm", "LeftHand_end", "LeftArm", 2f, 0.045f),
+        ("LeftHand", "LeftForeArm", "LeftHand", "LeftArm", 2f, 0.045f),
         ("RightArm", "RightArm", "RightForeArm", "Chest", 2.5f, 0.05f),
-        ("RightHand", "RightForeArm", "RightHand_end", "RightArm", 2f, 0.045f),
+        ("RightHand", "RightForeArm", "RightHand", "RightArm", 2f, 0.045f),
         ("LeftThigh", "LeftUpLeg", "LeftLeg", "Hips", 8f, 0.075f),
         ("LeftShin", "LeftLeg", "LeftFoot", "LeftThigh", 5f, 0.055f),
         ("RightThigh", "RightUpLeg", "RightLeg", "Hips", 8f, 0.075f),
@@ -123,6 +123,15 @@ public partial class ParkourRagdoll : SkeletonModifier3D
         throw new InvalidOperationException($"ParkourRagdoll: no bone ending in {ending}");
     }
 
+    // From the wrist to the end of the hand. Not every rig marks where the hand ends: without that, as long as the forearm
+    private Vector3 HandLength(string hand, Vector3 forearm)
+    {
+        var skeleton = GetSkeleton();
+        for (int i = 0; i < skeleton.GetBoneCount(); i++)
+            if (skeleton.GetBoneName(i).EndsWith(hand + "_end")) return skeleton.GetBoneGlobalRest(i).Origin - skeleton.GetBoneGlobalRest(Bone(hand)).Origin;
+        return forearm;
+    }
+
     internal void Launch(Vector3 velocity, Vector3 spin)
     {
         Clear();
@@ -138,9 +147,10 @@ public partial class ParkourRagdoll : SkeletonModifier3D
 
         foreach (var (name, from, to, parent, mass, radius) in Layout)
         {
-            int bone = Bone(from), end = Bone(to);
+            int bone = Bone(from);
             Transform3D rest = skeleton.GetBoneGlobalRest(bone), pose = skeleton.GetBoneGlobalPose(bone);
-            Vector3 along = skeleton.GetBoneGlobalRest(end).Origin - rest.Origin;
+            Vector3 along = skeleton.GetBoneGlobalRest(Bone(to)).Origin - rest.Origin;
+            if (to.EndsWith("Hand")) along += HandLength(to, along);
             Quaternion restTurn = rest.Basis.GetRotationQuaternion(), now = turn * pose.Basis.GetRotationQuaternion() * restTurn.Inverse();
             float length = along.Length() * world.Basis.Scale.Y;
             Vector3 dir = along.Normalized(), start = world * pose.Origin;
