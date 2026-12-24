@@ -6,7 +6,7 @@ namespace ParkourClasses;
 // real karateka's, from motion capture. Front stance reaches and hits hardest, back stance blocks and kicks sooner.
 public class KarateKit : MonkKit
 {
-    public override ClassDefinition Definition { get; } = Body("Karate", 11, new(0.4f, 0.72f, 0.95f));
+    public override ClassDefinition Definition { get; } = Body("Karate", 11, new(0.5f, 0.85f, 0.5f));
 
     private const float Third = 1f / 3f;
     private static readonly Strike

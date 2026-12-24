@@ -26,7 +26,7 @@ public partial class PadPanel : Control
     public bool AlwaysShown { get; set; } = true;                           // also without a class
 
     // L3 stays the host's sprint unless the class takes it
-    public string TextFor(PadSlot slot) => Classes.SwordLabel(slot) ?? (Classes.KitHasButtons ? (slot != PadSlot.L3 || Classes.Kit.ClaimsSprintToggle ? Classes.Kit.TextFor(slot) : Parkour(slot)) : TriggerActs(slot) ? Classes.Kit.TextFor(slot) : Parkour(slot));
+    public string TextFor(PadSlot slot) => Classes.SwordLabel(slot) ?? (Classes.KitListens ? (slot != PadSlot.L3 || Classes.Kit.ClaimsSprintToggle ? Classes.Kit.TextFor(slot) : Parkour(slot)) : TriggerActs(slot) ? Classes.Kit.TextFor(slot) : Parkour(slot));
     private string Parkour(PadSlot slot) => TextNow?.Invoke(slot) ?? ParkourText.GetValueOrDefault(slot, "");
     // The class's triggers, also from traversal and in the middle of a move. On a keyboard RT's key is parkour's until weapons are out
     private bool TriggerActs(PadSlot slot) => (slot == PadSlot.LT || (slot == PadSlot.RT && (UsingPad || Classes.InCombat))) && (Classes.DrawsAndActs(slot) || Classes is { TriggersLive: true, Kit.TriggersInMotion: true });

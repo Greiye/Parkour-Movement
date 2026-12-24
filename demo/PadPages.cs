@@ -25,7 +25,7 @@ public static class PadPages
     {
         var plain = PadLayer.Bound("", "Standing, running or in the air",
             ("forward", "Move: tilt to walk or run"), ("look_up", "Look"), ("jump", "Jump, vault, climb"), ("slide", "Crouch, slide at a run. Hold: prone"),
-            ("dash", "Dash. Hold: lunge"), ("freerun", "Free-running on or off"), ("flip", "Flip: back, round-off, side"),
+            ("dash", "Dash. Hold: lunge"), ("freerun", "Free-running on or off"), ("flip", "Flip: back, round-off, cartwheel or aerial. Crouched: handstand"),
             ("ragdoll", "Hold: go limp"), ("sprint_toggle", "Sprint"), ("camera_view", "Camera view"), ("aim", "Aim. Tap: put a prop down"), ("attack", "Shoot, slash, throw. Empty-handed: pick up what glows, then swing it"),
             ("weapon_next", "Pistol, knives, hammer, none"), ("slowmo", "Slow motion"), ("reset", ButtonMap.Of("reset", true).Any(e => e.IsAction("camera_view")) ? "Hold: start over" : "Start over"), ("pause", "Pause menu"),
             (ClassController.LockAction, "With a class: lock on, draw or put away weapons"), (CaptureTool.CaptureTool.PhotoAction, "Photo"), (CaptureTool.CaptureTool.RecordAction, "Record"));
@@ -33,7 +33,7 @@ public static class PadPages
         [
             plain,
             PadLayer.Bound("Prone", "lying down", ("jump", "Stand up"), ("slide", "Rise to a crouch"), ("dash", "Roll over, face up or down")),
-            PadLayer.Bound("Free", "free-running on", ("jump", "Front flip, wallspin")),
+            PadLayer.Bound("Free", "free-running on", ("jump", "Front flip, webster, wallspin"), ("flip", "Handspring at a run")),
         ]);
     }
 

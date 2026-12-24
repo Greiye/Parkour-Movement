@@ -21,9 +21,10 @@ public static partial class PoseClips
         public float Nod { get; init; }     // head down
         public float Turn { get; init; }    // head to the left
         public float Pitch { get; init; }   // hips forward
+        public float Round { get; init; }    // the whole body round to the left
         public Vector3 Hips { get; init; }  // metres, for a 1.8 m person
 
-        public Pose Mirrored() => this with { Left = Right, Right = Left, LeftArm = RightArm, RightArm = LeftArm, Side = -Side, Twist = -Twist, Turn = -Turn, Hips = Hips with { X = -Hips.X } };
+        public Pose Mirrored() => this with { Left = Right, Right = Left, LeftArm = RightArm, RightArm = LeftArm, Side = -Side, Twist = -Twist, Turn = -Turn, Round = -Round, Hips = Hips with { X = -Hips.X } };
     }
 
     private static Arm A(float ux, float uy, float uz, float fx, float fy, float fz) => new(new Vector3(ux, uy, uz), new Vector3(fx, fy, fz));
@@ -436,6 +437,8 @@ public static partial class PoseClips
         Add("flying_kick", FlyingKick, false);
         Add("elbow_strike", ElbowStrike, false);
         foreach (var (name, poses, sides, loop) in Wrestling) Add(name, poses, sides, loop);
+        foreach (var (name, poses, sides, loop) in Gymnastics) Add(name, poses, sides, loop);
+        if (library.HasAnimation("backflip") && !library.HasAnimation("backflip_layout")) library.AddAnimation("backflip_layout", Straight(library.GetAnimation("backflip"), Build(skeleton, path, Layout)));
         foreach (var (name, poses, sides, loop) in Submissions.All) Add(name, poses, sides, loop);
     }
 
@@ -483,7 +486,7 @@ public static partial class PoseClips
             Quaternion About(Vector3 axis, float degrees) => new(axis, Mathf.DegToRad(degrees));
             Vector3 Along(string from, string to) => (sk.GetBoneGlobalRest(bones[to]).Origin - sk.GetBoneGlobalRest(bones[from]).Origin).Normalized();
 
-            Quaternion pelvis = About(Vector3.Right, pose.Pitch);
+            Quaternion pelvis = About(Vector3.Up, pose.Round) * About(Vector3.Right, pose.Pitch);
             Set("Hips", pelvis);
             Quaternion spine = pelvis;
             foreach (string n in new[] { "Spine", "Spine1", "Spine2" })

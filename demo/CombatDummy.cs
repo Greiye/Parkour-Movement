@@ -263,6 +263,9 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     }
     protected virtual bool GetsUp => true;
 
+    // Where a move of its own puts the body
+    protected virtual Transform3D Moved(Transform3D body) => body;
+
     // A footstep every so many metres
     protected void Tread(float metres)
     {
@@ -399,7 +402,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         float held = Combatant.HeldPoseWeight;
         _legs.Floor = held > 0f || IsCrawling || !IsOnFloor() ? 0f : 0.07f;
         _legs.Left.Shift = _legs.Right.Shift = held > 0f ? Vector3.Zero : Vector3.Up * _reel.HipDrop;
-        own = Combatant.Leaning(own);
+        own = Moved(Combatant.Leaning(own));
         if (_over > 0f) own *= new Transform3D(Basis.Identity, Vector3.Up * (0.15f + 0.1f * Mathf.Sin(Mathf.Pi * _over))) * new Transform3D(new Basis(Vector3.Back, Mathf.Pi * Mathf.SmoothStep(0f, 1f, _over)), Vector3.Zero).TranslatedLocal(Vector3.Down * 0.15f);
         own.Origin += _slip;
         if (held > 0f) own = own.InterpolateWith(Combatant.HeldPose.Orthonormalized(), Mathf.SmoothStep(0f, 1f, held));

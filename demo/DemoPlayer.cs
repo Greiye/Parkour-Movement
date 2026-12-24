@@ -106,11 +106,19 @@ public partial class DemoPlayer : CharacterBody3D
         {
             FlipKind.RoundOff => "Round-off",
             FlipKind.WallSpin => "Wallspin",
+            FlipKind.CartLeft or FlipKind.CartRight => Motor.IsCartwheelKick ? "Cartwheel kick" : Motor.OnOneHand ? "One-handed cartwheel" : "Cartwheel",
+            FlipKind.Handspring => "Handspring",
+            FlipKind.Webster => "Webster",
+            FlipKind.KipUp => "Kip-up",
+            FlipKind.Flyaway => Motor.IsReleaseMove ? "Release move" : "Flyaway",
+            FlipKind.KongSpring => "Kong handspring",
             FlipKind.Front => Motor.FlipChain > 1 ? $"Front flip x{Motor.FlipChain}" : "Front flip",
             FlipKind.Back when Motor.FlipChain > 1 => $"Backflip x{Motor.FlipChain}",
             FlipKind.Back => Motor.IsWallFlip ? "Wall backflip" : "Backflip",
             _ => Motor.IsWallFlip ? "Wall aerial" : "Side aerial",
         });
+        Motor.HandstandStarted += () => Flash("Handstand");
+        Motor.GiantTurned += () => Flash(Motor.GiantTurns > 1 ? $"Giant swing x{Motor.GiantTurns}" : "Giant swing");
         Motor.WallClimbStarted += () => Flash("Wall climb");
         Motor.PrecisionJumped += () => Flash("Precision jump");
         Motor.BalanceStarted += () => Flash("Balance");
@@ -135,7 +143,7 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.SlideHopped += () => Flash("Slide-hop");
         Motor.SqueezeStarted += () => Flash("Squeeze");
         Motor.SteppedUp += () => Flash("Step up");
-        Motor.VaultStarted += () => Flash(Motor.Vault switch { VaultKind.Flip => "Vault flip", VaultKind.Spin => "Spin vault", VaultKind.Kong => "Kong vault", VaultKind.Lazy => "Lazy vault", VaultKind.Step => "Step vault", _ => "Speed vault" });
+        Motor.VaultStarted += () => Flash(Motor.Vault switch { VaultKind.Flip => "Vault flip", VaultKind.Handspring => "Handspring vault", VaultKind.Spin => "Spin vault", VaultKind.Kong => "Kong vault", VaultKind.Lazy => "Lazy vault", VaultKind.Step => "Step vault", _ => "Speed vault" });
         Motor.Stumbled += () => Flash("Stumble");
         Motor.Fell += _ => Flash("Fall");
         Motor.JumpBotched += () => Flash("Weak jump");
@@ -294,7 +302,7 @@ public partial class DemoPlayer : CharacterBody3D
         PadSlot.X => Motor.IsProne ? (Motor.IsSupine ? "Roll onto front" : "Roll onto back") : Motor.IsCrouching ? "" : "Dash, lunge (hold)",
         PadSlot.Y => Motor.IsFreerunning ? "Free-running off" : "Free-running on",
         PadSlot.B => Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing ? "Let go" : Motor.IsProne ? "Rise to a crouch" : Motor.IsCrouching ? "Stand, prone (hold)" : IsSprinting || Velocity.Length() > 3.5f ? "Slide" : "Crouch, prone",
-        PadSlot.RB => Motor.IsCrouching ? "" : Input.IsActionPressed("left") || Input.IsActionPressed("right") ? "Side aerial" : new Vector2(Velocity.X, Velocity.Z).Length() > 2.5f ? "Round-off" : "Backflip",
+        PadSlot.RB => FlipNow(),
         PadSlot.L3 => Motor.UseStamina ? $"Sprint ({Motor.SprintLasts:0} s)" : "Sprint",
         PadSlot.LT when PropHands.AimText != "" => PropHands.AimText,
         PadSlot.RT when PropHands.AttackText != "" => PropHands.AttackText,
@@ -303,8 +311,27 @@ public partial class DemoPlayer : CharacterBody3D
         _ => "",
     };
 
+    private string FlipNow()
+    {
+        bool Can(Maneuver move) => Motor.Row.Has(move) && Motor.Allows(move);
+        if (Motor.IsHandstanding) return "Over and out";
+        if (Motor.IsOnBar) return Can(Maneuver.Flyaway) ? "Flyaway" : "";
+        if (Motor.IsOnLedge || Motor.IsCrouching && !Motor.IsProne) return Can(Maneuver.Handstand) ? "Handstand" : "";
+        if (Motor.IsCrouching) return "";
+        if (Motor.IsFlipping) return Can(Maneuver.Layout) ? "Hold: straight" : "";
+        if (Input.IsActionPressed("left") || Input.IsActionPressed("right"))
+        {
+            string name = MoveName(Motor.SideManeuver);
+            return char.ToUpper(name[0]) + name[1..];
+        }
+        if (new Vector2(Velocity.X, Velocity.Z).Length() <= 2.5f) return "Backflip";
+        return Motor.IsFreerunning && Can(Maneuver.Handspring) ? "Handspring" : "Round-off";
+    }
+
     private string JumpNow()
     {
+        if (Motor.IsHandstanding) return "Over and out";
+        if (Motor.OnBack && Motor.HasKipUp) return "Kip-up";
         if (Motor.IsRagdolling) return "Spread out";
         if (Motor.IsLimbClimbing) return "Spring up";
         if (Motor.IsOnLedge) return "Climb up";
@@ -384,10 +411,10 @@ public partial class DemoPlayer : CharacterBody3D
         return sound;
     }
 
-    public static readonly string[] ClassNames = { "None", "Fighter", "Duelist", "Rogue", "Ranger", "Monk", "Boxer", "Karate", "Taekwondo", "Brawler", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Grappler", "Jiu-Jitsu Fighter", "Gunslinger" };
+    public static readonly string[] ClassNames = { "None", "Fighter", "Duelist", "Rogue", "Ranger", "Monk", "Boxer", "Karate", "Taekwondo", "Brawler", "Gymnast", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Grappler", "Jiu-Jitsu Fighter", "Gunslinger" };
 
     public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Duelist" => new DuelistKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(), "Jiu-Jitsu Fighter" => new JiuJitsuKit(), "Gunslinger" => new GunslingerKit(),
-        "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Karate" => new KarateKit(), "Taekwondo" => new TaekwondoKit(), "Brawler" => new BrawlerKit(),
+        "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Karate" => new KarateKit(), "Taekwondo" => new TaekwondoKit(), "Brawler" => new BrawlerKit(), "Gymnast" => new GymnastKit(),
         "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), _ => null };
 
     public void UseClass(string name)
@@ -541,6 +568,8 @@ public partial class DemoPlayer : CharacterBody3D
         Camera.Steady = Weapons.IsRaised;
         Weapons.Sway = Camera.Sway;
         (Weapons.Unsteady, Weapons.Fumble, Motor.WeakArms) = (Classes.Self.Wounds.Unsteady, Classes.Self.Wounds.Fumble, Classes.Self.Wounds.ArmsHurt == 2);
+        (Motor.HurtArms, Motor.HurtLegs) = (Classes.Self.Wounds.ArmsHurt, Classes.Self.Wounds.LegsHurt);
+        Motor.BadHand = Motor.HurtArms != 1 ? -1 : Classes.Self.Wounds.Crippled(BodyZone.LeftArm) || Classes.Self.Wounds.Broken(BodyZone.LeftArm) ? 0 : 1;
         Weapons.FirstPerson = Camera.Inside;
         Camera.Sprinting = IsSprinting && new Vector2(v.X, v.Z).Length() > Motor.ScaleGroundSpeed(BaseRunSpeed) * 1.05f;
         float lerp = IsOnFloor() ? GroundLerp * Classes.Grip : Motor.ScaleAirControl(BaseAirLerp);
@@ -611,7 +640,8 @@ public partial class DemoPlayer : CharacterBody3D
     private static string MoveName(Maneuver move) => move switch
     {
         Maneuver.WallKick => "wall kick", Maneuver.WallRun => "wall run", Maneuver.WallClimb => "wall climb", Maneuver.WallSpin => "wallspin",
-        Maneuver.SideAerial => "side aerial", Maneuver.RoundOff => "round-off", Maneuver.FrontFlip => "front flip",
+        Maneuver.SideAerial => "side aerial", Maneuver.OneHandCartwheel => "one-handed cartwheel", Maneuver.KipUp => "kip-up", Maneuver.KongSpring => "kong handspring",
+        Maneuver.GiantSwing => "giant swing", Maneuver.ReleaseMove => "release move", Maneuver.RoundOff => "round-off", Maneuver.FrontFlip => "front flip",
         Maneuver.LedgeJump => "ledge jump", Maneuver.PrecisionJump => "precision jump", Maneuver.CatLeap => "cat leap", Maneuver.TicTac => "tic-tac", Maneuver.CornerSwing => "corner swing", _ => move.ToString().ToLower(),
     };
 
