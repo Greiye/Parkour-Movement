@@ -31,6 +31,7 @@ public partial class AllClassesTest : Node
         _player.UseFamiliarity = false;
         Motor.ClumsyMovement = false;
         _player.Enemies = false;
+        Wounds.Roll = () => 0.95f; // nothing bleeds, so damage is to the point
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--class="))?[8..] ?? "";
         (string Name, Func<Task> Test)[] all = [("Ranger", Ranger), ("Monk", Monk), ("Boxer", Boxer), ("Taekwondo", Taekwondo),
             ("Sorcerer", Sorcerer), ("Trapper", Trapper), ("Tinkerer", Tinkerer), ("Bard", Bard), ("Wizard", Wizard), ("Cartomancer", Cartomancer), ("Generalist", Generalist)];
@@ -519,6 +520,7 @@ public partial class AllClassesTest : Node
         float bolt = Dealt;
         Input.ActionPress("general_tool"); await Frames(16); await Press("general_heavy", 2); Free();
         await Frames(26);
+        await Look(0f);
         float before = Dealt;
         await Press("general_light", 25);
         Check("Follow up with the blade hits 30% harder", kit.Now == GeneralistKit.Tool.Blade && Dealt - before is > 12f and < 20f, $"bolt {bolt}, blade {Dealt - before}");

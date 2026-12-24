@@ -32,7 +32,7 @@ public partial class GrapplerKit : ClassKit
     private bool Holding => Hold.Victim != null;
     public override bool HandsFull => Holding;
 
-    public override float MoveScale => !Holding ? 1f : Hold.Pinning || Hold.IsBusy || Hold.Ground != GroundPosition.None ? 0f : Hold.Move == HoldMove.Overhead ? 0.4f : 0.55f;
+    public override float MoveScale => !Holding ? 1f : Hold.Pinning || Hold.Pressed != Against.None || Hold.IsBusy || Hold.Ground != GroundPosition.None ? 0f : Hold.Move == HoldMove.Overhead ? 0.4f : 0.55f * Mathf.Clamp(Mathf.Sqrt(Hold.Haul), 0.65f, 1.25f);
     public override bool BlocksJump => Holding;
 
     public override string Label(PadSlot slot) => (slot, Holding) switch
@@ -53,22 +53,36 @@ public partial class GrapplerKit : ClassKit
         PadLayer.Of("", "In combat", (PadSlot.X, "Palm strike"), (PadSlot.Y, "Shoulder charge"), (PadSlot.B, "Grab: torso. Look up for the head, down for the wrists, further for the ankles"), (PadSlot.RB, "Dodge roll"),
             (PadSlot.LB, "Taunt. Disarm, if they are armed"), (PadSlot.LT, "Guard (hold)"), (PadSlot.RT, "Command grab")),
         PadLayer.Of("Running", "at a sprint, or as named", (PadSlot.X, "Clothesline"), (PadSlot.Y, "Dropkick. Off a height: flying elbow"), (PadSlot.B, "Running tackle. Off a dodge: Rock Bottom. At someone down: mount")),
-        PadLayer.Of("Holding", "someone in your arms", (PadSlot.X, "Throw"), (PadSlot.Y, "Slam"), (PadSlot.B, "Drop"), (PadSlot.RB, "Suplex. From behind: belly-to-back throw"), (PadSlot.LB, "Spinebuster"), (PadSlot.LT, "Pin (hold)"), (PadSlot.RT, "Lift overhead")),
-        PadLayer.Of("Head", "a headlock", (PadSlot.X, "Headbutt"), (PadSlot.Y, "Snapdown"), (PadSlot.B, "Drop"), (PadSlot.RB, "Headlock takeover"), (PadSlot.LT, "Clinch (hold): get your breath back, and lean on theirs"), (PadSlot.RT, "Ram ahead, into a wall")),
-        PadLayer.Of("Wrists", "both wrists", (PadSlot.X, "Whip"), (PadSlot.Y, "Arm drag, to their back"), (PadSlot.B, "Drop"), (PadSlot.LB, "Take the weapon")),
-        PadLayer.Of("Ankles", "dragged along the floor", (PadSlot.X, "Giant swing. Again: let go"), (PadSlot.B, "Drop")),
+        PadLayer.Of("Holding", "someone in your arms", (PadSlot.X, "Throw"), (PadSlot.Y, "Slam"), (PadSlot.B, "Drop"), (PadSlot.RB, "Suplex. From behind: belly-to-back throw"), (PadSlot.LB, "Spinebuster"), (PadSlot.LT, "Pin (hold): against a wall, or over an edge. From behind: human shield"), (PadSlot.RT, "Lift overhead. With the pin: shake them until they give up or lose their weapon")).With(PadPart.RightStick, "Flick: yank them that way, into a wall or a person. Slowly: look around"),
+        PadLayer.Of("Head", "a headlock", (PadSlot.X, "Headbutt"), (PadSlot.Y, "Snapdown"), (PadSlot.B, "Drop"), (PadSlot.RB, "Headlock takeover"), (PadSlot.LT, "Clinch (hold): get your breath back, and lean on theirs"), (PadSlot.RT, "Ram ahead, into a wall"), (PadSlot.LB, "Face smash, at a table, rail, car or wall")).With(PadPart.RightStick, "Flick: yank them that way, into a wall or a person. Slowly: look around"),
+        PadLayer.Of("Wrists", "both wrists", (PadSlot.X, "Whip"), (PadSlot.Y, "Arm drag, to their back"), (PadSlot.B, "Drop"), (PadSlot.LB, "Take the weapon"), (PadSlot.LT, "Turn them into a human shield (hold)")).With(PadPart.RightStick, "Flick: yank them that way, into a wall or a person. Slowly: look around"),
+        PadLayer.Of("Ankles", "dragged along the floor", (PadSlot.X, "Giant swing. Again: let go"), (PadSlot.B, "Drop")).With(PadPart.RightStick, "Flick: yank them that way, into a wall or a person. Slowly: look around"),
         PadLayer.Of("Ground", "on top of someone", (PadSlot.X, "Punch"), (PadSlot.Y, "Elbow"), (PadSlot.B, "Stand up"), (PadSlot.RB, "Next position, up to full mount"), (PadSlot.LB, "Pull them up"), (PadSlot.LT, "Hold down (hold)"), (PadSlot.RT, "Take the back")),
-        PadLayer.Of("Overhead", "someone lifted", (PadSlot.X, "Hurl"), (PadSlot.Y, "Slam down"), (PadSlot.B, "Drop")),
+        PadLayer.Of("Pinned", "to a wall, or over an edge", (PadSlot.X, "Wall: punch the body. Edge: let go"), (PadSlot.Y, "Slam")),
+        PadLayer.Of("Overhead", "someone lifted", (PadSlot.X, "Hurl"), (PadSlot.Y, "Slam down"), (PadSlot.B, "Drop"), (PadSlot.RB, "Powerbomb")),
     ];
-    public override string SheetNote => "No jumping while holding someone. Keep the button of a takedown held to go down with them.";
+    public override string SheetNote => "No jumping while holding someone. Keep the button of a takedown held to go down with them. With a mouse, hold the middle button and flick to yank whoever you hold. What lights up is what the grab will take.";
 
     public override string Status => Warning + (Holding
-        ? $"{(Hold.Pinning ? "PINNING" : Hold.Clinching ? "CLINCH" : Hold.Ground != GroundPosition.None ? Hold.NameOf(Hold.Ground) : $"Holding {Hold.HeldFor:0.0}/{Hold.LongestHold:0} s")}   They escape: {(Hold.EscapeTime == EscapeTime.Never ? "never" : $"{100f * Hold.Escape / Hold.EscapeAt:0}%")}"
+        ? $"{(Hold.Shaking ? $"SHAKING {100f * Hold.Fear:0}%" : Hold.Shielding ? "SHIELDED" : Hold.Pinning ? "PINNING" : Hold.Clinching ? "CLINCH" : Hold.Ground != GroundPosition.None ? Hold.NameOf(Hold.Ground) : $"Holding {Hold.HeldFor:0.0}/{Hold.LongestHold:0} s")}   They escape: {(Hold.EscapeTime == EscapeTime.Never ? "never" : $"{100f * Hold.Escape / Hold.EscapeAt:0}%")}"
         : Cooling("command grab", "taunt"));
+
+    public override void Equip()
+    {
+        base.Equip();
+        Hold.Cracked += Crack;
+        PadLayout.Register(Jerking, key: Key.Ctrl, mouse: MouseButton.Middle);
+    }
+
+    public override void Unequip()
+    {
+        Hold.Cracked -= Crack;
+        base.Unequip();
+    }
 
     public override void Exit() { _slamIn = _dodged = 0f; _elbow = false; Hold.Release(); }
 
-    protected override void OnReleased() { _slamIn = 0f; base.OnReleased(); }
+    protected override void OnReleased() { _slamIn = _gutIn = 0f; base.OnReleased(); }
 
     public override void Tick(float dt, Vector3 wishDir)
     {
@@ -115,7 +129,7 @@ public partial class GrapplerKit : ClassKit
         var victim = Hold.Victim;
         Hold.Release();
         damage = Mathf.Round(damage * Self.Stats.ThrowPower);
-        victim.Take(new HitInfo { Source = Self, Direction = Self.Facing, Damage = damage, Stun = stun, Unblockable = true });
+        victim.Take(new HitInfo { Source = Self, Direction = Self.Facing, Damage = damage, Stun = stun, Unblockable = true, On = Wounds.All });
         victim.Floored = 1.6f;
         Slammed?.Invoke(victim);
         Host.Recover(0.45f);

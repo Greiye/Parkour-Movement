@@ -23,6 +23,13 @@ public sealed record HitInfo
 
     public float Drain { get; init; }               // breath knocked out of them, half as much through a guard. Goes under one that a feint drew
 
+    // Where on the body. A point that was touched counts for more or less by the part it is on; parts named by the move share its
+    // damage as written. With neither it is the torso.
+    public Vector3? At { get; init; }
+    public BodyZone[] On { get; init; }
+    public bool Cuts { get; init; }                 // can leave them bleeding
+    public Vector3? Along { get; init; }            // the way the edge went through them, for the mark it leaves. None: a point
+
     // Seconds of each, when it isn't blocked
     public float Slow { get; init; }
     public float Root { get; init; }

@@ -27,6 +27,7 @@ public partial class ClassSmokeTest : Node
         _player = _scene.GetNode<DemoPlayer>("Player");
         await Frames(2);
         _player.UseFamiliarity = false; // tested on its own
+        _player.BodyParts = false; // so is this, and the damage here is to the point
         Motor.ClumsyMovement = false;
         _player.Enemies = false; // each test brings its own
         int part = 0;
@@ -577,7 +578,7 @@ public partial class ClassSmokeTest : Node
         Check("Grab goes through guard", kit.Hold.Victim == _foe.Combatant, "held");
         Check("Buttons change while holding", x == "Palm strike" && kit.Label(PadSlot.X) == "Throw" && kit.Label(PadSlot.B) == "Drop" && kit.Label(PadSlot.RB) == "Suplex" && kit.Label(PadSlot.RT) == "Lift overhead", "X throws, B drops, RB suplexes");
         float yaw = _player.Rotation.Y;
-        Input.ActionPress("look_right");
+        Input.ActionPress("look_right", 0.8f);
         await Frames(20);
         Input.ActionRelease("look_right");
         Check("Camera is free while holding", Mathf.Abs(_player.Rotation.Y - yaw) > 0.5f, $"{Mathf.Abs(_player.Rotation.Y - yaw):0.0} rad");

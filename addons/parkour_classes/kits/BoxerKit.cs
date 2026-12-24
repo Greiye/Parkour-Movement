@@ -142,7 +142,7 @@ public class BoxerKit : MonkKit
     {
         float mult = _counter > 0f ? _wall ? 1.75f : 1.5f : 1f;
         (_roll, _next, _acting) = (0f, -1, 0f);
-        Throw(Rising with { Left = !right, Damage = Rising.Damage * mult, Clip = right ? "rising_hook_right" : "rising_hook_left" }, 6f, false);
+        Throw(Rising with { Left = !right, Damage = Rising.Damage * mult, On = [BodyZone.Head], Clip = right ? "rising_hook_right" : "rising_hook_left" }, 6f, false);
     }
 
     private bool Feinting => Held("monk_parry") && (!PeekABoo || _sinceParry < 0.2f);

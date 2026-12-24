@@ -12,9 +12,9 @@ public class TaekwondoKit : MonkKit
         Quick = new(1.9f, 1.2f, 8f, 0.1f, 0.18f) { Poise = 6f, Weapon = Fists, Clip = "front_kick" },
         Round = new(2.1f, 1.9f, 13f, 0.18f, 0.28f) { Poise = 12f, Knockback = 3f, Weapon = Fists, Clip = "round_kick" },
         Back = new(2.3f, 1.1f, 20f, 0.32f, 0.38f) { Poise = 20f, Knockback = 8f, Weapon = Fists, Clip = "spin_back_kick", Whole = true },
-        HookKick = new(2.1f, 1.7f, 20f, 0.36f, 0.44f) { Poise = 22f, Knockback = 2f, Stun = 0.7f, Low = 1.3f, Weapon = Fists, Clip = "spin_hook_kick", Whole = true },
+        HookKick = new(2.1f, 1.7f, 20f, 0.36f, 0.44f) { Poise = 22f, Knockback = 2f, Stun = 0.7f, Low = 1.3f, On = [BodyZone.Head], Weapon = Fists, Clip = "spin_hook_kick", Whole = true },
         Tornado = new(2.1f, 1.9f, 17f, 0.43f, 0.37f) { Poise = 18f, Knockback = 4f, Weapon = Fists, Clip = "tornado_kick", Whole = true, Moving = true },
-        Turning540 = new(2.2f, 2.4f, 26f, 0.56f, 0.44f) { Poise = 30f, Knockback = 6f, Floor = 1.2f, Weapon = Fists, Clip = "kick_540", Whole = true, Moving = true };
+        Turning540 = new(2.2f, 2.4f, 26f, 0.56f, 0.44f) { Poise = 30f, Knockback = 6f, Floor = 1.2f, On = [BodyZone.Head], Weapon = Fists, Clip = "kick_540", Whole = true, Moving = true };
     private const float TornadoRange = 4f, RunRange = 5f;
 
     private static readonly string[] Heights = ["High", "Middle", "Low"];
@@ -76,8 +76,8 @@ public class TaekwondoKit : MonkKit
         float reach = foe == null ? 1f : apart > kick.Range * 0.75f ? 1.3f : apart < 1f ? 0.6f : 1f;
         if (!hook) kick = _height switch
         {
-            0 => kick with { Low = 1.3f, Damage = kick.Damage * 1.25f, Clip = x ? "front_kick" : y ? "round_kick" : kick.Clip },
-            2 => kick with { Slow = 1.5f, Damage = kick.Damage * 0.85f, Clip = "leg_sweep", Whole = false },
+            0 => kick with { Low = 1.3f, On = [BodyZone.Head], Damage = kick.Damage * 1.25f, Clip = x ? "front_kick" : y ? "round_kick" : kick.Clip },
+            2 => kick with { Slow = 1.5f, Damage = kick.Damage * 0.85f, Clip = "leg_sweep", On = Wounds.Legs, Whole = false },
             _ => kick with { Poise = kick.Poise * 1.5f },
         };
         Throw(Stringed(kick with { Damage = kick.Damage * reach }, x ? 'X' : y ? 'Y' : 'B'), x ? 5f : 9f, Chambered);
