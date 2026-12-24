@@ -6,7 +6,7 @@ using ParkourMovement;
 
 namespace ParkourWeapons;
 
-public enum Weapon { None, Pistol, Knife, Hammer }
+public enum Weapon { None, Pistol, Knife, Hammer, Sword }
 
 // Anything that can be hurt by a shot, a slash or a thrown knife
 public interface IDamageable

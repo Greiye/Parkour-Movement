@@ -30,6 +30,7 @@ public partial class GrapplerKit : ClassKit
 
     private float _slamIn;      // counts down to the slam of a command grab
     private bool Holding => Hold.Victim != null;
+    public override bool HandsFull => Holding;
 
     public override float MoveScale => !Holding ? 1f : Hold.Pinning || Hold.Pressed != Against.None || Hold.IsBusy || Hold.Ground != GroundPosition.None ? 0f : Hold.Move == HoldMove.Overhead ? 0.4f : 0.55f * Mathf.Clamp(Mathf.Sqrt(Hold.Haul), 0.65f, 1.25f);
     public override bool BlocksJump => Holding;

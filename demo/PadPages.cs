@@ -4,12 +4,12 @@ using Godot;
 using ParkourClasses;
 using ParkourMovement;
 
-// The demo's gamepad sheet: moving about, climbing and going limp, and each class. In the pause menu, and printed as docs/gamepad-sheet.html.
+// The demo's gamepad sheet: moving about, climbing and going limp, the sword, and each class. In the pause menu, and printed as docs/gamepad-sheet.html.
 public static class PadPages
 {
     public const string PrintedAt = "res://docs/gamepad-sheet.html";
 
-    public static PadPage[] All() => [OnFoot(), Climbing(), .. DemoPlayer.ClassNames.Select(DemoPlayer.KitNamed).Where(k => k != null).Select(Described)];
+    public static PadPage[] All() => [OnFoot(), Climbing(), Swordplay(), .. DemoPlayer.ClassNames.Select(DemoPlayer.KitNamed).Where(k => k != null).Select(Described)];
 
     public static string Printed() => PadSheetHtml.Write("Gamepad reference", All(), MoveList.All.Append(PauseMenu.SlowMove).Concat(ParkourWeapons.ParkourWeapons.Moves));
 
@@ -38,6 +38,18 @@ public static class PadPages
             plain,
             PadLayer.Bound("Prone", "lying down", ("jump", "Stand up"), ("slide", "Rise to a crouch"), ("dash", "Roll over, face up or down")),
             PadLayer.Bound("Free", "free-running on", ("jump", "Front flip, wallspin")),
+        ]);
+    }
+
+    private static PadPage Swordplay()
+    {
+        ClassController.BindSword();
+        return new("Sword", "For any class. While it is out it has LT and X, and the class keeps the rest.",
+        [
+            PadLayer.Bound("", "Sword drawn", ("forward", "Move"), ("look_up", "Look"), (ClassController.SwordAction, "Draw the sword, or go back to the class's own weapons"),
+                (ClassController.SteerAction, "Hold: steer the blade"), (ClassController.SwingAction, "Swing down from the right")),
+            PadLayer.Bound("Steer", "holding {sword_steer}", ("look_up", "Put the blade anywhere. In the way it blocks, moving into a cut it parries, near the hilt it catches"), (ClassController.SwingAction, "Swing from there. In the middle: thrust")),
+            PadLayer.Bound("Bound", "blades locked or caught", (ClassController.SwingAction, "Mash: push, or pull free"), (ClassController.BreakAction, "Shove free, or disarm a caught blade")),
         ]);
     }
 

@@ -54,6 +54,7 @@ public partial class Striker : Node
 
     public void Begin(Strike strike)
     {
+        if (strike.Blade && Fighter.Sword is { Drawn: true } sword) strike = strike with { Weapon = sword.Item.Id };
         if (strike.Weapon != null && Familiarity != null) strike = Practised(strike);
         Current = strike;
         _time = 0f;

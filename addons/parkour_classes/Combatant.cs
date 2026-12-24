@@ -23,6 +23,7 @@ public partial class Combatant : Node3D
     public float Health { get; set; } = 100f;
     public float Stamina { get; set; } = 100f;
     public bool Guarding { get; set; }
+    public Sword Sword { get; set; }                // with one drawn, only its blade stops a blow
     public bool Resting { get; set; } = true;       // false stops stamina growing back
 
     // Seconds left of each
@@ -107,7 +108,8 @@ public partial class Combatant : Node3D
 
         Vector3 here = Body.GlobalPosition, from = hit.Source?.Body.GlobalPosition ?? here - hit.Direction;
         if (Cover is { IsAlive: true } cover && CombatRules.GuardCovers(from, here, Facing)) { cover.Take(hit with { Source = this, Unblockable = true, Knockback = 0f }); return HitResult.Blocked; }
-        if (Parrying > 0f && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing))
+        var (blade, turned) = hit.Swept || hit.Unblockable || Sword is not { Drawn: true } ? default : Sword.Answer(hit);
+        if ((Parrying > 0f && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing)) || turned)
         {
             Parrying = 0f;
             if (!hit.Ranged) hit.Source?.Unbalance(CombatRules.ParryPoise, hit.Recover + CombatRules.ParryStun);
@@ -115,8 +117,8 @@ public partial class Combatant : Node3D
             Struck?.Invoke(hit, HitResult.Evaded, 0f);
             return HitResult.Evaded;
         }
-        bool blocked = Guarding && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing);
-        float damage = CombatRules.Damage(hit, CombatRules.IsBehind(from, here, Facing), blocked, hit.Source is { Buffed: > 0f }, Marked > 0f);
+        bool blocked = hit.OnBlade || blade || (Guarding && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing));
+        float damage = hit.OnBlade ? 0f : CombatRules.Damage(hit, CombatRules.IsBehind(from, here, Facing), blocked, hit.Source is { Buffed: > 0f }, Marked > 0f);
         if (Exposed > 0f) damage = Mathf.Round(damage * CombatRules.ExposedMult);
         float soaked = Mathf.Min(Shield, damage);
         (Shield, damage) = (Shield - soaked, damage - soaked);
@@ -143,6 +145,9 @@ public partial class Combatant : Node3D
         if (!IsAlive) { Guarding = false; Died?.Invoke(); }
         return result;
     }
+
+    // Pushed back this fast, m/s, and nothing else
+    public void Shove(Vector3 way, float speed) => Push = (way with { Y = 0f }).Normalized() * speed / Weight;
 
     // Takes this much balance away and stuns this long, damage or not
     public void Unbalance(float poise, float stun)
