@@ -78,6 +78,12 @@ last longer with weight too. In combat there are no skids, only `Grip`. Weight d
 
 A class's stamina (attacks, dodges, guarding) is separate from the motor's `Stamina` (sprinting and hard moves).
 
+## Stats
+
+`Combatant.Stats` holds strength, endurance, wisdom and charisma, 1 to 20 like agility (which does for dexterity). 8 is normal and
+changes nothing. Read one with `Self.Stats.Strength` or `Self.Stats[Stat.Strength]`; `CharacterStats.Scale(rating, at1, at20)` turns one
+into a multiplier. A class doesn't set them, so they stay when it changes.
+
 ## Using it in your own controller
 
 Give the player a `Combatant` and a `Striker` (its `Fighter` is that combatant), then a `ClassController` with `Motor`, `Self`, `Striker` and

@@ -40,6 +40,18 @@ public static class WeaponModels
         return knife;
     }
 
+    // A short sledgehammer, held near the end
+    public static Node3D Hammer()
+    {
+        var hammer = new Node3D { Name = "Hammer" };
+        var iron = Paint(0.3f, 0.8f);
+        Box(hammer, new(0.03f, 0.036f, 0.62f), new(0f, 0f, -0.22f), new StandardMaterial3D { AlbedoColor = new Color(0.4f, 0.26f, 0.14f), Roughness = 0.8f });
+        Box(hammer, new(0.09f, 0.21f, 0.09f), new(0f, 0f, -0.52f), iron);
+        Box(hammer, new(0.1f, 0.03f, 0.1f), new(0f, 0.1f, -0.52f), iron);
+        Box(hammer, new(0.1f, 0.03f, 0.1f), new(0f, -0.1f, -0.52f), iron);
+        return hammer;
+    }
+
     // Puts a weapon in the right hand of a Mixamo-style skeleton, in metres whatever the skeleton's scale
     public static Node3D InHand(Skeleton3D skeleton, Node3D weapon)
     {

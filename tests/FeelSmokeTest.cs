@@ -396,6 +396,8 @@ public partial class FeelSmokeTest : Node
         await Tap("grap_disarm");
         await Frames(30);
         Check("Takes a knife away", armed && !foe.Combatant.Armed && kit.Label(PadSlot.LB) == "", "disarmed");
+        Check("And keeps it", _player.Weapons.Items.Exists(i => i.Taken && i.Slot == Weapon.Knife), $"{_player.Weapons.Items.Count} carried");
+        _player.Weapons.DropTaken();
         foe.QueueFree();
         _player.HitSounds.Played -= onSound;
         Classes.StandDown();

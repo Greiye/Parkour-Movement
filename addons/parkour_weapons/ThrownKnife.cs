@@ -7,6 +7,7 @@ namespace ParkourWeapons;
 public partial class ThrownKnife : Node3D
 {
     public ParkourWeapons Owner_ { get; set; }
+    public WeaponItem Item { get; init; }               // which knife it is, for whoever learns from it
     public Vector3 Velocity { get; set; }
     public float Damage { get; init; }
 
@@ -79,7 +80,7 @@ public partial class ThrownKnife : Node3D
     {
         if (_taught) return;
         _taught = true;
-        Owner_.Familiarity?.Earn(WeaponFamiliarity.Knife, ParkourWeapons.ThrowXp, hurt);
+        Owner_.Familiarity?.Earn(Item.Id, ParkourWeapons.ThrowXp, hurt);
     }
 
     private bool _taught;

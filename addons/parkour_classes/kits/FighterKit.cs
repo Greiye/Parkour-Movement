@@ -80,7 +80,7 @@ public class FighterKit : ClassKit
     }
 
     // Both knives may be thrown away
-    public override string WeaponInHand => Weapons is { Knives: 0 } ? Fists : Knife;
+    public override string WeaponInHand => Weapons is { Knives: 0 } ? Fists : Weapons?.IdOf(ParkourWeapons.Weapon.Knife) ?? Knife;
 
     public override void Enter() { _chain = 0; Weapons?.Draw(ParkourWeapons.Weapon.Knife); }
 

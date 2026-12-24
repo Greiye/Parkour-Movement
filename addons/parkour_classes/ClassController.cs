@@ -35,7 +35,7 @@ public partial class ClassController : Node
     public event Action StanceChanged;
 
     private readonly record struct ButtonNames(StringName Jump, StringName Dash, StringName Slide, StringName Flip, StringName Freerun, StringName Prone, StringName Ragdoll,
-        StringName Attack, StringName Aim, StringName Pistol, StringName Knife, StringName Next);
+        StringName Attack, StringName Aim, StringName Pistol, StringName Knife, StringName Hammer, StringName Next);
     private ButtonNames _names;
     private MoveSet _moves;
     private Godot.Collections.Array<Maneuver> _alsoAllow;
@@ -95,7 +95,7 @@ public partial class ClassController : Node
         else
         {
             _names = new(Motor.JumpAction, Motor.DashAction, Motor.SlideAction, Motor.FlipAction, Motor.FreerunAction, Motor.ProneAction, Motor.RagdollAction,
-                Weapons?.AttackAction, Weapons?.AimAction, Weapons?.PistolAction, Weapons?.KnifeAction, Weapons?.NextAction);
+                Weapons?.AttackAction, Weapons?.AimAction, Weapons?.PistolAction, Weapons?.KnifeAction, Weapons?.HammerAction, Weapons?.NextAction);
             (_moves, _alsoAllow, _rating) = (Motor.Moves, Motor.AlsoAllow, Motor.Agility.Rating);
             _feet = (Motor.SkidBaseDuration, Motor.SkidPerSpeed, Motor.StartBaseDuration);
         }
@@ -123,7 +123,7 @@ public partial class ClassController : Node
         if (Weapons != null)
         {
             Weapons.Draw(ParkourWeapons.Weapon.None);
-            Weapons.AttackAction = Weapons.AimAction = Weapons.PistolAction = Weapons.KnifeAction = Weapons.NextAction = Unused;
+            Weapons.AttackAction = Weapons.AimAction = Weapons.PistolAction = Weapons.KnifeAction = Weapons.HammerAction = Weapons.NextAction = Unused;
         }
         kit.Equip();
     }
@@ -145,12 +145,27 @@ public partial class ClassController : Node
     private void GiveBack()
     {
         ParkourButtons();
-        if (Weapons != null) (Weapons.AttackAction, Weapons.AimAction, Weapons.PistolAction, Weapons.KnifeAction, Weapons.NextAction) = (_names.Attack, _names.Aim, _names.Pistol, _names.Knife, _names.Next);
+        if (Weapons != null) (Weapons.AttackAction, Weapons.AimAction, Weapons.PistolAction, Weapons.KnifeAction, Weapons.HammerAction, Weapons.NextAction) = (_names.Attack, _names.Aim, _names.Pistol, _names.Knife, _names.Hammer, _names.Next);
     }
 
     private void ParkourButtons()
         => (Motor.JumpAction, Motor.DashAction, Motor.SlideAction, Motor.FlipAction, Motor.FreerunAction, Motor.ProneAction, Motor.RagdollAction)
             = (_names.Jump, _names.Dash, _names.Slide, _names.Flip, _names.Freerun, _names.Prone, _names.Ragdoll);
+
+    // Call when a foe's weapon is wrested from them: it is ours now, with nothing learned about it. Null if they had none
+    public ParkourWeapons.WeaponItem TakeWeapon(Combatant foe)
+    {
+        if (!foe.Armed) return null;
+        var item = foe.Holding ?? ParkourWeapons.WeaponItem.New(ParkourWeapons.Weapon.Knife);
+        (foe.Armed, foe.Holding) = (false, null);
+        Weapons?.TakeFromEnemy(item);
+        return item;
+    }
+
+    // How fast this character learns a weapon, for WeaponFamiliarity.SkillSpeed: strength for the heavy ones, agility for the light, 1 at 8
+    public float SkillSpeed(string weapon)
+        => ParkourWeapons.WeaponFamiliarity.FamilyOf(weapon) == ParkourWeapons.WeaponFamily.Unarmed ? 1f
+            : CharacterStats.Scale(ParkourWeapons.WeaponFamiliarity.IsHeavy(weapon) ? Self.Stats.Strength : Motor.Agility.Rating, 0.6f, 1.8f);
 
     // The host calls this every physics frame, just before Motor.Step.
     public void Tick(float dt, Vector3 wishDir)
