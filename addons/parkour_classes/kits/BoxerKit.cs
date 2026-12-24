@@ -43,7 +43,7 @@ public class BoxerKit : MonkKit
         PadLayer.Of("!", "after a slip", (PadSlot.X, "Counter jab"), (PadSlot.Y, "Counter cross"), (PadSlot.B, "Counter hook")),
     ];
     public override string SheetNote => "With a wall close behind, slips are free and counters hit hardest.";
-    public override string Status => $"{(PeekABoo ? "Peek-a-boo" : "Long guard")}{(_wall ? "   ON THE ROPES" : "")}{(_counter > 0f ? "   COUNTER" : "")}";
+    public override string Status => $"{(PeekABoo ? "Peek-a-boo" : "Long guard")}{(Power && !InMotion ? "   LOADED" : "")}{(_wall ? "   ON THE ROPES" : "")}{(_counter > 0f ? "   COUNTER" : "")}";
 
     protected override void Swap() => PeekABoo = !PeekABoo;
     protected override void Open() => _counter = CounterTime;

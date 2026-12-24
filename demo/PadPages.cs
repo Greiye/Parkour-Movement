@@ -28,8 +28,8 @@ public static class PadPages
             ("dash", "Dash. Hold: lunge"), ("freerun", "Free-running on or off"), ("flip", "Flip: back, round-off, side"),
             ("ragdoll", "Hold: go limp"), ("sprint_toggle", "Sprint"), ("camera_view", "Camera view"), ("aim", "Aim"), ("attack", "Shoot, slash, throw"),
             ("weapon_next", "Pistol, knives, hammer, none"), ("slowmo", "Slow motion"), ("reset", ButtonMap.Of("reset", true).Any(e => e.IsAction("camera_view")) ? "Hold: start over" : "Start over"), ("pause", "Pause menu"),
-            (ClassController.LockAction, "With a class: lock on, draw weapons"), (CaptureTool.CaptureTool.PhotoAction, "Photo"), (CaptureTool.CaptureTool.RecordAction, "Record"));
-        return new("On foot", "Without a class, or with one before weapons are drawn. A class has no pistol, and {shared_lock} draws its weapons.",
+            (ClassController.LockAction, "With a class: lock on, draw or put away weapons"), (CaptureTool.CaptureTool.PhotoAction, "Photo"), (CaptureTool.CaptureTool.RecordAction, "Record"));
+        return new("On foot", $"Without a class, or with one before weapons are drawn. A class has no pistol. Its {PadLayout.Name(PadSlot.LT, true)} and {PadLayout.Name(PadSlot.RT, true)} draw its weapons and act at once, and {MoveList.ButtonFor(ClassController.LockAction, true)} draws them or puts them away.",
         [
             plain,
             PadLayer.Bound("Prone", "lying down", ("jump", "Stand up"), ("slide", "Rise to a crouch"), ("dash", "Roll over, face up or down")),

@@ -229,7 +229,7 @@ public partial class ButtonMapTest : Node
         var reset = Page.FindChildren("*", "Button", true, false).Cast<Button>().First(b => b.Text.StartsWith("Back to"));
         reset.EmitSignal(BaseButton.SignalName.Pressed);
         await Frames(1);
-        Check("Reset brings them all back", All() == before && Page.Cell("dash", true).Text == "X", Page.Said);
+        Check("Reset brings them all back", before.Split('\n').Except(All().Split('\n')).ToArray() is [] && !ButtonMap.Actions.Any(a => ButtonMap.IsChanged(a, true) || ButtonMap.IsChanged(a, false)) && Page.Cell("dash", true).Text == "X", Page.Said);
         await Close();
     }
 

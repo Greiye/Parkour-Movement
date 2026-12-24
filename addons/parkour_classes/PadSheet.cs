@@ -89,7 +89,7 @@ public static class PadSheet
         if (!kit.ClaimsSprintToggle) Bound("sprint_toggle", "Sprint");
         if (layers.Length > 0) layers[0] = layers[0] with { Lines = [.. layers[0].Lines, .. shared] };
         layers = Array.ConvertAll(layers, l => l with { Tag = Live(l.Tag), When = Live(l.When), Lines = Array.ConvertAll(l.Lines, line => (line.Part, Live(line.Text))) });
-        return new(kit.Definition.Name, Live($"R3 draws weapons and starts combat. Before that, and while climbing, the buttons are parkour's.{(kit.SheetNote == "" ? "" : " " + kit.SheetNote)}"), layers);
+        return new(kit.Definition.Name, Live($"LT or RT draws weapons and acts. R3 draws or stows them. Without them, the rest are parkour's.{(kit.SheetNote == "" ? "" : " " + kit.SheetNote)}"), layers);
     }
 
     // --- the drawing, for screen and paper alike

@@ -51,7 +51,6 @@ public partial class ButtonsPage : VBoxContainer
         AddChild(_said = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(0f, 50f), VerticalAlignment = VerticalAlignment.Center, Modulate = new Color("#8fd0dc") });
         AddChild(_reset = new Button { Text = "Back to the usual buttons" });
         _reset.Pressed += () => { ButtonMap.Reset(); Say("All buttons are back as they came."); Changed?.Invoke(); };
-        AddChild(_rows = new VBoxContainer());
         GrapplerKit.BindJerk();
         ClassController.BindSword();
         foreach (var line in Lines) { ButtonMap.Use(line.Key, line.Use); ButtonMap.Use(line.Pad, line.Use); }
@@ -93,7 +92,8 @@ public partial class ButtonsPage : VBoxContainer
 
     private void Lay(Line[] lines)
     {
-        foreach (var child in _rows.GetChildren()) { _rows.RemoveChild(child); child.QueueFree(); }
+        if (_rows != null) { _rows.Hide(); _rows.QueueFree(); }
+        AddChild(_rows = new VBoxContainer());
         _cells.Clear();
         _slots.Clear();
         foreach (var group in lines.GroupBy(l => l.Heading))
