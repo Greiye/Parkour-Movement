@@ -17,7 +17,7 @@ public partial class CampaignScreen : CanvasLayer
     public override void _Ready()
     {
         (Layer, ProcessMode) = (20, ProcessModeEnum.Always);
-        AddChild(_lines = Column(0.2f));
+        AddChild(_lines = Column(0.1f));
         _lines.AddChild(_big = Line(44));
         _lines.AddChild(_small = Line(22));
         AddChild(_bar = Column(0.03f));
