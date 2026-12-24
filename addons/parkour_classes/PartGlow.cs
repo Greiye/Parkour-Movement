@@ -30,7 +30,7 @@ public partial class PartGlow : Node
 
     public override void _Process(double delta)
     {
-        var aimed = Classes?.AimedAt;
+        var aimed = Classes?.Kit is GrapplerKit { Grabbable: not null } ? null : Classes?.AimedAt;      // the part a grab would close on has its own light
         // The middle of someone, with nothing picked, goes without saying
         if (aimed is not { } at || (at.Zone == BodyZone.Torso && Classes.Called == null && (IsInstanceValid(Classes.Target) || !Classes.Kit.Aims))) { Clear(); return; }
         if (at.Foe != _on || at.Zone != _zone || !IsInstanceValid(_on))

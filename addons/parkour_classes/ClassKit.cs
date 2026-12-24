@@ -37,6 +37,9 @@ public abstract class ClassKit
     public virtual bool ClaimsSprintToggle => false;    // L3 is the class's in combat
     public virtual float MoveScale => 1f;
     public virtual bool BlocksJump => false;
+    public virtual bool ClaimsFlick => false;           // flicking the right stick is the class's
+    public virtual bool TakesLook => false;             // the camera leaves the right stick and mouse alone, and Swept hears the mouse
+    public virtual void Swept(Vector2 by) { }
     public virtual bool HandsFull => false;             // holding someone, so there is no hand for a sword
 
     public virtual bool TriggersInMotion => false;      // LT and RT stay the class's during every parkour move
@@ -60,16 +63,16 @@ public abstract class ClassKit
     protected float CooldownLeft(string key) => _cooldowns.GetValueOrDefault(key);
     protected void Cool(string key, float seconds) => _cooldowns[key] = seconds;
 
-    protected bool Held(string action) => Live(SlotOf(action)) && Input.IsActionPressed(action);
+    protected bool Held(string action) => Live(SlotOf(action).GetValueOrDefault()) && Host.IsHeld(action);
     protected bool Live(PadSlot slot) => !Host.SwordTakes(slot) && (Host.KitHasButtons || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
-    private PadSlot SlotOf(string action) => Array.Find(Actions, a => a.Name == action).Slot;
+    internal PadSlot? SlotOf(string action) => Array.Find(Actions, a => a.Name == action)?.Slot;
     internal string ActionOn(PadSlot slot) => Array.Find(Actions, a => a.Slot == slot)?.Name;
 
     // True once per press. It uses the press up for every action on the same button.
     protected bool Pressed(string action)
     {
         if (_presses.GetValueOrDefault(action) <= 0f) return false;
-        Forget(SlotOf(action));
+        Forget(SlotOf(action).GetValueOrDefault());
         return true;
     }
 
@@ -106,7 +109,7 @@ public abstract class ClassKit
         foreach (var action in Actions)
         {
             float left = _presses.GetValueOrDefault(action.Name) - dt;
-            _presses[action.Name] = Live(action.Slot) && Input.IsActionJustPressed(action.Name) ? PressMemory : left;
+            _presses[action.Name] = Live(action.Slot) && Host.IsJustPressed(action.Name) ? PressMemory : left;
         }
     }
 

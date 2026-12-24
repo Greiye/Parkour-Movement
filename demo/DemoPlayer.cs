@@ -204,6 +204,7 @@ public partial class DemoPlayer : CharacterBody3D
         AddChild(new PartGlow { Classes = Classes });
         Classes.PartCalled += part => Flash($"Aim: {Wounds.Name(part)}");
         AddChild(new StrikeArms { Classes = Classes, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Slip = Animator.Slip });
+        AddChild(new GrabGlow { Classes = Classes });
         AddChild(SwordArms = new SwordArms { Sword = Classes.Sword, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
         AddChild(new KitProps { Classes = Classes, Skeleton = Weapons.Skeleton });
         Hud.GetParent().AddChild(Pad = new PadPanel
@@ -382,6 +383,9 @@ public partial class DemoPlayer : CharacterBody3D
             if (clip is "clothesline" or "dropkick" or "headbutt" or "taunt" or "elbow_drop") Flash(clip == "elbow_drop" ? "Flying elbow" : char.ToUpper(clip[0]) + clip[1..]);
         };
         grappler.Struck += (foe, damage) => HitSounds.Play("punch", foe.Body.GlobalPosition + Vector3.Up, damage >= 14f ? 2f : -1f, damage >= 14f ? 0.85f : 1.05f);
+        grappler.Hold.Yanked += _ => { Flash("Yank"); HitSounds.Play("seize", GlobalPosition + Vector3.Up * 1.2f, 0f, 1.15f); Animator.Sounds.Say("effort"); };
+        grappler.Hold.Pinned += against => { Flash(against == Against.Wall ? "Wall pin" : "Over the edge"); HitSounds.Play(against == Against.Wall ? "body_fall" : "seize", GlobalPosition + Vector3.Up * 1.2f); };
+        grappler.Hold.Cracked += foe => { if (foe.Yielded > 0f) Flash("They give up"); };
         grappler.Hold.Landed += _ => { HitSounds.Play("slam", GlobalPosition + Vector3.Up * 0.3f, 2f); HitSounds.Play("body_fall", GlobalPosition + Vector3.Up * 0.3f, -2f); };
         grappler.Slammed += foe => { HitSounds.Play("slam", foe.Body.GlobalPosition, 2f); HitSounds.Play("body_fall", foe.Body.GlobalPosition, -2f); };
         grappler.Disarmed += foe => { Flash("Disarm"); HitSounds.Play("ring", foe.Body.GlobalPosition + Vector3.Up, -3f, 1.2f); };
@@ -433,6 +437,7 @@ public partial class DemoPlayer : CharacterBody3D
     {
         if (e is InputEventMouseMotion m && Input.MouseMode == Input.MouseModeEnum.Captured)
         {
+            if (Classes.TakesLook) { Classes.Kit.Swept(m.Relative); return; }
             if (Classes.Steering) { Classes.SteerBy(m.Relative); return; }
             if (Classes.Calling) { Classes.CallBy(m.Relative); return; }
             if (!Motor.IsWallJumping && !Classes.FacesTarget) RotateY(-m.Relative.X * MouseSensitivity);
@@ -535,8 +540,7 @@ public partial class DemoPlayer : CharacterBody3D
 
     private void Look(float dt)
     {
-        Vector2 stick = Input.GetVector("look_left", "look_right", "look_up", "look_down");
-        if (Classes.Steering) stick = Vector2.Zero;     // the blade has it
+        Vector2 stick = Classes.TakesLook || Classes.Steering ? Vector2.Zero : Classes.LookStick;     // the class or the blade has it
         stick *= stick.Length(); // finer control near the centre
         if (Classes.FacesTarget)
         {

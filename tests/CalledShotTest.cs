@@ -165,6 +165,21 @@ public partial class CalledShotTest : Node
         var high = Self.Take(new HitInfo { Source = Foe, Direction = Vector3.Back, Damage = 5f, At = Self.PointOn(BodyZone.Head) });
         var low_ = Self.Take(new HitInfo { Source = Foe, Direction = Vector3.Back, Damage = 5f, At = Self.PointOn(BodyZone.Torso) });
         Check("A blow at the head finds nothing, one at the body lands", high == HitResult.Evaded && low_ == HitResult.Hit, $"{high}, {low_}");
+
+        // One of the enemies shows it too, and the player's stick picks nothing for them
+        var foe = _player.AddFoe("Boxer", _player.GlobalPosition + Vector3.Forward * 6f, new EnemySquad(new EnemyTuning()), Mathf.Pi);
+        await Frames(30);
+        var brow = Follow("Head", (Skeleton3D)foe.FindChildren("*", "Skeleton3D", true, false)[0]);
+        Vector3 At() => foe.GlobalBasis.Inverse() * (brow.GlobalPosition - foe.GlobalPosition);
+        Vector3 stood = At();
+        float moved = 0f;
+        Input.ActionPress("look_up", 0.3f);
+        foe.Classes.Pad.Down(foe.Classes.Kit.SlotOf("monk_slip") ?? default);
+        for (int i = 0; i < 20; i++) { await Frames(1); moved = Mathf.Max(moved, (At() - stood).Length()); }
+        Free();
+        Check("An enemy boxer's head moves as well", moved > 0.2f, $"{moved:0.00} m");
+        Check("The player's stick picks nothing for them", foe.Classes.Called == null && !foe.Classes.Calling, $"{foe.Classes.Called}");
+        foe.QueueFree();
     }
 
     private static readonly (string[] Ways, BodyZone Zone)[] Calls = [(["look_up"], BodyZone.Head), (["look_right"], BodyZone.LeftArm), (["look_left"], BodyZone.RightArm), (["look_down"], BodyZone.LeftLeg), (["look_up", "look_down"], BodyZone.Torso)];
@@ -172,9 +187,9 @@ public partial class CalledShotTest : Node
     // --- helpers
 
     // Where a bone ends up after everything that moves it
-    private BoneAttachment3D Follow(string ending)
+    private BoneAttachment3D Follow(string ending, Skeleton3D sk = null)
     {
-        var sk = _player.Weapons.Skeleton;
+        sk ??= _player.Weapons.Skeleton;
         if (sk.GetNodeOrNull<BoneAttachment3D>("Test" + ending) is { } had) return had;
         var it = new BoneAttachment3D { Name = "Test" + ending, BoneName = Enumerable.Range(0, sk.GetBoneCount()).Select(i => sk.GetBoneName(i)).First(n => n.EndsWith(ending)) };
         sk.AddChild(it);

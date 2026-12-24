@@ -112,8 +112,8 @@ public partial class Striker : Node
         Familiarity?.Earn(strike.Weapon, strike.Xp, hurt);
     }
 
-    // Nearest first
-    private List<Combatant> Reached(Strike strike)
+    // Who it would land on from here, nearest first
+    public List<Combatant> Reached(Strike strike)
     {
         var found = new List<Combatant>();
         Vector3 from = Fighter.Body.GlobalPosition;

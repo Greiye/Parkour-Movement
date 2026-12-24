@@ -23,20 +23,26 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     public Sword Sword { get; private set; }         // with DummyMode.Sword, and the head behind it
     public SwordDrill Drill { get; private set; }
     public event System.Action<string> Stepped;      // on what, for footsteps
+    public Color? Pants { get; init; }
     public string Current { get; private set; } = "";
 
     private const float StepLength = 0.68f;
     private static PackedScene _soldier;
-    private readonly float _gravity = ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle();
+    protected readonly float _gravity = ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle();
     private Node3D _model, _knife;
-    private AnimationPlayer _anim;
+    protected AnimationPlayer _anim;
     private Reel _reel;
+    protected SlipBody _slip;           // a class fighter's
+    private float Sunk => _reel.HipDrop + (_slip?.HipDrop ?? 0f);
     private HandIK _legs;       // keeps the feet on the floor as the knees give
-    private Skeleton3D _skeleton;
-    private float _attackIn, _down, _lock, _unarmed, _rest, _pace;
+    protected Skeleton3D _skeleton;
+    protected float _lock;      // seconds a clip played once still has to go
+    private float _attackIn, _down, _unarmed, _rest, _pace;
     private float _walked;
-    private bool _floored, _onFront;
-    private Vector3 _home, _goal;
+    protected bool _floored;
+    private bool _onFront;
+    protected Vector3 _home;
+    private Vector3 _goal;
     private Label3D _mark;
 
     // One coat of paint for all of them
@@ -58,7 +64,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         _soldier ??= GD.Load<PackedScene>("res://demo/models/soldier.glb");
         AddChild(_model = _soldier.Instantiate<Node3D>());
         _model.Scale = Vector3.One * (1.8f / 2.79f);
-        Dress(_model, Shirt);
+        Dress(_model, Shirt, Pants);
         var skeleton = _skeleton = (Skeleton3D)_model.FindChildren("*", "Skeleton3D", true, false)[0];
         _anim = (AnimationPlayer)_model.FindChildren("*", "AnimationPlayer", true, false)[0];
         PoseClips.AddTo(_anim, skeleton);
@@ -74,7 +80,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
             Drill = new SwordDrill { Sword = Sword };
             var hands = new HandIK();
             skeleton.AddChild(hands);
-            AddChild(new SwordArms { Sword = Sword, Ik = hands, Skeleton = skeleton, Offset = () => Vector3.Down * _reel.HipDrop, Owns = true });
+            AddChild(new SwordArms { Sword = Sword, Ik = hands, Skeleton = skeleton, Offset = () => Vector3.Down * Sunk, Owns = true });
         }
         Arm();
         AddChild(_mark = new Label3D { Position = Vector3.Up * 2.05f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, PixelSize = 0.004f, FontSize = 48, OutlineSize = 14, Modulate = new Color(1f, 0.45f, 0.3f) });
@@ -83,18 +89,21 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
 
         Combatant.Died += () => { _down = DownTime; Striker.Cancel(); CollisionLayer = 0; if (Combatant.HeldPoseWeight > 0.5f) LieAsHeld(); else if (!_floored) OneShot("fall_back", 0.06f, 0.56f, 0.6f); _floored = true; };
         Combatant.Struck += Feel;
-        Striker.Started += strike => OneShot(Combatant.Armed ? "slash" : "punch_cross", 0f, Combatant.Armed ? 0.95f : 0.85f, strike.WindUp + strike.Recover);
+        Striker.Started += Swing;
     }
 
-    // The player's model, told apart by its shirt. None gives it back its own
-    public static void Dress(Node3D model, Color? shirt)
+    protected virtual void Swing(Strike strike) => OneShot(Combatant.Armed ? "slash" : "punch_cross", 0f, Combatant.Armed ? 0.95f : 0.85f, strike.WindUp + strike.Recover);
+
+    // The player's model, told apart by its shirt, and an enemy by its pants. None gives it back its own
+    public static void Dress(Node3D model, Color? shirt, Color? pants = null)
     {
         foreach (var node in model.FindChildren("*", "MeshInstance3D", true, false))
         {
             var mesh = (MeshInstance3D)node;
             string name = mesh.Name.ToString();
-            if (name != "body_Cube" && !name.StartsWith("arm")) continue;
-            if (shirt is not { } color) { mesh.SetSurfaceOverrideMaterial(0, null); continue; }
+            bool legs = name.StartsWith("leg") || name.StartsWith("hips");
+            if (!legs && name != "body_Cube" && !name.StartsWith("arm")) continue;
+            if ((legs ? pants : shirt) is not { } color) { mesh.SetSurfaceOverrideMaterial(0, null); continue; }
             if (!Cloth.TryGetValue(color, out var paint))
             {
                 paint = mesh.Mesh.SurfaceGetMaterial(0) is StandardMaterial3D was ? (StandardMaterial3D)was.Duplicate() : new StandardMaterial3D();
@@ -137,7 +146,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
-        if (_down > 0f && (_down -= dt) <= 0f) { Combatant.Restore(); Arm(); CollisionLayer = Combatant.FighterLayer; }
+        Rise(dt);
         bool able = Combatant.IsAlive && Combatant.Stunned <= 0f && Combatant.HeldBy == null && !_floored && Combatant.Yielded <= 0f;
         if (Mode == DummyMode.Guard) Combatant.Guarding = able;
         if (Mode is DummyMode.Attack or DummyMode.Knife && able) Attack(dt);
@@ -152,13 +161,29 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         Vector3 push = Combatant.Push;
         Velocity = new Vector3(push.X + walk.X, IsOnFloor() ? 0f : Velocity.Y - _gravity * dt, push.Z + walk.Z);
         MoveAndSlide();
-        if (IsOnFloor() && !_floored && (_walked += walk.Length() * dt) > StepLength)
+        Tread(walk.Length() * dt);
+        if (GlobalPosition.Y < -20f) { GlobalPosition = _home; Velocity = Vector3.Zero; } // thrown off the map
+    }
+
+    // Back on its feet some time after it was beaten
+    protected void Rise(float dt)
+    {
+        if (_down <= 0f || !GetsUp || (_down -= dt) > 0f) return;
+        Combatant.Restore();
+        Arm();
+        CollisionLayer = Combatant.FighterLayer;
+    }
+    protected virtual bool GetsUp => true;
+
+    // A footstep every so many metres
+    protected void Tread(float metres)
+    {
+        if (IsOnFloor() && !_floored && (_walked += metres) > StepLength)
         {
             _walked = 0f;
             string on = GetLastSlideCollision() is { } floor ? HitSounds.SurfaceOf(floor.GetCollider()) : "";
             Stepped?.Invoke(on == "" ? "stone" : on);
         }
-        if (GlobalPosition.Y < -20f) { GlobalPosition = _home; Velocity = Vector3.Zero; } // thrown off the map
     }
 
     // From one spot near home to another, with a pause at each
@@ -227,7 +252,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
 
     private int Bone(string ending) { for (int i = 0; i < _skeleton.GetBoneCount(); i++) if (_skeleton.GetBoneName(i).EndsWith(ending)) return i; return 0; }
 
-    private void Play(string clip, float rate = 1f, float blend = 0.2f)
+    protected void Play(string clip, float rate = 1f, float blend = 0.2f)
     {
         if (Current != clip) _anim.SpeedScale = 1f;
         if (Current != clip || !_anim.IsPlaying()) _anim.Play(clip, blend);
@@ -236,7 +261,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     }
 
     // Plays part of a clip, backward too, in this many seconds
-    private void OneShot(string clip, float from, float to, float seconds, float blend = 0.1f)
+    protected void OneShot(string clip, float from, float to, float seconds, float blend = 0.1f)
     {
         _anim.SpeedScale = 1f;
         _anim.Play(clip, blend);
@@ -276,6 +301,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         {
             float walking = (flat - Combatant.Push).Dot(Combatant.Facing);
             if (Combatant.Yielded > 0f && Combatant.IsAlive) Play("yield");
+            else if (Gait(flat - Combatant.Push)) { }
             else if ((Mode == DummyMode.Roam || Combatant.Lured > 0f) && walking > 0.2f && _pace > 0f) Play("walk", walking / _pace);
             else if (Combatant.Guarding || (Mode is DummyMode.Attack or DummyMode.Knife or DummyMode.Sword && Combatant.IsAlive)) Play("guard");
             else Play("idle");
@@ -283,13 +309,18 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         _knife.Visible = Combatant.Armed && Sword == null;
 
         // The model faces +Z. Someone who has hold of the body says where it goes
-        var own = new Transform3D(GlobalBasis.Orthonormalized() * new Basis(Vector3.Up, Mathf.Pi), GlobalPosition + Vector3.Down * _reel.HipDrop);
+        var own = new Transform3D(GlobalBasis.Orthonormalized() * new Basis(Vector3.Up, Mathf.Pi), GlobalPosition + Vector3.Down * Sunk);
         float held = Combatant.HeldPoseWeight;
         _legs.Floor = held > 0f || !IsOnFloor() ? 0f : 0.07f;
-        _legs.Left.Shift = _legs.Right.Shift = held > 0f ? Vector3.Zero : Vector3.Up * _reel.HipDrop;
+        _legs.Left.Shift = _legs.Right.Shift = held > 0f ? Vector3.Zero : Vector3.Up * Sunk;
+        own = Combatant.Leaning(own);
         if (held > 0f) own = own.InterpolateWith(Combatant.HeldPose.Orthonormalized(), Mathf.SmoothStep(0f, 1f, held));
         _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f)), own.Origin);
 
-        _mark.Text = !Combatant.IsAlive ? "" : Combatant.Staggered > 0f ? "staggered" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : Wounds.Enabled ? Combatant.Wounds.Summary() : "";
+        _mark.Text = Thought + (!Combatant.IsAlive ? "" : Combatant.Staggered > 0f ? "staggered" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : Wounds.Enabled ? Combatant.Wounds.Summary() : "");
     }
+
+    // For those who move about in ways of their own: true when it has chosen a clip
+    protected virtual bool Gait(Vector3 velocity) => false;
+    protected virtual string Thought => "";
 }

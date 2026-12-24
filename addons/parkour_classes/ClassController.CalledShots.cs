@@ -21,7 +21,7 @@ public partial class ClassController
     private bool _pushed;
 
     // The look belongs to the part aimed at, not the camera
-    public bool Calling => CalledShots && FacesTarget && KitHasButtons && !Steering;
+    public bool Calling => CalledShots && FacesTarget && KitHasButtons && !Steering && Pad == null && !Kit.ClaimsFlick;
     public BodyZone? Called => CalledShots && FacesTarget && Target == _calledOn ? _called : null;      // null until one is picked
 
     // Which part an attack goes for just now. A right hand reaches their left side
