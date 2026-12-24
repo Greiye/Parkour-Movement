@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
@@ -333,10 +334,16 @@ public partial class GrapplingTest : Node
         // The middle of what is lit, against the bone that part hangs from
         string Lit()
         {
-            if (_foe.FindChildren("KORILit", "MeshInstance3D", true, false).OfType<MeshInstance3D>().FirstOrDefault(m => !m.IsQueuedForDeletion()) is not { } lit) return "";
-            var at = lit.Mesh.SurfaceGetArrays(0);
-            var points = at[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-            float middle = at[(int)Mesh.ArrayType.Index].AsInt32Array().Average(i => points[i].Y) / 2.815f;
+            var heights = new List<float>();
+            foreach (var lit in _foe.FindChildren("*Lit", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Where(m => !m.IsQueuedForDeletion()))
+            {
+                var at = lit.Mesh.SurfaceGetArrays(0);
+                var points = at[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                // The skinned piece as it was modelled, in centimetres of a 2.79 m figure; the rigid ones where they are
+                heights.AddRange(at[(int)Mesh.ArrayType.Index].AsInt32Array().Select(i => lit.Skin != null ? points[i].Y * 100f / 2.79f : ((lit.GlobalTransform * points[i]).Y - _foe.GlobalPosition.Y) / 1.8f));
+            }
+            if (heights.Count == 0) return "";
+            float middle = heights.Average();
             return $"{middle:0.00}";
         }
         foreach (var (pitch, part, low, high) in new[] { (Level, BodyPart.Torso, 0.5f, 0.75f), (Head, BodyPart.Head, 0.87f, 1f), (Wrists, BodyPart.Wrists, 0.5f, 0.7f), (Ankles, BodyPart.Ankles, 0f, 0.25f) })
