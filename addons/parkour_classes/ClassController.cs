@@ -345,6 +345,7 @@ public partial class ClassController : Node
     private void Draw()
     {
         InCombat = true;
+        if (Kit.Fences && SwordGone <= 0f) SwordOut = true;
         Sword.Drawn = SwordOut;      // or the press that draws goes to the class
         _quiet = 0f;
         Kit.ForgetPresses();

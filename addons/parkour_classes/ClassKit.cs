@@ -42,6 +42,9 @@ public abstract class ClassKit
     public virtual void Swept(Vector2 by) { }
     public virtual bool HandsFull => false;             // holding someone, so there is no hand for a sword
 
+    public virtual bool Fences => false;                // the sword is this class's own weapon, so it is out whenever the class is ready to fight
+    public virtual PadSlot? Counter => null;            // the button that answers a blow just stopped, for an enemy of this class
+
     public virtual bool TriggersInMotion => false;      // LT and RT stay the class's during every parkour move
     public virtual KitPose Pose => default;             // what the arms are doing, beyond striking
     public virtual bool Aims => Pose.Kind is KitPoseKind.Bow or KitPoseKind.Cast or KitPoseKind.CastBoth;     // shows where a shot would go

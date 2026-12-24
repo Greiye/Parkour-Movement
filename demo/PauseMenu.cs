@@ -216,6 +216,17 @@ public partial class PauseMenu : CanvasLayer
         Press(practice, "New random course", () => { Close(); Course.Go(GD.Randi() % 10000); });
         Toggle(practice, "Slow motion button", () => Player.SlowMotion.Allowed, on => Player.SlowMotion.Allowed = on);
         Slide(practice, () => $"Slow motion speed: {Player.SlowMotion.Scale * 100f:0}%", 10, 90, 5, () => Mathf.Round(Player.SlowMotion.Scale * 100f), v => Player.SlowMotion.Scale = (float)v / 100f);
+
+        var duelist = Group(left, "Duelist");
+        void Duel(string text, float min, float max, float step, string unit, System.Func<float> now, System.Action<float> set)
+            => Slide(duelist, () => $"{text}: {now():0.##}{unit}", min, max, step, () => now(), v => set((float)v));
+        Duel("Blade speed", 0.5f, 3f, 0.05f, "x", () => DuelistKit.Rules.BladeSpeed, v => DuelistKit.Rules.BladeSpeed = v);
+        Duel("Extra time to parry", 0f, 0.4f, 0.02f, "s", () => DuelistKit.Rules.ParryTime, v => DuelistKit.Rules.ParryTime = v);
+        Duel("Time to riposte", 0.2f, 3f, 0.1f, " s", () => DuelistKit.Rules.RiposteTime, v => DuelistKit.Rules.RiposteTime = v);
+        Duel("Riposte damage", 1f, 4f, 0.1f, "x", () => DuelistKit.Rules.RiposteDamage, v => DuelistKit.Rules.RiposteDamage = v);
+        Duel("Lunge step", 0f, 5f, 0.1f, " m", () => DuelistKit.Rules.LungeReach, v => DuelistKit.Rules.LungeReach = v);
+        Toggle(duelist, "Beating someone open disarms", () => DuelistKit.Rules.Disarms, on => DuelistKit.Rules.Disarms = on);
+        Press(duelist, "Back to the usual numbers", () => { DuelistKit.Rules = new(); Refresh(); });
     }
 
     // An entry on the left, with its own page on the right
