@@ -70,6 +70,7 @@ public partial class Combatant : Node3D
     // While someone else moves this body about: where its model should be (feet at the origin, facing +Z), and how far it is there
     public Transform3D HeldPose { get; set; }
     public float HeldPoseWeight { get; set; }
+    public Combatant Cover { get; set; }            // someone held in front, who takes what comes from ahead
     public Vector3 Lean { get; set; }               // the way someone being dragged is tipped, in radians
 
     // A model standing here, tipped about its chest with the feet still on the floor
@@ -105,6 +106,7 @@ public partial class Combatant : Node3D
         if (Invulnerable > 0f) { Struck?.Invoke(hit, HitResult.Evaded, 0f); return HitResult.Evaded; }
 
         Vector3 here = Body.GlobalPosition, from = hit.Source?.Body.GlobalPosition ?? here - hit.Direction;
+        if (Cover is { IsAlive: true } cover && CombatRules.GuardCovers(from, here, Facing)) { cover.Take(hit with { Source = this, Unblockable = true, Knockback = 0f }); return HitResult.Blocked; }
         if (Parrying > 0f && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing))
         {
             Parrying = 0f;

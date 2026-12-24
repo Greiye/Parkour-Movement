@@ -52,6 +52,7 @@ public partial class StrikeArms : Node
             Vector3 outward = right * (side == 0 ? -1f : 1f), from = Shoulder(side);
             if (_hold > 0f)
             {
+                if (side == 1 && hold is { FreeHand: > 0f }) continue;      // busy punching
                 Vector3 round = from + ahead * _arm * 0.75f - Vector3.Up * 0.05f, up = from + (Vector3.Up * 0.93f + outward * 0.2f + ahead * 0.05f) * _arm;
                 if (hold is { Victim: not null, Part: not BodyPart.Torso })
                 {
@@ -64,6 +65,7 @@ public partial class StrikeArms : Node
                     };
                 }
                 if (hold is { Move: HoldMove.Front, Victim: { } held }) round += ahead * hold.Stretch + held.Lean * 0.3f;     // after them as they swing
+                if (hold?.Grip is { } collar) round = collar + outward * 0.1f;
                 Set(side, round.Lerp(up, Mathf.SmoothStep(0f, 1f, _high)), _hold);
             }
             else if (_guard > 0f) Set(side, from + ahead * _arm * 0.5f - outward * 0.1f + Vector3.Up * 0.02f, _guard);

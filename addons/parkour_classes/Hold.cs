@@ -11,7 +11,7 @@ public enum BodyPart { Torso, Head, Wrists, Ankles }
 public enum EscapeTime { Never, Slow, Normal, Fast }
 
 // Just held, or on the way through one of these
-public enum HoldMove { Front, Suplex, Overhead, BellyToBack, Spinebuster, RockBottom, Takeover, Snapdown, Tackle, AnklePick, ArmDrag, Ram, Swing }
+public enum HoldMove { Front, Suplex, Overhead, BellyToBack, Spinebuster, RockBottom, Takeover, Snapdown, Tackle, AnklePick, ArmDrag, Ram, Swing, FaceSmash, Powerbomb }
 
 // Keeps a grabbed body in its owner's arms, and flies it when thrown. Put it below the owner's body in the tree, so it runs
 // after the owner has moved.
@@ -75,6 +75,7 @@ public partial class Hold : Node
         victim.Guarding = false;
         (victim.Floored, victim.FaceDown, victim.Yielded) = (0f, false, 0f);
         Pinning = Follow = false;
+        Unpress();
         Escape = HeldFor = _moveTime = _yanked = _live = _stumbling = 0f;
         (_where, _pull, _tip, _tipping) = (Flat(victim.Body.GlobalPosition), Vector3.Zero, Vector3.Zero, Vector3.Zero);
         Move = HoldMove.Front;
@@ -83,7 +84,7 @@ public partial class Hold : Node
         return true;
     }
 
-    public void Release() => LetGo(false);
+    public void Release() { if (Victim is { IsAlive: true } && Pressed == Against.Edge && _press > 0.3f) LetThemFall(); else LetGo(false); }
 
     // Over backward, onto their neck and shoulders
     public bool Suplex() => Begin(Behind ? HoldMove.BellyToBack : HoldMove.Suplex);
@@ -93,8 +94,9 @@ public partial class Hold : Node
 
     public bool Begin(HoldMove move)
     {
-        if (Victim == null || Move != HoldMove.Front || Ground != GroundPosition.None) return false;
+        if (Victim == null || Move != (move == HoldMove.Powerbomb ? HoldMove.Overhead : HoldMove.Front) || Ground != GroundPosition.None) return false;
         if (move == HoldMove.Swing) (_out, _turned, _letGo) = (Fighter.Facing, 0f, null);
+        Unpress();
         (Move, _moveTime, Pinning) = (move, 0f, false);
         MoveStarted?.Invoke(move);
         return true;
@@ -126,6 +128,7 @@ public partial class Hold : Node
     {
         if (Victim is not { } victim) return;
         Victim = null;
+        Unpress();
         (Pinning, Ground) = (false, GroundPosition.None);
         Fighter.Resting = true;
         if (IsInstanceValid(victim))
@@ -170,9 +173,10 @@ public partial class Hold : Node
         Victim.HeldClip = ClipHeld;
         if (!IsBusy && Struggle(dt)) return;
         Vector3 ahead = Fighter.Facing;
-        if (Move == HoldMove.Front && Ground == GroundPosition.None) { Drag(ahead, dt); return; }
+        if (Move == HoldMove.Front && Ground == GroundPosition.None) { if (!Pressing(ahead, dt)) Drag(ahead, dt); return; }
         (_where, _pull, _tip, _tipping, Victim.Lean) = (null, Vector3.Zero, Vector3.Zero, Vector3.Zero, Victim.Lean * Mathf.Exp(-12f * dt));
         if (Falls.TryGetValue(Move, out var fall)) { Falling(fall); return; }
+        if (Move == HoldMove.FaceSmash) { Smashing(dt); return; }
         if (Move == HoldMove.Swing) { Swinging(dt); return; }
         if (Ground != GroundPosition.None) { OnGround(dt); return; }
 
@@ -199,6 +203,10 @@ public partial class Hold : Node
         {
             HoldMove.Suplex or HoldMove.BellyToBack or HoldMove.Overhead => "",
             HoldMove.Swing or HoldMove.AnklePick => "held_ankles",
+            HoldMove.Powerbomb => "held_bomb",
+            HoldMove.FaceSmash => _onTop ? "held_smash" : "held_loose",
+            HoldMove.Front when Pressed != Against.None => Pressed == Against.Wall ? "held_wall" : "held_dangle",
+            HoldMove.Front when Shielding => "held_shield",
             HoldMove.Front or HoldMove.Ram => Part switch { BodyPart.Head => "held_head", BodyPart.Wrists => "held_wrists", BodyPart.Ankles => "held_ankles", _ => _stumbling > 0f ? "held_stumble" : "" },
             _ => "held_loose",
         },
@@ -209,7 +217,7 @@ public partial class Hold : Node
     {
         get
         {
-            if (Victim == null || IsBusy) return 0f;
+            if (Victim == null || IsBusy || Pressed == Against.Edge) return 0f;      // nobody wants out of that
             float time = EscapeTime switch { EscapeTime.Never => 0f, EscapeTime.Slow => 0.5f, EscapeTime.Fast => 2f, _ => 1f };
             float place = Ground switch
             {
