@@ -127,6 +127,20 @@ public partial class PauseMenu : CanvasLayer
         MenuSounds.Hear(this);
     }
 
+    // The Luchador's, and whoever else learns them
+    private void AddFlying(Container flying)
+    {
+        Toggle(flying, "Dives find their target", () => LuchaRules.Now.FindTarget, on => LuchaRules.Now.FindTarget = on);
+        Toggle(flying, "A missed dive costs time", () => LuchaRules.Now.MissHurts, on => LuchaRules.Now.MissHurts = on);
+        void Rule(string text, float min, float max, float step, System.Func<LuchaRules, float> now, System.Action<LuchaRules, float> set)
+            => Slide(flying, () => $"{text}: {now(LuchaRules.Now) * 100f:0}%", min * 100f, max * 100f, step * 100f, () => Mathf.Round(now(LuchaRules.Now) * 100f), v => set(LuchaRules.Now, (float)v / 100f));
+        Rule("Damage", 0f, 3f, 0.1f, r => r.Damage, (r, v) => r.Damage = v);
+        Rule("More for each metre fallen", 0f, 0.5f, 0.05f, r => r.PerMetre, (r, v) => r.PerMetre = v);
+        Rule("How far dives carry", 0.5f, 2f, 0.1f, r => r.Reach, (r, v) => r.Reach = v);
+        Rule("Springboard height", 0.5f, 2f, 0.1f, r => r.Height, (r, v) => r.Height = v);
+        Press(flying, "Back to the usual numbers", () => { LuchaRules.Now = new(); Refresh(); });
+    }
+
     // --- the options. One line each, in the group it belongs to
 
     private void AddOptions(Container left)
@@ -221,6 +235,8 @@ public partial class PauseMenu : CanvasLayer
         Feel("Sparks", r => r.Sparks, (r, v) => r.Sparks = v);
         Feel("Thump of heavy hits", r => r.Thump, (r, v) => r.Thump = v);
         Press(impact, "Back to the usual feel", () => { HitImpact.Rules = new(); Refresh(); });
+
+        AddFlying(Group(left, "Flying moves"));
 
         var enemies = Group(left, "Enemies");
         Toggle(enemies, "Practice enemies", () => Player.Enemies, on => Player.Enemies = on);
