@@ -36,7 +36,7 @@ public partial class ParkourMotor
     {
         bool held = Input.IsActionPressed(FlipAction) || IsFreerunning && Input.IsActionPressed(JumpAction);
         if (!FlipShapes || Flip is not (FlipKind.Back or FlipKind.Front or FlipKind.Flyaway)) return;
-        IsLayout = held && _flipTime > LayoutHold && Row.Has(Maneuver.Layout) && Allows(Maneuver.Layout) && (IsLayout || FlipProgress < 0.5f);
+        IsLayout = held && _flipTime > LayoutHold && Row.Has(Maneuver.Layout) && Allows(Maneuver.Layout) && (IsLayout || FlipProgress < 0.5f) && FlipProgress < 0.72f; // the legs come in again to land on
         float side = wishDir.Dot(FlipFacing.Cross(Vector3.Up));
         if (_twistWay != 0f || !held || Mathf.Abs(side) < 0.5f || _flipTime < 0.08f || FlipProgress > 0.45f || !Row.Has(Maneuver.Twist) || !Allows(Maneuver.Twist)) return;
         (_twistWay, _twistFrom) = (-Mathf.Sign(side), FlipProgress);
