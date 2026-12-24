@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 using ParkourMovement;
+using ParkourWeapons;
 
 namespace ParkourClasses;
 
@@ -106,7 +107,8 @@ public sealed class BodyFlight(ClassController host)
         Going = false;
         float fell = Mathf.Max(0f, _top - Body.GlobalPosition.Y - 1f);
         var blow = _blow with { Damage = Mathf.Round(_blow.Damage * LuchaRules.Now.Damage * (1f + LuchaRules.Now.PerMetre * fell)), WindUp = 0f, Arc = 7f, Clip = "body_land", Moving = true, Whole = true, };
-        bool met = host.Striker.Reached(blow).Count > 0;
+        var under = host.Striker.Reached(blow);
+        bool met = under.Count > 0;
         if (!met && LuchaRules.Now.MissHurts) blow = blow with { Recover = blow.Recover + 0.35f };
         // Flat on the front takes the speed out of the fall, so neither a roll nor a hurt follows
         host.Motor.Launch((Body.Velocity with { Y = 0f }) * 0.2f + Vector3.Down * 1.5f, 0.2f);
@@ -114,5 +116,14 @@ public sealed class BodyFlight(ClassController host)
         host.Striker.Begin(_landing = blow);
         CombatFx.Ring(Body.GetParent(), Body.GlobalPosition + Vector3.Up * 0.05f, blow.Range, CombatFx.Gold, 0.25f);
         host.Sound(met ? "slam" : "body_fall", Body.GlobalPosition, met ? 0f : -2f, 1f);
+        Crash(Body, blow.Damage);
+        foreach (var foe in under) Crash(foe.Body, blow.Damage * 3f);
+    }
+
+    // Whatever breakable thing they lie or stand on takes the weight of two: through the table
+    private void Crash(Node3D on, float damage)
+    {
+        Vector3 at = on.GlobalPosition;
+        if (Area.Ray(host.Self, at + Vector3.Up * 0.1f, at + Vector3.Down * 0.35f, out var point, out _, out var what) && what is IDamageable thing and not CharacterBody3D) thing.TakeBlow(damage, point, Vector3.Down);
     }
 }
