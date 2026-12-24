@@ -189,6 +189,34 @@ public partial class StickFighterTest : Node
         Vector3 at = _player.GlobalPosition;
         await Tap("stick_step", 25);
         Check("Side step", at.DistanceTo(_player.GlobalPosition) > 1.5f, $"{at.DistanceTo(_player.GlobalPosition):0.0} m");
+
+        await Face(8f);
+        _player.Velocity = Vector3.Forward * 8f;
+        Input.ActionPress("sprint");
+        Input.ActionPress("forward");
+        await Frames(20);
+        await Tap("stick_step", 0);
+        await Until(() => _player.Motor.IsSliding, 10);
+        await Frames(2);
+        string label = _player.Pad.TextFor(PadSlot.RT);
+        await Until(() => _player.GlobalPosition.DistanceTo(_foe.GlobalPosition) < 2.4f || !_player.Motor.IsSliding, 60);
+        await Tap("stick_drum", 25);
+        Check("Shin rap out of a slide", label == "Shin rap" && Dealt > 4f, $"{label}, {Dealt:0.0}");
+
+        await Face(6f);
+        (_player.GlobalPosition, _player.Velocity) = (new Vector3(13f, 0.05f, -18.6f), Vector3.Zero);
+        await Frames(20);
+        Input.ActionPress("forward");
+        await Tap("jump", 0);
+        await Until(() => _player.Motor.IsHanging, 90);
+        Input.ActionRelease("forward");
+        await Frames(15);
+        var motor = _player.Motor;
+        _foe.GlobalPosition = motor.LedgePoint - motor.LedgeNormal * 0.8f + Vector3.Up * 0.05f;
+        await Frames(10);
+        label = _player.Pad.TextFor(PadSlot.RT);
+        await Tap("stick_drum", 25);
+        Check("Ankle rap from a ledge", label == "Ankle rap" && Dealt > 4f && motor.IsOnLedge, $"{label}, {Dealt:0.0}, foe at {_foe.GlobalPosition.Y:0.0} m");
     }
 
     private async Task Face(float away, DummyMode mode = DummyMode.Idle)
