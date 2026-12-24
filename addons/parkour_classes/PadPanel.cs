@@ -24,7 +24,10 @@ public partial class PadPanel : Control
     public bool AlwaysShown { get; set; } = true;                           // also without a class
 
     // L3 stays the host's sprint unless the class takes it
-    public string TextFor(PadSlot slot) => Classes.SwordLabel(slot) ?? (Classes.KitHasButtons && (slot != PadSlot.L3 || Classes.Kit.ClaimsSprintToggle) ? Classes.Kit.Label(slot) : TextNow?.Invoke(slot) ?? ParkourText.GetValueOrDefault(slot, ""));
+    public string TextFor(PadSlot slot) => Classes.SwordLabel(slot) ?? (Classes.KitHasButtons ? (slot != PadSlot.L3 || Classes.Kit.ClaimsSprintToggle ? Classes.Kit.TextFor(slot) : Parkour(slot)) : TriggerActs(slot) ? Classes.Kit.TextFor(slot) : Parkour(slot));
+    private string Parkour(PadSlot slot) => TextNow?.Invoke(slot) ?? ParkourText.GetValueOrDefault(slot, "");
+    // The class's triggers, also from traversal and in the middle of a move. On a keyboard RT's key is parkour's until weapons are out
+    private bool TriggerActs(PadSlot slot) => (slot == PadSlot.LT || (slot == PadSlot.RT && (UsingPad || Classes.InCombat))) && (Classes.DrawsAndActs(slot) || Classes is { TriggersLive: true, Kit.TriggersInMotion: true });
 
     public override void _Ready()
     {
@@ -60,7 +63,7 @@ public partial class PadPanel : Control
                 DrawString(_font, at, lines[i], HorizontalAlignment.Right, 188f, 14, Bad);
             }
         }
-        Write(o + new Vector2(12f, 54f), Classes.Kit == null ? $"No class   {Note?.Invoke()}" : $"{Classes.Kit.Definition.Name}: {(Classes.InCombat ? Classes.SwordStatus ?? Classes.Kit.Status : "weapons away")}", 13, Lit);
+        Write(o + new Vector2(12f, 54f), Classes.Kit == null ? $"No class   {Note?.Invoke()}" : $"{Classes.Kit.Definition.Name}: {(Classes.Notice != "" ? Classes.Notice : Classes.InCombat ? Classes.SwordStatus ?? Classes.Kit.Status : "weapons away")}", 13, Classes.Notice != "" ? Colors.White : Lit);
 
         // Left column reads left to right, right column mirrors it, as on the pad
         Row(o, 0, false, PadSlot.LT); Row(o, 0, true, PadSlot.RT);
@@ -68,7 +71,7 @@ public partial class PadPanel : Control
         Row(o, 2, false, PadSlot.L3); Row(o, 2, true, PadSlot.Y);
         Row(o, 3, true, PadSlot.X);
         Row(o, 4, true, PadSlot.B);
-        Row(o, 3, false, Classes.Kit == null ? (UsingPad ? "Back" : "T") : UsingPad ? "R3" : "Tab", Classes.Kit == null ? "Camera" : Classes.InCombat && Classes.Target != null ? "Weapons away" : "Lock on", false);
+        Row(o, 3, false, Classes.Kit == null ? (UsingPad ? "Back" : "T") : UsingPad ? "R3" : "Tab", Classes.Kit == null ? "Camera" : Classes.LockPutsAway ? "Weapons away" : "Lock on", false);
         bool jump = UsingPad ? Input.IsJoyButtonPressed(0, JoyButton.A) : Input.IsPhysicalKeyPressed(Key.Space);
         Row(o, 4, false, UsingPad ? PadButtons.Name(JoyButton.A) : "Space", Classes.BlocksJump ? "" : Classes.KitHasButtons ? "Jump, vault, climb" : JumpText?.Invoke() ?? "Jump, vault, climb", jump);
 
