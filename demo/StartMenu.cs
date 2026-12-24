@@ -15,6 +15,7 @@ public partial class StartMenu : Control
 
     public static readonly Module[] Modules =
     [
+        Place("campaign", TavernCampaign.Title, "Through the tavern, waves of enemies in the back room, then the boss. Beat him to win. You play as the class picked for the arena.", TavernCampaign.Title, player => player.UseClass(ArenaClass)),
         Place("parkour", "Parkour course", "Run, vault, wall-run and flip through the test course. The pause menu has every station.", "Walk, run, sprint"),
         Place("climbing", "Climbing wall", "Move one hand or foot at a time up the wall.", "Limb climbing", player => player.Motor.LimbClimbing = true),
         Place("weapons", "Weapons range", "Pistol, knives, hammer, and whatever you made at the crafting bench.", "Knife", TakeUp),
