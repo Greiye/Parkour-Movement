@@ -109,6 +109,7 @@ public partial class Striker : Node
             Landed?.Invoke(strike, target, result);
             if (result == HitResult.Hit) strike.OnHit?.Invoke(target);
         }
+        Prop.Swept(Fighter, strike);
         Familiarity?.Earn(strike.Weapon, strike.Xp, hurt);
     }
 

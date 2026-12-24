@@ -92,7 +92,7 @@ Open this folder in Godot 4.8 **.NET** (with the .NET 10 SDK) and press Play (F5
 
 The test map is a warehouse: `demo/Warehouse.cs` puts a floor, walls, roof, lamps and crates round any area (`Size`, `NorthDoor`, `OpenSouth`, `Crates`), and the random course and your own buildings get halls of their own. Its concrete and corrugated iron textures are from [Poly Haven](https://polyhaven.com) (CC0).
 
-Pick one of 75 test stations in the pause menu (Esc or Start). Each has a sign, sets the agility rating it needs, and shows what to try: running, mantling, vaulting, ledges, running up a wall, stopping at a wall, weak grip, long ledge jump, wall kicks, wall-runs, sliding, landing roll, air dash, flips, round-off and backflip chain, free-running, wall backflip, wall-run side aerial, precision jumps, beams, crouching and crawling, bars, a pole, prone, back and side rolls, the ragdoll, a lunge into a roll and prone, automatic vaulting, the pistol, moving targets, shooting from a ledge, the knife, climbing on knives, a cat leap, a tic-tac, a zip line, a pipe, a corner swing, a tight gap, a window, slide-hops, dropping to hang, steps and stairs, a log and a sloped block, a curved ledge, moves beyond your ability, clumsy running, clumsy landing and a yard of BuildingModule obstacles. R returns to the current station.
+Pick one of 79 test stations in the pause menu (Esc or Start). Each has a sign, sets the agility rating it needs, and shows what to try: running, mantling, vaulting, ledges, running up a wall, stopping at a wall, weak grip, long ledge jump, wall kicks, wall-runs, sliding, landing roll, air dash, flips, round-off and backflip chain, free-running, wall backflip, wall-run side aerial, precision jumps, beams, crouching and crawling, bars, a pole, prone, back and side rolls, the ragdoll, a lunge into a roll and prone, automatic vaulting, the pistol, moving targets, shooting from a ledge, the knife, climbing on knives, a cat leap, a tic-tac, a zip line, a pipe, a corner swing, a tight gap, a window, slide-hops, dropping to hang, steps and stairs, a log and a sloped block, a curved ledge, moves beyond your ability, clumsy running, clumsy landing and a yard of BuildingModule obstacles. R returns to the current station.
 
 The demo names gamepad buttons as on a Nintendo-style pad: B at the bottom, A on the right, Y left, X on top. **Pad labels** in the pause menu switches to Xbox names (`PadButtons.NintendoStyle` in your own game, off by default). The table goes by position.
 
@@ -129,14 +129,14 @@ KORI (`demo/models/kori.glb`) is animated with CC0 clips from Mesh2Motion (see `
 **New random course** in the pause menu puts every obstacle once, in random order, on one long track beside the map, at the agility you have. The same seed gives the same order (`RandomCourse.Go(seed)`). R returns to its start.
 
 ## Start menu
-`demo/StartMenu.cs` lists the modules: parkour course, climbing wall, weapons range, class arena (with the class picked beside it), sword yard, random course, building yard and weapon crafting. Mouse, arrow keys and Enter, or a gamepad. **Main menu** in the pause menu comes back to it, and Esc or Start does at the crafting bench. What your hands have learned about each weapon carries over from one module to the next.
+`demo/StartMenu.cs` lists the modules: tavern campaign, parkour course, climbing wall, weapons range, class arena (with the class picked beside it), sword yard, random course, building yard and weapon crafting. Mouse, arrow keys and Enter, or a gamepad. **Main menu** in the pause menu comes back to it, and Esc or Start does at the crafting bench. What your hands have learned about each weapon carries over from one module to the next.
 
-`-- --module=<id>` skips it (`parkour`, `climbing`, `weapons`, `arena`, `random`, `buildings`, `crafting`), and so does `-- --building=<path>`. To add a module, add a line to `StartMenu.Modules` and a picture named after its id to `demo/menu/`.
+`-- --module=<id>` skips it (`campaign`, `parkour`, `climbing`, `weapons`, `arena`, `random`, `buildings`, `crafting`), and so does `-- --building=<path>`. To add a module, add a line to `StartMenu.Modules` and a picture named after its id to `demo/menu/`.
 
 ## Pause menu
 The panel at the bottom right shows what each button does at that moment, with a class or without.
 
-The options are in groups on the left: Movement, Combat, Enemies, Allies, Stats, Camera and screen, Sound and Practice. The group you stand on shows on the right. Right or the bottom button goes into it, the right button goes back, and LB and RB (Page Up and Page Down) turn to the next group. To add an option, add a line to its group in `AddOptions` in `demo/PauseMenu.cs`: `Toggle(combat, "Parry", () => x.Parry, on => x.Parry = on);`, or `Slide` or `Choice` for a slider or a list.
+The options are in groups on the left: Movement, Combat, Body parts, Hit impact, Enemies, Allies, Props, Gunslinger, Stats, Camera and screen, Sound and Practice. The group you stand on shows on the right. Right or the bottom button goes into it, the right button goes back, and LB and RB (Page Up and Page Down) turn to the next group. To add an option, add a line to its group in `AddOptions` in `demo/PauseMenu.cs`: `Toggle(combat, "Parry", () => x.Parry, on => x.Parry = on);`, or `Slide` or `Choice` for a slider or a list.
 
 On the station slider in Practice, the bottom button (or Enter) goes straight to that station.
 
@@ -194,6 +194,48 @@ Implement `IDamageable` on whatever can be hurt, as in `demo/Target.cs` (which c
 
 Adapted from [Weapon Mastery](https://github.com/AhHanie/Weapon-Mastery) (MIT, notice beside the code).
 
+## Props
+Bottles, stools, chairs, boxes, crates and barrels to pick up, and tables and cabinets that are too big to lift. All of them break, into pieces cut from their own mesh round the spot that was hit. Some stand in the yard by the start.
+
+With the hands free (weapons away), the one in reach glows:
+
+| Button | Light: bottle, stool, chair | Heavy: box, crate, barrel |
+|---|---|---|
+| Attack (RT) | pick up, then swing | pick up, then throw |
+| Aim (LT), hold | get ready to throw, attack throws | |
+| Aim (LT), tap | put down | put down |
+
+Punches, blades, bullets, blasts, falls and people thrown into them wear them down. A thrown one goes for the enemy nearest the middle of the view, hurts, and a heavy one knocks down. The Props group in the pause menu switches them, breaking and the glow on and off, and sets toughness, throwing speed, damage, pieces, how long pieces lie and when a new one comes.
+
+From code, in `addons/parkour_classes/props/`:
+
+```csharp
+var chair = Prop.Spawn(level, PropKind.Chair, floorPoint, yaw);     // PropKind.All lists them
+chair.Broke += _ => door.Open();
+var spots = new PropSpots();                                        // puts a new one back after a while (Prop.Rules.Back)
+level.AddChild(spots);
+spots.Add(PropKind.Table, floorPoint);
+spots.Scatter(new[] { PropKind.Bottle, PropKind.Stool }, 12, new Aabb(corner, size), seed);   // clear of walls and each other, after a physics step
+player.PropHands.Take(chair); player.PropHands.Swing(); player.PropHands.Throw(point); player.PropHands.PutDown();
+```
+
+A new sort is one more line in `PropKind.cs`: a model (or a size and a form), its weight, its health and its blow. `res://tests/prop_test.tscn` tests them (parts 1 to 3).
+
+## Tavern campaign
+The first campaign, with any class: walk in from the street, through the taproom to the back room, where the door shuts and enemies come out of the two side dens in waves. Beat them all and the next door opens on the landlord, Big Bram, a third bigger than the rest, who calls for help at half health. Beat him to win. Down in a fight, the same wave or the boss starts over in that room.
+
+Start it from the start menu, the pause menu (Campaign), its test station or `-- --module=campaign`. Its enemies come whether or not *Fighting enemies* is on.
+
+Every room is laid with [props](#props) at random: tables with chairs, stools and bottles, bottles on the bar, crates, boxes and barrels. Another layout each time, or a fixed one by number. The Campaign group in the pause menu sets the waves, how many come first and how many more each time, health and damage of the enemies and the boss, his helpers, how much furniture there is and its layout. Nothing is saved.
+
+| File | What it does |
+|---|---|
+| `demo/campaign/TavernCampaign.cs` | the rooms' events, waves, boss, win, random props |
+| `demo/campaign/CampaignRules.cs` | the numbers |
+| `tools/tavern.mjs` | builds `demo/buildings/tavern.building.json` with the BuildingModule: `node tools/tavern.mjs <path to BuildingModule>`. Where things stand is in its markers |
+
+`res://tests/campaign_test.tscn` tests it (parts 1 to 4).
+
 ## Weapon crafting
 `addons/weapon_crafting/` needs only `WeaponFamiliarity.cs` from `parkour_weapons`: pull a handle to length, whittle it or a club head, knap a flint blade or groove a hammerstone, and bind them. Or pull and string a bow. The **Weapon crafting** module opens its workshop (`demo/Workshop.cs`).
 
@@ -219,7 +261,7 @@ Finished weapons are kept in `user://weapons` as `.weapon.json` (bows as `.bow.j
 To give another weapon its own shape and numbers, set `WeaponItem.Made`. `core/` has no Godot types. Wear per blow and the damage scale are tuned by feel, in `Weapon.Strike` and `Weapon.Measure`.
 
 ## Classes
-`addons/parkour_classes/` is optional and needs `parkour_movement` and `parkour_weapons`. It adds fourteen classes, from Fighter and Rogue to Bard and Cartomancer, each with its own gamepad layout in combat, its own parkour moves and its own weight. Pick one in the demo's pause menu, then press R3 (Tab) to lock on. Any class can also draw a sword and steer the blade itself. See [its guide](addons/parkour_classes/README.md).
+`addons/parkour_classes/` is optional and needs `parkour_movement` and `parkour_weapons`. It adds seventeen classes, from Fighter and Rogue to Bard and Cartomancer, each with its own gamepad layout in combat, its own parkour moves and its own weight. Pick one in the demo's pause menu, then press R3 (Tab) to lock on. Any class can also draw a sword and steer the blade itself. See [its guide](addons/parkour_classes/README.md).
 
 Enemies can have the same classes. Turn on *Fighting enemies* in the pause menu, or go to the station *Enemies that fight*: they wear the class's shirt over red pants, chase, take turns attacking, block and dodge. The menu sets their class, number, health, damage, speed, aggression and more. Nothing is kept after quitting.
 
@@ -244,7 +286,7 @@ AddChild(new Building { File = "res://buildings/gatehouse.building.json" });    
 **Sizes:** the BuildingModule works in 0.5 m steps. From agility 8 a 0.5 m block is stepped onto, stairs of them included, and a 1 m wall is vaulted.
 
 ## Slow motion
-Add a `SlowMotion` node. Its action eases the game to 35% speed and back. Set `Allowed` to false to disable it.
+Add a `SlowMotion` node. Its action eases the game to 35% speed and back. Set `Allowed` to false to disable it. `Freeze(0.1f)` all but stops the game for that many real seconds, for a hit that lands.
 
 ## Ledges
 Jump at a ledge while holding toward it to grab it. Then left or right shimmies, jump climbs up (or jumps to the ledge above if there's no room on top), jump with left or right leaps to the next ledge, jump while holding away leaps off, and slide drops.
@@ -298,7 +340,7 @@ Turn it off with **Stamina** in the pause menu, or `UseStamina`. `StaminaUse`, `
 - **`MoveSounds`** plays footsteps when a foot really comes down, landings, slides, cloth, grabs, climbing holds, crawling, zip lines, wind, effort and tired breathing. Set metadata `surface` on a collider or its parent to `stone`, `metal`, `wood`, `grass`, `gravel` or `wet`. `Played` gives each sound's name and place, e.g. for guards to hear. `Voice` and `Wind` turn those two off. The motor doesn't make the jump itself, so call `Play("jump")` when your controller does. `PlayFor(someone, "step_stone")` gives others footsteps too.
   - The recordings are in `addons/parkour_movement/sounds`, all CC0 (see its `CREDITS.md`). Each sound picks from numbered takes (`roll_01.wav`, `roll_02.wav`…), so add or delete takes freely. `MoveRecordings.cs` lists them with their levels.
   - Put a stream in `Replace` to override one sound. Clear `Recordings` or delete the folder to go back to simple synthesised sounds.
-- **`ImpactFx`** adds dust, a small camera knock and controller rumble to landings, skids and crashes. `Dust` and `Shake` turn them off.
+- **`ImpactFx`** adds dust, a small camera knock and controller rumble to landings, skids and crashes. `Dust` and `Shake` turn them off, and `Knock` shakes for something of your own. Blows have [impact of their own](addons/parkour_classes/README.md#hit-impact).
 
 The pause menu has switches for sounds, grunts, the hall's ambience, and for shake and rumble.
 

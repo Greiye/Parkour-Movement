@@ -5,7 +5,7 @@ using Godot;
 using ParkourClasses;
 
 // Headless test of the allies who fight beside the player.
-// Run: godot --headless --fixed-fps 60 --path . res://tests/ally_test.tscn -- --part=1   (1 to 5, or none for all; --class=Monk for one class in part 4)
+// Run: godot --headless --fixed-fps 60 --path . res://tests/ally_test.tscn -- --part=1   (1 to 6, or none for all; --class=Monk for one class in part 4)
 public partial class AllyTest : Node
 {
     private static readonly Vector3 Open = new(50f, 0.05f, 36f);    // empty floor, facing -Z
@@ -33,6 +33,7 @@ public partial class AllyTest : Node
             if (part is 0 or 3) await Menu();
             if (part is 0 or 4) foreach (var name in DemoPlayer.ClassNames) if (name != "None" && (only == null || only == name)) await Fights(name);
             if (part == 5) await Cost();
+            if (part is 0 or 6) await InTheTavern();
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
@@ -286,6 +287,34 @@ public partial class AllyTest : Node
     }
 
     private float Far(Node3D who) => who.GlobalPosition.DistanceTo(_player.GlobalPosition);
+
+    // The campaign: past the shut door, against a wave, and no trouble with the guests
+    private async Task InTheTavern()
+    {
+        await Clear();
+        _player.GoTo(TavernCampaign.Start, Mathf.Pi, 10);
+        var game = TavernCampaign.Open(_player);
+        await Frames(20);
+        await With("Fighter", 2, false);
+        var guests = game.GetChildren().OfType<CombatDummy>().Where(d => d is not ClassEnemy).ToArray();
+        _player.GlobalPosition = TavernCampaign.Site + new Vector3(0f, 0.1f, -12f);
+        await Frames(240);
+        Check("They leave the guests alone", guests.Length > 0 && guests.All(g => g.Combatant.Health == g.Combatant.MaxHealth) && _player.Allies.All(a => a.Brain.Foe == null), $"{guests.Length} guests, {First.Brain.Doing}");
+        Self.Invulnerable = 1000f;
+        _player.GlobalPosition = TavernCampaign.Site + new Vector3(0f, 0.1f, 2f);
+        int frames = await Until(() => game.Left > 0, 400);
+        var foes = game.Foes.ToArray();
+        bool In(ClassAlly a) => a.GlobalPosition.Z - TavernCampaign.Site.Z > -6f;
+        await Until(() => _player.Allies.All(In), 600);
+        Check("They get in though the door has shut", frames < 400 && _player.Allies.All(In), string.Join(", ", _player.Allies.Select(a => $"{a.GlobalPosition.Z - TavernCampaign.Site.Z:0.0}")));
+        await Until(() => foes.Any(f => f.Combatant.Health < f.Combatant.MaxHealth), 900);
+        Check("And fight the wave", foes.Any(f => f.Combatant.Health < f.Combatant.MaxHealth), string.Join(", ", foes.Select(f => $"{f.Kind} {f.Combatant.Health:0}/{f.Combatant.MaxHealth:0}")));
+        Tuning.DrawFire = false;
+        await Until(() => foes.All(f => f.Brain.Foe?.Body is not ClassAlly), 120);
+        await Frames(60);
+        Check("The switch keeps the wave off them", foes.All(f => f.Brain.Foe?.Body is not ClassAlly));
+        Tuning.DrawFire = true;
+    }
 
     private StaticBody3D Block(Vector3 size, Vector3 at)
     {

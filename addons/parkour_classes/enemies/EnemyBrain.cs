@@ -6,7 +6,7 @@ namespace ParkourClasses;
 
 // Decides what an enemy or an ally with a class does, and does it with that class's own buttons. Its body calls Tick every physics frame, before
 // ClassController.Tick, and then goes the way of Wish and turns to Face.
-public sealed class EnemyBrain
+public sealed partial class EnemyBrain
 {
     public Vector3 Wish { get; private set; }           // which way to walk, along the ground. Its length is the share of full speed
     public bool Run { get; private set; }
@@ -34,6 +34,7 @@ public sealed class EnemyBrain
     private Vector3 _was;
 
     private const float StepAhead = 0.12f;      // seconds
+    private const float Fetch = 5f;             // metres it goes for a prop
 
     private EnemyTuning Tuning => _squad.Tuning;
     private Vector3 Here => Self.Body.GlobalPosition;
@@ -79,6 +80,7 @@ public sealed class EnemyBrain
         if ((_look -= dt) <= 0f) { _look = 0.1f; Perceive(0.1f); }
         if (Foe != null) Watch(dt);
         _tree.Tick(dt);
+        if (_host.Sword.Drawn) Fence(dt);
         _hands.Tick(dt);
         if (Wish == Vector3.Zero && Able && !_hands.Playing && OutOfTheWay() is var aside && aside != Vector3.Zero) { Wish = aside; if (Foe == null) Doing = "making way"; }
         if (Wish != Vector3.Zero) Go(dt); else _stuck = 0f;
@@ -116,8 +118,10 @@ public sealed class EnemyBrain
     {
         if (!Self.IsAlive) { if (Foe != null) Forget(); return; }
         if (Foe != null && (!GodotObject.IsInstanceValid(Foe) || Foe.IsQueuedForDeletion() || !Foe.IsAlive)) Forget();
-        if (Foe != null && (!_squad.Minds(Foe) || Home.DistanceTo(Foe.Body.GlobalPosition) > Leash * (_squad.Leader == null ? 1f : 1.25f))) { Forget(); return; }
-        if (_squad.Leader != null) { Choose(dt); return; }
+        if (Foe != null && !_squad.Minds(Foe)) { Forget(); return; }
+        bool alone = _squad.Leader == null;
+        if (Foe != null && Home.DistanceTo(Foe.Body.GlobalPosition) > Leash * (alone ? 1f : 1.25f) && (!alone || Far(Foe) > _book.Stand + EnemyTuning.Nearby)) { Forget(); return; }     // an enemy never in the middle of trading blows
+        if (!alone) { Choose(dt); return; }
         if (Foe != null)
         {
             if (Sees(Foe, true)) { (_unseen, _lastSeen, _search) = (0f, Foe.Body.GlobalPosition, 0f); _host.Engage(Foe); }
@@ -196,7 +200,8 @@ public sealed class EnemyBrain
         Doing = _hands.Playing && _host.Pad.IsHeld(PadSlot.LT) || Self.Guarding ? "blocking" : "dodging";
         Face = ToFoe;
         if (Doing == "dodging") Wish = (_book.KeepsAway ? -ToFoe.Normalized() : ToFoe.Normalized().Rotated(Vector3.Up, Mathf.DegToRad(100f) * _turn)) * 0.9f;
-        if (_guard <= 0f) { _hands.Stop(); _rest = Mathf.Min(_rest, 0.1f); }     // and hits back
+        if (_host.Kit.Counter is { } answer) { _hands.Play(answer.ToString()); _guard = 0f; }
+        else if (_guard <= 0f) { _hands.Stop(); _rest = Mathf.Min(_rest, 0.1f); }     // and hits back
     }
 
     private void Attack(float dt)
@@ -214,6 +219,7 @@ public sealed class EnemyBrain
         float far = ToFoe.Length();
         if (_next == null || (_tryFor -= dt) <= 0f) (_next, _tryFor) = (Pick(far), 3f);
         if (_next == null) { Circle(dt); return; }
+        if (_next.Prop && FetchProp(far)) return;
         Face = ToFoe;
         if (far > _next.To * 0.92f)
         {
@@ -225,7 +231,7 @@ public sealed class EnemyBrain
         }
         if (far < _next.From) { Doing = "backing off"; Wish = -ToFoe.Normalized() * 0.8f; return; }
         Doing = "lining up";
-        if (!_host.CanAct || Self.Facing.AngleTo(ToFoe) > 0.3f) return;
+        if (!_host.CanAct || (Self.Facing.AngleTo(ToFoe) > 0.3f && !_next.Prop)) return;
         if (_book.KeepsAway && _next.To > 3f && !_host.Striker.CanSee(Foe)) { Wish = Sideways(); return; }
         _used[_next] = _clock;
         _hands.Play(_next.Buttons);
@@ -233,10 +239,20 @@ public sealed class EnemyBrain
         _rest = Tuning.Rest;       // runs while it attacks, so a long string is followed by a short rest
     }
 
+    // True while on the way there. With the foe within arm's reach there is no time for it
+    private bool FetchProp(float far)
+    {
+        if (far < 1.5f || _host.Props.Nearest(Fetch) is not { } prop) { (_next, _tryFor) = (null, 0f); Face = ToFoe; return true; }
+        if (_host.Props.Near != null) return false;
+        (Doing, Face, Run) = ("fetching something", Flat(prop.GlobalPosition - Here), true);
+        Wish = Face.Normalized();
+        return true;
+    }
+
     // Any it can do from about here is likelier than one it would have to walk for
     private EnemyMove Pick(float far)
     {
-        var able = _book.Moves.Where(m => !_used.TryGetValue(m, out float when) || _clock - when > m.Every).ToList();
+        var able = _book.Moves.Where(m => !_used.TryGetValue(m, out float when) || _clock - when > m.Every).Where(m => !m.Prop || _host.Props is { Held: null } hands && hands.Nearest(Fetch) != null).ToList();
         float Weigh(EnemyMove m) => m.Weight * (far >= m.From && far <= m.To ? 3f : _book.KeepsAway && m.To < 3.6f ? 0f : 1f);
         float roll = GD.Randf() * able.Sum(Weigh);
         foreach (var move in able) if ((roll -= Weigh(move)) <= 0f && Weigh(move) > 0f) return move;

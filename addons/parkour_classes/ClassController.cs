@@ -61,7 +61,9 @@ public partial class ClassController : Node
     public void Say(string text) => (_notice, _noticeLeft) = (text, 1.4f);
 
     // LT and RT, and X where parkour has no use for it, draw weapons and act in the same press. The rest are parkour's until then
-    public bool DrawsAndActs(PadSlot slot) => !InCombat && Kit != null && slot is PadSlot.LT or PadSlot.RT or PadSlot.X && Able && !Limp && (Upright || (Kit.TriggersInMotion && slot != PadSlot.X));
+    public PropHands Props { get; set; }                    // optional: hands that pick up what stands about
+    public Func<PadSlot, bool> Taken { get; set; }          // slots that something else answers to, such as a prop in the hands
+    public bool DrawsAndActs(PadSlot slot) => !InCombat && Kit != null && Taken?.Invoke(slot) != true && slot is PadSlot.LT or PadSlot.RT or PadSlot.X && Able && !Limp && (Upright || (Kit.TriggersInMotion && slot != PadSlot.X));
     private bool Upright => Motor.FreeToAct || Motor.IsRolling || Motor.IsDashing;
     private bool Limp => Motor.IsLimbClimbing || Motor.IsRagdolling || Motor.IsFallen;
     // R3 finds nobody to lock on to, so it puts weapons away
@@ -103,7 +105,7 @@ public partial class ClassController : Node
     {
         PadLayout.Register(Unused);
         PadLayout.Register(LockAction, JoyButton.RightStick, key: Key.Tab);
-        Self.Struck += (_, result, _) => { if (Kit != null && result != HitResult.None) { _quiet = 0f; if (!InCombat && Self.IsAlive) Draw(); } };
+        Self.Struck += (_, result, _) => { if (Kit != null && result != HitResult.None) { _quiet = 0f; if (!InCombat && Self.IsAlive && (Kit.UsesProps || Taken?.Invoke(PadSlot.LT) != true)) Draw(); } };
         Striker.Started += _ => _quiet = 0f;
         Striker.Aim = Aimed;
         ReadySword();
@@ -172,7 +174,7 @@ public partial class ClassController : Node
     // The motor's skids and push-offs last longer for the heavy
     private void Bear(float weight)
     {
-        Self.Weight = weight;
+        Self.Weight = weight * Self.Size * Self.Size * Self.Size;
         (Motor.SkidBaseDuration, Motor.SkidPerSpeed, Motor.StartBaseDuration) = (_feet.Skid * weight, _feet.PerSpeed * weight, _feet.Start * weight);
     }
 
@@ -235,7 +237,7 @@ public partial class ClassController : Node
         KitHasButtons = InCombat && upright;
         TriggersLive = InCombat && Able && !Limp;
         if (!upright) { if (Striker.Current is not { Moving: true }) Striker.Cancel(); Self.Guarding = false; }
-        Self.Height = Motor.IsProne ? 0.5f : Motor.IsSliding || Motor.IsCrouching ? 1.1f : 1.8f;
+        Self.Height = (Motor.IsProne ? 0.5f : Motor.IsSliding || Motor.IsCrouching ? 1.1f : 1.8f) * Self.Size;
 
         Kit.Advance(dt);
         string slide = SlideButton();
@@ -302,7 +304,7 @@ public partial class ClassController : Node
     // Where the camera looks, along the ground
     public Vector3 LookFlat => View.Look is var look && (look with { Y = 0f }).LengthSquared() > 0.001f ? (look with { Y = 0f }).Normalized() : Self.Facing;
 
-    private (Vector3 Eye, Vector3 Look) View
+    public (Vector3 Eye, Vector3 Look) View
         => Pad != null ? (Chest, IsInstanceValid(Target) ? (Area.Middle(Target) - Chest).Normalized() : Self.Facing)
             : GetViewport().GetCamera3D() is { } camera ? (camera.GlobalPosition, -camera.GlobalBasis.Z) : (Chest, Self.Facing);
 
@@ -345,6 +347,7 @@ public partial class ClassController : Node
     private void Draw()
     {
         InCombat = true;
+        if (Kit.Fences && SwordGone <= 0f) SwordOut = true;
         Sword.Drawn = SwordOut;      // or the press that draws goes to the class
         _quiet = 0f;
         Kit.ForgetPresses();

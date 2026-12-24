@@ -25,6 +25,6 @@ Every recording is offered under CC0 (public domain) on OpenGameArt or Freesound
 | Grunts: male death and pain | https://opengameart.org/content/grunts-male-death-and-pain | death |
 | Male Grunt/Yelling sounds (CC0 or OGA-BY 3.0; used under CC0) | https://opengameart.org/content/male-gruntyelling-sounds | war cry, taunt |
 
-Synthesised for this pack: the ringing tail of ring, a struck steel plate.
+Synthesised for this pack: the ringing tail of ring, a struck steel plate. glass_break, for bottles: bursts of noise and small ringing pieces.
 Cloth, hand and step layers come from the movement sounds in `addons/parkour_movement/sounds`. Synthesised too: low body thumps, and the air of hammer swings.
 Freesound files were taken from its public high-quality MP3 previews, not the original uploads.

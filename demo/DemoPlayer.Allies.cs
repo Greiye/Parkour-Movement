@@ -24,7 +24,7 @@ public partial class DemoPlayer
     // Afresh, round the player
     public void SpawnAllies()
     {
-        foreach (var ally in _allies) if (IsInstanceValid(ally)) ally.QueueFree();
+        foreach (var ally in _allies) if (IsInstanceValid(ally)) { ally.Classes.Props?.PutDown(); ally.QueueFree(); }
         _allies.Clear();
         if (!_alliesOn) return;
         if (_band == null) Classes.Self.Struck += (hit, _, _) => { if (hit.Source is { } foe && foe.Team != Classes.Self.Team) { _lastFoe = foe; _band.Heed(foe); } };
@@ -38,6 +38,9 @@ public partial class DemoPlayer
         _allies.Add(ally);
         TakeIn(ally);
     }
+
+    // For the squads of enemies: allies, while the switch has enemies leave them be
+    public bool OffLimits(Combatant c) => !AllyTuning.DrawFire && c.Body is ClassAlly;
 
     // Whom the player has locked on to, or else who hit them last
     private Combatant Fighting()
