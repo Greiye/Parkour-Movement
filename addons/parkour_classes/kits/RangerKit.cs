@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 using ParkourMovement;
+using ParkourWeapons;
 
 namespace ParkourClasses;
 
@@ -102,6 +103,7 @@ public class RangerKit : ClassKit
 
         if (Held("ranger_draw"))
         {
+            if (_draw <= 0f && _left[_now] > 0) Host.Sound("bow_draw", Host.Chest);
             _draw = Mathf.Min(1f, _draw + dt / (motor.FreeToAct && Self.Body.IsOnFloor() ? DrawTime : DrawTimeMoving));
             Host.StayInCombat();
         }
@@ -134,7 +136,7 @@ public class RangerKit : ClassKit
             _ => new() { Damage = damage * 0.4f, Poise = 6f, Ranged = true },
         };
         Vector3 from = Host.Chest + Self.Facing * 0.35f, way = (Host.AimPoint(from, ArrowSpeed, ArrowGravity) - from).Normalized();
-        Host.Sound("swing", from, -2f, 1.5f);
+        Host.Sound("bow_shot", from, Mathf.Lerp(-3f, 2f, draw), Mathf.Lerp(1.06f, 0.96f, draw));
         Projectile.Fire(new Projectile
         {
             Source = Self, Velocity = way * ArrowSpeed, Gravity = ArrowGravity, Hit = hit, Sticks = true, Trail = Perched ? CombatFx.Gold : arrow == Arrow.Broadhead ? null : Paints[_now],
@@ -144,7 +146,7 @@ public class RangerKit : ClassKit
                 // Nothing under the feet to brace on
                 if (arrow == Arrow.Blunt && result == HitResult.Hit && !foe.Body.IsOnFloor()) (foe.Floored, foe.Stunned) = (1.4f, 1.4f);
             },
-            Landed = (shot, at, normal, _) => { Host.Sound("punch", at, -8f, 1.6f); Lodge(shot, arrow, at, normal); },
+            Landed = (shot, at, normal, what) => { Host.Sound(HitSounds.SurfaceOf(what) == "wood" ? "stick_wood" : "arrow_stone", at); Lodge(shot, arrow, at, normal); },
         }, from, Look(Paints[_now]));
     }
 

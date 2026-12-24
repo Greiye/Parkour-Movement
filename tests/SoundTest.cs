@@ -6,9 +6,11 @@ using Godot;
 using ParkourClasses;
 using ParkourMovement;
 using ParkourWeapons;
+using WeaponCrafting;
+using Weapon = ParkourWeapons.Weapon;
 
 // Run: godot --headless --fixed-fps 60 --path . res://tests/sound_test.tscn
-// That weapons, fights, climbing, zip lines and enemies are heard, each with the right recording.
+// That moves, weapons, fights, classes, enemies, the crafting bench, menus and the fight music are heard, each with the right recording.
 public partial class SoundTest : Node
 {
     private DemoPlayer _player;
@@ -45,6 +47,11 @@ public partial class SoundTest : Node
             await Low();
             await Climbing();
             await Zip();
+            await Moving();
+            await Music();
+            await Kits();
+            await Making();
+            await Menus();
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
@@ -215,6 +222,209 @@ public partial class SoundTest : Node
         for (int i = 0; i < 400 && Motor.IsOnZip; i++) await Frames(1);
         await Frames(30);
         Check("The zip line whirs until its end", on && whirs && !_player.Animator.Sounds.IsLooping("zip"), $"on {on}, whirs {whirs}");
+    }
+
+    private bool Moved(string name) => _moves.Contains(name);
+
+    private async Task Moving()
+    {
+        string Moves() => string.Join(", ", _moves.Distinct());
+        var sounds = _player.Animator.Sounds;
+        Motor.Agility.Rating = 10;
+
+        await Place(new Vector3(18.5f, 0.05f, -34f), -Mathf.Pi / 2f);
+        await Frames(5);
+        _moves.Clear();
+        Input.ActionPress("forward");
+        await Frames(6);
+        await Tap("jump");
+        for (int i = 0; i < 60 && !Motor.IsOnPole; i++) await Frames(1);
+        await Frames(150);
+        Input.ActionRelease("forward");
+        int hands = _moves.Count(m => m == "pipe_move");
+        Input.ActionPress("slide");
+        bool hissed = false;
+        for (int i = 0; i < 90 && Motor.IsOnPole; i++) { await Frames(1); hissed |= sounds.IsLooping("pole_slide"); }
+        Input.ActionRelease("slide");
+        await Frames(30);
+        Check("Hand over hand up a pole, and a hiss down it", hands >= 3 && hissed && Moved("let_go") && !sounds.IsLooping("pole_slide"), $"{hands} hands, hissed {hissed}");
+
+        Motor.Agility.Rating = 12;
+        await Place(new Vector3(-1.5f, 1.1f, -34f), -Mathf.Pi / 2f);
+        await Frames(5);
+        _moves.Clear();
+        Input.ActionPress("forward");
+        await Frames(12);
+        await Tap("jump");
+        for (int i = 0; i < 60 && !Motor.IsOnBar; i++) await Frames(1);
+        bool bar = Motor.IsOnBar;
+        await Frames(240);
+        Input.ActionRelease("forward");
+        Check("A bar creaks as they swing", bar && _moves.Count(m => m == "bar_creak") >= 2, $"on it {bar}: {Moves()}");
+
+        await Place(new Vector3(-2f, 0.1f, -20f));
+        await Frames(5);
+        Input.ActionPress("forward");
+        await Tap("jump");
+        for (int i = 0; i < 90 && !Motor.IsHanging; i++) await Frames(1);
+        Input.ActionRelease("forward");
+        await Frames(40);
+        bool hangs = Motor.IsHanging;
+        _moves.Clear();
+        Input.ActionPress("left");
+        await Frames(120);
+        Input.ActionRelease("left");
+        Check("Hands shift along a ledge", hangs && Moved("shimmy"), $"hangs {hangs}: {Moves()}");
+
+        await Place(new Vector3(46f, 0.1f, 8f), -Mathf.Pi / 2f);
+        await Frames(5);
+        _moves.Clear();
+        Input.ActionPress("forward");
+        await Frames(200);
+        Input.ActionRelease("forward");
+        Check("Cloth drags through a narrow gap", _moves.Count(m => m == "squeeze") >= 2, Moves());
+
+        await Place(Open);
+        await Frames(10);
+        _moves.Clear();
+        Input.ActionPress("forward");
+        await Frames(45);
+        Input.ActionRelease("forward");
+        Input.ActionPress("right");
+        await Frames(25);
+        Input.ActionRelease("right");
+        Check("A sharp turn scuffs", _moves.Count(m => m == "pivot") == 1, Moves());
+
+        foreach (var surface in new[] { "metal", "wood", "grass", "gravel", "wet" })
+        {
+            var floor = new StaticBody3D();
+            floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(6f, 0.2f, 6f) } });
+            floor.SetMeta("surface", surface);
+            _scene.AddChild(floor);
+            floor.GlobalPosition = Open + Vector3.Up * 0.1f;
+            await Place(Open + Vector3.Up * 3.4f);
+            _moves.Clear();
+            await Frames(70);
+            Check($"Coming down hard on {surface} is heard", Moved("land_" + surface), Moves());
+            floor.QueueFree();
+            await Frames(2);
+        }
+        await Place(Open);
+        await Frames(60);
+    }
+
+    private async Task Music()
+    {
+        var music = _player.Music;
+        await Frames(500);
+        Check("No music without a fight", !music.IsPlaying, $"{music.Loudness:0.00}");
+        var foe = new CombatDummy { Position = Open + Vector3.Forward * 6f, Rotation = new Vector3(0f, Mathf.Pi, 0f), Mode = DummyMode.Idle };
+        _scene.AddChild(foe);
+        _player.UseClass("Fighter");
+        await Frames(5);
+        await Tap("shared_lock");
+        await Frames(60);
+        Check("Taking up a fight starts it, the low layer alone", music.IsPlaying && music.Loudness > 0.99f && music.HighLoudness < 0.05f, $"{music.Loudness:0.00}, {music.HighLoudness:0.00}");
+        for (int i = 0; i < 6; i++) music.Stir(14f);
+        await Frames(100);
+        Check("Blows bring in the drums", music.HighLoudness > 0.9f, $"{music.HighLoudness:0.00}");
+        _player.Classes.StandDown();
+        foe.QueueFree();
+        _player.UseClass("None");
+        await Frames(420);
+        bool fading = music.IsPlaying && music.Loudness < 1f;
+        await Frames(300);
+        Check("It fades out when the fight is over", fading && !music.IsPlaying, $"{music.Loudness:0.00}");
+        music.Stir(10f);
+        await Frames(30);
+        bool on = music.IsPlaying;
+        music.Enabled = false;
+        await Frames(260);
+        Check("The menu can switch it off", on && !music.IsPlaying, "off");
+        music.Enabled = true;
+        await Frames(300);
+
+        _player.UseClass("Bard");
+        await Tap("shared_lock");
+        music.Stir(10f);
+        await Frames(90);
+        Check("It makes way for a Bard's own band", _player.Classes.InCombat && !music.IsPlaying, $"{music.Loudness:0.00}");
+        _player.Classes.StandDown();
+        await Frames(30);
+        Check("And is back once the Bard is out of it", music.IsPlaying, $"{music.Loudness:0.00}");
+        _player.UseClass("None");
+        await Frames(700);
+    }
+
+    // What a class does sounds like what it is, and every name a kit asks for has a recording
+    private async Task Kits()
+    {
+        var asked = new HashSet<string>();
+        _player.Classes.Heard += (name, _, _, _) => asked.Add(name);
+        foreach (var (kit, action, sound) in new[]
+        {
+            ("Sorcerer", "sorcerer_bolt", "spell_bolt"), ("Trapper", "trapper_throw", "trap_set"), ("Ranger", "ranger_loose", "bow_shot"), ("Cartomancer", "cards_trick", "card_flick"),
+        })
+        {
+            _player.UseClass(kit);
+            await Place(Open);
+            var foe = new CombatDummy { Position = Open + Vector3.Forward * 6f, Rotation = new Vector3(0f, Mathf.Pi, 0f), Mode = DummyMode.Idle };
+            _scene.AddChild(foe);
+            await Frames(5);
+            await Tap("shared_lock");
+            await Frames(20);
+            _hits.Clear();
+            await Tap(action);
+            await Frames(60);
+            Check($"{kit}: {sound}", Heard(sound), Hits());
+            foe.QueueFree();
+            _player.Classes.StandDown();
+            await Frames(3);
+        }
+        _player.UseClass("Fighter");
+        await Place(Open);
+        _hits.Clear();
+        _player.Classes.Sword.Drawn = true;
+        await Frames(3);
+        _player.Classes.Sword.Drawn = false;
+        Check("A sword is drawn and put away", Heard("sword_draw", "sword_away"), Hits());
+        _player.UseClass("None");
+        Check("Kits only ask for sounds there are", asked.Count > 0 && asked.All(_player.HitSounds.Has), string.Join(", ", asked.Where(n => !_player.HitSounds.Has(n))));
+    }
+
+    private async Task Making()
+    {
+        var bench = new WeaponBench { Folder = "user://test_sounds" };
+        var heard = new List<string>();
+        bench.Heard += heard.Add;
+        AddChild(bench);
+        await Frames(3);
+        var flake = bench.Take(Blank.Flake, "flint");
+        bench.Blow(0.01, 0.003, 0.5);
+        var wood = bench.Take(Blank.Billet, "ash");
+        bench.Stroke(-0.1, 0.1, 0);
+        bench.SawAt(0.1);
+        Check("The bench is heard at work", heard.Contains("bench_put") && heard.Any(h => h is "flake" or "stone_snap" or "peck") && heard.Any(h => h is "whittle" or "wood_tear") && heard.All(_player.HitSounds.Has), string.Join(", ", heard));
+        bench.QueueFree();
+        await Frames(2);
+    }
+
+    private async Task Menus()
+    {
+        var menu = new HBoxContainer();
+        var one = new Button { Text = "One" };
+        var two = new Button { Text = "Two" };
+        menu.AddChild(one);
+        menu.AddChild(two);
+        AddChild(menu);
+        MenuSounds.Hear(menu);
+        two.GrabFocus();
+        await Frames(4);
+        string moved = MenuSounds.Last;
+        two.EmitSignal(BaseButton.SignalName.Pressed);
+        await Frames(4);
+        Check("Menus click", moved == "move" && MenuSounds.Last == "pick", $"{moved}, {MenuSounds.Last}");
+        menu.QueueFree();
     }
 
     // Ahead of the player, at arm's length or further

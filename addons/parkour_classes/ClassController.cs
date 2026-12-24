@@ -33,6 +33,7 @@ public partial class ClassController : Node
     public ClassKit Kit { get; private set; }
     public bool InCombat { get; private set; }
     public bool KitHasButtons { get; private set; }
+    public bool KitListens => KitHasButtons || (TriggersLive && Kit is { KeepsButtons: true });
     public bool TriggersLive { get; private set; }                  // the kit's triggers work even in the middle of a parkour move
     public bool Sprinting { get; set; }                             // told by the host. The dodge button then slides
     public Combatant Target { get; private set; }
@@ -41,10 +42,9 @@ public partial class ClassController : Node
 
     public event Action StanceChanged;
     public event Action<string, Vector3, float, float> Heard;       // a sound the kit makes: which, where, decibels, pitch
-    public void Sound(string name, Vector3 at, float volume = 0f, float pitch = 1f) => Heard?.Invoke(name, at, volume, pitch);
-
-    public event Action<string, float> Performed;                   // an animation of the whole body that isn't a strike's: which clip, and seconds
+    public event Action<string, float> Performed;                   // an animation that isn't a strike's: which, and for how long
     public void Perform(string clip, float seconds) => Performed?.Invoke(clip, seconds);
+    public void Sound(string name, Vector3 at, float volume = 0f, float pitch = 1f) => Heard?.Invoke(name, at, volume, pitch);
 
     private readonly record struct ButtonNames(StringName Jump, StringName Dash, StringName Slide, StringName Flip, StringName Freerun, StringName Prone, StringName Ragdoll,
         StringName Attack, StringName Aim, StringName Pistol, StringName Knife, StringName Hammer, StringName Next);
@@ -64,7 +64,9 @@ public partial class ClassController : Node
     public void Say(string text) => (_notice, _noticeLeft) = (text, 1.4f);
 
     // LT and RT, and X where parkour has no use for it, draw weapons and act in the same press. The rest are parkour's until then
-    public bool DrawsAndActs(PadSlot slot) => !InCombat && Kit != null && slot is PadSlot.LT or PadSlot.RT or PadSlot.X && Able && !Limp && (Upright || (Kit.TriggersInMotion && slot != PadSlot.X));
+    public PropHands Props { get; set; }                    // optional: hands that pick up what stands about
+    public Func<PadSlot, bool> Taken { get; set; }          // slots that something else answers to, such as a prop in the hands
+    public bool DrawsAndActs(PadSlot slot) => !InCombat && Kit != null && Taken?.Invoke(slot) != true && slot is PadSlot.LT or PadSlot.RT or PadSlot.X && Able && !Limp && (Upright || (Kit.TriggersInMotion && slot != PadSlot.X));
     private bool Upright => Motor.FreeToAct || Motor.IsRolling || Motor.IsDashing;
     private bool Limp => Motor.IsLimbClimbing || Motor.IsRagdolling || Motor.IsFallen;
     // R3 finds nobody to lock on to, so it puts weapons away
@@ -72,12 +74,12 @@ public partial class ClassController : Node
 
     private bool Able => Self.IsAlive && Self.Stunned <= 0f && Self.HeldBy == null;
     public bool CanAct => KitHasButtons && Able && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && !Sword.IsBusy;
-    public bool CanDodge => KitHasButtons && Able && Sword.State is not (SwordState.Swing or SwordState.Bounce or SwordState.Bound) && Motor.FreeToAct && _recover <= 0f && (!Striker.IsBusy || Striker.HasLanded);
+    public bool CanDodge => KitHasButtons && Able && !Self.Crawling && Sword.State is not (SwordState.Swing or SwordState.Bounce or SwordState.Bound) && Motor.FreeToAct && _recover <= 0f && (!Striker.IsBusy || Striker.HasLanded);
 
     // An attack out of a wall run, a slide, a hang
     public bool CanActMoving => TriggersLive && !Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f;
 
-    public bool BlocksJump => Self.Stunned > 0f || Self.Rooted > 0f || Self.Wounds.LegsHurt == 2 || Self.HeldBy != null || Sword.Other != null || (Kit?.BlocksJump ?? false);
+    public bool BlocksJump => Self.Stunned > 0f || Self.Crawling || Self.Rooted > 0f || Self.Wounds.LegsHurt == 2 || Self.HeldBy != null || Sword.Other != null || (Kit?.BlocksJump ?? false);
     public float MoveScale => !Able ? 0f : Kit == null ? (Shover?.MoveScale ?? 1f) * Self.Wounds.Pace
         : Self.Pace * (Shover?.MoveScale ?? 1f) * Kit.Definition.SpeedScale * (InCombat ? Kit.MoveScale : 1f) * (Striker.IsBusy || _recover > 0f ? 0.35f : 1f) * (Self.Guarding ? 0.5f : 1f) * SwordPace;
 
@@ -105,8 +107,8 @@ public partial class ClassController : Node
     public override void _Ready()
     {
         PadLayout.Register(Unused);
-        PadLayout.Register(LockAction, JoyButton.RightStick, key: Key.Tab);
-        Self.Struck += (_, result, _) => { if (Kit != null && result != HitResult.None) { _quiet = 0f; if (!InCombat && Self.IsAlive) Draw(); } };
+        PadLayout.Register(LockAction, JoyButton.RightStick, key: Key.Tab, use: ButtonUse.ClassMoving | ButtonUse.ClassFighting);
+        Self.Struck += (_, result, _) => { if (Kit != null && result != HitResult.None) { _quiet = 0f; if (!InCombat && Self.IsAlive && (Kit.UsesProps || Taken?.Invoke(PadSlot.LT) != true)) Draw(); } };
         Striker.Started += _ => _quiet = 0f;
         Striker.Aim = Aimed;
         ReadySword();
@@ -175,7 +177,7 @@ public partial class ClassController : Node
     // The motor's skids and push-offs last longer for the heavy
     private void Bear(float weight)
     {
-        Self.Weight = weight;
+        Self.Weight = weight * Self.Size * Self.Size * Self.Size;
         (Motor.SkidBaseDuration, Motor.SkidPerSpeed, Motor.StartBaseDuration) = (_feet.Skid * weight, _feet.PerSpeed * weight, _feet.Start * weight);
     }
 
@@ -238,7 +240,7 @@ public partial class ClassController : Node
         KitHasButtons = InCombat && upright;
         TriggersLive = InCombat && Able && !Limp;
         if (!upright) { if (Striker.Current is not { Moving: true }) Striker.Cancel(); Self.Guarding = false; }
-        Self.Height = Motor.IsProne ? 0.5f : Motor.IsSliding || Motor.IsCrouching ? 1.1f : 1.8f;
+        Self.Height = (Motor.IsProne || Self.Crawling ? 0.5f : Motor.IsSliding || Motor.IsCrouching ? 1.1f : 1.8f) * Self.Size;
 
         Kit.Advance(dt);
         string slide = SlideButton();
@@ -249,7 +251,7 @@ public partial class ClassController : Node
 
         // Last, so the motor's step this frame sees the right buttons
         ParkourButtons();
-        if (KitHasButtons) Motor.DashAction = Motor.SlideAction = Motor.FlipAction = Motor.FreerunAction = Motor.ProneAction = Motor.RagdollAction = Unused;
+        if (KitListens) Motor.DashAction = Motor.SlideAction = Motor.FlipAction = Motor.FreerunAction = Motor.ProneAction = Motor.RagdollAction = Unused;
         if (BlocksJump) Motor.JumpAction = Unused;
         if (slide != null) Motor.SlideAction = slide;
         Pad?.EndFrame();
@@ -305,7 +307,7 @@ public partial class ClassController : Node
     // Where the camera looks, along the ground
     public Vector3 LookFlat => View.Look is var look && (look with { Y = 0f }).LengthSquared() > 0.001f ? (look with { Y = 0f }).Normalized() : Self.Facing;
 
-    private (Vector3 Eye, Vector3 Look) View
+    public (Vector3 Eye, Vector3 Look) View
         => Pad != null ? (Chest, IsInstanceValid(Target) ? (Area.Middle(Target) - Chest).Normalized() : Self.Facing)
             : GetViewport().GetCamera3D() is { } camera ? (camera.GlobalPosition, -camera.GlobalBasis.Z) : (Chest, Self.Facing);
 
@@ -348,6 +350,7 @@ public partial class ClassController : Node
     private void Draw()
     {
         InCombat = true;
+        if (Kit.Fences && SwordGone <= 0f) SwordOut = true;
         Sword.Drawn = SwordOut;      // or the press that draws goes to the class
         _quiet = 0f;
         Kit.ForgetPresses();

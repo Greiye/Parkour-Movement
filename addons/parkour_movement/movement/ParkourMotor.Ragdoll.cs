@@ -102,6 +102,7 @@ public partial class ParkourMotor
         _fallTimer = 0.6f + DownTime - ProneRest;
         _gettingUp = false;
         IsPronedOut = true;
+        _onBack = !onFront;
         LoseMomentum(1f);
         Fell?.Invoke(onFront);
         return true;

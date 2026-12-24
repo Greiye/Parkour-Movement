@@ -110,6 +110,7 @@ public partial class ParkourMotor
         IsFallen = true;
         _gettingUp = false;
         _fallTimer = 0f;
+        _onBack = !forward;
         Fell?.Invoke(forward);
         Pain(FallHurts, "fall");
     }
@@ -121,6 +122,7 @@ public partial class ParkourMotor
         Vector3 v = Body.Velocity;
         result.Velocity = new Vector3(v.X * keep, result.Velocity.Y, v.Z * keep);
         result.JumpConsumed = true;
+        if (CanKipUp && Input.IsActionJustPressed(JumpAction)) { StartKipUp(ref result); return; }
         const float drop = 0.6f; // time taken to hit the ground
         if (IsPronedOut && !_gettingUp && onFloor && (Input.IsActionPressed(SlideAction) || PronePressed() || (RagdollEndsProne && _fallTimer >= drop + DownTime)))
         {
