@@ -42,17 +42,22 @@ public partial class ClassEnemy : CombatDummy
         var arms = new HandIK();
         _skeleton.AddChild(arms);
         AddChild(new StrikeArms { Classes = Classes, Ik = arms, Skeleton = _skeleton });
+        AddChild(new SwordArms { Sword = Classes.Sword, Ik = arms, Skeleton = _skeleton, Offset = () => Vector3.Down * _reel.HipDrop });
         AddChild(new KitProps { Classes = Classes, Skeleton = _skeleton });
+        LimpLimbs.On(Combatant, _skeleton);
+        if (kit.UsesProps) AddChild(new PropHands { Classes = Classes, Ik = arms, Skeleton = _skeleton, Listens = false });
         Brain = new EnemyBrain(Classes, Squad, GlobalPosition, _facing);
         Squad.Brains.Add(Brain);
     }
+
+    protected override void LastOn(Skeleton3D skeleton) { }     // its arms aren't on yet
 
     public override void _ExitTree() => Squad.Brains.Remove(Brain);
 
     protected override bool GetsUp => Squad.Tuning.GetUp;
     protected override string Thought => Squad.Tuning.ShowThoughts && Brain.Doing != "" ? $"{Kind}: {Brain.Doing}{(Brain.HasTurn ? " *" : "")}\n" : "";
 
-    private void Tune()
+    protected virtual void Tune()
     {
         float most = Classes.Kit.Definition.Health * Squad.Tuning.Health;
         if (!Mathf.IsEqualApprox(most, Combatant.MaxHealth)) (Combatant.Health, Combatant.MaxHealth) = (Combatant.Health * most / Combatant.MaxHealth, most);
@@ -63,6 +68,7 @@ public partial class ClassEnemy : CombatDummy
     {
         float dt = (float)delta;
         Rise(dt);
+        KeepLow(dt);
         Tune();
         if (Squad.Brains[0] == Brain) Squad.Tick(dt);
         Brain.Tick(dt);
@@ -73,13 +79,14 @@ public partial class ClassEnemy : CombatDummy
         if (_push != Vector3.Zero) v -= _push.Normalized() * Mathf.Clamp(v.Dot(_push.Normalized()), 0f, _push.Length());
         Classes.AimPitch = 0f;
         Classes.Running = Brain.Run && new Vector2(v.X, v.Z).Length() > RunSpeed * 0.7f;
-        Classes.Tick(dt, wish);
-        Cover(Combatant.IsAlive && Combatant.Stunned <= 0f && Combatant.HeldBy == null && !_floored);
+        Classes.Tick(dt, wish.LimitLength());
+        Cover(Combatant.IsAlive && Combatant.Stunned <= 0f && Combatant.HeldBy == null && !_floored && !IsCrawling);
         if (Combatant.Carried) { (Velocity, _push) = (Vector3.Zero, Vector3.Zero); return; }
 
         if (Brain.Face.LengthSquared() > 0.01f && Combatant.IsAlive && Combatant.Stunned <= 0f && Motor.FreeToAct)
-            Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-Brain.Face.X, -Brain.Face.Z), (Striker.IsBusy ? 0.4f : 1f) * Turn * dt), 0f);
+            Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-Brain.Face.X, -Brain.Face.Z), (Striker.IsBusy || IsCrawling ? 0.4f : 1f) * Turn * dt), 0f);
         Vector3 target = wish * (Brain.Run ? RunSpeed : WalkSpeed) * Squad.Tuning.Speed * Classes.MoveScale;
+        if (IsCrawling) target = wish.LimitLength(1f) * CrawlSpeed * (Classes.MoveScale > 0f ? 1f : 0f) * (Striker.IsBusy ? 0.3f : 1f);
         float ease = 1f - Mathf.Exp(-(IsOnFloor() ? Accelerate * Classes.Grip : 1.5f) * dt);
         (v.X, v.Z) = (Mathf.Lerp(v.X, target.X, ease), Mathf.Lerp(v.Z, target.Z, ease));
         if (!IsOnFloor()) v.Y -= _gravity * dt;
@@ -89,7 +96,7 @@ public partial class ClassEnemy : CombatDummy
         Motor.FaceView = true;
         var step = Motor.Step(delta, v, IsOnFloor() ? wish : Vector3.Zero);
         if (step.TookOver) _push = Vector3.Zero;
-        else { Velocity = step.Velocity; MoveAndSlide(); }
+        else { Velocity = step.Velocity; MoveAndSlide(); Prop.RunInto(this, step.Velocity); SlideOffHeads(); }
         // It can't work its way out of a ledge or a bar it happened to catch
         _stuckInMove = Motor.FreeToAct ? 0f : _stuckInMove + dt;
         if (_stuckInMove > 1.5f) Motor.CancelAll();
@@ -97,11 +104,23 @@ public partial class ClassEnemy : CombatDummy
         if (GlobalPosition.Y < -20f) { GlobalPosition = _home; Velocity = Vector3.Zero; Motor.CancelAll(); }
     }
 
+    // Come down on someone after a leap, it would stand there
+    private void SlideOffHeads()
+    {
+        for (int i = 0; i < GetSlideCollisionCount(); i++)
+        {
+            var hit = GetSlideCollision(i);
+            if (hit.GetNormal().Y < 0.5f || hit.GetCollider() is not CharacterBody3D under) continue;
+            Vector3 off = (GlobalPosition - under.GlobalPosition) with { Y = 0f };
+            Velocity = (off.LengthSquared() > 0.001f ? off.Normalized() : GlobalBasis.X) * 4f;
+        }
+    }
+
     protected override void Swing(Strike strike)
     {
         float time = strike.WindUp + strike.Recover;
-        if (strike.Clip != null) OneShot(strike.Clip, 0f, 0.99f, time);
-        else if (strike.Both) OneShot("two_hand_shove", 0f, 0.99f, time);
+        if (OwnClip(strike)) return;
+        if (strike.Both) OneShot("two_hand_shove", 0f, 0.99f, time);
     }
 
     private void StepAside()
@@ -114,13 +133,15 @@ public partial class ClassEnemy : CombatDummy
 
     protected override bool Gait(Vector3 velocity)
     {
+        if (IsCrawling) return false;
         velocity.Y = 0f;
-        float speed = velocity.Length();
-        if (!IsOnFloor()) Play("jump_air");
+        float speed = velocity.Length() / Size;     // longer legs take fewer steps
+        if (Motor.IsProne) Play("prone_aim");
+        else if (!IsOnFloor()) Play("jump_air");
         else if (speed < 0.25f) Play(Classes.InCombat ? "guard" : "idle");
         else
         {
-            Vector3 way = GlobalBasis.Inverse() * velocity / speed;
+            Vector3 way = GlobalBasis.Inverse() * velocity.Normalized();
             string clip = Mathf.Abs(way.X) > 0.75f ? way.X < 0f ? "strafe_left" : "strafe_right" : way.Z > 0f ? "walk_back" : speed > 4.4f ? "sprint" : speed > 2.6f ? "jog" : "walk";
             Play(clip, clip.StartsWith("strafe") ? Mathf.Max(speed / 1.6f, 0.4f) : speed / Pace(clip));
         }

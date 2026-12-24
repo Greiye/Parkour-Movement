@@ -107,6 +107,7 @@ public partial class ParkourRagdoll : SkeletonModifier3D
         {
             if (InputMap.HasAction(LimbActions[limb])) return;
             InputMap.AddAction(LimbActions[limb], 0.5f);
+            ButtonMap.Use(LimbActions[limb], ButtonUse.Limbs);
             foreach (var e in new[] { pad, other }) { e.Device = -1; InputMap.ActionAddEvent(LimbActions[limb], e); }
         }
         Bind(0, new InputEventJoypadMotion { Axis = JoyAxis.TriggerLeft, AxisValue = 1f }, new InputEventMouseButton { ButtonIndex = MouseButton.Left });

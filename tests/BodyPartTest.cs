@@ -223,7 +223,10 @@ public partial class BodyPartTest : Node
 
         Self.Restore();
         Foe.Wounds.Take(60f, [BodyZone.LeftLeg], false, false);
-        Check("Enemies slow down too", Foe.Pace == 0.7f, $"{Foe.Pace}");
+        bool crawls = Foe.Crawling;
+        Wounds.Rules.Crawl = false;
+        Check("Enemies crawl on a broken leg, or slow down", crawls && !Foe.Crawling && Foe.Pace == 0.7f, $"{Foe.Pace}");
+        Wounds.Rules.Crawl = true;
     }
 
     private async Task Healing()

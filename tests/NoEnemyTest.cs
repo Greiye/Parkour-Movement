@@ -20,6 +20,8 @@ public partial class NoEnemyTest : Node
     private Vector3 _speed;
     private string _status;
     private bool _raised;
+    private int _ammo;
+    private bool _reloading;
     private string Status => new(Kit.Status.Where(c => !char.IsDigit(c)).ToArray());
 
     private ParkourMotor Motor => _player.Motor;
@@ -38,7 +40,7 @@ public partial class NoEnemyTest : Node
         await Frames(2);
         Classes.Striker.Started += _ => _seen.Add("strike");
         // The Bard's beat goes on by itself
-        Classes.Heard += (name, _, volume, _) => { if (volume != -14f || name != "punch") _seen.Add(name); };
+        Classes.Heard += (name, _, _, _) => { if (name != "beat") _seen.Add(name); };
         GetTree().NodeAdded += node => { if ((node.GetParent() == scene && node is Node3D) || (node.GetParent() == _player && node is CpuParticles3D)) _seen.Add(node.GetType().Name); };
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--class="))?[8..] ?? "";
         try
@@ -136,6 +138,8 @@ public partial class NoEnemyTest : Node
         if (Classes.Striker.IsBusy) _seen.Add("busy striking");
         // One button can be several of a class's actions
         var names = Kit.Actions.Where(a => a.Slot == slot).Select(a => a.Name).ToList();
+        // and the sword's as well
+        if (slot switch { PadSlot.X => ClassController.SwingAction, PadSlot.LT => ClassController.SteerAction, PadSlot.B => ClassController.BreakAction, _ => null } is { } blade) names.Add(blade);
         names.ForEach(n => Input.ActionPress(n));
         for (int i = 0; i < 8; i++) { await Frames(1); Look(); }
         names.ForEach(n => Input.ActionRelease(n));
@@ -147,7 +151,7 @@ public partial class NoEnemyTest : Node
     {
         _seen.Clear();
         _labels = Slots.ToDictionary(s => s, s => _player.Pad.TextFor(s));
-        (_pose, _speed, _status, _raised) = (Kit.Pose.Kind, _player.Velocity, Status, _player.Weapons.IsRaised);
+        (_pose, _speed, _status, _raised, _ammo, _reloading) = (Kit.Pose.Kind, _player.Velocity, Status, _player.Weapons.IsRaised, _player.Weapons.Ammo, _player.Weapons.IsReloading);
     }
 
     private void Look()
@@ -155,9 +159,12 @@ public partial class NoEnemyTest : Node
         if (Motor.IsRolling || Motor.IsDashing) _seen.Add("dodge");
         if (((_player.Velocity - _speed) with { Y = 0f }).Length() > 3f || _player.Velocity.Y > _speed.Y + 1.5f) _seen.Add("moved");
         if (Classes.Self.Guarding) _seen.Add("guard");
+        if (Classes.Sword.IsBusy) _seen.Add("blade");
         if (Kit.Pose.Kind != _pose) _seen.Add("pose");
         if (Kit is MonkKit && Status != _status) _seen.Add("status");
         if (_player.Weapons.IsRaised && !_raised) _seen.Add("aim");
+        if (_player.Weapons.Ammo < _ammo) _seen.Add("shot");
+        if (_player.Weapons.IsReloading && !_reloading) _seen.Add("reload");
         foreach (var slot in Slots) if (Classes.InCombat && _player.Pad.TextFor(slot) != _labels[slot]) _seen.Add($"now {_player.Pad.TextFor(slot)}");
         if (typeof(ClassController).GetProperty("Notice")?.GetValue(Classes) is string { Length: > 0 } why) _seen.Add($"\"{why}\"");
     }
@@ -170,7 +177,7 @@ public partial class NoEnemyTest : Node
         Free();
         _player.UseClass("None");
         _player.UseClass(name);
-        if (Kit is GrapplerKit grappler) grappler.Performed += (clip, _) => _seen.Add(clip);
+        if (Kit is IHolds grappler) grappler.Performed += (clip, _) => _seen.Add(clip);
         Classes.Self.Restore();
         await Place();
         await Frames(20);

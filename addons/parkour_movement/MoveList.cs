@@ -90,17 +90,10 @@ public static class MoveList
     // The button currently bound to an action, so rebinding shows up in the list
     public static string ButtonFor(string action, bool gamepad)
     {
-        if (gamepad && action == "sprint" && InputMap.HasAction("sprint_toggle")) action = "sprint_toggle";
-        if (!InputMap.HasAction(action)) return "(not bound)";
+        bool None() => InputMap.HasAction(action) && ButtonMap.Of(action, gamepad).Length == 0;
+        if (gamepad && action == "sprint" && None() && InputMap.HasAction("sprint_toggle")) action = "sprint_toggle";
         // A gamepad steps through the weapons with one button
-        if (gamepad && action is ("pistol" or "knife" or "hammer") && InputMap.HasAction("weapon_next") && !InputMap.ActionGetEvents(action).Any(e => e is InputEventJoypadButton)) action = "weapon_next";
-        foreach (var e in InputMap.ActionGetEvents(action))
-        {
-            if (gamepad && e is InputEventJoypadButton b) return PadButtons.Name(b.ButtonIndex);
-            if (gamepad && e is InputEventJoypadMotion m) return m.Axis switch { JoyAxis.TriggerLeft => "LT", JoyAxis.TriggerRight => "RT", _ => m.Axis.ToString() };
-            if (!gamepad && e is InputEventKey k) return OS.GetKeycodeString(k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode);
-            if (!gamepad && e is InputEventMouseButton mouse) return $"{mouse.ButtonIndex} mouse";
-        }
-        return "(not bound)";
+        if (gamepad && action is ("pistol" or "knife" or "hammer") && None() && InputMap.HasAction("weapon_next")) action = "weapon_next";
+        return ButtonMap.Of(action, gamepad).FirstOrDefault() is { } first ? ButtonMap.Name(first) : "(not bound)";
     }
 }
