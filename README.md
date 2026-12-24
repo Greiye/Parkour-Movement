@@ -96,6 +96,8 @@ Pick one of 79 test stations in the pause menu (Esc or Start). Each has a sign, 
 
 The demo names gamepad buttons as on a Nintendo-style pad: B at the bottom, A on the right, Y left, X on top. **Pad labels** in the pause menu switches to Xbox names (`PadButtons.NintendoStyle` in your own game, off by default). The table goes by position.
 
+**Buttons**, the last group in the pause menu, changes any of them, for the gamepad and for keys and mouse apart: pick a line, then press what it should be. An action that used that button at the same time gets the old one, so nothing clashes and nothing is left without one; a class move may still share a button with a parkour one, as they come. The class moves are eight lines for all classes at once. The help, the button panel and the gamepad sheet name the new ones. Esc and Start always open the menu and can't be given away. **Back to the usual buttons** undoes it all, and so does closing the game: nothing is saved. An action added in the project or with `PadLayout.Register` gets a line by itself. In your own game, `ButtonMap.Set`, `Reset` and `Name` (`addons/parkour_movement/ButtonMap.cs`) do the work without the page.
+
 | Action | Keyboard and mouse | Gamepad (by position) |
 |---|---|---|
 | Move | WASD (Alt to walk) | Left stick: tilt sets slow walk, walk or run |
@@ -467,6 +469,7 @@ While `IsWallJumping` is true, ignore look input in your controller, as `demo/De
 - **P** saves a full-size PNG. **V** starts and stops a clip (30 fps, up to 1280 px wide and 2 minutes; change these on the node).
 - Files go to `Pictures/<project name>/`, named by game state, such as `parkour-agility15-wall-run-2026-12-22-19-45-10-123.png`. Set `CaptureTool.Tag` to describe your own game's state.
 - Clips are `.avi`, or `.mp4` if [ffmpeg](https://ffmpeg.org) is installed. They have no sound.
+- The three are input actions made at the start (`capture_photo`, `capture_record`, `capture_hide`), so they can be rebound like any other.
 - **H** hides the on-screen text and buttons for clean footage. The window title still shows REC.
 
 ## Automated test

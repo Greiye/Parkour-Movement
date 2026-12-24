@@ -23,17 +23,13 @@ public static class PadPages
 
     private static PadPage OnFoot()
     {
-        var tool = new CaptureTool.CaptureTool();
-        var (photo, record) = (PadSheet.PartOf(tool.PhotoButton), PadSheet.PartOf(tool.RecordButton));
-        tool.Free();
         var plain = PadLayer.Bound("", "Standing, running or in the air",
             ("forward", "Move: tilt to walk or run"), ("look_up", "Look"), ("jump", "Jump, vault, climb"), ("slide", "Crouch, slide at a run. Hold: prone"),
             ("dash", "Dash. Hold: lunge"), ("freerun", "Free-running on or off"), ("flip", "Flip: back, round-off, side"),
             ("ragdoll", "Hold: go limp"), ("sprint_toggle", "Sprint"), ("camera_view", "Camera view"), ("aim", "Aim. Tap: put a prop down"), ("attack", "Shoot, slash, throw. Empty-handed: pick up what glows, then swing it"),
-            ("weapon_next", "Pistol, knives, hammer, none"), ("slowmo", "Slow motion"), ("reset", "Hold: start over"), ("pause", "Pause menu"));
-        plain = plain with { Lines = [.. plain.Lines, (PadPart.R3, "With a class: lock on, draw or put away weapons")] };
-        if (photo is { } p && record is { } r) plain = plain with { Lines = [.. plain.Lines, (p, "Photo"), (r, "Record")] };
-        return new("On foot", "Without a class, or with one before weapons are drawn. A class has no pistol. Its LT and RT draw its weapons and act at once, and R3 draws them or puts them away.",
+            ("weapon_next", "Pistol, knives, hammer, none"), ("slowmo", "Slow motion"), ("reset", ButtonMap.Of("reset", true).Any(e => e.IsAction("camera_view")) ? "Hold: start over" : "Start over"), ("pause", "Pause menu"),
+            (ClassController.LockAction, "With a class: lock on, draw or put away weapons"), (CaptureTool.CaptureTool.PhotoAction, "Photo"), (CaptureTool.CaptureTool.RecordAction, "Record"));
+        return new("On foot", $"Without a class, or with one before weapons are drawn. A class has no pistol. Its {PadLayout.Name(PadSlot.LT, true)} and {PadLayout.Name(PadSlot.RT, true)} draw its weapons and act at once, and {MoveList.ButtonFor(ClassController.LockAction, true)} draws them or puts them away.",
         [
             plain,
             PadLayer.Bound("Prone", "lying down", ("jump", "Stand up"), ("slide", "Rise to a crouch"), ("dash", "Roll over, face up or down")),
@@ -44,7 +40,7 @@ public static class PadPages
     private static PadPage Swordplay()
     {
         ClassController.BindSword();
-        return new("Sword", "For any class. While it is out it has LT and X, and the class keeps the rest.",
+        return new("Sword", $"For any class. While it is out it has {PadLayout.Name(PadSlot.LT, true)} and {PadLayout.Name(PadSlot.X, true)}, and the class keeps the rest.",
         [
             PadLayer.Bound("", "Sword drawn", ("forward", "Move"), ("look_up", "Look"), (ClassController.SwordAction, "Draw the sword, or go back to the class's own weapons"),
                 (ClassController.SteerAction, "Hold: steer the blade"), (ClassController.SwingAction, "Swing down from the right")),

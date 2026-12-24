@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using ParkourClasses;
 using ParkourMovement;
@@ -223,10 +224,7 @@ public partial class DemoPlayer : CharacterBody3D
         {
             Classes = Classes, Camera = Camera.Camera,
             TextNow = ButtonNow, JumpText = JumpNow, Note = StateNow,
-            KeyNames = new()
-            {
-                [PadSlot.X] = "E", [PadSlot.Y] = "Q", [PadSlot.B] = "C", [PadSlot.RB] = "F", [PadSlot.LB] = "G", [PadSlot.L3] = "Shift", [PadSlot.LT] = "R mouse", [PadSlot.RT] = "L mouse",
-            },
+            ActionNow = ActionNow,
         });
     }
 
@@ -269,16 +267,26 @@ public partial class DemoPlayer : CharacterBody3D
         return $"{Familiarity.LevelName(weapon)} {Mathf.FloorToInt(Familiarity.Level(weapon) * 100f + 0.01f)}%{(lost >= 0.005f ? $" (new weight -{lost * 100f:0})" : "")}{(parts >= 0.005f ? $" (new parts -{parts * 100f:0})" : "")}";
     }
 
+    private bool MovesLimbs => Motor.IsRagdolling || Motor.IsLimbClimbing;
+
+    // The action each of the panel's rows is outside combat
+    private string ActionNow(PadSlot slot) => slot switch
+    {
+        PadSlot.LT => MovesLimbs ? "limb_left_hand" : "aim", PadSlot.RT => MovesLimbs ? "limb_right_hand" : "attack",
+        PadSlot.X => MovesLimbs ? "limb_left_leg" : "dash", PadSlot.Y => MovesLimbs ? "limb_right_leg" : "freerun",
+        PadSlot.B => "slide", PadSlot.RB => "flip", PadSlot.LB => "ragdoll", _ => "sprint",
+    };
+
     // What the buttons do outside combat, as things stand
     private string ButtonNow(PadSlot slot) => slot switch
     {
         _ when Classes.Self.HeldBy != null || !Classes.Self.IsAlive => "",
         PadSlot.LB => Motor.IsRagdolling ? "Let go to recover" : "Ragdoll (hold)",
         PadSlot.B when Motor.IsRagdolling => "Tuck",
-        PadSlot.LT when Motor.IsRagdolling || Motor.IsLimbClimbing => _usingPad ? "Left hand" : "Right hand",
-        PadSlot.RT when Motor.IsRagdolling || Motor.IsLimbClimbing => _usingPad ? "Right hand" : "Left hand",
-        PadSlot.X when Motor.IsRagdolling || Motor.IsLimbClimbing => _usingPad ? "Left leg" : "Right leg",
-        PadSlot.Y when Motor.IsRagdolling || Motor.IsLimbClimbing => _usingPad ? "Right leg" : "Left leg",
+        PadSlot.LT when MovesLimbs => "Left hand",
+        PadSlot.RT when MovesLimbs => "Right hand",
+        PadSlot.X when MovesLimbs => "Left leg",
+        PadSlot.Y when MovesLimbs => "Right leg",
         _ when Motor.IsRagdolling => "",
         PadSlot.X => Motor.IsProne ? (Motor.IsSupine ? "Roll onto front" : "Roll onto back") : Motor.IsCrouching ? "" : "Dash, lunge (hold)",
         PadSlot.Y => Motor.IsFreerunning ? "Free-running off" : "Free-running on",
@@ -287,7 +295,7 @@ public partial class DemoPlayer : CharacterBody3D
         PadSlot.L3 => Motor.UseStamina ? $"Sprint ({Motor.SprintLasts:0} s)" : "Sprint",
         PadSlot.LT when PropHands.AimText != "" => PropHands.AimText,
         PadSlot.RT when PropHands.AttackText != "" => PropHands.AttackText,
-        PadSlot.LT => Weapons.Current == Weapon.Hammer ? "" : Weapons.Current != Weapon.None ? "Aim" : _usingPad ? "Weapon: D-pad right" : "Weapon: 1, 2, 3",
+        PadSlot.LT => Weapons.Current == Weapon.Hammer ? "" : Weapons.Current != Weapon.None ? "Aim" : MoveList.Fill(_usingPad ? "Weapon: {weapon_next}" : "Weapon: {pistol}, {knife}, {hammer}", _usingPad),
         PadSlot.RT => Weapons.Current switch { Weapon.Pistol => "Shoot", Weapon.Knife => Weapons.IsAiming ? "Throw" : "Slash", Weapon.Hammer => "Swing", _ => "" },
         _ => "",
     };
@@ -475,17 +483,17 @@ public partial class DemoPlayer : CharacterBody3D
         if (e is InputEventMouseButton { Pressed: true })
             Input.MouseMode = Input.MouseModeEnum.Captured;
 
-        if (e.IsActionPressed("agility_up")) Motor.Agility.Rating = Mathf.Min(Motor.Agility.Rating + 1, AgilityTable.Max);
-        if (e.IsActionPressed("agility_down")) Motor.Agility.Rating = Mathf.Max(Motor.Agility.Rating - 1, AgilityTable.Min);
-        // The pad's Back is both: a tap changes the view, holding it starts over
-        if (e is InputEventJoypadButton && e.IsAction("camera_view"))
+        if (ButtonMap.Hit(e, "agility_up")) Motor.Agility.Rating = Mathf.Min(Motor.Agility.Rating + 1, AgilityTable.Max);
+        if (ButtonMap.Hit(e, "agility_down")) Motor.Agility.Rating = Mathf.Max(Motor.Agility.Rating - 1, AgilityTable.Min);
+        // On one button, as the pad's Back comes, a tap changes the view and holding it starts over
+        if (ButtonMap.Share("camera_view", "reset", e))
         {
-            if (e.IsPressed()) _backHeld = 0f;
-            else if (_backHeld >= 0f) { _backHeld = -1f; NextView(); }
+            if (ButtonMap.Hit(e, "camera_view")) _backHeld = 0f;
+            else if (_backHeld >= 0f && e.IsActionReleased("camera_view")) { _backHeld = -1f; NextView(); }
         }
-        else if (e.IsActionPressed("camera_view")) NextView();
-        if (e.IsActionPressed("sprint_toggle") && !(Classes.KitHasButtons && Classes.Kit.ClaimsSprintToggle)) _sprintToggled = !_sprintToggled;
-        if (e.IsActionPressed("reset") && e is not InputEventJoypadButton) Respawn();
+        else if (ButtonMap.Hit(e, "camera_view")) NextView();
+        else if (ButtonMap.Hit(e, "reset")) Respawn();
+        if (ButtonMap.Hit(e, "sprint_toggle") && !(Classes.KitHasButtons && Classes.Kit.ClaimsSprintToggle)) _sprintToggled = !_sprintToggled;
     }
 
     private void NextView()
@@ -671,9 +679,17 @@ public partial class DemoPlayer : CharacterBody3D
             $"Last: {(_eventTimer > 0f ? _lastEvent : "-")}\n" +
             (Task != "" ? "\n" + MoveList.Fill(Task, _usingPad) : "");
         Pad.UsingPad = _usingPad;
-        _help.Text = _usingPad
-            ? "D-pad right weapon or sword, left slow motion, up photo, down record\nBack camera, hold it to start over, Start pause, moves and test stations"
-            : (Classes.Kit == null ? "WASD move, Alt walk, Z prone, 1 pistol, 2 knife, 3 hammer, X slow motion, [ / ] agility\n" : "4 sword or the class's own weapons\n") + "R reset, Esc pause, moves and test stations\nT camera, P photo, V record, H hide this";
+        _help.Text = Help();
+    }
+
+    private string Help()
+    {
+        string walk = string.Join(", ", new[] { "forward", "left", "backward", "right" }.Select(a => MoveList.ButtonFor(a, false)));
+        string camera = !ButtonMap.Of("reset", _usingPad).Any(e => e.IsAction("camera_view")) ? "{camera_view} camera, {reset} start over" : "{camera_view} camera, hold it to start over";
+        return MoveList.Fill(_usingPad
+            ? $"{{weapon_next}} weapon or sword, {{slowmo}} slow motion\n{{capture_photo}} photo, {{capture_record}} record\n{camera}, {{pause}} pause, moves and test stations"
+            : (Classes.Kit == null ? $"{(walk.Length == 10 ? walk.Replace(", ", "") : walk)} move, {{walk}} walk, {{prone}} prone, {{pistol}} pistol, {{knife}} knife, {{hammer}} hammer, {{slowmo}} slow motion, {{agility_down}} / {{agility_up}} agility\n" : "{shared_sword} sword or the class's own weapons\n")
+                + $"{camera}, {{pause}} pause, moves and test stations\n{{capture_photo}} photo, {{capture_record}} record, {{capture_hide}} hide this", _usingPad);
     }
 
     private string Say(string text) => MoveList.Fill(text, _usingPad) + "\n";

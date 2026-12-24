@@ -22,7 +22,10 @@ public partial class PauseMenu : CanvasLayer
     public TabBar Tabs { get; private set; }    // the moves list, then the pages of the gamepad sheet
 
     private RichTextLabel _moves;
+    public ButtonsPage Buttons { get; private set; }
+
     private PadPage[] _pages;
+    private (int Map, bool Style) _pagesFor;        // the buttons they were made with
     private Button _resume, _reference;
     private readonly List<(Button Entry, ScrollContainer Page)> _groups = new();
     private Control _right, _lists;     // options of one group, or the moves list and the gamepad sheet
@@ -55,9 +58,20 @@ public partial class PauseMenu : CanvasLayer
         columns.AddThemeConstantOverride("separation", 40);
         margin.AddChild(columns);
 
+        var column = new VBoxContainer();
+        columns.AddChild(column);
+        var title = new Label { Text = "Paused" };
+        title.AddThemeFontSizeOverride("font_size", 30);
+        column.AddChild(title);
+        // More groups than fit on the screen, so it scrolls along with the pick
+        var scroll = new ScrollContainer { FollowFocus = true, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(270f, 0f) };
+        column.AddChild(scroll);
+        var edge = new MarginContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };   // room for the frame around the first and last
+        foreach (var side in new[] { "left", "right", "top", "bottom" }) edge.AddThemeConstantOverride("margin_" + side, 3);
+        scroll.AddChild(edge);
         var left = new VBoxContainer { CustomMinimumSize = new Vector2(250f, 0f) };
-        left.AddThemeConstantOverride("separation", 7);
-        columns.AddChild(left);
+        left.AddThemeConstantOverride("separation", 4);
+        edge.AddChild(left);
         _right = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         columns.AddChild(_right);
         _right.AddChild(new Control { CustomMinimumSize = new Vector2(0f, 14f) }); // the capture buttons are above
@@ -65,9 +79,6 @@ public partial class PauseMenu : CanvasLayer
         _title.AddThemeFontSizeOverride("font_size", 20);
         _right.AddChild(_title);
 
-        var title = new Label { Text = "Paused" };
-        title.AddThemeFontSizeOverride("font_size", 30);
-        left.AddChild(title);
         _resume = Press(left, "Resume", Close);
         _resume.FocusEntered += () => ShowGroup(-1);
         ClassPicker = new OptionButton { TooltipText = "Class" };
@@ -112,6 +123,7 @@ public partial class PauseMenu : CanvasLayer
             entry.FocusNeighborRight = entry.GetPathTo(controls[0]);
             foreach (var control in controls) control.FocusNeighborLeft = control.GetPathTo(entry);
         }
+        ChainButtons();
         MenuSounds.Hear(this);
     }
 
@@ -261,6 +273,11 @@ public partial class PauseMenu : CanvasLayer
         Toggle(duelist, "Beating someone open disarms", () => DuelistKit.Rules.Disarms, on => DuelistKit.Rules.Disarms = on);
         Press(duelist, "Back to the usual numbers", () => { DuelistKit.Rules = new(); Refresh(); });
         AddCampaign(Group(left, "Campaign"));
+
+        // Last, so the groups above stay where they are
+        var buttons = Group(left, "Buttons");
+        buttons.AddChild(Buttons = new ButtonsPage { Kit = () => Player.Classes.Kit, Changed = Refresh });
+        _sync.Add(() => { Buttons.Sync(); ChainButtons(); });
     }
 
     // Its enemies have numbers of their own
@@ -281,6 +298,8 @@ public partial class PauseMenu : CanvasLayer
         Percent("Furniture and bottles", 0, 200, () => rules.Clutter, v => rules.Clutter = v);
         Slide(group, () => rules.Layout == 0 ? "Where they are: new each time" : $"Where they are: layout {rules.Layout}", 0, 50, 1, () => rules.Layout, v => rules.Layout = (int)v);
     }
+
+    private void ChainButtons() { if (Buttons.IsInsideTree()) Buttons.Chain(_groups.First(g => g.Page.IsAncestorOf(Buttons)).Entry); }
 
     // An entry on the left, with its own page on the right
     // Those that fight back, and how
@@ -465,6 +484,12 @@ public partial class PauseMenu : CanvasLayer
 
     public override void _Input(InputEvent e)
     {
+        if (Visible && Buttons.Listening && e is not InputEventMouseMotion)
+        {
+            Buttons.Hear(e);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         bool pad = e is InputEventJoypadButton or InputEventJoypadMotion { AxisValue: > 0.3f or < -0.3f };
         if (pad || e is InputEventKey or InputEventMouseButton)
         {
@@ -517,6 +542,7 @@ public partial class PauseMenu : CanvasLayer
         Input.MouseMode = Input.MouseModeEnum.Visible;
         _stationPicked = Stations.Current;
         string picked = Player.WeaponInHand ?? PickedWeapon;
+        Buttons.Opened();
         ListWeapons();
         _weaponPicked = Mathf.Max(0, WeaponIds.IndexOf(picked));
         Refresh();
@@ -589,6 +615,7 @@ public partial class PauseMenu : CanvasLayer
         var motor = Player.Motor;
         var row = motor.Row;
         foreach (var read in _sync) read();
+        if (_pagesFor != (ButtonMap.Version, PadButtons.NintendoStyle)) (_pagesFor, _pages) = ((ButtonMap.Version, PadButtons.NintendoStyle), PadPages.All());
         ShowTab(); // the letters may have changed
 
         var text = new StringBuilder("[table=3]");
