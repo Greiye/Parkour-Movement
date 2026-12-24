@@ -10,6 +10,11 @@ public sealed record ClassDefinition(string Name, int Agility, float SpeedScale,
     public Dictionary<ParkourWeapons.WeaponFamily, float> Learns { get; init; } = new();    // how much faster than others it gets used to weapons
 }
 
+// What the arms are held in. Amount is how far along, 0..1
+public enum KitPoseKind { None, Bow, Cast, CastBoth, Guard, Play }
+public readonly record struct KitPose(KitPoseKind Kind, float Amount = 1f);
+public enum KitProp { None, Bow, Hatchet, Staff, Lute, Cards }
+
 // How one class fights: its buttons, and what they do. Make one per player.
 public abstract class ClassKit
 {
@@ -31,6 +36,10 @@ public abstract class ClassKit
     public virtual float MoveScale => 1f;
     public virtual bool BlocksJump => false;
 
+    public virtual bool TriggersInMotion => false;      // LT and RT stay the class's during every parkour move
+    public virtual KitPose Pose => default;             // what the arms are doing, beyond striking
+    public virtual KitProp Prop => KitProp.None;        // what is in the hand
+
     public virtual void Equip() { }                     // this class is chosen
     public virtual void Unequip() { }                   // another one is
     public virtual void Enter() { }                     // the combat stance begins
@@ -46,15 +55,42 @@ public abstract class ClassKit
     protected float CooldownLeft(string key) => _cooldowns.GetValueOrDefault(key);
     protected void Cool(string key, float seconds) => _cooldowns[key] = seconds;
 
-    protected bool Held(string action) => Host.KitHasButtons && Input.IsActionPressed(action);
+    protected bool Held(string action) => Live(SlotOf(action)) && Input.IsActionPressed(action);
+    protected bool Live(PadSlot slot) => Host.KitHasButtons || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT);
+    private PadSlot SlotOf(string action) => Array.Find(Actions, a => a.Name == action).Slot;
+    internal string ActionOn(PadSlot slot) => Array.Find(Actions, a => a.Slot == slot)?.Name;
 
     // True once per press. It uses the press up for every action on the same button.
     protected bool Pressed(string action)
     {
         if (_presses.GetValueOrDefault(action) <= 0f) return false;
-        PadSlot slot = Array.Find(Actions, a => a.Name == action).Slot;
-        foreach (var other in Actions) if (other.Slot == slot) _presses[other.Name] = 0f;
+        Forget(SlotOf(action));
         return true;
+    }
+
+    internal void Forget(PadSlot slot) { foreach (var other in Actions) if (other.Slot == slot) _presses[other.Name] = 0f; }
+
+    // One button for a list of things. A tap steps on to the next; while it is held, Choices pick one directly. Returns the new index.
+    protected static readonly PadSlot[] Choices = [PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.RB, PadSlot.LT, PadSlot.RT];
+    protected bool Choosing => _chooseTime > ChooseAfter;
+    private const float ChooseAfter = 0.2f;
+    private float _chooseTime;
+    private bool _chose;
+
+    protected int Choose(string action, int now, int count, float dt)
+    {
+        if (Held(action))
+        {
+            _chooseTime += dt;
+            if (!Choosing) return now;
+            for (int i = 0; i < Mathf.Min(count, Choices.Length); i++)
+                if (ActionOn(Choices[i]) is { } name && Pressed(name)) { _chose = true; return i; }
+            return now;
+        }
+        bool tapped = _chooseTime > 0f && !Choosing && !_chose && Host.KitHasButtons;
+        (_chooseTime, _chose) = (0f, false);
+        if (tapped) Pressed(action);
+        return tapped ? (now + 1) % count : now;
     }
 
     internal void ForgetPresses() => _presses.Clear();
@@ -65,7 +101,7 @@ public abstract class ClassKit
         foreach (var action in Actions)
         {
             float left = _presses.GetValueOrDefault(action.Name) - dt;
-            _presses[action.Name] = Host.KitHasButtons && Input.IsActionJustPressed(action.Name) ? PressMemory : left;
+            _presses[action.Name] = Live(action.Slot) && Input.IsActionJustPressed(action.Name) ? PressMemory : left;
         }
     }
 

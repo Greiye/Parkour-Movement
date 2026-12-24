@@ -41,6 +41,8 @@ public partial class StrikeArms : Node
         _guard = Mathf.MoveToward(_guard, self.Guarding ? 1f : 0f, dt * 10f);
         _hold = Mathf.MoveToward(_hold, victim != null ? 1f : 0f, dt * 10f);
         _high = Mathf.MoveToward(_high, high ? 1f : 0f, dt * 3f);
+        if (Classes.Striker.Current is { Clip: not null }) return;      // a kick, or anything else with its own animation
+        bool posed = PoseArms(dt);
         if (!Classes.KitHasButtons || Classes.Motor.IsRolling || Classes.Kit is GrapplerKit { Hold.Move: HoldMove.Suplex }) return;
 
         Vector3 ahead = self.Facing, right = ahead.Cross(Vector3.Up);
@@ -54,7 +56,7 @@ public partial class StrikeArms : Node
             }
             else if (_guard > 0f) Set(side, from + ahead * _arm * 0.5f - outward * 0.1f + Vector3.Up * 0.02f, _guard);
         }
-        if (Classes.Striker.Current is not { } strike) return;
+        if (posed || Classes.Striker.Current is not { } strike) return;
 
         // Drawn back, out to full reach as it lands, then home again
         float time = Classes.Striker.Progress * (strike.WindUp + strike.Recover);
@@ -86,6 +88,48 @@ public partial class StrikeArms : Node
             return;
         }
         Set(hand, Shoulder(hand) + way * _arm, weight);
+    }
+
+    private float _posing;
+    private KitPose _pose;
+
+    // Drawing a bow, casting, playing. In a parkour move only the right arm, since the left may be holding on. True while it has the arms.
+    private bool PoseArms(float dt)
+    {
+        bool able = Classes.TriggersLive || Classes.KitHasButtons;
+        KitPose want = able ? Classes.Kit.Pose : default;
+        if (want.Kind != KitPoseKind.None) _pose = want;
+        _posing = Mathf.MoveToward(_posing, want.Kind != KitPoseKind.None && Classes.Striker.Current == null ? 1f : 0f, dt * 9f);
+        if (_posing <= 0f) return false;
+
+        Vector3 look = Classes.AimPoint(Classes.Chest) - Classes.Chest, ahead = look.LengthSquared() > 0.1f ? look.Normalized() : Classes.Self.Facing;
+        if (Classes.Motor.IsWallRunning || Classes.Motor.IsOnLedge || Classes.Motor.IsHolding) ahead = ahead.Lerp(Classes.Self.Facing, 0.2f).Normalized();
+        Vector3 right = ahead.Cross(Vector3.Up).Normalized();
+        bool both = Classes.KitHasButtons || Classes.Motor.IsSliding || Classes.Motor.IsWallRunning;
+        float a = _pose.Amount;
+        switch (_pose.Kind)
+        {
+            case KitPoseKind.Bow:
+                // The bow is in the right hand here, as every weapon is, and the left draws
+                Set(1, Shoulder(1) + (ahead * 0.96f - right * 0.12f) * _arm, _posing);
+                if (both) Set(0, (Shoulder(1) + ahead * 0.8f * _arm).Lerp(Shoulder(0) + (ahead * 0.12f + Vector3.Up * 0.12f - right * 0.2f) * _arm, a), _posing);
+                break;
+            case KitPoseKind.CastBoth when both:
+                for (int side = 0; side < 2; side++) Push(side, Shoulder(side) + (ahead * Mathf.Lerp(0.35f, 0.9f, a) + Vector3.Up * 0.05f) * _arm, ahead, _posing);
+                break;
+            case KitPoseKind.Guard:
+                for (int side = both ? 0 : 1; side < 2; side++) Set(side, Shoulder(side) + (ahead * 0.5f + Vector3.Up * 0.28f - right * (side == 0 ? -0.25f : 0.25f)) * _arm, _posing);
+                break;
+            case KitPoseKind.Play:
+                float strum = Mathf.Sin(Time.GetTicksMsec() * 0.018f) * 0.1f * a;
+                Set(1, Shoulder(1) + (ahead * 0.42f - Vector3.Up * (0.45f + strum) - right * 0.35f) * _arm, _posing);
+                if (both) Set(0, Shoulder(0) + (ahead * 0.55f - Vector3.Up * 0.1f - right * 0.45f) * _arm, _posing);
+                break;
+            default:
+                Set(1, Shoulder(1) + (ahead * Mathf.Lerp(0.4f, 0.95f, a) + Vector3.Up * 0.05f) * _arm, _posing);
+                break;
+        }
+        return true;
     }
 
     // Both palms on the chest of whoever is run into

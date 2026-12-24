@@ -28,6 +28,8 @@ public partial class ClassController : Node
     public ClassKit Kit { get; private set; }
     public bool InCombat { get; private set; }
     public bool KitHasButtons { get; private set; }
+    public bool TriggersLive { get; private set; }                  // the kit's triggers work even in the middle of a parkour move
+    public bool Sprinting { get; set; }                             // told by the host. The dodge button then slides
     public Combatant Target { get; private set; }
 
     private const float SoftLanding = 6f;   // m/s: a jump on the level lands at 5
@@ -48,9 +50,12 @@ public partial class ClassController : Node
     public bool CanAct => KitHasButtons && Able && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f;
     public bool CanDodge => KitHasButtons && Able && Motor.FreeToAct && _recover <= 0f && (!Striker.IsBusy || Striker.HasLanded);
 
-    public bool BlocksJump => Self.Stunned > 0f || Self.HeldBy != null || (Kit?.BlocksJump ?? false);
+    // An attack out of a wall run, a slide, a hang
+    public bool CanActMoving => TriggersLive && !Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f;
+
+    public bool BlocksJump => Self.Stunned > 0f || Self.Rooted > 0f || Self.HeldBy != null || (Kit?.BlocksJump ?? false);
     public float MoveScale => !Able ? 0f : Kit == null ? Shover?.MoveScale ?? 1f
-        : (Shover?.MoveScale ?? 1f) * Kit.Definition.SpeedScale * (InCombat ? Kit.MoveScale : 1f) * (Striker.IsBusy || _recover > 0f ? 0.35f : 1f) * (Self.Guarding ? 0.5f : 1f);
+        : Self.Pace * (Shover?.MoveScale ?? 1f) * Kit.Definition.SpeedScale * (InCombat ? Kit.MoveScale : 1f) * (Striker.IsBusy || _recover > 0f ? 0.35f : 1f) * (Self.Guarding ? 0.5f : 1f);
 
     // How quickly the feet change speed. The host multiplies its ground acceleration by it.
     public float Grip => 1f / (Self.Weight * Self.Weight);
@@ -185,9 +190,13 @@ public partial class ClassController : Node
         }
         bool upright = Motor.FreeToAct || Motor.IsRolling || Motor.IsDashing;
         KitHasButtons = InCombat && upright;
-        if (!upright) { Striker.Cancel(); Self.Guarding = false; }
+        TriggersLive = InCombat && Able && !Motor.IsLimbClimbing && !Motor.IsRagdolling && !Motor.IsFallen;
+        if (!upright) { if (Striker.Current is not { Moving: true }) Striker.Cancel(); Self.Guarding = false; }
+        Self.Height = Motor.IsProne ? 0.5f : Motor.IsSliding || Motor.IsCrouching ? 1.1f : 1.8f;
 
         Kit.Advance(dt);
+        string slide = SlideButton();
+        if (slide != null) { Kit.Forget(PadSlot.RB); Striker.Cancel(); Self.Guarding = false; }
         if (InCombat) Kit.Tick(dt, wishDir);
         Striker.Tick(dt);
 
@@ -195,6 +204,52 @@ public partial class ClassController : Node
         ParkourButtons();
         if (KitHasButtons) Motor.DashAction = Motor.SlideAction = Motor.FlipAction = Motor.FreerunAction = Motor.ProneAction = Motor.RagdollAction = Unused;
         if (BlocksJump) Motor.JumpAction = Unused;
+        if (slide != null) Motor.SlideAction = slide;
+    }
+
+    // At a sprint the dodge button slides instead, and the motor hears it as its own
+    private string SlideButton()
+    {
+        if (!CanDodge || !Sprinting || !Self.Body.IsOnFloor() || !Motor.Row.Has(Maneuver.Slide)) return null;
+        return Kit.ActionOn(PadSlot.RB) is { } dodge && Input.IsActionJustPressed(dodge) && (Self.Body.Velocity with { Y = 0f }).Length() >= Motor.SlideMinSpeed ? dodge : null;
+    }
+
+    public Vector3 Chest => Self.Body.GlobalPosition + Vector3.Up * Mathf.Min(1.35f, Self.Height * 0.75f);
+
+    // What a shot should be sent at: the locked target, led by how far it will have moved, or whatever is under the middle of the screen
+    public Vector3 AimPoint(Vector3 from, float speed = 0f, float gravity = 0f)
+    {
+        var foe = IsInstanceValid(Target) ? Target : UnderCrosshair();
+        Vector3 at;
+        if (foe != null) at = foe.Body.GlobalPosition + Vector3.Up * Mathf.Min(1.2f, foe.Height * 0.65f);
+        else
+        {
+            var (eye, look) = View;
+            at = eye + look * 45f;
+            using var query = PhysicsRayQueryParameters3D.Create(eye, at, 1, new Godot.Collections.Array<Rid> { Self.Body.GetRid() });
+            using var hit = Self.Body.GetWorld3D().DirectSpaceState.IntersectRay(query);
+            if (hit.Count > 0) at = hit["position"].AsVector3();
+        }
+        if (speed <= 0f) return at;
+        float time = from.DistanceTo(at) / speed;
+        if (foe != null) at += (foe.Body.Velocity with { Y = 0f }) * time;
+        return at + Vector3.Up * 0.5f * gravity * time * time;
+    }
+
+    private (Vector3 Eye, Vector3 Look) View
+        => GetViewport().GetCamera3D() is { } camera ? (camera.GlobalPosition, -camera.GlobalBasis.Z) : (Chest, Self.Facing);
+
+    private Combatant UnderCrosshair()
+    {
+        var (eye, look) = View;
+        Combatant best = null;
+        float closest = Mathf.DegToRad(5f);
+        foreach (var foe in Foes(45f))
+        {
+            float off = look.AngleTo(foe.Body.GlobalPosition + Vector3.Up * 1.1f - eye);
+            if (off < closest) (best, closest) = (foe, off);
+        }
+        return best;
     }
 
     // A heavy body needs a moment after a real drop, unless it rolled. Rolls begin a frame after touching down, so this waits one too.

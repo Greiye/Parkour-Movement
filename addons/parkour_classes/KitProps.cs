@@ -1,0 +1,60 @@
+using Godot;
+
+namespace ParkourClasses;
+
+// What a class carries, in the right hand while the stance lasts: a bow, a hatchet, a staff, a lute, a fan of cards.
+public partial class KitProps : Node
+{
+    public ClassController Classes { get; init; }
+    public Skeleton3D Skeleton { get; init; }
+
+    private KitProp _shown;
+    private Node3D _held;
+
+    public override void _Process(double delta)
+    {
+        var want = Classes.InCombat && Classes.Kit != null && Classes.Self.IsAlive ? Classes.Kit.Prop : KitProp.None;
+        if (want == _shown) return;
+        _shown = want;
+        _held?.GetParent().QueueFree();
+        _held = want == KitProp.None ? null : ParkourWeapons.WeaponModels.InHand(Skeleton, Make(want));
+    }
+
+    // Held at the origin, pointing along -Z, thumb up
+    private static Node3D Make(KitProp prop)
+    {
+        var root = new Node3D();
+        Material wood = CombatFx.Matt(new(0.36f, 0.2f, 0.1f)), pale = CombatFx.Matt(new(0.72f, 0.52f, 0.3f)), iron = CombatFx.Matt(new(0.6f, 0.62f, 0.66f), 0.8f);
+        void Add(Mesh mesh, Material paint, Vector3 at, Vector3 turn = default) => root.AddChild(CombatFx.Shape(mesh, paint, at, turn));
+        void Box(Vector3 size, Material paint, Vector3 at, Vector3 turn = default) => Add(new BoxMesh { Size = size }, paint, at, turn);
+        switch (prop)
+        {
+            case KitProp.Bow:
+                Box(new(0.035f, 0.2f, 0.045f), wood, Vector3.Zero);
+                foreach (float up in new[] { -1f, 1f })
+                {
+                    Box(new(0.03f, 0.32f, 0.035f), pale, new(0f, up * 0.25f, 0.03f), new(up * 14f, 0f, 0f));
+                    Box(new(0.025f, 0.3f, 0.025f), pale, new(0f, up * 0.52f, 0.15f), new(up * 34f, 0f, 0f));
+                }
+                Box(new(0.006f, 1.24f, 0.006f), CombatFx.Glow(new(0.95f, 0.95f, 0.9f)), new(0f, 0f, 0.235f));
+                break;
+            case KitProp.Hatchet:
+                Box(new(0.03f, 0.035f, 0.5f), wood, new(0f, 0f, -0.15f));
+                Box(new(0.025f, 0.17f, 0.12f), iron, new(0f, -0.07f, -0.36f));
+                break;
+            case KitProp.Staff:
+                Box(new(0.035f, 0.035f, 1.5f), wood, new(0f, 0f, -0.2f));
+                Add(new SphereMesh { Radius = 0.07f, Height = 0.14f, RadialSegments = 10, Rings = 5 }, CombatFx.Glow(CombatFx.Arcane), new(0f, 0f, -1f));
+                break;
+            case KitProp.Lute:
+                Add(new SphereMesh { Radius = 0.17f, Height = 0.22f, RadialSegments = 12, Rings = 6 }, pale, new(0f, 0.02f, 0.12f), new(0f, 0f, 90f));
+                Box(new(0.035f, 0.05f, 0.5f), wood, new(0f, 0.02f, -0.24f));
+                Box(new(0.03f, 0.09f, 0.1f), wood, new(0f, 0.05f, -0.52f), new(-40f, 0f, 0f));
+                break;
+            case KitProp.Cards:
+                for (int i = -2; i <= 2; i++) Box(new(0.07f, 0.11f, 0.004f), CombatFx.Matt(i % 2 == 0 ? new(0.95f, 0.93f, 0.88f) : new(0.75f, 0.12f, 0.15f)), new(i * 0.025f, 0.07f, -0.04f + i * 0.004f), new(0f, 0f, i * -14f));
+                break;
+        }
+        return root;
+    }
+}
