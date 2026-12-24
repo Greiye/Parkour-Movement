@@ -43,6 +43,8 @@ public abstract class ClassKit
     public virtual Hold Hold => null;                   // for a class that takes hold of people
     public virtual bool HandsFull => false;             // holding someone, so there is no hand for a sword
 
+    public virtual bool KeepsButtons => false;          // still the class's in the parkour move it is in, rather than the motor's
+    protected virtual float Memory => PressMemory;      // seconds a press waits for its chance
     public virtual bool UsesProps => false;             // fights with what it picks up, and gives PropHands its orders in combat
     public virtual bool Fences => false;                // the sword is this class's own weapon, so it is out whenever the class is ready to fight
     public virtual PadSlot? Counter => null;            // the button that answers a blow just stopped, for an enemy of this class
@@ -105,7 +107,7 @@ public abstract class ClassKit
     protected void Cool(string key, float seconds) => _cooldowns[key] = seconds;
 
     protected bool Held(string action) => Live(SlotOf(action).GetValueOrDefault()) && Host.IsHeld(action);
-    protected bool Live(PadSlot slot) => !Host.SwordTakes(slot) && (Host.KitHasButtons || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
+    protected bool Live(PadSlot slot) => !Host.SwordTakes(slot) && (Host.KitListens || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
     internal PadSlot? SlotOf(string action) => Array.Find(Actions, a => a.Name == action)?.Slot;
     internal string ActionOn(PadSlot slot) => Array.Find(Actions, a => a.Slot == slot)?.Name;
 
@@ -156,7 +158,7 @@ public abstract class ClassKit
         foreach (var action in Actions)
         {
             float was = _presses.GetValueOrDefault(action.Name);
-            _presses[action.Name] = Live(action.Slot) && Host.IsJustPressed(action.Name) ? PressMemory : was - dt;
+            _presses[action.Name] = Live(action.Slot) && Host.IsJustPressed(action.Name) ? Memory : was - dt;
             // Nothing took it up
             if (was > 0f && _presses[action.Name] <= 0f && !Choosing && Why(action.Name) is { Length: > 0 } why) Host.Say(why);
         }
@@ -177,6 +179,15 @@ public abstract class ClassKit
         Self.Guarding = false;
         Self.Invulnerable = Mathf.Max(Self.Invulnerable, untouchable);
         Cool("dodge", DodgeCooldown);
+        return true;
+    }
+
+    // Over the hands, the legs sweeping whoever it passes. The stick aims it.
+    protected bool CartwheelKick(Vector3 way, float mult = 1f)
+    {
+        if (!Host.Motor.TryCartwheel(way, true)) return false;
+        float time = Host.Motor.FlipDuration;
+        Striker.Begin(new Strike(1.9f, 7f, 12f * mult, time * 0.4f, time * 0.45f) { Poise = 18f, Knockback = 3f, Stun = 0.3f, Weapon = ParkourWeapons.WeaponFamiliarity.Unarmed, Moving = true, Whole = true });
         return true;
     }
 

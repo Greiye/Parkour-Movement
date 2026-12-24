@@ -146,6 +146,12 @@ public partial class PauseMenu : CanvasLayer
         Toggle(movement, $"Auto vault (agility {motor.AutoVaultRating}+)", () => motor.AutoVault, on => motor.AutoVault = on);
         Toggle(movement, "Take cover by itself", () => motor.AutoCover, on => motor.AutoCover = on);
         Toggle(movement, "Tucked side aerials", () => animator.TuckedAerials, on => animator.TuckedAerials = on);
+        Choice(movement, () => "Flip with left or right", ["Hardest you can", "Cartwheel", "One-handed cartwheel", "Side aerial"], () => (int)motor.SideMove, i => motor.SideMove = (SideMove)i);
+        Toggle(movement, "Straight and twisting flips", () => motor.FlipShapes, on => motor.FlipShapes = on);
+        Toggle(movement, "Handsprings over walls", () => motor.VaultSprings, on => motor.VaultSprings = on);
+        Toggle(movement, "Giant swings on bars", () => motor.GiantSwings, on => motor.GiantSwings = on);
+        Toggle(movement, "Release moves between bars", () => motor.ReleaseMoves, on => motor.ReleaseMoves = on);
+        Slide(movement, () => $"Handstand walking speed: {motor.HandstandSpeed:0.0} m/s", 0.3, 2.5, 0.1, () => motor.HandstandSpeed, v => motor.HandstandSpeed = (float)v);
         Toggle(movement, "Hand on nearby walls", () => animator.Hands.TouchWalls, on => animator.Hands.TouchWalls = on);
         Toggle(movement, "Move limbs in ragdoll", () => motor.Ragdoll.LimbControl, on => motor.Ragdoll.LimbControl = on);
         Toggle(movement, "Grab things in ragdoll", () => motor.Ragdoll.CanGrab, on => motor.Ragdoll.CanGrab = on);

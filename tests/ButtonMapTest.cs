@@ -27,6 +27,7 @@ public partial class ButtonMapTest : Node
         await Swaps();
         await Triggers();
         await Classes();
+        await Gymnastics();
         await Back();
         await WhileTheBardPlays();
         await Props();
@@ -154,6 +155,40 @@ public partial class ButtonMapTest : Node
         await Pad(JoyButton.DpadUp);
         Check("The new one draws weapons", _player.Classes.InCombat);
         await Pad(JoyButton.DpadUp);
+        _player.UseClass("");
+        Reset();
+    }
+
+    // Every gymnastic move is on flip, jump or crouch, and the Gymnast's on the class buttons
+    private async Task Gymnastics()
+    {
+        await Pick("flip", true);
+        await Pad(JoyButton.Y);
+        await Close();
+        await Place();
+        Input.ActionPress("left");
+        await Frames(4);
+        await Pad(JoyButton.RightShoulder);
+        bool old = _player.Motor.IsFlipping;
+        await Frames(60);
+        await Place();
+        await Pad(JoyButton.Y);
+        Check("Flips to the side follow", _player.Motor.IsFlipping && !old, $"{_player.Motor.Flip}, the old one {old}");
+        Input.ActionRelease("left");
+        await Frames(90);
+        await Pick(PadLayout.ActionOf(PadSlot.X), true);
+        await Pad(JoyButton.B);
+        await Close();
+        _player.UseClass("Gymnast");
+        await Place();
+        await Pad(JoyButton.RightStick);
+        await Frames(20);
+        var kit = (GymnastKit)_player.Classes.Kit;
+        string says = MoveList.ButtonFor("gym_cartwheel", true);
+        await Pad(JoyButton.B);
+        await Frames(20);
+        Check("The Gymnast's cartwheel kick follows", says == "B" && kit.Routine.Contains("Cartwheel kick"), $"{says}: {string.Join(", ", kit.Routine)}");
+        await Frames(60);
         _player.UseClass("");
         Reset();
     }

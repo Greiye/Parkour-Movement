@@ -33,6 +33,7 @@ public partial class ClassController : Node
     public ClassKit Kit { get; private set; }
     public bool InCombat { get; private set; }
     public bool KitHasButtons { get; private set; }
+    public bool KitListens => KitHasButtons || (TriggersLive && Kit is { KeepsButtons: true });
     public bool TriggersLive { get; private set; }                  // the kit's triggers work even in the middle of a parkour move
     public bool Sprinting { get; set; }                             // told by the host. The dodge button then slides
     public Combatant Target { get; private set; }
@@ -250,7 +251,7 @@ public partial class ClassController : Node
 
         // Last, so the motor's step this frame sees the right buttons
         ParkourButtons();
-        if (KitHasButtons) Motor.DashAction = Motor.SlideAction = Motor.FlipAction = Motor.FreerunAction = Motor.ProneAction = Motor.RagdollAction = Unused;
+        if (KitListens) Motor.DashAction = Motor.SlideAction = Motor.FlipAction = Motor.FreerunAction = Motor.ProneAction = Motor.RagdollAction = Unused;
         if (BlocksJump) Motor.JumpAction = Unused;
         if (slide != null) Motor.SlideAction = slide;
         Pad?.EndFrame();

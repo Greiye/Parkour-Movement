@@ -33,7 +33,7 @@ public partial class AllClassesTest : Node
         _player.Enemies = false;
         Wounds.Roll = () => 0.95f; // nothing bleeds, so damage is to the point
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--class="))?[8..] ?? "";
-        (string Name, Func<Task> Test)[] all = [("Ranger", Ranger), ("Monk", Monk), ("Boxer", Boxer), ("Taekwondo", Taekwondo), ("Brawler", Brawler),
+        (string Name, Func<Task> Test)[] all = [("Ranger", Ranger), ("Monk", Monk), ("Boxer", Boxer), ("Taekwondo", Taekwondo), ("Brawler", Brawler), ("Gymnast", Gymnast),
             ("Sorcerer", Sorcerer), ("Trapper", Trapper), ("Tinkerer", Tinkerer), ("Bard", Bard), ("Wizard", Wizard), ("Cartomancer", Cartomancer), ("Generalist", Generalist), ("Gunslinger", Gunslinger)];
         try
         {
@@ -126,6 +126,14 @@ public partial class AllClassesTest : Node
         Check("X X Y string", two > 8f && Dealt - two > 9f, $"{two} then {Dealt - two}");
         await Press("monk_kick", 40);
         Check("Front kick", Foe.Health < Foe.MaxHealth - 28f, $"{Dealt}");
+        await Face(Vector3.Forward * 1.4f);
+        Hold("right");
+        await Frames(4);
+        await Tap("monk_kick");
+        bool over = await Until(() => Motor.IsCartwheelKick, 10);
+        Free();
+        await Frames(60);
+        Check("Sideways, a cartwheel kick", over && Dealt > 8f && Motor.FreeToAct, $"{over}, {Dealt}");
 
         await Face(Vector3.Forward * 1.1f, DummyMode.Attack);
         await Until(() => _foe.Striker.IsBusy, 200);
@@ -316,6 +324,82 @@ public partial class AllClassesTest : Node
             Check($"Kicks at nobody, {way}", Classes.Striker.Current?.Clip == (way == "forward" ? "tornado_kick" : "spin_hook_kick"), Classes.Striker.Current?.Clip ?? "nothing");
             Free();
             await Frames(60);
+        }
+    }
+
+    private async Task Gymnast()
+    {
+        var kit = Kit<GymnastKit>();
+        await Face(Vector3.Forward * 2.4f);
+        await Press("gym_cartwheel", 60);
+        Check("Cartwheel kick", Dealt > 8f && kit.Routine.Contains("Cartwheel kick"), $"{Dealt}");
+        await Face(Vector3.Forward * 2.6f);
+        await Press("gym_handspring", 60);
+        Check("Handspring kick floors", Dealt > 10f && Foe.Floored > 0f, $"{Dealt}, down {Foe.Floored:0.0} s");
+        await Face(Vector3.Forward * 1.3f);
+        Hold("gym_circles");
+        await Frames(75);
+        Free();
+        float swept = Dealt;
+        await Frames(40);
+        Check("Leg circles go on while held", swept > 10f, $"{swept}");
+
+        await Face(Vector3.Forward * 2.4f);
+        await Press("gym_over", 95);
+        Check("Springs over them", _player.GlobalPosition.Z < _foe.GlobalPosition.Z - 0.5f && Dealt > 0f && Motor.FreeToAct, $"{_foe.GlobalPosition.Z - _player.GlobalPosition.Z:0.0} m past, {Dealt}");
+        await Face(Vector3.Forward * 1.2f);
+        await Press("gym_stand", 45);
+        bool up = Motor.IsHandstanding;
+        await Press("gym_cartwheel", 45);
+        Check("Handstand, then the heels come down", up && !Motor.IsHandstanding && Dealt > 10f, $"{up}, {Dealt}");
+
+        await Face(Vector3.Forward * 1.6f);
+        Vector3 from = _player.GlobalPosition;
+        await Press("gym_flip", 50);
+        Check("Flip dodge goes back", _player.GlobalPosition.Z > from.Z + 1.2f, $"{_player.GlobalPosition.Z - from.Z:0.0} m");
+
+        // Different moves add up, the same one again costs
+        async Task<float> Routine(params string[] moves)
+        {
+            await Face(Vector3.Forward * 1.8f);
+            await Until(() => kit.Score == 0f, 600);
+            foreach (var move in moves) { await Press(move, 5); await Until(() => Classes.CanAct && Motor.FreeToAct, 90); }
+            return kit.Score;
+        }
+        float mixed = await Routine("gym_flip", "gym_cartwheel", "gym_circles", "gym_handspring"), same = await Routine("gym_cartwheel", "gym_cartwheel", "gym_cartwheel", "gym_cartwheel");
+        Check("Variety scores", mixed > 3f && same < mixed * 0.6f, $"{mixed:0.0} against {same:0.0}");
+
+        (float Score, bool Timed) stuck = (-1f, false);
+        void Note(float score, bool timed) => stuck = (score, timed);
+        kit.Stuck += Note;
+        await Routine("gym_flip", "gym_cartwheel", "gym_circles", "gym_over");
+        float before = Dealt;
+        await Press("gym_stick", 90);
+        Check("A stuck landing spends it", stuck.Score > 3f && kit.Score == 0f && Dealt > before + 8f, $"{stuck.Score:0.0}, {Dealt - before} damage");
+        await Away();
+        await Place(Open);
+        await Press("shared_lock", 20);
+        await Press("gym_over", 5);
+        await Until(() => Motor.FlipProgress > 0.8f, 90);
+        stuck = (-1f, false);
+        await Press("gym_stick", 40);
+        Check("Pressed just before the ground, it counts for more", stuck.Timed, $"{stuck.Score:0.0}");
+        kit.Stuck -= Note;
+
+        await Face(Vector3.Forward * 3f);
+        Motor.FallOver(false);
+        await Frames(45);
+        await Press("gym_stand", 55);
+        Check("Kip-up when down", kit.Routine.Contains("Kip-up") && Motor.FreeToAct, string.Join(", ", kit.Routine));
+        await Away();
+        await Place(Open);
+        await Press("shared_lock", 20);
+        foreach (var action in new[] { "gym_cartwheel", "gym_handspring", "gym_circles", "gym_over", "gym_flip" })
+        {
+            await Until(() => Classes.CanAct && Motor.FreeToAct, 120);
+            int had = kit.Routine.Count;
+            await Press(action, 4);
+            Check($"{action} with no one near", kit.Routine.Count != had, string.Join(", ", kit.Routine));
         }
     }
 
