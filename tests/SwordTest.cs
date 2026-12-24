@@ -77,6 +77,17 @@ public partial class SwordTest : Node
             Check($"{name} gets its buttons back", !Mine.Drawn && !Classes.SwordTakes(PadSlot.X) && !Classes.SwordTakes(PadSlot.LT), "");
             Classes.StandDown();
         }
+        _player.UseClass("Ranger");
+        await Place(Open);
+        await Press(Draw, 10);
+        Classes.StandDown();
+        await Frames(5);
+        foreach (var a in new[] { "ranger_draw", ClassController.SteerAction }) Input.ActionPress(a);
+        await Frames(10);
+        Check("LT draws the sword again and steers it", Mine.Drawn && Mine.Steering && Classes.Kit.Pose.Kind != KitPoseKind.Bow, $"{Classes.Kit.Pose.Kind}");
+        Input.ActionRelease("ranger_draw");
+        Free();
+        Classes.StandDown();
         _player.UseClass(null);
         await Press(Draw, 10);
         Check("Without a class there is no sword", !Mine.Drawn, "");
