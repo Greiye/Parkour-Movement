@@ -22,6 +22,8 @@ public sealed record HitInfo
     public bool Swept { get; init; }                // a steered sword's: it has already got past any blade in its way
     public bool OnBlade { get; init; }              // and this one didn't: a steered blade stopped it
 
+    public float Drain { get; init; }               // breath knocked out of them, half as much through a guard. Goes under one that a feint drew
+
     // Where on the body. A point that was touched counts for more or less by the part it is on; parts named by the move share its
     // damage as written. With neither it is the torso.
     public Vector3? At { get; init; }

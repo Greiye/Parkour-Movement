@@ -40,7 +40,7 @@ public class ShieldbearerKit : ClassKit
     private ThrownShield _thrown;
     public ThrownShield Thrown => GodotObject.IsInstanceValid(_thrown) && !_thrown.IsQueuedForDeletion() ? _thrown : null;
     public bool HasShield => Thrown == null;
-    private const string Out = "The shield is out. RT calls it back";
+    private const string Out = "The shield is out. Call it back first";
 
     public override void Equip() => Self.Parried += OnPerfect;
 
@@ -79,7 +79,7 @@ public class ShieldbearerKit : ClassKit
         PadLayer.Of("Out", "while the shield is out", (PadSlot.X, "Punch"), (PadSlot.RT, "Call it back")),
     ];
 
-    public override string SheetNote => "Look down to guard the legs. LT and RT work in every parkour move";
+    public override string SheetNote => $"Look down to guard the legs. {PadLayout.Name(PadSlot.LT, true)} and {PadLayout.Name(PadSlot.RT, true)} work in every parkour move";
 
     public override string Status => (Thrown switch { null => IsRaised ? IsWhole ? "Shield up" : IsLow ? "Shield low" : "Shield high" : $"Chain {_chain + 1}/3", { IsDown: true } => "Shield on the ground", _ => "Shield out" })
         + $"   {Cooling("charge", "slam")}";

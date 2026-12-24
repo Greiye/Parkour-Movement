@@ -21,7 +21,7 @@ public partial class ClassController
     public bool SwordTakes(PadSlot slot) => Sword.Drawn && KitHasButtons && !Kit.HandsFull && slot switch
     {
         PadSlot.LT => true,
-        PadSlot.X => Sword.Steering || Sword.IsBusy || !(Input.IsActionPressed(Kit.ActionOn(PadSlot.RT) ?? Unused) || Input.IsActionPressed(Kit.ActionOn(PadSlot.LB) ?? Unused)),
+        PadSlot.X => Kit.Fences || Sword.Steering || Sword.IsBusy || !(IsHeld(Kit.ActionOn(PadSlot.RT) ?? Unused) || IsHeld(Kit.ActionOn(PadSlot.LB) ?? Unused)),
         PadSlot.B => Sword.Other != null,
         _ => false,
     };
@@ -31,7 +31,7 @@ public partial class ClassController
 
     public static void BindSword()
     {
-        PadLayout.Register(SwordAction, JoyButton.DpadRight, key: Key.Key4);
+        PadLayout.Register(SwordAction, JoyButton.DpadRight, key: Key.Key4, use: ParkourMovement.ButtonUse.ClassMoving | ParkourMovement.ButtonUse.ClassFighting);
         PadLayout.Register(SteerAction, PadSlot.LT);
         PadLayout.Register(SwingAction, PadSlot.X);
         PadLayout.Register(BreakAction, PadSlot.B);
@@ -68,29 +68,46 @@ public partial class ClassController
 
     private void TickSword(float dt)
     {
-        SwordGone = Mathf.Max(0f, SwordGone - dt);
+        if (Kit.Fences && Pad != null) Wear();
+        if (SwordGone > 0f && (SwordGone = Mathf.Max(0f, SwordGone - dt)) <= 0f && Kit.Fences && InCombat) SwordOut = true;
         if (Pad == null && Input.IsActionJustPressed(SwordAction)) ToggleSword();
+        // A broken sword arm, or crawling, puts it away
+        if (SwordOut && (Self.Limp(BodyZone.RightArm) || Self.Crawling))
+        {
+            SwordOut = false;
+            if (_worn) (_worn, Self.Armed, Self.Holding) = (false, false, null);
+        }
         Sword.Drawn = SwordOut && InCombat && Self.IsAlive;
         if (!Sword.Drawn) { Sword.Steering = false; return; }
         if (Weapons is { IsRaised: false } && Weapons.Current != Weapon.None) Weapons.Draw(Weapon.None);
 
-        Sword.Able = KitHasButtons && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && !Kit.HandsFull && Shover is not { IsShoving: true };
+        Sword.Able = KitHasButtons && (Motor.FreeToAct || (Kit.Fences && Motor.IsDashing)) && !Striker.IsBusy && _recover <= 0f && !Kit.HandsFull && Shover is not { IsShoving: true };
         bool was = Sword.Steering;
-        Sword.Steering = Sword.Able && Input.IsActionPressed(SteerAction);
+        Sword.Steering = Sword.Able && (Pad?.IsHeld(PadSlot.LT) ?? Input.IsActionPressed(SteerAction));
         if (Sword.Steering)
         {
             StayInCombat();
             if (!was) _mouseSpot = Sword.Spot;
-            Vector2 stick = InputMap.HasAction(LookUpAction) && InputMap.HasAction(LookLeftAction) ? Input.GetVector(LookLeftAction, LookRightAction, LookDownAction, LookUpAction) : Vector2.Zero;
-            if (stick.Length() > 0.15f) _byMouse = false;
+            Vector2 stick = Pad != null ? Pad.Look : InputMap.HasAction(LookUpAction) && InputMap.HasAction(LookLeftAction) ? Input.GetVector(LookLeftAction, LookRightAction, LookDownAction, LookUpAction) : Vector2.Zero;
+            if (Pad != null || stick.Length() > 0.15f) _byMouse = false;
             Sword.Steer = _byMouse ? _mouseSpot : stick;
         }
-        if (Sword.Able && SwordTakes(PadSlot.X) && Input.IsActionJustPressed(SwingAction)) { StayInCombat(); Sword.Swing(); }
-        if (Sword.Able && SwordTakes(PadSlot.B) && Input.IsActionJustPressed(BreakAction)) Sword.Break();
+        if (Sword.Able && SwordTakes(PadSlot.X) && (Pad?.IsPressed(PadSlot.X) ?? Input.IsActionJustPressed(SwingAction))) { StayInCombat(); Sword.Swing(); }
+        if (Sword.Able && SwordTakes(PadSlot.B) && (Pad?.IsPressed(PadSlot.B) ?? Input.IsActionJustPressed(BreakAction))) Sword.Break();
         if (Sword.Other != null) StayInCombat();
         Self.Guarding = false;
         Sword.Tick(dt);
     }
+
+    // An enemy's sword can be taken from its hand like any other. It has another at the hip
+    private void Wear()
+    {
+        if (Self.Holding != null && Self.Holding == Sword.Item && Self.Armed && Self.IsAlive) return;
+        if (_worn && Sword.Drawn && Self.IsAlive) (SwordOut, SwordGone, Sword.Item) = (false, FetchTime, ParkourWeapons.WeaponItem.Own(Weapon.Sword));
+        _worn = SwordOut && InCombat && Self.IsAlive;
+        (Self.Armed, Self.Holding) = _worn ? (true, Sword.Item) : (false, null);
+    }
+    private bool _worn;
 
     private float SwordPace => !Sword.Drawn ? 1f : Sword.Other != null ? 0.15f : Sword.IsBusy || Sword.Steering ? 0.6f : 1f;
 

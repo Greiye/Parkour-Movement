@@ -3,7 +3,7 @@ using Godot;
 namespace ParkourClasses;
 
 // Every switch and slider of the enemies, one object for all of them. Read each frame, so a change shows at once.
-public sealed class EnemyTuning
+public class EnemyTuning
 {
     public bool Chase { get; set; } = true;             // off, they fight only what comes to them
     public bool Attack { get; set; } = true;

@@ -58,13 +58,12 @@ public partial class FeelSmokeTest : Node
     {
         var foes = _scene.GetChildren().OfType<CombatDummy>().ToArray();
         Check("Enemies are there without a class", foes.Length == 5 && Classes.Kit == null, $"{foes.Length}");
-        // The player's own mesh is split for first person, so the two are compared by where the cloth is and how it is dyed
-        static MeshInstance3D Kori(Node of) => (MeshInstance3D)of.FindChildren("KORI", "MeshInstance3D", true, false)[0];
-        MeshInstance3D mine = Kori(_player.Visual), theirs = Kori(foes[0]);
-        static Texture2D Texture(MeshInstance3D of) => (of.Mesh.SurfaceGetMaterial(0) as StandardMaterial3D)?.AlbedoTexture;
+        static MeshInstance3D Piece(Node of, string name) => of.FindChildren(name, "MeshInstance3D", true, false).OfType<MeshInstance3D>().FirstOrDefault();
+        MeshInstance3D mine = Piece(_player.Visual, "KORI"), theirs = Piece(foes[0], "body_Cube");
         static Color? Coat(MeshInstance3D of) => of.GetSurfaceOverrideMaterial(0) is StandardMaterial3D { DetailEnabled: true } paint ? paint.DetailAlbedo.GetImage().GetPixel(0, 0) : null;
-        var red = Coat(theirs) ?? Colors.Black;
-        Check("They are the player's model in a red coat", Texture(mine) != null && Texture(theirs) == Texture(mine) && Coat(mine) == null && red.R > 3f * red.G && red.R > 3f * red.B, $"{red}");
+        var red = (theirs?.GetSurfaceOverrideMaterial(0) as StandardMaterial3D)?.AlbedoColor ?? Colors.Black;
+        Check("The player is KORI, and they are soldiers in red shirts", mine != null && Coat(mine) == null && foes.All(f => Piece(f, "KORI") == null && Piece(f, "body_Cube") != null) && red.R > 3f * red.G && red.R > 3f * red.B, $"{red}");
+        Check("A soldier's own pants, face and boots", new[] { "leg_hi_l*", "head_*", "foot_l*" }.All(n => Piece(foes[0], n).GetSurfaceOverrideMaterial(0) == null), "undyed");
         var worn = new List<(string Name, Color Shirt)> { ("Enemy", red) };
         foreach (string name in DemoPlayer.ClassNames.Skip(1)) { _player.UseClass(name); worn.Add((name, Coat(mine) ?? red)); }
         static float Apart(Color a, Color b) => new Vector3(a.R - b.R, a.G - b.G, a.B - b.B).Length();
