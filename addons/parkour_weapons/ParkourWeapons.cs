@@ -86,6 +86,7 @@ public partial class ParkourWeapons : Node3D
     public Vector3 AimPoint { get; private set; }
     public Vector3? AimOverride { get; set; }           // aims here instead of where the camera looks, for a lock-on
     public float Unsteady { get; set; } = 1f;           // set by the host: times the shot circle, for hurt arms
+    public float Loose { get; set; } = 1f;              // set by a class: times it again, for shots loosed too fast to aim
     public float Fumble { get; set; } = 1f;             // and times how long a reload takes
     public Vector2 Sway { get; set; }                   // set by the host: how far a hand aiming at AimOverride wanders, radians right and up
     public float FirstPerson { get; set; }              // set by the host, 0..1: the weapon is then held to the view instead of the bobbing body
@@ -118,7 +119,7 @@ public partial class ParkourWeapons : Node3D
     private readonly Dictionary<Weapon, WeaponItem> _picked = new();     // of each sort, the one that is drawn
     private int _upperArm, _hand, _head;
     private float _arm;             // shoulder to wrist, metres
-    private float _raise, _hot, _cooldown, _reload, _kick;
+    private float _raise, _hot, _cooldown, _every, _reload, _kick;
     private bool _queued;
     private int _swing, _combo;     // 1, 2 slashes, 3 stab, 4 throw
     private float _swingTime, _swingLength, _comboTimer;
@@ -288,6 +289,23 @@ public partial class ParkourWeapons : Node3D
         return true;
     }
 
+    // Fires at AimPoint as soon as the arm is up, for a host with its own trigger. The next shot can come this many seconds after it, or as usual. False when it can't.
+    public bool TryShoot(float every = 0f)
+    {
+        if (Current != Weapon.Pistol || !CanUse || _reload > 0f) return false;
+        (_hot, _queued, _every) = (0.7f, true, every);
+        return true;
+    }
+
+    // False when there is nothing to fill, or it is being done
+    public bool TryReload()
+    {
+        if (Current != Weapon.Pistol || !CanUse || _reload > 0f || Ammo >= MagazineSize) return false;
+        _queued = false;
+        Reload();
+        return true;
+    }
+
     private void BeginSwing(int kind, float seconds)
     {
         _swing = kind;
@@ -343,8 +361,8 @@ public partial class ParkourWeapons : Node3D
 
     private float WantedSpread()
     {
-        if (Item == null || Familiarity == null || (IsPinpoint && Unsteady <= 1f)) return 0f;
-        return Familiarity.Spread(Item.Id) * (1f + MovingSpread * Pace) * (Motor.IsProne ? ProneSpread : Motor.IsCrouching ? CrouchSpread : 1f) * Unsteady;
+        if (Item == null || Familiarity == null || (IsPinpoint && Unsteady * Loose <= 1f)) return 0f;
+        return Familiarity.Spread(Item.Id) * (1f + MovingSpread * Pace) * (Motor.IsProne ? ProneSpread : Motor.IsCrouching ? CrouchSpread : 1f) * Unsteady * Loose;
     }
 
     // Anywhere in the circle, every spot as likely
@@ -497,7 +515,8 @@ public partial class ParkourWeapons : Node3D
     private void Fire()
     {
         _queued = false;
-        _cooldown = ShotInterval;
+        _cooldown = _every > 0f ? _every : ShotInterval;
+        _every = 0f;
         _hot = 0.7f;
         _kick = 1f;
         Vector3 muzzle = _pistol.GlobalTransform * WeaponModels.Muzzle, from = Shoulder, way = (AimPoint - from).Normalized();

@@ -61,6 +61,9 @@ public partial class KitProps : Node
                 Box(new(0.035f, 0.05f, 0.5f), wood, new(0f, 0.02f, -0.24f));
                 Box(new(0.03f, 0.09f, 0.1f), wood, new(0f, 0.05f, -0.52f), new(-40f, 0f, 0f));
                 break;
+            case KitProp.Pistol:
+                root.AddChild(ParkourWeapons.WeaponModels.Pistol());
+                break;
             case KitProp.Cards:
                 for (int i = -2; i <= 2; i++) Box(new(0.07f, 0.11f, 0.004f), CombatFx.Matt(i % 2 == 0 ? new(0.95f, 0.93f, 0.88f) : new(0.75f, 0.12f, 0.15f)), new(i * 0.025f, 0.07f, -0.04f + i * 0.004f), new(0f, 0f, i * -14f));
                 break;

@@ -298,6 +298,7 @@ public partial class SoldierAnimator : Node
             if (_lock > 0f && Current == (motor.IsProne ? "slide_prone" : "sit_up")) return;
             _lock = 0f;
             _crawlTime = motor.IsCrawling ? _crawlTime + dt : 0f;
+            if (motor.IsDiving) { Play(motor.IsSupine ? "supine_aim" : "prone_aim", 1f, 0.12f); return; }
             // Lying still holds the pose, but only once it has blended in: at rate 0 the blend would never finish
             if (motor.IsSupine) { if (speed > 0.1f) Play("supine_crawl", speed * 1.6f, 0.3f); else Play("supine_aim", 1f, 0.4f); }
             else if (motor.IsProne && speed <= 0.1f && _crawlTime > 0.35f) Play("prone_aim", 1f, 0.3f);

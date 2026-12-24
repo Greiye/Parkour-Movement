@@ -21,6 +21,7 @@ public sealed record EnemyPlaybook(float Stand, EnemyMove[] Moves, string Guard 
         ["Grappler"] = new(2.4f, [new("X X", 0f, 1.4f, 3f), new("X Y", 0f, 1.4f, 2f), new("Y", 1.2f, 2.6f, 2f, 3f)], "LT*0.8"),
         ["Rogue"] = new(2.8f, [new("X Y X Y", 0f, 1.3f, 3f), new("Y X", 0f, 1.3f, 2f), new("B X Y", 0f, 1.2f, 1f, 5f)]),
         ["Ranger"] = new(10f, [new("LT*0.9 LT+RT", 4f, 22f, 4f), new("RT", 3f, 14f, 1f), new("X", 0f, 1.6f, 4f), new("Y", 0f, 1.6f, 4f, 3f)]),
+        ["Gunslinger"] = new(8f, [new("RT ~0.15 RT ~0.15 RT", 3f, 20f, 4f), new("Y", 2f, 9f, 2f, 5f), new("B ~0.12 RT ~0.12 RT ~0.12 RT", 3f, 14f, 2f, 6f), new("X", 0f, 1.6f, 5f)]),
         ["Sorcerer"] = new(8f, [new("X X X", 3f, 20f, 2f), new("RT*0.95", 4f, 20f, 2f, 3f), new("Y X X", 4f, 16f, 1f, 9f), new("B", 0f, 2.6f, 5f, 3f)]),
         ["Wizard"] = new(9f, [new("X Y RT", 4f, 20f, 2f, 2f), new("B Y RT", 4f, 18f, 2f, 3f), new("X B B RT", 4f, 14f, 1f, 6f), new("LB Y RT", 4f, 16f, 1f, 5f), new("Y X RT", 0f, 3.5f, 4f, 2f)]),
         ["Cartomancer"] = new(6f, [new("RT", 2f, 16f, 3f), new("LT", 3f, 16f, 2f), new("B", 2f, 12f, 1f, 5f), new("X X", 0f, 1.7f, 5f)]),
