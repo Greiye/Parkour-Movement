@@ -35,8 +35,8 @@ public partial class ParkourMotor
         for (float d = front + 0.04f; d < front + 0.45f && height < 0.08f; d += 0.08f) (edge, height) = (d, Top(d));
         if (height < 0.08f || height > limit) return false;
 
-        // Stand on it, on the next stair, or on the far side of something narrow
-        foreach (float past in new[] { 0.4f, 0.3f, 0.5f, 0.7f })
+        // Stand on it, on the next stair, on the far side of something narrow, or just on its edge where the next stair is as high and close
+        foreach (float past in new[] { 0.4f, 0.3f, 0.5f, 0.7f, 0.1f })
         {
             float end = Top(edge + past);
             if (end > limit || end < -0.25f) continue;

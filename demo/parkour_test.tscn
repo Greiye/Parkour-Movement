@@ -16,6 +16,7 @@
 [ext_resource type="Script" path="res://addons/parkour_movement/SlowMotion.cs" id="13_slow"]
 [ext_resource type="Script" path="res://addons/parkour_movement/ZipLine.cs" id="19_zip"]
 [ext_resource type="Script" path="res://demo/RandomCourse.cs" id="20_random"]
+[ext_resource type="Script" path="res://demo/BuildingYard.cs" id="21_yard"]
 [ext_resource type="Script" path="res://addons/parkour_movement/GripMeter.cs" id="14_grip"]
 [ext_resource type="Script" path="res://addons/parkour_movement/MotionSmoother.cs" id="15_smooth"]
 
@@ -807,6 +808,10 @@ Hud = NodePath("../HUD")
 
 [node name="RandomCourse" type="Node3D" parent="." node_paths=PackedStringArray("Player")]
 script = ExtResource("20_random")
+Player = NodePath("../Player")
+
+[node name="BuildingYard" type="Node3D" parent="." node_paths=PackedStringArray("Player")]
+script = ExtResource("21_yard")
 Player = NodePath("../Player")
 
 [node name="PauseMenu" type="CanvasLayer" parent="." node_paths=PackedStringArray("Player", "Hud", "Stations", "Course")]
