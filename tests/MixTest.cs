@@ -356,6 +356,16 @@ public partial class MixTest : Node
         float jab = Dealt;
         await Tap(PadSlot.Y, 60);
         Check("The staff comes out for its sweep", Mix.InHand is StaffFighterKit && _player.WeaponInHand != fists && Dealt > jab, $"{fists}, {_player.WeaponInHand}, {jab} to {Dealt}");
+
+        Use("Boxer", (PadSlot.Y, "Stick Fighter.X"), (PadSlot.B, "Stick Fighter.Y"), (PadSlot.LT, "Stick Fighter.B"));
+        await Face(1.4f);
+        await Tap(PadSlot.Y, 18);
+        await Tap(PadSlot.Y, 18);
+        string end = Text(PadSlot.B);
+        await Tap(PadSlot.B, 30);
+        Check("A string of the sticks, on other buttons", end == "Temple shot" && Mix.Prop == KitProp.Sticks && Dealt > 15f, $"{end}, {Mix.Prop}, {Dealt}");
+        await Tap(PadSlot.X, 30);
+        Check("A jab puts the sticks away", Mix.Prop == KitProp.None, $"{Mix.Prop}, {Mix.InHand}");
     }
 
     // What the player changed in the menu holds for a mix as well

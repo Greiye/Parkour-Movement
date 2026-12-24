@@ -135,6 +135,7 @@ public partial class NoEnemyTest : Node
     private async Task<string> Press(PadSlot slot, int after = 30)
     {
         Watch();
+        _aims = Mixed.On && _player.Pad.TextFor(slot) == "Aim";
         if (Classes.Striker.IsBusy) _seen.Add("busy striking");
         // One button can be several of a class's actions
         var names = Kit.Actions.Where(a => a.Slot == slot).Select(a => a.Name).ToList();
@@ -146,6 +147,8 @@ public partial class NoEnemyTest : Node
         for (int i = 0; i < after; i++) { await Frames(1); Look(); }
         return Seen();
     }
+
+    private bool _aims;     // the button is the gun's aim, which a shot just before leaves up
 
     private void Watch()
     {
@@ -162,7 +165,7 @@ public partial class NoEnemyTest : Node
         if (Classes.Sword.IsBusy) _seen.Add("blade");
         if (Kit.Pose.Kind != _pose) _seen.Add("pose");
         if (Kit.As<MonkKit>() != null && Status != _status) _seen.Add("status");
-        if (_player.Weapons.IsRaised && !_raised) _seen.Add("aim");
+        if (_player.Weapons.IsRaised && (!_raised || _aims)) _seen.Add("aim");
         if (_player.Weapons.Ammo < _ammo) _seen.Add("shot");
         if (_player.Weapons.IsReloading && !_reloading) _seen.Add("reload");
         foreach (var slot in Slots) if (Classes.InCombat && _player.Pad.TextFor(slot) != _labels[slot]) _seen.Add($"now {_player.Pad.TextFor(slot)}");

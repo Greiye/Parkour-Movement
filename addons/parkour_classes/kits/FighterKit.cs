@@ -103,7 +103,7 @@ public class FighterKit : ClassKit
         if (Weapons != null && Leads)
         {
             Weapons.AimOverride = Host.Target != null ? Host.Target.Body.GlobalPosition + Vector3.Up * 1.2f : null;
-            if (!Weapons.IsRaised && !Host.SwordOut) Weapons.Draw(ParkourWeapons.Weapon.Knife); // a fresh one, or one picked up
+            if (!Weapons.IsRaised && !Host.SwordOut && Host.Disarmed <= 0f) Weapons.Draw(ParkourWeapons.Weapon.Knife); // a fresh one, or one picked up
         }
         if (!Host.CanAct) return;
 
