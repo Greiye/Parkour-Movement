@@ -42,7 +42,7 @@ public class CapoeiristaKit : MonkKit
     private ParkourMotor Motor => Host.Motor;
     private string NoHands => Motor.HurtLegs > 1 ? "Not on those legs" : Motor.HurtArms > 0 ? "Not on that arm" : "No room";
     protected override bool Armoured => false;
-    protected override void Stance() { }     // LB does something else
+    protected override bool HasStances => false;
     protected override void WasHurt() => Ginga.Lose();
 
     // ---- On the feet
