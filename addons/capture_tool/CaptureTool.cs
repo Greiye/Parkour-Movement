@@ -13,6 +13,9 @@ namespace CaptureTool;
 [GlobalClass]
 public partial class CaptureTool : CanvasLayer
 {
+    // Input actions, made from the keys and buttons below, so a game can rebind them
+    public const string PhotoAction = "capture_photo", RecordAction = "capture_record", HideAction = "capture_hide";
+
     [Export] public Key PhotoKey { get; set; } = Key.P;
     [Export] public Key RecordKey { get; set; } = Key.V;
     [Export] public Key HideKey { get; set; } = Key.H;          // hides Hud and the buttons, for clean footage
@@ -33,7 +36,7 @@ public partial class CaptureTool : CanvasLayer
 
     public bool IsRecording { get; private set; }
 
-    private Button _recordButton;
+    private Button _photoButton, _recordButton;
     private Label _message;
     private float _messageTime;
     private string _title;
@@ -50,6 +53,10 @@ public partial class CaptureTool : CanvasLayer
         ProcessMode = ProcessModeEnum.Always; // keeps working while the game is paused
         _title = ProjectSettings.GetSetting("application/config/name").AsString();
 
+        Bind(PhotoAction, PhotoKey, PhotoButton);
+        Bind(RecordAction, RecordKey, RecordButton);
+        Bind(HideAction, HideKey, JoyButton.Invalid);
+
         var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin };
         box.SetAnchorsPreset(Control.LayoutPreset.TopRight);
         box.GrowHorizontal = Control.GrowDirection.Begin;
@@ -59,7 +66,7 @@ public partial class CaptureTool : CanvasLayer
 
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
         box.AddChild(row);
-        AddButton(row, $"Photo [{PhotoKey}]", TakePhoto);
+        _photoButton = AddButton(row, "", TakePhoto);
         _recordButton = AddButton(row, "", ToggleRecording);
         AddButton(row, "Open folder", () => OS.ShellOpen(OutputFolder()));
         _message = new Label { HorizontalAlignment = HorizontalAlignment.Right };
@@ -78,25 +85,39 @@ public partial class CaptureTool : CanvasLayer
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (e is InputEventJoypadButton { Pressed: true } pad)
-        {
-            if (pad.ButtonIndex == PhotoButton) TakePhoto();
-            else if (pad.ButtonIndex == RecordButton) ToggleRecording();
-            return;
-        }
-        if (e is not InputEventKey { Pressed: true, Echo: false } key) return;
-        if (key.PhysicalKeycode == PhotoKey) TakePhoto();
-        else if (key.PhysicalKeycode == RecordKey) ToggleRecording();
-        else if (key.PhysicalKeycode == HideKey)
+        if (Hit(e, PhotoAction)) TakePhoto();
+        else if (Hit(e, RecordAction)) ToggleRecording();
+        else if (Hit(e, HideAction))
         {
             Visible = !Visible;
             if (Hud != null) Hud.Visible = Visible;
         }
     }
 
+    // A trigger says that it is pressed again and again
+    private static bool Hit(InputEvent e, string action) => e.IsActionPressed(action) && (e is not InputEventJoypadMotion || Input.IsActionJustPressedByEvent(action, e));
+
+    // A project with its own bindings for these keeps them
+    private static void Bind(string action, Key key, JoyButton button)
+    {
+        if (InputMap.HasAction(action)) return;
+        InputMap.AddAction(action, 0.5f);
+        if (key != Key.None) InputMap.ActionAddEvent(action, new InputEventKey { PhysicalKeycode = key, Device = -1 });
+        if (button != JoyButton.Invalid) InputMap.ActionAddEvent(action, new InputEventJoypadButton { ButtonIndex = button, Device = -1 });
+    }
+
+    // As bound now
+    private static string KeyOf(string action)
+    {
+        foreach (var e in InputMap.ActionGetEvents(action))
+            if (e is InputEventKey k) return $" [{OS.GetKeycodeString(k.PhysicalKeycode)}]";
+        return "";
+    }
+
     public override void _Process(double delta)
     {
         if (_messageTime > 0f && (_messageTime -= (float)delta) <= 0f) _message.Text = "";
+        if (Engine.GetProcessFrames() % 30 == 0) UpdateButton();    // the keys may have changed
         if (!IsRecording) return;
         _elapsed += delta;
         if ((int)_elapsed != _shownSecond) UpdateButton();
@@ -255,7 +276,8 @@ public partial class CaptureTool : CanvasLayer
     {
         _shownSecond = (int)_elapsed;
         string time = $"{_shownSecond / 60}:{_shownSecond % 60:00}";
-        _recordButton.Text = IsRecording ? $"■ Stop {time} [{RecordKey}]" : $"● Record [{RecordKey}]";
+        _recordButton.Text = IsRecording ? $"■ Stop {time}{KeyOf(RecordAction)}" : $"● Record{KeyOf(RecordAction)}";
+        _photoButton.Text = $"Photo{KeyOf(PhotoAction)}";
         _recordButton.Modulate = IsRecording ? new Color(1f, 0.4f, 0.4f) : Colors.White;
         // Still shows that it's recording when the buttons are hidden
         GetWindow().Title = IsRecording ? $"● REC {time} - {_title}" : _title;

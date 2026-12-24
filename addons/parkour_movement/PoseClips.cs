@@ -19,11 +19,12 @@ public static partial class PoseClips
         public float Side { get; init; }    // spine to the left
         public float Twist { get; init; }   // chest to the left
         public float Nod { get; init; }     // head down
+        public float Turn { get; init; }    // head to the left
         public float Pitch { get; init; }   // hips forward
-        public float Turn { get; init; }    // the whole body round to the left
+        public float Round { get; init; }    // the whole body round to the left
         public Vector3 Hips { get; init; }  // metres, for a 1.8 m person
 
-        public Pose Mirrored() => this with { Left = Right, Right = Left, LeftArm = RightArm, RightArm = LeftArm, Side = -Side, Twist = -Twist, Turn = -Turn, Hips = Hips with { X = -Hips.X } };
+        public Pose Mirrored() => this with { Left = Right, Right = Left, LeftArm = RightArm, RightArm = LeftArm, Side = -Side, Twist = -Twist, Turn = -Turn, Round = -Round, Hips = Hips with { X = -Hips.X } };
     }
 
     private static Arm A(float ux, float uy, float uz, float fx, float fy, float fz) => new(new Vector3(ux, uy, uz), new Vector3(fx, fy, fz));
@@ -260,6 +261,13 @@ public static partial class PoseClips
     // Up off the back: sits up onto a hand behind, a foot drawn in, and over it onto the feet
     private static readonly Arm Behind = A(0.45f, -0.7f, -0.8f, 0.1f, -1f, -0.45f);
     private static readonly Arm Braced = A(0.4f, -0.95f, -0.45f, 0.1f, -1f, -0.02f);
+    // Thrown backward, aiming past the knees: where sitting up starts from, so it goes on into lying there
+    private static readonly Pose[] BackDive =
+    {
+        new(0f, new(42, 9, 95, 10), new(35, 9, 85, 10), Ready, Ready) { Pitch = -90, Bend = 10, Nod = 42, Hips = new(0f, -0.8f, 0f) },
+        new(1f, new(42, 9, 95, 10), new(35, 9, 85, 10), Ready, Ready) { Pitch = -90, Bend = 10, Nod = 42, Hips = new(0f, -0.8f, 0f) },
+    };
+
     private static readonly Pose[] SitUp =
     {
         new(0f, new(42, 9, 95, 10), new(35, 9, 85, 10), Ready, Ready) { Pitch = -90, Bend = 10, Nod = 42, Hips = new(0f, -0.8f, 0f) },
@@ -414,6 +422,7 @@ public static partial class PoseClips
         Add("round_off", RoundOff, false);
         Add("forward_roll", ForwardRoll, false);
         Add("push_up", PushUp, false);
+        Add("back_dive", BackDive, false, true);
         Add("sit_up", SitUp, false);
         Add("slide_prone", SlideProne, false);
         Add("beam_idle", BeamIdle, false, true);
@@ -431,6 +440,7 @@ public static partial class PoseClips
         foreach (var (name, poses, sides, loop) in Capoeira) Add(name, poses, sides, loop);
         foreach (var (name, poses, sides, loop) in Gymnastics) Add(name, poses, sides, loop);
         if (library.HasAnimation("backflip") && !library.HasAnimation("backflip_layout")) library.AddAnimation("backflip_layout", Straight(library.GetAnimation("backflip"), Build(skeleton, path, Layout)));
+        foreach (var (name, poses, sides, loop) in Submissions.All) Add(name, poses, sides, loop);
     }
 
     // Loops a clip, spreading any gap between its last pose and its first over the whole of it, so it doesn't jolt each time round
@@ -477,13 +487,13 @@ public static partial class PoseClips
             Quaternion About(Vector3 axis, float degrees) => new(axis, Mathf.DegToRad(degrees));
             Vector3 Along(string from, string to) => (sk.GetBoneGlobalRest(bones[to]).Origin - sk.GetBoneGlobalRest(bones[from]).Origin).Normalized();
 
-            Quaternion pelvis = About(Vector3.Up, pose.Turn) * About(Vector3.Right, pose.Pitch);
+            Quaternion pelvis = About(Vector3.Up, pose.Round) * About(Vector3.Right, pose.Pitch);
             Set("Hips", pelvis);
             Quaternion spine = pelvis;
             foreach (string n in new[] { "Spine", "Spine1", "Spine2" })
                 Set(n, spine *= About(Vector3.Up, pose.Twist / 3f) * About(Vector3.Right, pose.Bend / 3f) * About(Vector3.Back, -pose.Side / 3f));
-            Set("Neck", spine * About(Vector3.Right, pose.Nod * 0.4f));
-            Set("Head", spine * About(Vector3.Right, pose.Nod));
+            Set("Neck", spine * About(Vector3.Up, pose.Turn * 0.4f) * About(Vector3.Right, pose.Nod * 0.4f));
+            Set("Head", spine * About(Vector3.Up, pose.Turn) * About(Vector3.Right, pose.Nod));
 
             foreach (var (side, sign, leg, arm) in new[] { ("Left", 1f, pose.Left, pose.LeftArm), ("Right", -1f, pose.Right, pose.RightArm) })
             {

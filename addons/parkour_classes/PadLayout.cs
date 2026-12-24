@@ -8,9 +8,10 @@ public enum PadSlot { X, Y, B, RB, LB, LT, RT, L3 }
 
 public sealed record KitAction(string Name, PadSlot Slot);
 
-// Where each slot is on the pad and keyboard. The one place to change to remap every class.
+// Where each slot is on the pad and keyboard. The one place to change every class, and each is an action of its own, so ButtonMap can rebind it for all of them.
 public static class PadLayout
 {
+    // Until the player changes it
     public static (JoyButton Button, JoyAxis Axis, Key Key, MouseButton Mouse) For(PadSlot slot) => slot switch
     {
         PadSlot.X => (JoyButton.X, JoyAxis.Invalid, Key.None, MouseButton.Left),
@@ -23,24 +24,27 @@ public static class PadLayout
         _ => (JoyButton.LeftStick, JoyAxis.Invalid, Key.Z, MouseButton.None),
     };
 
-    // "X" on a pad, or what is printed there on the player's, "Left mouse" on a keyboard
-    public static string Name(PadSlot slot, bool pad)
+    // The slot's own action, which every class's follow
+    public static string ActionOf(PadSlot slot)
     {
-        var (button, _, key, mouse) = For(slot);
-        if (pad) return button == JoyButton.Invalid ? slot.ToString() : PadButtons.Name(button);
-        return mouse == MouseButton.Left ? "Left mouse" : mouse == MouseButton.Right ? "Right mouse" : key.ToString();
+        string action = "class_" + slot.ToString().ToLowerInvariant();
+        if (InputMap.HasAction(action)) return action;
+        var (button, axis, key, mouse) = For(slot);
+        // The triggers are the class's in the middle of a parkour move too
+        Register(action, button, axis, key, mouse, slot is PadSlot.LT or PadSlot.RT ? ButtonUse.ClassMoving | ButtonUse.ClassFighting : ButtonUse.ClassFighting);
+        return action;
     }
+
+    // "X" on a pad, or what is printed there on the player's, "Left mouse" on a keyboard
+    public static string Name(PadSlot slot, bool pad) => ButtonMap.Name(ActionOf(slot), pad) is { Length: > 0 } name ? name : "(not bound)";
 
     // Registers an action the project doesn't have yet. One it does have keeps its own bindings.
-    public static void Register(StringName action, PadSlot slot)
-    {
-        var (button, axis, key, mouse) = For(slot);
-        Register(action, button, axis, key, mouse);
-    }
+    public static void Register(StringName action, PadSlot slot) => ButtonMap.Follow(action, ActionOf(slot));
 
-    public static void Register(StringName action, JoyButton button = JoyButton.Invalid, JoyAxis axis = JoyAxis.Invalid, Key key = Key.None, MouseButton mouse = MouseButton.None)
+    public static void Register(StringName action, JoyButton button = JoyButton.Invalid, JoyAxis axis = JoyAxis.Invalid, Key key = Key.None, MouseButton mouse = MouseButton.None, ButtonUse use = ButtonUse.ClassFighting)
     {
         if (InputMap.HasAction(action)) return;
+        ButtonMap.Use(action, use);
         InputMap.AddAction(action, 0.5f);
         const int anyDevice = -1;
         if (button != JoyButton.Invalid) InputMap.ActionAddEvent(action, new InputEventJoypadButton { ButtonIndex = button, Device = anyDevice });

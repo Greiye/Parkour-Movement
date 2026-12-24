@@ -22,7 +22,10 @@ public partial class PauseMenu : CanvasLayer
     public TabBar Tabs { get; private set; }    // the moves list, then the pages of the gamepad sheet
 
     private RichTextLabel _moves;
+    public ButtonsPage Buttons { get; private set; }
+
     private PadPage[] _pages;
+    private (int Map, bool Style) _pagesFor;        // the buttons they were made with
     private Button _resume, _reference;
     private readonly List<(Button Entry, ScrollContainer Page)> _groups = new();
     private Control _right, _lists;     // options of one group, or the moves list and the gamepad sheet
@@ -55,9 +58,20 @@ public partial class PauseMenu : CanvasLayer
         columns.AddThemeConstantOverride("separation", 40);
         margin.AddChild(columns);
 
+        var column = new VBoxContainer();
+        columns.AddChild(column);
+        var title = new Label { Text = "Paused" };
+        title.AddThemeFontSizeOverride("font_size", 30);
+        column.AddChild(title);
+        // More groups than fit on the screen, so it scrolls along with the pick
+        var scroll = new ScrollContainer { FollowFocus = true, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(270f, 0f) };
+        column.AddChild(scroll);
+        var edge = new MarginContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };   // room for the frame around the first and last
+        foreach (var side in new[] { "left", "right", "top", "bottom" }) edge.AddThemeConstantOverride("margin_" + side, 3);
+        scroll.AddChild(edge);
         var left = new VBoxContainer { CustomMinimumSize = new Vector2(250f, 0f) };
-        left.AddThemeConstantOverride("separation", 7);
-        columns.AddChild(left);
+        left.AddThemeConstantOverride("separation", 4);
+        edge.AddChild(left);
         _right = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         columns.AddChild(_right);
         _right.AddChild(new Control { CustomMinimumSize = new Vector2(0f, 14f) }); // the capture buttons are above
@@ -65,9 +79,6 @@ public partial class PauseMenu : CanvasLayer
         _title.AddThemeFontSizeOverride("font_size", 20);
         _right.AddChild(_title);
 
-        var title = new Label { Text = "Paused" };
-        title.AddThemeFontSizeOverride("font_size", 30);
-        left.AddChild(title);
         _resume = Press(left, "Resume", Close);
         _resume.FocusEntered += () => ShowGroup(-1);
         ClassPicker = new OptionButton { TooltipText = "Class" };
@@ -112,6 +123,8 @@ public partial class PauseMenu : CanvasLayer
             entry.FocusNeighborRight = entry.GetPathTo(controls[0]);
             foreach (var control in controls) control.FocusNeighborLeft = control.GetPathTo(entry);
         }
+        ChainButtons();
+        MenuSounds.Hear(this);
     }
 
     // --- the options. One line each, in the group it belongs to
@@ -161,6 +174,14 @@ public partial class PauseMenu : CanvasLayer
         Rule("Chance to break a limb", 0f, 3f, 0.1f, r => r.BreakChance, (r, v) => r.BreakChance = v);
         Rule("Slowed by wounds", 0f, 1.5f, 0.1f, r => r.Handicap, (r, v) => r.Handicap = v);
         Rule("Healing speed", 0f, 5f, 0.25f, r => r.Healing, (r, v) => r.Healing = v);
+        body.AddChild(new HSeparator());
+        Toggle(body, "Broken arms and legs go limp", () => Wounds.Rules.LimpLimbs, on => Wounds.Rules.LimpLimbs = on);
+        Rule("Looseness of a limp limb", 0.25f, 3f, 0.25f, r => r.Floppiness, (r, v) => r.Floppiness = v);
+        Toggle(body, "Broken legs make them crawl", () => Wounds.Rules.Crawl, on => Wounds.Rules.Crawl = on);
+        Choice(body, () => "They crawl with", ["One broken leg", "Both legs broken"], () => Wounds.Rules.CrawlLegs - 1, i => Wounds.Rules.CrawlLegs = i + 1);
+        Rule("Crawling speed", 0.25f, 3f, 0.25f, r => r.CrawlSpeed, (r, v) => r.CrawlSpeed = v);
+        Toggle(body, "Limp limbs and crawling for you too", () => Wounds.Rules.PlayerToo, on => Wounds.Rules.PlayerToo = on);
+        Rule("Time a joint lock or choke takes", 0.25f, 3f, 0.25f, r => r.LockTime, (r, v) => r.LockTime = v);
         Press(body, "Back to the usual numbers", () => { Wounds.Rules = new(); Refresh(); });
 
         var capoeira = Group(left, "Capoeirista");
@@ -176,11 +197,46 @@ public partial class PauseMenu : CanvasLayer
         Toggle(capoeira, "Sweeps always trip", () => ginga.AlwaysTrips, on => ginga.AlwaysTrips = on);
         Slide(capoeira, () => $"Tripped for {ginga.Trip:0.0} s", 0.5f, 4f, 0.1f, () => ginga.Trip, v => ginga.Trip = (float)v);
 
+        var impact = Group(left, "Hit impact");
+        Toggle(impact, "Hits have impact", () => HitImpact.Enabled, on => HitImpact.Enabled = on);
+        Toggle(impact, "When you are hit too", () => HitImpact.WhenHit, on => HitImpact.WhenHit = on);
+        void Feel(string text, System.Func<ImpactRules, float> now, System.Action<ImpactRules, float> set)
+            => Slide(impact, () => $"{text}: {now(HitImpact.Rules) * 100f:0}%", 0, 300, 10, () => Mathf.Round(now(HitImpact.Rules) * 100f), v => set(HitImpact.Rules, (float)v / 100f));
+        Feel("Freeze", r => r.Freeze, (r, v) => r.Freeze = v);
+        Feel("Camera shake", r => r.Shake, (r, v) => r.Shake = v);
+        Feel("Controller rumble", r => r.Rumble, (r, v) => r.Rumble = v);
+        Feel("Knocked off balance", r => r.Reaction, (r, v) => r.Reaction = v);
+        Feel("Sparks", r => r.Sparks, (r, v) => r.Sparks = v);
+        Feel("Thump of heavy hits", r => r.Thump, (r, v) => r.Thump = v);
+        Press(impact, "Back to the usual feel", () => { HitImpact.Rules = new(); Refresh(); });
+
         var enemies = Group(left, "Enemies");
         Toggle(enemies, "Practice enemies", () => Player.Enemies, on => Player.Enemies = on);
         Toggle(enemies, "Push enemies by running", () => Player.Classes.Shover.Enabled, on => Player.Classes.Shover.Enabled = on);
         Choice(enemies, () => "Held enemies escape", ["Never", "Slowly", "Normally", "Fast"], () => (int)Player.Classes.EscapeTime, i => Player.Classes.EscapeTime = (EscapeTime)i);
         AddFightingEnemies(enemies);
+        AddAllies(Group(left, "Allies"));
+
+        var props = Group(left, "Props");
+        Toggle(props, "Things to grab and break", () => Player.PropSpots?.On ?? true, on => Player.PropSpots.On = on);
+        Toggle(props, "They can break", () => Prop.Rules.Breakable, on => Prop.Rules.Breakable = on);
+        Toggle(props, "Light up the one in reach", () => Prop.Rules.Glow, on => Prop.Rules.Glow = on);
+        void Much(string text, float min, float max, float step, System.Func<PropRules, float> now, System.Action<PropRules, float> set)
+            => Slide(props, () => $"{text}: {now(Prop.Rules) * 100f:0}%", min * 100f, max * 100f, step * 100f, () => Mathf.Round(now(Prop.Rules) * 100f), v => set(Prop.Rules, (float)v / 100f));
+        Much("Toughness", 0.25f, 5f, 0.25f, r => r.Toughness, (r, v) => r.Toughness = v);
+        Much("Throwing speed", 0.5f, 2f, 0.1f, r => r.Throw, (r, v) => r.Throw = v);
+        Much("Damage to people", 0f, 3f, 0.25f, r => r.Hurt, (r, v) => r.Hurt = v);
+        Much("Number of pieces", 0.25f, 2f, 0.25f, r => r.Pieces, (r, v) => r.Pieces = v);
+        Slide(props, () => $"Pieces lie for {Prop.Rules.Lie:0} s", 1, 60, 1, () => Prop.Rules.Lie, v => Prop.Rules.Lie = (float)v);
+        Slide(props, () => Prop.Rules.Back <= 0f ? "New ones: never" : $"New ones after {Prop.Rules.Back:0} s", 0, 120, 5, () => Prop.Rules.Back, v => Prop.Rules.Back = (float)v);
+        Press(props, "Put them all back", () => Player.PropSpots.Restock());
+        Press(props, "Back to the usual numbers", () => { Prop.Rules = new(); Refresh(); });
+
+        var gunslinger = Group(left, "Gunslinger");
+        Toggle(gunslinger, "Slows time in slides, dives and the air", () => GunslingerKit.SlowsTime, on => GunslingerKit.SlowsTime = on);
+        Slide(gunslinger, () => $"Focus lasts: {GunslingerKit.FocusSeconds:0.#} s", 1, 15, 0.5, () => GunslingerKit.FocusSeconds, v => GunslingerKit.FocusSeconds = (float)v);
+        Slide(gunslinger, () => $"Focus fills in: {GunslingerKit.RefillSeconds:0.#} s", 0.5, 20, 0.5, () => GunslingerKit.RefillSeconds, v => GunslingerKit.RefillSeconds = (float)v);
+        Slide(gunslinger, () => $"Dive speed: {GunslingerKit.DiveSpeed:0.#} m/s", 4, 12, 0.5, () => GunslingerKit.DiveSpeed, v => GunslingerKit.DiveSpeed = (float)v);
 
         var stats = Group(left, "Stats");
         var self = Player.Classes.Self.Stats;
@@ -203,6 +259,9 @@ public partial class PauseMenu : CanvasLayer
         Toggle(sound, "Movement sounds", () => animator.Sounds.Enabled, on => animator.Sounds.Enabled = on);
         Toggle(sound, "Grunts and effort", () => animator.Sounds.Voice, on => animator.Sounds.Voice = on);
         Toggle(sound, "Weapon and fight sounds", () => Player.HitSounds.Enabled, on => Player.HitSounds.Enabled = on);
+        Slide(sound, () => Player.Music.Enabled ? $"Fight music: {MusicShare():0}%" : "Fight music: off", 0, 100, 10, () => Player.Music.Enabled ? MusicShare() : 0,
+            v => { Player.Music.Enabled = v > 0; if (v > 0) Player.Music.VolumeDb = MusicFull + Mathf.LinearToDb((float)v / 100f); });
+        Toggle(sound, "Menu clicks", () => MenuSounds.Enabled, on => MenuSounds.Enabled = on);
         Choice(sound, () => "Bard's key", BardKit.KeyNames, () => BardKit.KeyIndex, i => BardKit.KeyIndex = i);
         Choice(sound, () => "Bard's scale", ["Major", "Minor"], () => BardKit.Minor ? 1 : 0, i => BardKit.Minor = i == 1);
         Choice(sound, () => "Bard's band", ["Off", "In fights", "Always"], () => (int)BardKit.Band, i => BardKit.Band = (BardBand)i);
@@ -222,7 +281,44 @@ public partial class PauseMenu : CanvasLayer
         Press(practice, "New random course", () => { Close(); Course.Go(GD.Randi() % 10000); });
         Toggle(practice, "Slow motion button", () => Player.SlowMotion.Allowed, on => Player.SlowMotion.Allowed = on);
         Slide(practice, () => $"Slow motion speed: {Player.SlowMotion.Scale * 100f:0}%", 10, 90, 5, () => Mathf.Round(Player.SlowMotion.Scale * 100f), v => Player.SlowMotion.Scale = (float)v / 100f);
+        var duelist = Group(left, "Duelist");
+        void Duel(string text, float min, float max, float step, string unit, System.Func<float> now, System.Action<float> set)
+            => Slide(duelist, () => $"{text}: {now():0.##}{unit}", min, max, step, () => now(), v => set((float)v));
+        Duel("Blade speed", 0.5f, 3f, 0.05f, "x", () => DuelistKit.Rules.BladeSpeed, v => DuelistKit.Rules.BladeSpeed = v);
+        Duel("Extra time to parry", 0f, 0.4f, 0.02f, "s", () => DuelistKit.Rules.ParryTime, v => DuelistKit.Rules.ParryTime = v);
+        Duel("Time to riposte", 0.2f, 3f, 0.1f, " s", () => DuelistKit.Rules.RiposteTime, v => DuelistKit.Rules.RiposteTime = v);
+        Duel("Riposte damage", 1f, 4f, 0.1f, "x", () => DuelistKit.Rules.RiposteDamage, v => DuelistKit.Rules.RiposteDamage = v);
+        Duel("Lunge step", 0f, 5f, 0.1f, " m", () => DuelistKit.Rules.LungeReach, v => DuelistKit.Rules.LungeReach = v);
+        Toggle(duelist, "Beating someone open disarms", () => DuelistKit.Rules.Disarms, on => DuelistKit.Rules.Disarms = on);
+        Press(duelist, "Back to the usual numbers", () => { DuelistKit.Rules = new(); Refresh(); });
+        AddCampaign(Group(left, "Campaign"));
+
+        // Last, so the groups above stay where they are
+        var buttons = Group(left, "Buttons");
+        buttons.AddChild(Buttons = new ButtonsPage { Kit = () => Player.Classes.Kit, Changed = Refresh });
+        _sync.Add(() => { Buttons.Sync(); ChainButtons(); });
     }
+
+    // Its enemies have numbers of their own
+    private void AddCampaign(Container group)
+    {
+        var rules = TavernCampaign.Rules;
+        void Percent(string text, int from, int to, System.Func<float> now, System.Action<float> set) =>
+            Slide(group, () => $"{text}: {now() * 100f:0}%", from, to, 10, () => Mathf.Round(now() * 100f), v => set((float)v / 100f));
+        Press(group, "Start the tavern campaign", () => { Close(); Stations.Go(System.Array.FindIndex(TestStations.All, s => s.Title == TavernCampaign.Title)); });
+        Slide(group, () => $"Waves: {rules.Waves}", 1, 10, 1, () => rules.Waves, v => rules.Waves = (int)v);
+        Slide(group, () => $"Enemies in the first wave: {rules.FirstWave}", 1, 8, 1, () => rules.FirstWave, v => rules.FirstWave = (int)v);
+        Slide(group, () => $"More with each wave: {rules.MoreEachWave}", 0, 3, 1, () => rules.MoreEachWave, v => rules.MoreEachWave = (int)v);
+        Percent("Enemy health", 10, 300, () => rules.FoeHealth, v => rules.FoeHealth = v);
+        Percent("Enemy damage", 0, 300, () => rules.FoeDamage, v => rules.FoeDamage = v);
+        Percent("Boss health", 50, 1000, () => rules.BossHealth, v => rules.BossHealth = v);
+        Percent("Boss damage", 0, 300, () => rules.BossDamage, v => rules.BossDamage = v);
+        Slide(group, () => $"Helpers the boss calls: {rules.Helpers}", 0, 4, 1, () => rules.Helpers, v => rules.Helpers = (int)v);
+        Percent("Furniture and bottles", 0, 200, () => rules.Clutter, v => rules.Clutter = v);
+        Slide(group, () => rules.Layout == 0 ? "Where they are: new each time" : $"Where they are: layout {rules.Layout}", 0, 50, 1, () => rules.Layout, v => rules.Layout = (int)v);
+    }
+
+    private void ChainButtons() { if (Buttons.IsInsideTree()) Buttons.Chain(_groups.First(g => g.Page.IsAncestorOf(Buttons)).Entry); }
 
     // An entry on the left, with its own page on the right
     // Those that fight back, and how
@@ -252,6 +348,48 @@ public partial class PauseMenu : CanvasLayer
         Slide(group, () => $"See as far as: {tuning.Sight:0} m", 2, 40, 1, () => tuning.Sight, v => tuning.Sight = (float)v);
     }
 
+    // Those on the player's side, and how they go about it
+    private void AddAllies(Container group)
+    {
+        var tuning = Player.AllyTuning;
+        string[] kinds = [DemoPlayer.AnyClass, .. DemoPlayer.ClassNames.Where(n => n != "None")];
+        void Percent(string text, int from, int to, System.Func<float> now, System.Action<float> set) =>
+            Slide(group, () => $"{text}: {now() * 100f:0}%", from, to, 5, () => Mathf.Round(now() * 100f), v => set((float)v / 100f));
+        void Metres(string text, int from, int to, System.Func<float> now, System.Action<float> set) =>
+            Slide(group, () => $"{text}: {now():0.#} m", from, to, 0.5, () => now(), v => set((float)v));
+        Toggle(group, "Allies", () => Player.AlliesOn, on => Player.AlliesOn = on);
+        Choice(group, () => "Allies' class", kinds, () => System.Array.IndexOf(kinds, Player.AllyKind), i => Player.AllyKind = kinds[i]);
+        Slide(group, () => $"Number of allies: {Player.AllyCount}", 1, 6, 1, () => Player.AllyCount, v => Player.AllyCount = (int)v);
+        Choice(group, () => "They go for", ["Whoever you fight", "Whoever is nearest to you", "Whoever is nearest to them"], () => (int)tuning.Target, i => tuning.Target = (AllyTarget)i);
+        Toggle(group, "Follow you (off: hold their spot)", () => tuning.Follow, on => tuning.Follow = on);
+        Toggle(group, "Appear beside you when left behind", () => tuning.KeepUp, on => tuning.KeepUp = on);
+        Toggle(group, "Stay out of your way", () => tuning.MakeWay, on => tuning.MakeWay = on);
+        Toggle(group, "Start fights themselves", () => tuning.StartFights, on => tuning.StartFights = on);
+        Toggle(group, "Fight practice enemies too", () => tuning.Practice, on => tuning.Practice = on);
+        Toggle(group, "Enemies go for them too", () => tuning.DrawFire, on => tuning.DrawFire = on);
+        Toggle(group, "Allies chase", () => tuning.Chase, on => tuning.Chase = on);
+        Toggle(group, "Allies attack", () => tuning.Attack, on => tuning.Attack = on);
+        Toggle(group, "Allies block", () => tuning.Block, on => tuning.Block = on);
+        Toggle(group, "Allies dodge", () => tuning.Dodge, on => tuning.Dodge = on);
+        Toggle(group, "Allies take turns", () => tuning.TakeTurns, on => tuning.TakeTurns = on);
+        Slide(group, () => $"Allies on one enemy at once: {tuning.AttackAtOnce}", 1, 6, 1, () => tuning.AttackAtOnce, v => tuning.AttackAtOnce = (int)v);
+        Toggle(group, "Allies can be beaten", () => tuning.CanFall, on => tuning.CanFall = on);
+        Toggle(group, "Allies get up again", () => tuning.GetUp, on => tuning.GetUp = on);
+        Slide(group, () => $"Allies stay down: {tuning.DownTime:0} s", 1, 30, 1, () => tuning.DownTime, v => tuning.DownTime = (float)v);
+        Toggle(group, "Green ring and arrow", () => tuning.ShowMark, on => tuning.ShowMark = on);
+        Toggle(group, "Allies' names and health", () => tuning.ShowName, on => tuning.ShowName = on);
+        Toggle(group, "Show what allies think", () => tuning.ShowThoughts, on => tuning.ShowThoughts = on);
+        Metres("Follow this close", 1, 8, () => tuning.Distance, v => tuning.Distance = v);
+        Metres("Fight this far from you", 3, 32, () => tuning.Range, v => tuning.Range = v);
+        Percent("Allies' health", 10, 500, () => tuning.Health, v => tuning.Health = v);
+        Percent("Allies' damage", 0, 300, () => tuning.Damage, v => tuning.Damage = v);
+        Percent("Allies' speed", 20, 200, () => tuning.Speed, v => tuning.Speed = v);
+        Percent("Allies' aggression", 0, 100, () => tuning.Aggression, v => tuning.Aggression = v);
+        Percent("Allies block or dodge", 0, 100, () => tuning.BlockChance, v => tuning.BlockChance = v);
+        Slide(group, () => $"Allies' reaction time: {tuning.Reaction * 1000f:0} ms", 0, 1000, 50, () => Mathf.Round(tuning.Reaction * 1000f), v => tuning.Reaction = (float)v / 1000f);
+        Metres("Allies see as far as", 2, 40, () => tuning.Sight, v => tuning.Sight = v);
+    }
+
     private VBoxContainer Group(Container left, string name)
     {
         int index = _groups.Count;
@@ -268,6 +406,9 @@ public partial class PauseMenu : CanvasLayer
         _groups.Add((entry, page));
         return options;
     }
+
+    private const float MusicFull = -6f;      // the usual level is half of this
+    private float MusicShare() => Mathf.Round(Mathf.DbToLinear(Player.Music.VolumeDb - MusicFull) * 10f) * 10f;
 
     private const float PageWidth = 520f, LabelWidth = 250f;
 
@@ -362,6 +503,12 @@ public partial class PauseMenu : CanvasLayer
 
     public override void _Input(InputEvent e)
     {
+        if (Visible && Buttons.Listening && e is not InputEventMouseMotion)
+        {
+            Buttons.Hear(e);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         bool pad = e is InputEventJoypadButton or InputEventJoypadMotion { AxisValue: > 0.3f or < -0.3f };
         if (pad || e is InputEventKey or InputEventMouseButton)
         {
@@ -407,12 +554,14 @@ public partial class PauseMenu : CanvasLayer
     {
         if (Visible) return;
         Visible = true;
+        MenuSounds.Play(this, "open");
         _hudWasVisible = Hud.Visible;
         Hud.Visible = false;
         GetTree().Paused = true;
         Input.MouseMode = Input.MouseModeEnum.Visible;
         _stationPicked = Stations.Current;
         string picked = Player.WeaponInHand ?? PickedWeapon;
+        Buttons.Opened();
         ListWeapons();
         _weaponPicked = Mathf.Max(0, WeaponIds.IndexOf(picked));
         Refresh();
@@ -423,6 +572,7 @@ public partial class PauseMenu : CanvasLayer
     public void Close()
     {
         if (!Visible) return;
+        MenuSounds.Play(this, "close");
         Visible = false;
         Hud.Visible = _hudWasVisible;
         GetTree().Paused = false;
@@ -484,6 +634,7 @@ public partial class PauseMenu : CanvasLayer
         var motor = Player.Motor;
         var row = motor.Row;
         foreach (var read in _sync) read();
+        if (_pagesFor != (ButtonMap.Version, PadButtons.NintendoStyle)) (_pagesFor, _pages) = ((ButtonMap.Version, PadButtons.NintendoStyle), PadPages.All());
         ShowTab(); // the letters may have changed
 
         var text = new StringBuilder("[table=3]");

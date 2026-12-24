@@ -11,7 +11,8 @@ public partial class PadPanel : Control
     public ClassController Classes { get; set; }
     public Camera3D Camera { get; set; }
     public bool UsingPad { get; set; } = true;                              // false names keys instead
-    public Dictionary<PadSlot, string> KeyNames { get; set; } = new();      // the keyboard's names for the slots outside combat, where they differ
+    public System.Func<PadSlot, string> ActionNow { get; set; }             // the action the slot's row stands for outside combat, to name its button
+    public string CameraAction { get; set; } = "camera_view";
     public Dictionary<PadSlot, string> ParkourText { get; set; } = new();   // what the slots do outside combat
 
     private static readonly Color Faint = new(1f, 1f, 1f, 0.3f), Back = new(0.05f, 0.07f, 0.1f, 0.72f), Lit = new(0.56f, 0.82f, 0.86f);
@@ -76,19 +77,25 @@ public partial class PadPanel : Control
         Row(o, 2, false, PadSlot.L3); Row(o, 2, true, PadSlot.Y);
         Row(o, 3, true, PadSlot.X);
         Row(o, 4, true, PadSlot.B);
-        Row(o, 3, false, Classes.Kit == null ? (UsingPad ? "Back" : "T") : UsingPad ? "R3" : "Tab", Classes.Kit == null ? "Camera" : Classes.LockPutsAway ? "Weapons away" : "Lock on", false);
-        bool jump = UsingPad ? Input.IsJoyButtonPressed(0, JoyButton.A) : Input.IsPhysicalKeyPressed(Key.Space);
-        Row(o, 4, false, UsingPad ? PadButtons.Name(JoyButton.A) : "Space", Classes.BlocksJump ? "" : Classes.KitHasButtons ? "Jump, vault, climb" : JumpText?.Invoke() ?? "Jump, vault, climb", jump);
+        string left = Classes.Kit == null ? CameraAction : ClassController.LockAction, jump = Classes.Kit == null ? Classes.Motor.JumpAction : Classes.JumpAction;
+        Row(o, 3, false, left, Classes.Kit == null ? "Camera" : Classes.LockPutsAway ? "Weapons away" : "Lock on");
+        Row(o, 4, false, jump, Classes.BlocksJump ? "" : Classes.KitHasButtons ? "Jump, vault, climb" : JumpText?.Invoke() ?? "Jump, vault, climb");
 
         if (IsInstanceValid(Classes.Target) && Classes.Target.IsInsideTree() && Camera != null) Marker(Classes.Target);
     }
 
-    private void Row(Vector2 o, int row, bool right, PadSlot slot)
+    private void Row(Vector2 o, int row, bool right, PadSlot slot) => Row(o, row, right, ActionFor(slot), TextFor(slot));
+
+    // The action TextFor speaks of
+    public string ActionFor(PadSlot slot) => Classes.SwordLabel(slot) != null || (Classes.KitHasButtons ? slot != PadSlot.L3 || Classes.Kit.ClaimsSprintToggle : TriggerActs(slot)) ? PadLayout.ActionOf(slot) : ActionNow?.Invoke(slot) ?? PadLayout.ActionOf(slot);
+
+    private void Row(Vector2 o, int row, bool right, string action, string text)
     {
-        var (button, axis, key, mouse) = PadLayout.For(slot);
-        bool down = (button != JoyButton.Invalid && Input.IsJoyButtonPressed(0, button)) || (axis != JoyAxis.Invalid && Input.GetJoyAxis(0, axis) > 0.5f)
-            || (key != Key.None && Input.IsPhysicalKeyPressed(key)) || (mouse != MouseButton.None && Input.IsMouseButtonPressed(mouse));
-        Row(o, row, right, !UsingPad && !Classes.KitHasButtons && KeyNames.TryGetValue(slot, out string own) ? own : PadLayout.Name(slot, UsingPad), TextFor(slot), down);
+        string name = MoveList.ButtonFor(action, UsingPad);
+        // Short enough for the badge
+        if (UsingPad) name = name == "(not bound)" ? "-" : name.Replace("D-pad ", "D").Replace(" stick ", "").Replace("up", "↑").Replace("down", "↓").Replace("left", "←").Replace("right", "→");
+        else if (name == "(not bound)") name = "-";
+        Row(o, row, right, name, text, InputMap.HasAction(action) && Input.IsActionPressed(action));
     }
 
     private void Row(Vector2 o, int row, bool right, string name, string text, bool down)

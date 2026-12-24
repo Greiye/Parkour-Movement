@@ -69,7 +69,7 @@ public class GymnastKit : ClassKit
             (PadSlot.LT, "High flip. With someone ahead: spring over them, off their shoulders"), (PadSlot.RT, "Stick the landing: spends the routine")),
         PadLayer.Of("!", "in a handstand", (PadSlot.X, "Heels down on whoever is in front"), (PadSlot.LB, "Come down")),
     ];
-    public override string SheetNote => "Link different moves to raise the routine. Bars, walls, vaults and ledges count. Press RT just before you touch down for half as much again.";
+    public override string SheetNote => $"Link different moves to raise the routine. Bars, walls, vaults and ledges count. Press {PadLayout.Name(PadSlot.RT, true)} just before you touch down for half as much again.";
 
     // Hurt limbs and tight places
     private string No => Motor.HurtLegs > 1 ? "Not on those legs" : Motor.HurtArms > 0 ? "Not on that arm" : "No room";

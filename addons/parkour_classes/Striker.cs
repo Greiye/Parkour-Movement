@@ -56,6 +56,7 @@ public partial class Striker : Node
 
     public void Begin(Strike strike)
     {
+        strike = LowBlow.Able(Fighter, strike);
         if (strike.Blade && Fighter.Sword is { Drawn: true } sword) strike = strike with { Weapon = sword.Item.Id };
         if (strike.Weapon != null && Familiarity != null) strike = Practised(strike);
         Current = strike;
@@ -109,6 +110,7 @@ public partial class Striker : Node
             Landed?.Invoke(strike, target, result);
             if (result == HitResult.Hit) strike.OnHit?.Invoke(target);
         }
+        Prop.Swept(Fighter, strike);
         Familiarity?.Earn(strike.Weapon, strike.Xp, hurt);
     }
 
@@ -134,8 +136,9 @@ public partial class Striker : Node
     public bool CanSee(Combatant other)
     {
         Vector3 chest = Vector3.Up * 1.1f;
-        using var query = PhysicsRayQueryParameters3D.Create(Fighter.Body.GlobalPosition + chest, other.Body.GlobalPosition + chest, WorldMask,
-            new Godot.Collections.Array<Rid> { Fighter.Body.GetRid(), other.Body.GetRid() });
+        var own = Fighter.Own;
+        own.Add(other.Body.GetRid());
+        using var query = PhysicsRayQueryParameters3D.Create(Fighter.Body.GlobalPosition + chest, other.Body.GlobalPosition + chest, WorldMask, own);
         using var hit = Fighter.Body.GetWorld3D().DirectSpaceState.IntersectRay(query);
         return hit.Count == 0;
     }

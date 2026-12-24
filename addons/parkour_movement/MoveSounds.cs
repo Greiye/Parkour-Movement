@@ -4,7 +4,7 @@ using Godot;
 
 namespace ParkourMovement;
 
-// Footsteps by surface, landings, slides, cloth, grabs, wind, voice and tired breathing, from the recordings in the sounds folder.
+// Footsteps and landings by surface, slides, cloth, grabs, hands along ledges and bars, stumbles, wind, voice and tired breathing, from the recordings in the sounds folder.
 // Without that folder the main ones are synthesised instead. Put your own in Replace to override any of them.
 // Ground gets its sound from metadata "surface" on the collider or its parent: stone (the default), metal, wood, grass, gravel or wet.
 [GlobalClass]
@@ -34,8 +34,10 @@ public partial class MoveSounds : Node3D
     private readonly Dictionary<string, (AudioStreamPlayer3D Player, float Level)> _loops = new();
     private Dictionary<string, (AudioStream Stream, float Trim)> _recorded = new();
     private int _next;
-    private float _sinceStep, _breath, _sinceVoice = 10f, _sinceKnock = 10f, _knock, _crawled;
+    private float _sinceStep, _breath, _sinceVoice = 10f, _sinceKnock = 10f, _knock, _crawled, _shifted, _sincePivot, _swung;
     private bool _in;
+    private Vector3 _hands, _heading;
+    private int _tilted;
     private ParkourRagdoll _ragdoll;
     private PhysicsRayQueryParameters3D _ray;
 
@@ -55,10 +57,11 @@ public partial class MoveSounds : Node3D
             FindSurface();
             Play("step_" + Surface, 2f + 6f * hard);
             if (hard > 0.25f) Play("land", -8f + 12f * hard, take: hard > 0.5f ? "land_hard" : "land_soft");
+            if (hard > 0.4f) Play("land_" + Surface, -9f + 9f * hard);
             if (hard > 0.7f) Say("grunt");
         };
         Motor.PrecisionLanded += () => { FindSurface(); Play("step_" + Surface, 4f); };
-        Motor.Rolled += () => { Play("land", -4f, take: "roll"); Play("cloth", 0f); };
+        Motor.Rolled += () => { FindSurface(); Play("land", -4f, take: "roll"); Play("land_" + Surface, -7f); Play("cloth", 0f); };
         Motor.Skidded += () => { FindSurface(); Play("skid", 0f, take: "slide_end_" + SlideSurface); };
         Motor.SlideStarted += () => { FindSurface(); Play("skid", 2f, 0.8f, "slide_start_" + SlideSurface); };
         Motor.SlideEnded += () => { if (Motor.Body.IsOnFloor()) Play("slide_end_" + SlideSurface, -3f); };
@@ -83,6 +86,25 @@ public partial class MoveSounds : Node3D
         Motor.FlipStarted += _ => { Play("cloth", 2f, 0.8f); Play("whoosh", -2f); };
         Motor.HandPlanted += _ => Play("hold", Motor.IsHandstanding ? -8f : -2f);
         Motor.PushedOff += () => Play("cloth", -8f);
+        Motor.PrecisionJumped += () => Play("push_off", 0f);
+        Motor.SlideHopped += () => Play("push_off", 0f);
+        Motor.Lunged += () => { Play("lunge", 0f); Say("effort"); };
+        Motor.MagicBurst += _ => Play("burst", 0f);
+        Motor.SteppedUp += () => Play("step_up", 0f);
+        Motor.WallRunStarted += () => Play("step_stone", 0f, take: "wall_jump");
+        Motor.LedgeLowered += () => Play("lower", 0f);
+        Motor.LedgeReleased += () => Play("let_go", 0f);
+        Motor.BarReleased += () => Play("let_go", 0f);
+        Motor.PoleReleased += () => Play("let_go", 0f);
+        Motor.PipeReleased += () => Play("let_go", 0f);
+        Motor.ZipEnded += () => Play("let_go", 0f);
+        Motor.SqueezeStarted += () => Play("squeeze", 0f);
+        Motor.Stumbled += () => Play("stumble", 0f);
+        Motor.JumpBotched += () => Play("stumble", -6f);
+        Motor.GettingUp += () => Play("get_up", 0f);
+        Motor.Winded += () => { _breath = 1.4f; Play("gasp", 0f); };
+        Motor.CaughtBreath += () => Play("sigh", 0f);
+        Motor.CoverLeft += () => Play("cloth", -6f, take: "cover");
         Motor.LimbClimbStarted += () => Play("grab", 0f, take: "hold");
         Motor.LimbPlaced += limb => { if (Motor.Limbs[limb].IsHand) Play("hold", 0f); else Play("step_stone", -10f, take: "wall_step"); };
         Motor.LedgeSlipped += () => { Play("slip", 0f); Say("effort"); };
@@ -105,6 +127,8 @@ public partial class MoveSounds : Node3D
         _sinceKnock += dt;
         Steps(dt);
         Crawl(dt);
+        Hands();
+        Turns(dt);
         Breathe(dt);
         Loops(dt);
     }
@@ -130,7 +154,7 @@ public partial class MoveSounds : Node3D
                 _sinceStep = 0f;
                 FindSurface();
                 Play("step_" + Surface, Mathf.Lerp(-14f, 1f, Mathf.Clamp(speed / 7f, 0f, 1f)) - (Motor.IsCrouching ? 6f : 0f),
-                    take: Motor.IsWallRunning || Motor.IsWallClimbing ? "wall_step" : speed > SprintStep ? "sprint_" + Surface : null);
+                    take: Motor.IsWallRunning || Motor.IsWallClimbing ? "wall_step" : Motor.IsCrouching && Surface == "stone" ? "sneak" : speed > SprintStep ? "sprint_" + Surface : null);
             }
         }
     }
@@ -142,6 +166,40 @@ public partial class MoveSounds : Node3D
         if ((_crawled += (Motor.Body.Velocity with { Y = 0f }).Length() * dt) < 0.55f) return;
         _crawled = 0f;
         Play("crawl", -2f);
+    }
+
+    // Hand over hand along a ledge or pipe and up a pole, sideways through a gap, and the bar's creak at either end of a swing
+    private void Hands()
+    {
+        string name = Motor.IsHanging ? "shimmy" : Motor.IsOnPipe || (Motor.IsOnPole && Motor.PoleClimb >= 0f) ? "pipe_move" : Motor.IsSqueezing ? "squeeze" : null;
+        Vector3 here = Motor.Body.GlobalPosition;
+        float gone = here.DistanceTo(_hands);
+        _hands = here;
+        // Taking hold and being put somewhere else aren't climbing
+        if (name == null || gone > 0.3f) _shifted = 0f;
+        else if ((_shifted += gone) >= 0.42f) { _shifted = 0f; Play(name, 0f); }
+
+        if (!Motor.IsOnBar) { _swung = 0f; return; }
+        float swing = Motor.SwingAngle;
+        if (Mathf.Abs(swing) > 0.35f && Mathf.Sign(swing) != Mathf.Sign(_swung)) { if (_swung != 0f) Play("bar_creak", 0f); _swung = swing; }
+    }
+
+    // The sole twists as they turn sharply on it, and the arms go out as they nearly come off a beam
+    private void Turns(float dt)
+    {
+        Vector3 v = Motor.Body.Velocity with { Y = 0f };
+        _sincePivot += dt;
+        bool running = Motor.Body.IsOnFloor() && !Motor.IsSliding && !Motor.IsSkidding && !Motor.IsRolling && !Motor.IsCrouching && !Motor.IsDashing && !Motor.IsRagdolling;
+        if (running && _sincePivot > 0.7f && v.Length() > 1.5f && _heading.Length() > 2f && v.Normalized().Dot(_heading.Normalized()) < 0.7f)
+        {
+            _sincePivot = 0f;
+            Play("pivot", Mathf.Lerp(-6f, 0f, Mathf.Clamp(v.Length() / 7f, 0f, 1f)));
+        }
+        _heading = running ? _heading.Lerp(v, 1f - Mathf.Exp(-4f * dt)) : Vector3.Zero;
+
+        int tilted = Motor.IsBalancing && Mathf.Abs(Motor.Lean) > 0.55f ? Mathf.Sign(Motor.Lean) : 0;
+        if (tilted != 0 && tilted != _tilted) Play("wobble", 0f);
+        if (tilted != 0 || Mathf.Abs(Motor.Lean) < 0.3f) _tilted = tilted;
     }
 
     private void Breathe(float dt)
@@ -191,6 +249,7 @@ public partial class MoveSounds : Node3D
         Loop("wind_run", wind && floor ? over(6f, 10f, v.Length()) : 0f, dt);
         Loop("wind_fast", wind && !floor ? over(7f, 13f, (v with { Y = 0f }).Length()) * (1f - fall) : 0f, dt);
         Loop("zip", Enabled && Motor.IsOnZip ? 0.25f + 0.75f * over(1.5f, 9f, Motor.ZipSpeed) : 0f, dt, 0.85f + 0.3f * over(1.5f, 9f, Motor.ZipSpeed));
+        Loop("pole_slide", Enabled && Motor.IsOnPole && Motor.PoleClimb < -1.5f ? 1f : 0f, dt);
         string slide = Enabled && Motor.IsSliding ? "slide_loop_" + SlideSurface : null;
         foreach (var name in SlideLoops) Loop(name, name == slide ? 0.7f : 0f, dt);
     }
@@ -253,7 +312,7 @@ public partial class MoveSounds : Node3D
         var (stream, trim, real) = Find(name, take);
         if (stream == null) return false;
         var voice = _voices[_next = (_next + 1) % _voices.Length];
-        voice.GlobalPosition = feet + Vector3.Up * (name.StartsWith("breath") || name is "grunt" or "effort" or "jump_grunt" ? 1.6f : 0.2f);
+        voice.GlobalPosition = feet + Vector3.Up * (name.StartsWith("breath") || name is "grunt" or "effort" or "jump_grunt" or "gasp" or "sigh" ? 1.6f : 0.2f);
         voice.Stream = stream;
         voice.VolumeDb = LastVolumeDb = VolumeDb + louder + trim;
         voice.PitchScale = real ? _rng.RandfRange(0.96f, 1.04f) : pitch * _rng.RandfRange(0.92f, 1.08f);
