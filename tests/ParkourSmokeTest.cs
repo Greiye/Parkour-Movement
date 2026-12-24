@@ -2131,7 +2131,7 @@ public partial class ParkourSmokeTest : Node
         await Button(JoyButton.A);
         string first = Lit();
         await Button(JoyButton.LeftShoulder);
-        Check("B goes back to the groups, LB and RB turn them", menu.Visible && back == "Movement" && next == "Combat" && first == "Infinite knives" && Lit() == "Stamina", $"{back}, {next}, {first}, {Lit()}");
+        Check("B goes back to the groups, LB and RB turn them", menu.Visible && back == "Movement" && next == "Skills" && first == "Strikers" && Lit() == "Stamina", $"{back}, {next}, {first}, {Lit()}");
         await Button(JoyButton.B);
         await Button(JoyButton.B);
         await Frames(2);
@@ -2145,14 +2145,14 @@ public partial class ParkourSmokeTest : Node
         // Pick a station and the slow motion speed, by gamepad
         GetNode<TestStations>("ParkourTest/Stations").Go(0);
         await Button(JoyButton.Start);
-        await Down(10); // Practice
+        await Down(11); // Practice
         for (int i = 0; i < 4; i++) await Button(JoyButton.DpadRight);
         await Button(JoyButton.A); // straight from the slider
         await Frames(3);
         var third = TestStations.All[3];
         Check("Picks a test station in the menu", !menu.Visible && _player.Motor.Row.Rating == third.Rating && _player.GlobalPosition.DistanceTo(third.Position) < 0.3f, third.Title);
         await Button(JoyButton.Start);
-        await Down(10);
+        await Down(11);
         await Button(JoyButton.A);
         await Down(4);
         for (int i = 0; i < 3; i++) await Button(JoyButton.DpadRight);
