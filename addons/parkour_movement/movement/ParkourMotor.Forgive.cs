@@ -14,7 +14,7 @@ public partial class ParkourMotor
     private bool _lateJump, _heldJump, _heldSlide;
 
     // The press itself, or an early one that is only now of use
-    private bool JumpPressed => _heldJump || Input.IsActionJustPressed(JumpAction);
+    private bool JumpPressed => _peeking || _heldJump || Input.IsActionJustPressed(JumpAction);
     private bool SlidePressed => _heldSlide || Input.IsActionJustPressed(SlideAction);
 
     private bool InMove => IsRagdolling || IsFallen || IsStumbling || IsHolding || IsOnLedge || IsMantling || IsVaulting || IsSteppingUp || IsSliding || IsRolling || IsFlipping

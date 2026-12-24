@@ -31,7 +31,7 @@ public partial class ParkourMotor
             if (!pressed) return false;
             if (_runAge < 0.6f && speed < _runSpeed) (flat, speed) = (_runDir * _runSpeed, _runSpeed);
             if (speed < WallClimbMinSpeed) return false;
-            _runningJump = true;
+            if (!_peeking) _runningJump = true;
             reach = 0.5f + speed * 0.12f;
         }
         else
@@ -48,6 +48,7 @@ public partial class ParkourMotor
         normal = Flat(normal).Normalized();
         if (dir.Dot(normal) > -0.8f) return false; // at a slant it is a wall-run or a kick
 
+        if (_peeking) return Peeked(Maneuver.WallClimb, HitPoint(feet + Vector3.Up * 1.5f, dir, reach, out Vector3 face, out _) ? face : feet);
         IsWallClimbing = true;
         _runningJump = false;
         WallNormal = normal;

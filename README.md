@@ -176,6 +176,16 @@ Standing still, the character keeps their feet planted while the camera goes rou
 - **Landings:** the knees give by how hard the landing was. Above 6.5 m/s without a roll, the next steps are slow too (`HeavyLandings`, `HeavyFallSpeed`). `Landed` gives the hardness, 0–1.
 - **Footing:** `StepFeet` plants each foot on slopes, stairs and kerbs, tilts it to the ground and lowers the hips to reach. Lower the model by `HipDrop` and give the total back in `Dropped`, as `demo/SoldierAnimator.cs` does. `FitGround` turns it off.
 
+- **Planted feet:** walks and runs play at the pace their feet were made for (`PoseClips.GaitSpeed` measures it from the clip), and `StepFeet` holds each foot where it came down until it lifts, so it doesn't slide. `LockFeet` turns it off.
+
+## Move hints
+A small diamond marks the ledge, wall or post that pressing jump would use: white when it is within the character's agility, amber when it is beyond them and may fail. It only shows; the move still takes the press. Nothing is marked for plain jumps or in free-running mode, where jump means a flip.
+
+Add a `MoveHint` node and set its `Motor`, or call `motor.Peek()` for the move, the point and whether it is safe, and draw your own. Switch it off with **Move hints** in the pause menu, or `Enabled`.
+
+## Vault, wall-climb and aerial poses
+`PoseClips.AddTo(player, skeleton)` builds these animations in code for any Mixamo-style skeleton facing +Z: speed, lazy, kong and step vaults, running up a wall, side aerial, round-off and wallspin. Each lasts one second, so play it at 1 / duration. A clip of the same name already in the player is kept, so your own animations replace them one at a time.
+
 ## Stamina
 Sprinting and hard moves use stamina; standing still brings it all back in 5 s, running in about 15. It is **forgiving**: no move is ever refused or fails because of it. Out of breath, a sprint drops to a fast run until a third has come back. A fresh sprint lasts about 9 s at agility 1, 20 s at 8 and 60 s at 20.
 

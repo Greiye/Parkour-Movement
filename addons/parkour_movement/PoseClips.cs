@@ -1,0 +1,236 @@
+using System.Collections.Generic;
+using Godot;
+
+namespace ParkourMovement;
+
+// Animations for moves the clip library lacks, written as key poses and built for whatever Mixamo-style skeleton they are
+// given (facing +Z, standing at rest). Each lasts one second: play it at 1 / duration. Hands and feet are finished by IK.
+public static class PoseClips
+{
+    // Degrees. Flex brings the knee up in front, Out spreads the leg, Knee bends it, Toe points the foot.
+    public record struct Leg(float Flex, float Out, float Knee, float Toe = 0f);
+
+    // Where the upper arm and forearm point, seen from the chest: x away from the body, y up, z ahead
+    public record struct Arm(Vector3 Upper, Vector3 Fore);
+
+    public record struct Pose(float At, Leg Left, Leg Right, Arm LeftArm, Arm RightArm)
+    {
+        public float Bend { get; init; }    // spine forward
+        public float Side { get; init; }    // spine to the left
+        public float Twist { get; init; }   // chest to the left
+        public float Nod { get; init; }     // head down
+        public float Pitch { get; init; }   // hips forward
+        public Vector3 Hips { get; init; }  // metres, for a 1.8 m person
+
+        public Pose Mirrored() => this with { Left = Right, Right = Left, LeftArm = RightArm, RightArm = LeftArm, Side = -Side, Twist = -Twist, Hips = Hips with { X = -Hips.X } };
+    }
+
+    private static Arm A(float ux, float uy, float uz, float fx, float fy, float fz) => new(new Vector3(ux, uy, uz), new Vector3(fx, fy, fz));
+
+    private static readonly Arm Down = A(0.25f, -1f, 0f, 0.1f, -0.8f, 0.5f), Back = A(0.35f, -0.7f, -0.6f, 0.2f, -0.6f, 0.4f), Fore = A(0.2f, -0.6f, 0.7f, -0.1f, 0.3f, 0.9f),
+        Reach = A(0.15f, -0.1f, 1f, 0f, -0.2f, 1f), Wide = A(1f, 0.15f, 0.1f, 0.9f, 0.5f, 0.3f), Up = A(0.2f, 1f, 0.2f, 0f, 1f, 0.15f), Tucked = A(0.3f, -0.8f, 0.4f, -0.5f, 0.3f, 0.7f);
+
+    // The right hand goes down and both legs swing past on the left, hips low over the top
+    private static readonly Pose[] SpeedVault =
+    {
+        new(0f, new(45, 5, 70), new(-15, 5, 25, 20), Back, Fore) { Bend = 12 },
+        new(0.22f, new(70, 22, 60), new(-5, 5, 60, 25), Wide, Reach) { Bend = 24, Side = -8, Hips = new(0.03f, -0.12f, 0f) },
+        new(0.45f, new(88, 38, 38, 15), new(82, -18, 55, 15), Wide, Back) { Bend = 28, Side = -14, Twist = -8, Hips = new(0.08f, -0.42f, 0f) },
+        new(0.68f, new(72, 20, 25), new(80, -8, 62), Fore, Back) { Bend = 22, Side = -6, Twist = -12, Hips = new(0.04f, -0.3f, 0f) },
+        new(1f, new(22, 4, 18), new(48, 4, 78), Back, Fore) { Bend = 12, Hips = new(0f, -0.05f, 0f) },
+    };
+
+    // Half sitting: the near leg swings over first, the far one follows
+    private static readonly Pose[] LazyVault =
+    {
+        new(0f, new(-10, 5, 25), new(40, 5, 50), Fore, Back) { Bend = 8 },
+        new(0.25f, new(0, 8, 50, 20), new(95, 12, 25), Wide, Down) { Bend = -4, Side = -8, Hips = new(0f, -0.2f, 0f) },
+        new(0.5f, new(85, 15, 35), new(78, 8, 12), Wide, Back) { Bend = 6, Side = -14, Hips = new(0f, -0.45f, 0f) },
+        new(0.72f, new(82, 5, 45), new(35, 2, 10), Fore, Back) { Bend = 10, Side = -6, Hips = new(0f, -0.28f, 0f) },
+        new(1f, new(45, 4, 70), new(8, 4, 12), Fore, Back) { Bend = 10, Hips = new(0f, -0.05f, 0f) },
+    };
+
+    // A dive onto both hands with the legs behind, then the knees come through between the arms
+    private static readonly Pose[] KongVault =
+    {
+        new(0f, new(40, 6, 70), new(-15, 6, 20, 25), Fore, Fore) { Bend = 15, Nod = -15 },
+        new(0.2f, new(-12, 10, 25, 30), new(-18, 10, 35, 30), Reach, Reach) { Bend = 8, Nod = -30, Hips = new(0f, 0.02f, 0f) },
+        new(0.42f, new(55, 14, 95, 20), new(50, 14, 100, 20), Reach, Reach) { Bend = 28, Nod = -30, Hips = new(0f, -0.1f, 0f) },
+        new(0.62f, new(118, 12, 120), new(115, 12, 122), Down, Down) { Bend = 35, Nod = -20, Hips = new(0f, -0.3f, 0f) },
+        new(0.82f, new(72, 7, 45), new(62, 7, 60), Back, Back) { Bend = 18, Hips = new(0f, -0.15f, 0f) },
+        new(1f, new(18, 5, 20), new(42, 5, 70), Fore, Back) { Bend = 12, Hips = new(0f, -0.05f, 0f) },
+    };
+
+    // The left foot takes the weight on top, the right swings through and steps down
+    private static readonly Pose[] StepVault =
+    {
+        new(0f, new(55, 5, 75), new(-10, 4, 15, 15), Back, Fore) { Bend = 14 },
+        new(0.3f, new(95, 8, 95), new(-12, 6, 40, 25), Back, Fore) { Bend = 26, Hips = new(0f, -0.12f, 0f) },
+        new(0.55f, new(45, 6, 60), new(65, 12, 90), Wide, Down) { Bend = 20, Hips = new(0f, -0.14f, 0f) },
+        new(0.8f, new(-8, 5, 30, 20), new(60, 6, 40), Fore, Back) { Bend = 10, Hips = new(0f, -0.05f, 0f) },
+        new(1f, new(-15, 4, 45, 20), new(25, 4, 15), Fore, Back) { Bend = 8 },
+    };
+
+    // Two steps up a wall, the hands reaching in turn. The model leans back so its feet meet the wall.
+    private static readonly Pose[] WallClimb =
+    {
+        new(0f, new(118, 7, 88, -15), new(42, 6, 22, 15), A(0.3f, 0.25f, 0.9f, 0f, 0.9f, 0.45f), A(0.15f, 0.95f, 0.45f, 0f, 1f, 0.3f)) { Bend = 24, Nod = -28 },
+        new(0.25f, new(88, 7, 60, -10), new(78, 9, 98), A(0.2f, 0.7f, 0.7f, 0f, 1f, 0.3f), A(0.2f, 0.7f, 0.7f, 0f, 1f, 0.3f)) { Bend = 20, Nod = -28, Hips = new(0f, 0.04f, 0f) },
+        new(0.5f, new(42, 6, 22, 15), new(118, 7, 88, -15), A(0.15f, 0.95f, 0.45f, 0f, 1f, 0.3f), A(0.3f, 0.25f, 0.9f, 0f, 0.9f, 0.45f)) { Bend = 24, Nod = -28 },
+        new(0.75f, new(78, 9, 98), new(88, 7, 60, -10), A(0.2f, 0.7f, 0.7f, 0f, 1f, 0.3f), A(0.2f, 0.7f, 0.7f, 0f, 1f, 0.3f)) { Bend = 20, Nod = -28, Hips = new(0f, 0.04f, 0f) },
+        new(1f, new(118, 7, 88, -15), new(42, 6, 22, 15), A(0.3f, 0.25f, 0.9f, 0f, 0.9f, 0.45f), A(0.15f, 0.95f, 0.45f, 0f, 1f, 0.3f)) { Bend = 24, Nod = -28 },
+    };
+
+    // Turning over to the right without hands: the left leg is thrown up first, the right follows, arms pulled in
+    private static readonly Pose[] SideAerial =
+    {
+        new(0f, new(20, 8, 35), new(35, 10, 60), Wide, Wide) { Bend = 10 },
+        new(0.18f, new(5, 42, 10, 30), new(28, 14, 50), Up, Down) { Side = -28, Bend = 8 },
+        new(0.4f, new(8, 68, 4, 35), new(8, 48, 6, 35), Tucked, Tucked) { Side = -18, Bend = 6 },
+        new(0.62f, new(10, 58, 4, 35), new(6, 66, 6, 35), Tucked, Tucked) { Side = -6, Bend = 6 },
+        new(0.84f, new(28, 26, 30, 10), new(5, 40, 12, 25), Wide, Wide) { Side = 8, Bend = 12 },
+        new(1f, new(35, 9, 60), new(22, 9, 38), Wide, Wide) { Bend = 18, Hips = new(0f, -0.06f, 0f) },
+    };
+
+    // A cartwheel over the hands whose legs snap together on the way down
+    private static readonly Pose[] RoundOff =
+    {
+        new(0f, new(50, 5, 60), new(-10, 5, 15, 20), Up, Up) { Bend = 10 },
+        new(0.2f, new(40, 14, 35), new(-20, 26, 5, 35), Up, Up) { Bend = 24 },
+        new(0.42f, new(4, 55, 3, 35), new(4, 55, 3, 35), Up, Up),
+        new(0.62f, new(6, 5, 3, 35), new(6, 5, 3, 35), Up, Up) { Bend = 4 },
+        new(0.84f, new(55, 5, 25), new(55, 5, 25), Reach, Reach) { Bend = 26 },
+        new(1f, new(42, 7, 65), new(42, 7, 65), Reach, Reach) { Bend = 20, Hips = new(0f, -0.08f, 0f) },
+    };
+
+    // Round over the palms on a wall, knees loosely bent
+    private static readonly Pose[] WallSpin =
+    {
+        new(0f, new(40, 8, 60), new(10, 8, 35, 15), Fore, Fore) { Bend = 8 },
+        new(0.3f, new(30, 32, 40, 25), new(45, 20, 70, 15), Reach, Reach) { Bend = 14 },
+        new(0.55f, new(35, 40, 45, 25), new(35, 40, 45, 25), Reach, Reach) { Bend = 12 },
+        new(0.8f, new(50, 16, 70), new(30, 28, 45, 15), Wide, Wide) { Bend = 14 },
+        new(1f, new(38, 8, 60), new(25, 8, 40), Wide, Wide) { Bend = 16 },
+    };
+
+    // Adds every clip to the player. The names end in _right or _left where a side leads.
+    public static void AddTo(AnimationPlayer player, Skeleton3D skeleton)
+    {
+        var library = player.GetAnimationLibrary("");
+        string path = player.GetNode(player.RootNode).GetPathTo(skeleton);
+        void Add(string name, Pose[] poses, bool sides, bool loop = false)
+        {
+            foreach (bool mirror in sides ? new[] { false, true } : new[] { false })
+            {
+                string full = sides ? name + (mirror ? "_left" : "_right") : name;
+                if (library.HasAnimation(full)) continue; // the game's own clip wins
+                library.AddAnimation(full, Build(skeleton, path, mirror ? System.Array.ConvertAll(poses, p => p.Mirrored()) : poses, loop));
+            }
+        }
+        Add("vault_speed", SpeedVault, true);
+        Add("vault_lazy", LazyVault, true);
+        Add("vault_kong", KongVault, false);
+        Add("vault_step", StepVault, false);
+        Add("wall_climb", WallClimb, false, true);
+        Add("side_aerial", SideAerial, true);
+        Add("round_off", RoundOff, false);
+        Add("wall_spin", WallSpin, false);
+    }
+
+    public static Animation Build(Skeleton3D sk, string path, Pose[] poses, bool loop = false)
+    {
+        var bones = new Dictionary<string, int>();
+        for (int i = 0; i < sk.GetBoneCount(); i++)
+            foreach (string n in Names) if (sk.GetBoneName(i).EndsWith(n) && !bones.ContainsKey(n)) bones[n] = i;
+        var clip = new Animation { Length = 1f, LoopMode = loop ? Animation.LoopModeEnum.Linear : Animation.LoopModeEnum.None };
+        var tracks = new Dictionary<int, int>();
+        float metre = bones.TryGetValue("HeadTop_End", out int top) ? sk.GetBoneGlobalRest(top).Origin.Y / 1.8f : 1f;
+        int hips = bones["Hips"], move = clip.AddTrack(Animation.TrackType.Position3D);
+        clip.TrackSetPath(move, $"{path}:{sk.GetBoneName(hips)}");
+        clip.TrackSetInterpolationType(move, Animation.InterpolationType.Cubic);
+
+        foreach (var pose in poses)
+        {
+            clip.PositionTrackInsertKey(move, pose.At, sk.GetBoneRest(hips).Origin + pose.Hips * metre);
+            // How far each bone is turned from rest, in the model's directions
+            var turns = new Dictionary<int, Quaternion>();
+            Quaternion Turn(int bone) { for (; bone >= 0; bone = sk.GetBoneParent(bone)) if (turns.TryGetValue(bone, out var q)) return q; return Quaternion.Identity; }
+            void Set(string name, Quaternion turn) { if (bones.TryGetValue(name, out int b)) turns[b] = turn.Normalized(); }
+            Quaternion About(Vector3 axis, float degrees) => new(axis, Mathf.DegToRad(degrees));
+            Vector3 Along(string from, string to) => (sk.GetBoneGlobalRest(bones[to]).Origin - sk.GetBoneGlobalRest(bones[from]).Origin).Normalized();
+
+            Quaternion pelvis = About(Vector3.Right, pose.Pitch);
+            Set("Hips", pelvis);
+            Quaternion spine = pelvis;
+            foreach (string n in new[] { "Spine", "Spine1", "Spine2" })
+                Set(n, spine *= About(Vector3.Up, pose.Twist / 3f) * About(Vector3.Right, pose.Bend / 3f) * About(Vector3.Back, -pose.Side / 3f));
+            Set("Neck", spine * About(Vector3.Right, pose.Nod * 0.4f));
+            Set("Head", spine * About(Vector3.Right, pose.Nod));
+
+            foreach (var (side, sign, leg, arm) in new[] { ("Left", 1f, pose.Left, pose.LeftArm), ("Right", -1f, pose.Right, pose.RightArm) })
+            {
+                Quaternion thigh = pelvis * About(Vector3.Back, sign * leg.Out) * About(Vector3.Right, -leg.Flex), shin = thigh * About(Vector3.Right, leg.Knee);
+                Set(side + "UpLeg", thigh);
+                Set(side + "Leg", shin);
+                Set(side + "Foot", shin * About(Vector3.Right, leg.Toe));
+                // Arms are aimed: the shortest turn from where the bone lies at rest
+                Vector3 Aim(Vector3 v) => new Vector3(v.X * sign, v.Y, v.Z).Normalized();
+                Quaternion upper = spine * new Quaternion(Along(side + "Arm", side + "ForeArm"), Aim(arm.Upper));
+                Vector3 now = upper * Along(side + "ForeArm", side + "Hand");
+                Set(side + "Arm", upper);
+                Set(side + "ForeArm", new Quaternion(now, (spine * Aim(arm.Fore)).Normalized()) * upper);
+            }
+
+            foreach (string n in Names)
+            {
+                if (n == "HeadTop_End" || !bones.TryGetValue(n, out int bone)) continue;
+                if (!tracks.TryGetValue(bone, out int track))
+                {
+                    tracks[bone] = track = clip.AddTrack(Animation.TrackType.Rotation3D);
+                    clip.TrackSetPath(track, $"{path}:{sk.GetBoneName(bone)}");
+                    clip.TrackSetInterpolationType(track, Animation.InterpolationType.Cubic);
+                }
+                int parent = sk.GetBoneParent(bone);
+                Quaternion Rest(int b) => b < 0 ? Quaternion.Identity : sk.GetBoneGlobalRest(b).Basis.GetRotationQuaternion();
+                clip.RotationTrackInsertKey(track, pose.At, ((Turn(parent) * Rest(parent)).Inverse() * (Turn(bone) * Rest(bone))).Normalized());
+            }
+        }
+        return clip;
+    }
+
+    private static readonly string[] Names = { "Hips", "Spine", "Spine1", "Spine2", "Neck", "Head", "HeadTop_End", "LeftShoulder", "RightShoulder",
+        "LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand", "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase", "RightUpLeg", "RightLeg", "RightFoot", "RightToeBase" };
+
+    // The ground speed a walk or run clip was made for, in skeleton units per second at normal rate: how fast its feet go
+    // back while they are down. Play it at speed / (this * the skeleton's scale) and the feet don't skate.
+    public static float GaitSpeed(AnimationPlayer player, Skeleton3D sk, string name)
+    {
+        const int samples = 48;
+        float length = (float)player.GetAnimation(name).Length, step = length / samples;
+        var speeds = new List<float>();
+        player.Play(name);
+        foreach (string side in new[] { "LeftFoot", "RightFoot" })
+        {
+            int foot = -1;
+            for (int i = 0; i < sk.GetBoneCount(); i++) if (sk.GetBoneName(i).EndsWith(side)) foot = i;
+            if (foot < 0) return 0f;
+            var at = new Vector3[samples];
+            float low = float.MaxValue;
+            for (int i = 0; i < samples; i++)
+            {
+                player.Seek(i * step, true);
+                at[i] = sk.GetBoneGlobalPose(foot).Origin;
+                low = Mathf.Min(low, at[i].Y);
+            }
+            for (int i = 0; i < samples; i++)
+            {
+                Vector3 next = at[(i + 1) % samples];
+                float back = (at[i].Z - next.Z) / step;
+                if (at[i].Y < low + 0.05f && next.Y < low + 0.05f && back > 0f) speeds.Add(back);
+            }
+        }
+        if (speeds.Count == 0) return 0f;
+        speeds.Sort();
+        return speeds[speeds.Count / 2];
+    }
+}

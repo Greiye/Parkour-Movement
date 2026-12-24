@@ -51,6 +51,7 @@ public partial class ParkourMotor
         Vector3 dir = flat.Normalized(), feet = Body.GlobalPosition;
         if (!FindVault(row, feet, dir, 0.6f + speed * 0.15f, out float front, out float back, out float height, out Vector3 landing)) return false;
 
+        if (_peeking) return Peeked(Maneuver.Vault, feet + dir * (front + 0.1f) + Vector3.Up * height);
         IsVaulting = true;
         Cast(feet + Vector3.Up * 0.35f, feet + Vector3.Up * 0.35f + dir * (front + 0.5f), out _, out Vector3 face, out _);
         face = Flat(face).Normalized();
