@@ -108,6 +108,7 @@ mark('door', 0, 18, { id: 'waves' }); mark('door', 0, 38, { id: 'boss' });
 mark('checkpoint', 0, 20, { id: 'waves' }); mark('checkpoint', 0, 40, { id: 'boss' });
 for (const [x, z, range] of [[0, 4.5, 11], [4, 11, 11], [-3.5, 11, 10], [-5, 24, 13], [5, 32, 13], [-3.5, 43, 12], [3.5, 49, 12]]) mark('light', x, z, { range });
 for (const s of [-1, 1]) for (const [d, z] of [[12.6, 27], [12.6, 28.8], [11.4, 27.9], [11, 26.8]]) mark('foe', s * d, z);
+for (const s of [-1, 1]) mark('mouth', s * 9, 28);        // of the dens
 mark('boss', 0, 53);
 for (const x of [-1.2, 1.2]) mark('help', x, 58);
 for (const [x, z, yaw] of [[-7.1, 8, 90], [-4.6, 7.2, -90], [6.4, 13.2, 180]]) mark('patron', x, z, { yaw });

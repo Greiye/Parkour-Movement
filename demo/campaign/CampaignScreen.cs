@@ -28,10 +28,10 @@ public partial class CampaignScreen : CanvasLayer
         _bar.AddChild(_health);
 
         AddChild(_end = new ColorRect { Color = new(0.05f, 0.04f, 0.03f, 0.78f) });
-        _end.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _end.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var middle = new CenterContainer();
         _end.AddChild(middle);
-        middle.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        middle.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var box = new VBoxContainer { CustomMinimumSize = new(420f, 0f) };
         box.AddThemeConstantOverride("separation", 12);
         middle.AddChild(box);

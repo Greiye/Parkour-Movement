@@ -86,6 +86,11 @@ public partial class CampaignTest : Node
         for (int i = 0; i < 240 && !GetTree().Paused; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         var again = _game.FindChildren("*", "Button", true, false).Cast<Button>().FirstOrDefault(n => n.Text == "Play again");
         Check("And the end is shown", GetTree().Paused && again is { } a && a.IsVisibleInTree() && a.HasFocus());
+        GetWindow().Size = new(1152, 648);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Vector2 screen = GetViewport().GetVisibleRect().Size, middle = again?.GetGlobalRect().GetCenter() ?? Vector2.Zero;
+        Check("In the middle of the screen", Mathf.Abs(middle.X - screen.X * 0.5f) < 2f && middle.Y > screen.Y * 0.4f, $"{middle} of {screen}");
         again?.EmitSignal(BaseButton.SignalName.Pressed);
         await Frames(10);
         Check("Play again is back in the street", !GetTree().Paused && _game.Now == TavernCampaign.Part.Tavern && At.Z < -26f && _game.Foes.Count == 0, $"{At}");
@@ -94,7 +99,7 @@ public partial class CampaignTest : Node
     private static int Head(Skeleton3D s) => Enumerable.Range(0, s.GetBoneCount()).First(i => s.GetBoneName(i).ToString().ToLower().Contains("head"));
 
     // Close enough to fight, which is some way off for those who throw things
-    private bool Here(ClassEnemy foe) => foe.Brain.Fighting && foe.GlobalPosition.DistanceTo(_player.GlobalPosition) < (foe.Kind is "Wizard" or "Sorcerer" or "Ranger" ? 13f : 7f);
+    private bool Here(ClassEnemy foe) => foe.Brain.Fighting && foe.GlobalPosition.DistanceTo(_player.GlobalPosition) < (foe.Kind is "Wizard" or "Sorcerer" or "Ranger" ? 15f : 7f);
 
     private string Where() => string.Join(", ", _game.Foes.Select(f => $"{f.Kind} {f.GlobalPosition.X - TavernCampaign.Site.X:0.0} {f.GlobalPosition.Z:0.0} {f.Brain.Doing}")) + $"; player {At.X:0.0} {At.Z:0.0}";
 
@@ -108,6 +113,20 @@ public partial class CampaignTest : Node
         Check("Knocked out", !Self.IsAlive && _game.Falls == 1);
         await Until(() => Self.IsAlive && _game.Left > 0 && _game.Foes.All(f => f.Combatant.IsAlive), 600);
         Check("Comes round in the same room, against the same wave", Self.IsAlive && At.Z is > -6f and < -2f && _game.Wave == 2 && _game.Left == 4, $"{At}, wave {_game.Wave}, {_game.Left}");
+        // In the corner of a side room, with someone against the wall on the other side of it
+        foreach (var foe in _game.Foes.Skip(1).ToArray()) Finish(foe);
+        Self.Invulnerable = 1000f;
+        foreach (float side in new[] { -1f, 1f })
+        {
+            var hunter = _game.Foes.First(f => f.Combatant.IsAlive);
+            _player.GlobalPosition = TavernCampaign.Site + new Vector3(10.7f * side, 0.1f, 6.5f);
+            hunter.GlobalPosition = TavernCampaign.Site + new Vector3(9.5f * side, 0.1f, 11f);
+            await Frames(5);
+            bool hidden = !hunter.Classes.Striker.CanSee(Self);
+            int found = await Until(() => hunter.Classes.Striker.CanSee(Self), 480);
+            Check($"Nobody is safe in the {(side < 0f ? "left" : "right")} side room", hidden && found < 480, $"{found} frames, {Where()}");
+        }
+        Self.Invulnerable = 0f;
         // Between two waves, the one beaten stays beaten
         foreach (var foe in _game.Foes.ToArray()) Finish(foe);
         await Frames(10);

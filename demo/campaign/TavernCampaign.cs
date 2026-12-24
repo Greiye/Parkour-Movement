@@ -229,7 +229,22 @@ public partial class TavernCampaign : Node3D
     {
         if ((_heed -= dt) > 0f || !Player.Classes.Self.IsAlive) return;
         _heed = 1f;
-        foreach (var foe in _foes) if (foe.Combatant.IsAlive && !foe.Brain.Fighting) foe.Brain.Notice(Player.Classes.Self);
+        foreach (var foe in _foes)
+        {
+            if (!foe.Combatant.IsAlive || foe.Brain.Fighting) continue;
+            // They walk straight at someone, so a side room is by way of its opening
+            var (den, his) = (Den(foe), Den(Player));
+            if (den != his && (den ?? his) is { } mouth) (foe.Combatant.Lured, foe.Combatant.LuredTo) = (1.5f, GlobalPosition + mouth);
+            else foe.Brain.Notice(Player.Classes.Self);
+        }
+    }
+
+    // The opening of the side room someone is in, if any
+    private Vector3? Den(Node3D who)
+    {
+        float x = who.GlobalPosition.X - GlobalPosition.X;
+        foreach (var mark in Marks("mouth")) if (At(mark) is var mouth && x * mouth.X > 0f && Mathf.Abs(x) > Mathf.Abs(mouth.X) + 1f) return mouth;
+        return null;
     }
 
     private void EnterBoss()
