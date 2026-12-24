@@ -88,7 +88,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Cartomancer | 10 | 95 | Everything | A real deck of 52: suits, court cards that fight, and hands |
 | Generalist | 9 | 105 | Everything | Bow, blade, bolt and snare. A different tool right after another hits harder |
 | Grappler | 8 | 120 | Climbs, vaults, slides, no wall tricks | Grabs go through guard; walls and other people do the damage |
-| Luchador | 13 | 95 | Everything | Flies at people off walls, tables and ledges. The longer the fall the harder it lands, and a miss leaves them on the floor |
+| Luchador | 13 | 95 | Everything | Flies at people off walls, tables and ledges. The longer the fall the harder it lands, a table under them breaks, and a miss leaves them on the floor |
 
 The Fighter fights with a knife, and carries two to throw.
 

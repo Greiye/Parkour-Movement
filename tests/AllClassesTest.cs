@@ -439,7 +439,7 @@ public partial class AllClassesTest : Node
         await Place(new Vector3(30.8f, 0.05f, 8f), -Mathf.Pi / 2f);
         await Frames(10);
         await Press("shared_lock", 10);
-        Check("Moonsault by a wall", Classes.Kit.Label(PadSlot.LT) == "Moonsault", Classes.Kit.Label(PadSlot.LT));
+        Check("Moonsault by a wall", Kit<LuchadorKit>().Label(PadSlot.LT) == "Moonsault", Kit<LuchadorKit>().Label(PadSlot.LT));
         await Press("lucha_moonsault", 80);
         Check("Moonsault off the wall", Dealt > 18f, $"{Dealt}, at {_player.GlobalPosition}");
 
@@ -453,7 +453,7 @@ public partial class AllClassesTest : Node
         await Until(() => _player.Velocity.Y < 1f, 60);
         float height = _player.GlobalPosition.Y;
         Check("Springs off the wall", height > 1.6f, $"{height:0.0} m up");
-        Check("High up, the dive is a frog splash", Classes.Kit.Label(PadSlot.RT) == "Frog splash", Classes.Kit.Label(PadSlot.RT));
+        Check("High up, the dive is a frog splash", Kit<LuchadorKit>().Label(PadSlot.RT) == "Frog splash", Kit<LuchadorKit>().Label(PadSlot.RT));
         await Press("lucha_dive", 70);
         Check("Frog splash from the spring", Dealt > 24f && Foe.Floored > 0f, $"{Dealt}");
 
@@ -463,7 +463,7 @@ public partial class AllClassesTest : Node
         await Face(Vector3.Forward * 5.5f);
         table.GlobalPosition = Open + new Vector3(0f, 0.4f, -1f);
         await Frames(3);
-        string board = Classes.Kit.Label(PadSlot.LB);
+        string board = Kit<LuchadorKit>().Label(PadSlot.LB);
         await Tap("lucha_spring");
         await Until(() => _player.Velocity.Y > 1f, 10);
         await Until(() => _player.Velocity.Y < 1f, 60);
