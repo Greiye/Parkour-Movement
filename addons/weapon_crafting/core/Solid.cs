@@ -100,8 +100,17 @@ public sealed class Solid
     }
 
     // Volume, volume-weighted centre, and the second moments of x, y and z about the origin
-    public void AddMass(ref double vol, ref V3 first, ref V3 second)
+    public void AddMass(ref double vol, ref V3 first, ref V3 second) { Know(); vol += _vol; first += _first; second += _second; }
+    public double Low { get { Know(); return _low; } }
+    public double High { get { Know(); return _high; } }
+
+    // A cut makes a new list of faces, so the sums hold until the list is another one
+    private List<Face> _known; private double _vol, _low, _high; private V3 _first, _second;
+    private void Know()
     {
+        if (ReferenceEquals(_known, Faces)) return;
+        _known = Faces; double vol = 0; V3 first = default, second = default; _low = double.MaxValue; _high = double.MinValue;
+        foreach (var f in Faces) foreach (var p in f.P) { _low = Math.Min(_low, p.Y); _high = Math.Max(_high, p.Y); }
         foreach (var f in Faces)
             for (int i = 1; i < f.P.Count - 1; i++)
             {
@@ -112,6 +121,7 @@ public sealed class Solid
                 static double Q(double a, double b, double c) => a * a + b * b + c * c + a * b + b * c + a * c;
                 second += new V3(Q(a.X, b.X, c.X), Q(a.Y, b.Y, c.Y), Q(a.Z, b.Z, c.Z)) * (v / 10);
             }
+        _vol = vol; _first = first; _second = second;
     }
 
     public bool Ray(V3 o, V3 dir, out double t, out Face hit)

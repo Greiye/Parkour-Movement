@@ -5,9 +5,9 @@ using Godot;
 
 namespace WeaponCrafting;
 
-public enum Station { Bench, Mat, Bind, Stump }
+public enum Station { Bench, Mat, Bind, Stump, Bow, Range }
 
-// The workshop: a bench for wood, a mat for stone, a place to bind, and a stump to test on.
+// The workshop: a bench for wood and bows, a mat for stone, a place to bind, a stump and a range to test on.
 // Drop the node in a scene. Everything a player can do is also a public method, so another game can drive it.
 public partial class WeaponBench : Node3D
 {
@@ -55,6 +55,7 @@ public partial class WeaponBench : Node3D
         _shoulder.AddChild(_inHand = new MeshInstance3D { Name = "InHand" });
         AddChild(_chips = new Node3D { Name = "Chips" });
         AddChild(Camera = new Camera3D { Fov = 38, Near = 0.02f, Current = true });
+        Stretchy();
         AddChild(_panel = new BenchPanel(this));
         Go(Station.Bench, true);
     }
@@ -86,20 +87,21 @@ public partial class WeaponBench : Node3D
     // ---- Moving about ----
     public void Go(Station s, bool now = false)
     {
-        At = s; _down = false; Charge = 0; _hover = null;
+        Leave(s); At = s; _down = false; Charge = 0; _hover = null;
         // Closer for a knife than for a club
-        double span = Handle != null && Head != null ? Weapon.Preview(Handle, Head).Measure().Length : 0.5; float near = (float)Math.Clamp(span * 2.2, 0.6, 1.5);
+        double span = Handle != null && (Head != null || Handle.WeaponId != null) ? Weapon.Preview(Handle, Head).Measure().Length : 0.5; float near = (float)Math.Clamp(span * 2.2, 0.6, Math.Max(1.5, span * 1.75)), over = (float)Math.Max(0, span - 0.75);
         (Vector3 from, Vector3 to) = s switch
         {
-            Station.Bench => (new Vector3(0.0f, 1.45f, 0.62f), BenchTop + new Vector3(0, 0.0f, 0.03f)),
+            Station.Bench or Station.Bow => Overlook(),
             Station.Mat => (new Vector3(-2.1f, 0.25f, 0.29f), MatTop + new Vector3(0, 0.005f, 0.004f)),
             Station.Bind => (BenchTop + new Vector3(0.05f, 0.42f, 0.55f) * near + new Vector3(0.03f * near, 0, 0), BenchTop + new Vector3(0.03f * near, 0.02f, 0.01f)),
-            _ => (StumpTop + new Vector3(0, 0.16f, 0.30f) + new Vector3(1.25f, 0.45f, 0.75f) * Math.Clamp(near * 0.85f, 0.72f, 1.1f), StumpTop + new Vector3(0, 0.15f, 0.34f)),
+            _ => (StumpTop + new Vector3(0, 0.16f, 0.30f) + new Vector3(1.25f, 0.45f, 0.75f) * (Math.Clamp(near * 0.85f, 0.72f, 1.1f) + over * 0.95f), StumpTop + new Vector3(0, 0.15f + over * 0.1f, 0.34f + over * 0.45f)),
         };
         // Flakes are small, so the view leans in
         if (s == Station.Bench && Current?.Blank == Blank.ClubBlock) from = new(0, 1.16f, 0.27f);
         var aim = new Transform3D(Basis.Identity, from).LookingAt(to, Vector3.Up);
         _move?.Kill();
+        if (s == Station.Range) { _dirty = true; return; }      // the archer carries the camera
         if (now || !IsInsideTree()) Camera.Transform = aim;
         else { _move = CreateTween().SetTrans(Tween.TransitionType.Cubic); _move.TweenProperty(Camera, "transform", aim, 0.6); }
         _dirty = true;
@@ -111,12 +113,13 @@ public partial class WeaponBench : Node3D
 
     public Part Pick(Part p)
     {
+        if (Current != p) _wasStats = null;
         Current = p; Held = Weapons.FirstOrDefault(w => w.Head == p || w.Handle == p) ?? Held; Roll = 0; Face = Side = 1;
         if (p.Blank == Blank.Billet) Handle = p; else Head = p;
         Go(p.Material.Stone ? Station.Mat : Station.Bench);
         Message = p.Ops.Count > 0 ? "Back to work on it." : p.Blank switch
         {
-            Blank.Billet => "Square blank. Shave it round, about 30 mm, and saw it to length.",
+            Blank.Billet => "Drag an end to pull it to length. Then shave it round, about 30 mm.",
             Blank.ClubBlock => "Whittle a neck near the left end, so the binding has something to hold.",
             Blank.Flake => "Work both faces of each edge. Small, firm strikes near the edge.",
             _ => "Tap a groove around the middle.",
@@ -141,6 +144,7 @@ public partial class WeaponBench : Node3D
         if (keen < 0.03) { Message = "You need something sharp first. Take a flint flake."; return 0; }
         double off = Tools.Shave(Current, from, to, phi, pressure ?? Pressure, keen, out bool torn);
         if (off <= 0) return 0;
+        if (Current.Ops.Count == 1) Go(At);     // the length is settled, so lean in to carve
         Message = torn ? "Against the grain, so it tore. Stroke the other way." : $"A clean shaving, {off * Current.Material.Density * 1000:F1} g.";
         Chip(At == Station.Bench ? BenchTop : MatTop, Current.Material.Cut, 1, new((float)Math.Abs(to - from) * 0.35f, 0.0015f, 0.012f), (float)((from + to) / 2));
         _dirty = true;
@@ -151,7 +155,7 @@ public partial class WeaponBench : Node3D
     {
         if (Current == null || Current.Material.Stone) return false;
         bool done = Tools.Saw(Current, y) > 0;
-        if (done) { Message = $"Sawn to {(Current.Ends.hi - Current.Ends.lo) * 100:F0} cm."; _dirty = true; }
+        if (done) { Message = $"Sawn to {(Current.Ends.hi - Current.Ends.lo) * 100:F0} cm."; _dirty = true; Refit(Current); }
         return done;
     }
 
@@ -188,7 +192,7 @@ public partial class WeaponBench : Node3D
         return off;
     }
 
-    public bool Undo() { bool ok = Sandbox && Current != null && Current.Undo(); if (ok) { Message = "Took back one stroke."; _dirty = true; } return ok; }
+    public bool Undo() { bool ok = Sandbox && Current != null && Current.Undo(); if (ok) { Message = "Took back one stroke."; _dirty = true; Refit(Current); } return ok; }
 
     // ---- Binding ----
     public Weapon Bind(double pull)
@@ -196,7 +200,7 @@ public partial class WeaponBench : Node3D
         var w = Weapon.Assemble(Handle, Head, WrapId, pull, () => Guid.NewGuid().ToString("N")[..12], out string why);
         if (w == null) { Message = why; return null; }
         Parts.Remove(Handle); Parts.Remove(Head); Weapons.RemoveAll(o => o.Id == w.Id);
-        Weapons.Add(w); Held = w; Current = null;
+        Weapons.Add(w); Held = w; Current = null; Know(w);
         Message = $"{w.Name} bound. " + (pull < 0.6 ? "It is loose already, so pull harder next time." : Weapon.Advice(w.Handle, w.Head) ?? "Try it on the stump.");
         _dirty = true;
         EmitSignal(SignalName.WeaponFinished, WeaponFile.Write(w));
@@ -215,6 +219,7 @@ public partial class WeaponBench : Node3D
     public void TakeApart()
     {
         if (Held == null) return;
+        if (Held.Head == null) { Message = "There is nothing tied to it."; return; }
         var (h, d) = Held.TakeApart();
         Weapons.Remove(Held);
         if (h.Crack < 1) { Parts.Add(h); Handle = h; } else Handle = null;
@@ -225,21 +230,22 @@ public partial class WeaponBench : Node3D
     }
 
     // Puts the held weapon's head back on the mat or bench without untying it
-    public void WorkHead() { if (Held != null && !Held.HeadOff) { var w = Held; Pick(w.Head); Held = w; } }
+    public void WorkHead() { if (Held != null && !Held.HeadOff && !(Held.Head == null && Held.Snapped)) { var w = Held; Pick(w.Head ?? w.Handle); Held = w; } }
 
     // ---- Using it ----
     public bool Swinging => _swing >= 0;
-    public void Swing() { if (Held != null && _swing < 0 && At == Station.Stump) _swing = 0; }
+    public void Swing() { if (Held != null && _swing < 0 && At == Station.Stump) { _swing = 0; _turn++; } }
 
     private void Land()
     {
-        var hit = Held.Strike(1);
+        var hit = Held.Strike(1); Practice.Earn(Held.Id, hit != Hit.Useless);
         Message = hit switch
         {
             Hit.HeadOff => "The binding gave out and the head flew off.",
             Hit.Snapped => "The handle snapped at its thinnest place.",
             Hit.Loose => "The head is working loose. Tighten it soon.",
             Hit.Useless => "It is broken. Take it apart to save what is left.",
+            _ when Held.Head == null => $"A solid {Doing.Name}.",
             _ => Held.Kind == WeaponKind.Knife && Held.Measure().Sharpness < 0.35 ? "The edge is dull. Flake it again on the mat." : "A solid hit.",
         };
         if (hit == Hit.HeadOff) Fly();
@@ -283,13 +289,16 @@ public partial class WeaponBench : Node3D
     }
 
     // Null when it can't be written
-    public static string Write(string folder, Weapon w)
+    public static string Write(string folder, Weapon w) => Store(folder, w.Id + Ending, WeaponFile.Write(w));
+    public const string Ending = ".weapon.json", BowEnding = ".bow.json";
+
+    public static string Store(string folder, string name, string json)
     {
         DirAccess.MakeDirRecursiveAbsolute(folder);
-        string path = $"{folder}/{w.Id}.weapon.json";
+        string path = $"{folder}/{name}";
         using var f = FileAccess.Open(path, FileAccess.ModeFlags.Write);
         if (f == null) return null;
-        f.StoreString(WeaponFile.Write(w));
+        f.StoreString(json);
         return path;
     }
 
@@ -297,8 +306,10 @@ public partial class WeaponBench : Node3D
     {
         try
         {
-            var w = WeaponFile.Read(FileAccess.GetFileAsString(path));
-            Weapons.RemoveAll(o => o.Id == w.Id); Weapons.Add(w);
+            string json = FileAccess.GetFileAsString(path);
+            if ((string)System.Text.Json.Nodes.JsonNode.Parse(json)["kind"] == "Bow") { var b = WeaponCrafting.Bow.Read(json); Own(b); TakeBow(b, false); Message = $"Loaded {Bow.Name}."; return null; }
+            var w = WeaponFile.Read(json);
+            Weapons.RemoveAll(o => o.Id == w.Id); Weapons.Add(w); Know(w);
             Hold(w); Message = $"Loaded {w.Name}.";
             return w;
         }
@@ -308,8 +319,8 @@ public partial class WeaponBench : Node3D
     public IEnumerable<string> Saved() => Newest(Folder, int.MaxValue);
 
     // The weapon files last written, newest first
-    public static IEnumerable<string> Newest(string folder, int most) => DirAccess.DirExistsAbsolute(folder)
-        ? DirAccess.GetFilesAt(folder).Where(f => f.EndsWith(".weapon.json")).Select(f => folder + "/" + f).OrderByDescending(FileAccess.GetModifiedTime).Take(most).ToArray() : [];
+    public static IEnumerable<string> Newest(string folder, int most, string ending = Ending) => DirAccess.DirExistsAbsolute(folder)
+        ? DirAccess.GetFilesAt(folder).Where(f => f.EndsWith(ending)).Select(f => folder + "/" + f).OrderByDescending(FileAccess.GetModifiedTime).Take(most).ToArray() : [];
 
     // ---- Each frame ----
     public override void _Process(double dt)
@@ -319,11 +330,11 @@ public partial class WeaponBench : Node3D
         if (_down && At == Station.Mat && Current?.Blank == Blank.Cobble && (_peckWait -= dt) <= 0 && _hover is { } h) { _peckWait = 0.14; PeckAt(h.Y, Math.Atan2(h.Z, h.X)); }
         if (_swing >= 0)
         {
-            double was = _swing; _swing += dt / 0.55;
+            double was = _swing; _swing += dt / SwingTime;
             if (was < 0.45 && _swing >= 0.45) Land();
             if (_swing >= 1) _swing = -1;
         }
-        Pose();
+        Pose(); Stretching(dt);
         if (_dirty) { _dirty = false; Redraw(); }
         Mark();
         _panel.Refresh();
@@ -348,9 +359,11 @@ public partial class WeaponBench : Node3D
     private void Redraw()
     {
         _piece.Visible = false; _inHand.Visible = false; _guide.Visible = false;
+        if (At == Station.Range) return;
+        if (At == Station.Bow) { LayBow(); return; }
         if (At == Station.Stump)
         {
-            if (Held != null) { _inHand.Mesh = Meshes.Bake(Held); _inHand.Visible = true; }
+            if (Held != null) { Grips(); _inHand.Mesh = Meshes.Bake(Held); _inHand.Visible = true; }
             return;
         }
         if (At == Station.Bind)
@@ -366,7 +379,7 @@ public partial class WeaponBench : Node3D
         }
         if (Current == null) return;
         _piece.Mesh = Meshes.Bake(Current); _piece.Transform = Lie(Current); _piece.Visible = true;
-        if (Outline && Sandbox) { _guide.Mesh = Guide(Current); _guide.Visible = true; }
+        if (Outline && Sandbox && !Uncut) { _guide.Mesh = Guide(Current); _guide.Visible = true; }
     }
 
     private void Lay(Weapon w)
@@ -388,6 +401,8 @@ public partial class WeaponBench : Node3D
     private void Pose()
     {
         if (At != Station.Stump || Held == null) return;
+        if (Held.Form.Hands > 1) { PoseBoth(); return; }
+        _inHand.Rotation = Vector3.Zero;
         double d = Held.HitY - Held.GripY + Weapon.Arm;
         _shoulder.Position = StumpTop + new Vector3(0, 0.08f, (float)d);
         double k = _swing < 0 ? 0 : _swing, rest = -1.2, down = -Math.PI / 2 - Math.Asin(Math.Min(0.4, 0.045 / d)), th;
@@ -499,6 +514,7 @@ public partial class WeaponBench : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
+        if (Pulling(e) || (At == Station.Range && Range.Handle(e))) return;
         switch (e)
         {
             case InputEventMouseMotion m:
@@ -518,6 +534,7 @@ public partial class WeaponBench : Node3D
     {
         _hover = Touch(at) ?? _hover; _down = true; Charge = 0; _peckWait = 0;
         if (At == Station.Stump) { Swing(); _down = false; }
+        else if (At is Station.Bow) _down = false;
         else if (At == Station.Bench) { if (Touch(at) is { } h) { _dragFrom = h.Y; _dragPhi = Math.Atan2(h.Z, h.X); } else _down = false; }
         else if (At == Station.Mat && Touch(at) == null) _down = false;
     }
@@ -543,6 +560,11 @@ public partial class WeaponBench : Node3D
             case Godot.Key.Key2: Go(Station.Mat); break;
             case Godot.Key.Key3: Message = "Hold to pull the binding tight."; Go(Station.Bind); break;
             case Godot.Key.Key4: Go(Station.Stump); break;
+            case Godot.Key.Key5: Go(Station.Bow); break;
+            case Godot.Key.Key6: Go(Station.Range); break;
+            case Godot.Key.Enter: Finish(); break;
+            case Godot.Key.Minus: PullTo(PullLength - Part.PullStep); break;
+            case Godot.Key.Equal: PullTo(PullLength + Part.PullStep); break;
             case Godot.Key.F: Flip(); break;
             case Godot.Key.R: if (At == Station.Stump) Retighten(); else OtherEdge(); break;
             case Godot.Key.T: Antler = !Antler; break;
@@ -551,7 +573,7 @@ public partial class WeaponBench : Node3D
             case Godot.Key.Z: Undo(); break;
             case Godot.Key.X: if (At == Station.Stump) TakeApart(); break;
             case Godot.Key.H: if (At == Station.Stump) WorkHead(); break;
-            case Godot.Key.F5: if (Held != null) Save(Held); break;
+            case Godot.Key.F5: if (At is Station.Bow or Station.Range) SaveBow(); else if (Held != null) Save(Held); break;
         }
     }
 }

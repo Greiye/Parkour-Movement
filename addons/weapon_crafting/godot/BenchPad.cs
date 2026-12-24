@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace WeaponCrafting;
@@ -10,7 +11,8 @@ public partial class BenchPad : Node
     public Func<JoyButton, string> NameOf = b => b.ToString();     // for the help line
     public float Speed = 620;       // pixels a second at full tilt
 
-    private Vector2 _at, _stick;
+    private Vector2 _at, _stick, _look;
+    private readonly HashSet<Key> _walk = new();
     private float _wheel, _turn;
     private int _turning;
 
@@ -24,7 +26,8 @@ public partial class BenchPad : Node
             case InputEventKey or InputEventMouseButton: if (!_mine) Bench.Pad = null; break;
             case InputEventJoypadMotion { Axis: JoyAxis.LeftX } x: _stick.X = x.AxisValue; break;
             case InputEventJoypadMotion { Axis: JoyAxis.LeftY } y: _stick.Y = y.AxisValue; break;
-            case InputEventJoypadMotion { Axis: JoyAxis.RightY } w: _wheel = w.AxisValue; break;
+            case InputEventJoypadMotion { Axis: JoyAxis.RightX } x: _look.X = x.AxisValue; break;
+            case InputEventJoypadMotion { Axis: JoyAxis.RightY } w: _look.Y = _wheel = w.AxisValue; break;
             case InputEventJoypadButton b: Button(b.ButtonIndex, b.Pressed); break;
         }
     }
@@ -33,13 +36,18 @@ public partial class BenchPad : Node
     {
         Bench.Pad = this;
         if (button == JoyButton.A) { Send(new InputEventMouseButton { Position = _at, GlobalPosition = _at, ButtonIndex = MouseButton.Left, Pressed = down }); return; }
+        bool pull = Bench.At == Station.Bow || Bench.At == Station.Bench && Bench.CanPull;
+        if (pull && down && button is JoyButton.LeftShoulder or JoyButton.RightShoulder) { Send(new InputEventKey { PhysicalKeycode = button == JoyButton.LeftShoulder ? Key.Minus : Key.Equal, Pressed = true }); return; }
         if (button is JoyButton.LeftShoulder or JoyButton.RightShoulder) { _turning = !down ? 0 : button == JoyButton.LeftShoulder ? -1 : 1; _turn = 0; return; }
         if (!down) return;
         int station = button == JoyButton.DpadLeft ? -1 : button == JoyButton.DpadRight ? 1 : 0;
-        Key key = station != 0 ? Key.Key1 + Mathf.PosMod((int)Bench.At + station, 4) : button switch
+        Key key = station != 0 ? Key.Key1 + Mathf.PosMod((int)Bench.At + station, 6) : Bench.At == Station.Range ? button switch
+        {
+            JoyButton.X => Key.F, JoyButton.Y => Key.T, JoyButton.B => Key.C, JoyButton.RightStick => Key.R, _ => Key.None,
+        } : button switch
         {
             JoyButton.X => Bench.At switch { Station.Bench => Key.S, Station.Stump => Key.H, _ => Key.F },
-            JoyButton.Y => Key.R,
+            JoyButton.Y => Bench.At == Station.Bench ? Key.Enter : Key.R,
             JoyButton.B => Bench.At == Station.Stump ? Key.X : Key.Z,
             JoyButton.LeftStick => Key.T,
             JoyButton.RightStick => Key.G,
@@ -48,11 +56,22 @@ public partial class BenchPad : Node
         if (key != Key.None) Send(new InputEventKey { PhysicalKeycode = key, Pressed = true });
     }
 
+    // On the range the sticks walk and look
+    private void Shoot(float dt)
+    {
+        foreach (var (key, on) in new[] { (Key.W, _stick.Y < -0.4f), (Key.S, _stick.Y > 0.4f), (Key.A, _stick.X < -0.4f), (Key.D, _stick.X > 0.4f) })
+            if (on ? _walk.Add(key) : _walk.Remove(key)) Send(new InputEventKey { PhysicalKeycode = key, Pressed = on });
+        if (_look.Length() > 0.18f) Send(new InputEventMouseMotion { Position = _at, GlobalPosition = _at, Relative = _look * _look.Length() * 1100 * dt * (Bench.Range.Drawing ? 0.4f : 1) });
+    }
+
     public string Help(WeaponBench b)
     {
         string a = NameOf(JoyButton.A), x = NameOf(JoyButton.X), y = NameOf(JoyButton.Y), back = NameOf(JoyButton.B), roll = $"{NameOf(JoyButton.LeftShoulder)}/{NameOf(JoyButton.RightShoulder)}: roll.";
         return b.At switch
         {
+            Station.Bench when b.CanPull && b.Current.Ops.Count == 0 => $"{NameOf(JoyButton.LeftShoulder)}/{NameOf(JoyButton.RightShoulder)}: pull it shorter or longer.  Then hold {a} and drag to shave.  {y}: finish it without a head.",
+            Station.Bow => $"{NameOf(JoyButton.LeftShoulder)}/{NameOf(JoyButton.RightShoulder)}: pull the bow shorter or longer.  {a}: press the string and grip buttons on the right.",
+            Station.Range => $"Hold {a} to draw, let go to loose, tap for a quick shot.  Sticks: walk and look.  {back}: crouch.  {y}: arrow.  {x}: pick up.  Right stick in: refill.",
             Station.Bench => $"Hold {a} and drag to shave ({(b.Current?.Grain == -1 ? "right to left" : "left to right")} follows the grain).  Right stick: pressure {b.Pressure * 100:F0}%.  {roll}  {x}: saw at the cursor.  {back}: undo.",
             Station.Mat when b.Current?.Blank == Blank.Cobble => $"Hold {a} on the stone to tap a groove.  {roll}  {back}: undo.",
             Station.Mat => $"Hold {a} near the edge, let go to strike.  Right stick: angle {b.Angle:F0} deg.  L3: {(b.Antler ? "antler tine" : "hammerstone")}.  {x}: turn over.  {y}: other edge.  {back}: undo.",
@@ -66,6 +85,7 @@ public partial class BenchPad : Node
 
     public override void _Process(double dt)
     {
+        if (Bench.At == Station.Range) { Shoot((float)dt); return; }
         float tilt = Mathf.Min(1, _stick.Length());
         if (tilt > 0.18f)
         {
