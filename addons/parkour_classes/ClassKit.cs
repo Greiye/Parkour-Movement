@@ -42,6 +42,8 @@ public abstract class ClassKit
     public virtual void Swept(Vector2 by) { }
     public virtual bool HandsFull => false;             // holding someone, so there is no hand for a sword
 
+    public virtual bool KeepsButtons => false;          // still the class's in the parkour move it is in, rather than the motor's
+    protected virtual float Memory => PressMemory;      // seconds a press waits for its chance
     public virtual bool TriggersInMotion => false;      // LT and RT stay the class's during every parkour move
     public virtual KitPose Pose => default;             // what the arms are doing, beyond striking
     public virtual bool Aims => Pose.Kind is KitPoseKind.Bow or KitPoseKind.Cast or KitPoseKind.CastBoth;     // shows where a shot would go
@@ -63,7 +65,7 @@ public abstract class ClassKit
     protected void Cool(string key, float seconds) => _cooldowns[key] = seconds;
 
     protected bool Held(string action) => Live(SlotOf(action)) && Input.IsActionPressed(action);
-    protected bool Live(PadSlot slot) => !Host.SwordTakes(slot) && (Host.KitHasButtons || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
+    protected bool Live(PadSlot slot) => !Host.SwordTakes(slot) && (Host.KitListens || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
     private PadSlot SlotOf(string action) => Array.Find(Actions, a => a.Name == action).Slot;
     internal string ActionOn(PadSlot slot) => Array.Find(Actions, a => a.Slot == slot)?.Name;
 
@@ -108,7 +110,7 @@ public abstract class ClassKit
         foreach (var action in Actions)
         {
             float left = _presses.GetValueOrDefault(action.Name) - dt;
-            _presses[action.Name] = Live(action.Slot) && Input.IsActionJustPressed(action.Name) ? PressMemory : left;
+            _presses[action.Name] = Live(action.Slot) && Input.IsActionJustPressed(action.Name) ? Memory : left;
         }
     }
 
@@ -123,6 +125,15 @@ public abstract class ClassKit
         Self.Guarding = false;
         Self.Invulnerable = Mathf.Max(Self.Invulnerable, untouchable);
         Cool("dodge", DodgeCooldown);
+        return true;
+    }
+
+    // Over the hands, the legs sweeping whoever it passes. The stick aims it.
+    protected bool CartwheelKick(Vector3 way, float mult = 1f)
+    {
+        if (!Host.Motor.TryCartwheel(way, true)) return false;
+        float time = Host.Motor.FlipDuration;
+        Striker.Begin(new Strike(1.9f, 7f, 12f * mult, time * 0.4f, time * 0.45f) { Poise = 18f, Knockback = 3f, Stun = 0.3f, Weapon = ParkourWeapons.WeaponFamiliarity.Unarmed, Moving = true, Whole = true });
         return true;
     }
 

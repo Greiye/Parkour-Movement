@@ -33,6 +33,7 @@ public partial class ParkourMotor
     public bool OnOneHand { get; private set; }                     // this cartwheel is on one hand
     public bool HandSide { get; private set; }                      // and that hand is the right one
     public bool IsCartwheelKick { get; private set; }
+    public int BadHand { get; set; } = -1;                          // 0 left or 1 right: the one that can't bear the body
     public bool FreeRightHand { get; set; } = true;                 // the host clears it while that hand holds a weapon
 
     public bool IsCartwheel => IsFlipping && Flip is FlipKind.CartLeft or FlipKind.CartRight;
@@ -118,6 +119,7 @@ public partial class ParkourMotor
             SideMove.Aerial => Maneuver.SideAerial,
             SideMove.Cartwheel => Maneuver.Cartwheel,
             SideMove.OneHanded => Can(Maneuver.OneHandCartwheel) || !Can(Maneuver.Cartwheel) ? Maneuver.OneHandCartwheel : Maneuver.Cartwheel,
+            _ when HurtArms > 0 => HurtArms > 1 || !Can(Maneuver.OneHandCartwheel) ? Maneuver.SideAerial : Maneuver.OneHandCartwheel, // the other hand still bears it
             _ => Can(Maneuver.SideAerial) && !(IsFreerunning && !FreerunJump) ? Maneuver.SideAerial // free-running, jump is the one in the air and flip the one on the hands
                 : Can(Maneuver.OneHandCartwheel) ? Maneuver.OneHandCartwheel : Maneuver.Cartwheel,
         };
@@ -137,7 +139,7 @@ public partial class ParkourMotor
         if (Beyond(how)) { FailFlip(kind, dir * speed, 2.2f, facing, ref result); return true; }
         StartFlip(kind, dir * speed, 0f, facing, false, ref result);
         _flipAirTime = Mathf.Clamp(CartwheelTravel / speed, 0.6f, 1f);
-        HandSide = right && FreeRightHand; // leads with the hand on that side, unless it is full
+        HandSide = BadHand == 0 || BadHand != 1 && right && FreeRightHand; // leads with the hand on that side, unless it is full
         _gymHands = OnOneHand ? HandSide ? 2 : 1 : 3;
         Vector3 middle = Body.GlobalPosition + dir * speed * _flipAirTime * 0.47f;
         float gap = OnOneHand ? 0f : 0.2f;
@@ -260,6 +262,14 @@ public partial class ParkourMotor
         return StartHandstand(Flat(-Body.GlobalBasis.Z).Normalized(), ref step);
     }
 
+    // Out of it once it is up: on over onto the feet, or back down
+    public bool LeaveHandstand(bool over)
+    {
+        if (!IsHandstanding || _handstandTurn < Mathf.Pi - 0.01f || _handstandOut != 0f) return false;
+        _handstandOut = over ? 1f : -1f;
+        return true;
+    }
+
     private bool StartHandstand(Vector3 facing, ref StepResult result)
     {
         if (!Fits(Body.GlobalPosition) || !RoomOverhead) return false;
@@ -347,6 +357,8 @@ public partial class ParkourMotor
         return StartHandspring(Row, Flat(dir).Normalized(), ref step);
     }
 
+    private float _flipUp;  // still to be given to the next step
+
     // Any airborne flip, with the speed given
     public bool TryFlip(FlipKind kind, Vector3 velocity, float up, Vector3 facing)
     {
@@ -354,7 +366,7 @@ public partial class ParkourMotor
         var step = new StepResult { Velocity = Body.Velocity };
         StartFlip(kind, Flat(velocity), up, Flat(facing), false, ref step);
         if (!IsFlipping) return false;
-        Body.Velocity = step.Velocity;
+        _flipUp = up;
         FlipStarted?.Invoke(Flip);
         return true;
     }

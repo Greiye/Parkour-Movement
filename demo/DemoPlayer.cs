@@ -359,11 +359,11 @@ public partial class DemoPlayer : CharacterBody3D
         return sound;
     }
 
-    public static readonly string[] ClassNames = { "None", "Fighter", "Rogue", "Ranger", "Monk", "Boxer", "Taekwondo", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Grappler" };
+    public static readonly string[] ClassNames = { "None", "Fighter", "Rogue", "Ranger", "Monk", "Boxer", "Taekwondo", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Grappler", "Gymnast" };
 
     public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(),
         "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Taekwondo" => new TaekwondoKit(),
-        "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), _ => null };
+        "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), "Gymnast" => new GymnastKit(), _ => null };
 
     public void UseClass(string name)
     {
@@ -506,6 +506,8 @@ public partial class DemoPlayer : CharacterBody3D
         Camera.Steady = Weapons.IsRaised;
         Weapons.Sway = Camera.Sway;
         (Weapons.Unsteady, Weapons.Fumble, Motor.WeakArms) = (Classes.Self.Wounds.Unsteady, Classes.Self.Wounds.Fumble, Classes.Self.Wounds.ArmsHurt == 2);
+        (Motor.HurtArms, Motor.HurtLegs) = (Classes.Self.Wounds.ArmsHurt, Classes.Self.Wounds.LegsHurt);
+        Motor.BadHand = Motor.HurtArms != 1 ? -1 : Classes.Self.Wounds.Crippled(BodyZone.LeftArm) || Classes.Self.Wounds.Broken(BodyZone.LeftArm) ? 0 : 1;
         Weapons.FirstPerson = Camera.Inside;
         Camera.Sprinting = IsSprinting && new Vector2(v.X, v.Z).Length() > Motor.ScaleGroundSpeed(BaseRunSpeed) * 1.05f;
         float lerp = IsOnFloor() ? GroundLerp * Classes.Grip : Motor.ScaleAirControl(BaseAirLerp);

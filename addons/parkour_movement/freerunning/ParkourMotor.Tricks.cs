@@ -7,6 +7,7 @@ public partial class ParkourMotor
 {
     [ExportGroup("Gymnastics")]
     [Export] public bool FlipShapes { get; set; } = true;           // holding the button straightens a flip; sideways adds a twist
+    public bool FlipHeld { get; set; }                              // set by a host that has the flip on a button of its own
     [Export] public float LayoutHold { get; set; } = 0.14f;         // seconds held before it counts
     [Export] public bool VaultSprings { get; set; } = true;         // handsprings over low obstacles, and flips pushed off a kong vault
     [Export] public float KongSpringUp { get; set; } = 3.6f;
@@ -34,7 +35,7 @@ public partial class ParkourMotor
 
     private void ShapeFlip(AgilityRow row, Vector3 wishDir)
     {
-        bool held = Input.IsActionPressed(FlipAction) || IsFreerunning && Input.IsActionPressed(JumpAction);
+        bool held = FlipHeld || Input.IsActionPressed(FlipAction) || IsFreerunning && Input.IsActionPressed(JumpAction);
         if (!FlipShapes || Flip is not (FlipKind.Back or FlipKind.Front or FlipKind.Flyaway)) return;
         IsLayout = held && _flipTime > LayoutHold && Row.Has(Maneuver.Layout) && Allows(Maneuver.Layout) && (IsLayout || FlipProgress < 0.5f) && FlipProgress < 0.72f; // the legs come in again to land on
         float side = wishDir.Dot(FlipFacing.Cross(Vector3.Up));

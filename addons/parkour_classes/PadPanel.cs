@@ -24,7 +24,7 @@ public partial class PadPanel : Control
     public bool AlwaysShown { get; set; } = true;                           // also without a class
 
     // L3 stays the host's sprint unless the class takes it
-    public string TextFor(PadSlot slot) => Classes.SwordLabel(slot) ?? (Classes.KitHasButtons && (slot != PadSlot.L3 || Classes.Kit.ClaimsSprintToggle) ? Classes.Kit.Label(slot) : TextNow?.Invoke(slot) ?? ParkourText.GetValueOrDefault(slot, ""));
+    public string TextFor(PadSlot slot) => Classes.SwordLabel(slot) ?? (Classes.KitListens && (slot != PadSlot.L3 || Classes.Kit.ClaimsSprintToggle) ? Classes.Kit.Label(slot) : TextNow?.Invoke(slot) ?? ParkourText.GetValueOrDefault(slot, ""));
 
     public override void _Ready()
     {

@@ -63,7 +63,7 @@ public class MonkKit : ClassKit
 
     public override PadLayer[] Sheet { get; } =
     [
-        PadLayer.Of("", "In combat", (PadSlot.X, "Left hand"), (PadSlot.Y, "Right hand"), (PadSlot.B, "Front kick. Forward: push kick. Back: sweep"), (PadSlot.RB, "Slip toward the stick, weave without it"),
+        PadLayer.Of("", "In combat", (PadSlot.X, "Left hand"), (PadSlot.Y, "Right hand"), (PadSlot.B, "Front kick. Forward: push kick. Back: sweep. Sideways: cartwheel kick"), (PadSlot.RB, "Slip toward the stick, weave without it"),
             (PadSlot.LT, "Parry"), (PadSlot.RT, "Power (hold). In a parkour move: kick"), (PadSlot.LB, "Iron stance or flow stance")),
         PadLayer.Of("!", "after a slip or a parry", (PadSlot.X, "Elbow"), (PadSlot.Y, "Knee"), (PadSlot.B, "Palm")),
     ];
@@ -157,6 +157,7 @@ public class MonkKit : ClassKit
         }
         if (y && Power && Staggered() is { } victim) { Finish(victim); return; }
         float lean = wishDir.Dot(Self.Facing);
+        if (b && Mathf.Abs(wishDir.Dot(Self.Body.GlobalBasis.X)) > 0.8f && Self.Stamina >= 10f && CartwheelKick(wishDir)) { Self.Spend(10f); _string = ""; return; }
         var strike = x ? LeftHand : y ? RightHand : lean > 0.5f ? PushKick : lean < -0.5f ? Sweep with { OnHit = Trip } : FrontKick;
         Throw(Stringed(strike, x ? 'X' : y ? 'Y' : 'B'), x ? 4f : y ? 6f : 10f, Power);
     }

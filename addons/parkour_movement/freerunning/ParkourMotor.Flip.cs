@@ -271,6 +271,7 @@ public partial class ParkourMotor
     {
         _flipTime += dt;
         if (IsOverHands) return StepOverHands(dt, onFloor, row, ref result);
+        if (_flipUp > 0f) (result.Velocity, _flipUp) = (_flipVelocity + Vector3.Up * _flipUp, 0f);
         TouchHands();
         ShapeFlip(row, wishDir);
         if (CatchNextBar(ref result)) return true;

@@ -38,8 +38,23 @@ public partial class ParkourMotor
     public bool WeakArms { get => _weakArms; set { if (_weakArms != value) (_weakArms, _allowed) = (value, -1); } }
     private bool _weakArms;
 
+    // Limbs that can't be used, 0 to 2 of each. One arm still does a cartwheel, one leg still flips but not off a run, and no legs still leave the hands to walk on.
+    public int HurtArms { get => _hurtArms; set { if (_hurtArms != value) (_hurtArms, _allowed) = (value, -1); } }
+    public int HurtLegs { get => _hurtLegs; set { if (_hurtLegs != value) (_hurtLegs, _allowed) = (value, -1); } }
+    private int _hurtArms, _hurtLegs;
+
+    private bool Fit(Maneuver m) => HurtArms == 0 && HurtLegs == 0 || SetOf(m) != MoveSet.Freerunning || m switch
+    {
+        Maneuver.Handstand => HurtArms == 0,
+        Maneuver.GiantSwing or Maneuver.Flyaway or Maneuver.ReleaseMove => HurtArms == 0,
+        Maneuver.Cartwheel or Maneuver.Handspring or Maneuver.KongSpring or Maneuver.KipUp => HurtArms == 0 && HurtLegs < 2,
+        Maneuver.OneHandCartwheel => HurtArms < 2 && HurtLegs < 2,
+        Maneuver.Webster => HurtLegs == 0,
+        _ => HurtLegs < 2,
+    };
+
     public bool Allows(MoveSet set) => (Moves & set) == set && !(WeakArms && (set & MoveSet.Climbing) != 0);
-    public bool Allows(Maneuver m) => !NeverAllow.Contains(m) && (Allows(SetOf(m)) || AlsoAllow.Contains(m));
+    public bool Allows(Maneuver m) => !NeverAllow.Contains(m) && Fit(m) && (Allows(SetOf(m)) || AlsoAllow.Contains(m));
 
     private MoveSet _moves = MoveSet.All;
     private AgilityRow _allowedRow, _allowedRowOf;

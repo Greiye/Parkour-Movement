@@ -121,8 +121,27 @@ public static partial class PoseClips
         new(1f, new(-6, 3, 2, 40), new(-6, 3, 2, 40), Overhead, Overhead) { Bend = -6, Nod = -8 },
     };
 
+    // Down on one foot and both hands, the other leg straight and round the full circle
+    private static Pose Circling(float at, float turn) =>
+        new(at, new(116, 18, 146, 14), new(76, 42, 0, 24), A(0.3f, -0.3f, 0.95f, 0.15f, -0.4f, 0.95f), A(0.3f, -0.3f, 0.95f, 0.15f, -0.4f, 0.95f)) { Bend = 58, Nod = -34, Turn = turn, Hips = new(0f, -0.64f, 0f) };
+    private static readonly Pose[] LegCircles =
+        [Circling(0f, 0f), Circling(0.12f, 20f), Circling(0.3f, 105f), Circling(0.48f, 195f), Circling(0.66f, 280f), Circling(0.82f, 345f), Circling(1f, 360f)];
+
+    private static readonly Arm Salute = A(0.55f, 1f, 0.05f, 0.35f, 1f, -0.05f);
+    // Feet together and still, the knees taking it, then up with the arms high
+    private static readonly Pose[] StickLanding =
+    {
+        new(0f, new(58, 5, 84), new(58, 5, 84), Reach, Reach) { Bend = 30, Nod = -14, Hips = new(0f, -0.26f, -0.06f) },
+        new(0.25f, new(52, 5, 76), new(52, 5, 76), LevelUp, LevelUp) { Bend = 22, Nod = -10, Hips = new(0f, -0.21f, -0.05f) },
+        new(0.55f, new(2, 4, 4), new(2, 4, 4), Salute, Salute) { Bend = -10, Nod = -10 },
+        new(0.85f, new(2, 4, 4), new(2, 4, 4), Salute, Salute) { Bend = -10, Nod = -10 },
+        new(1f, new(4, 5, 8), new(4, 5, 8), Loose, Loose),
+    };
+
     private static readonly (string, Pose[], bool, bool)[] Gymnastics =
     {
+        ("leg_circles", LegCircles, false, false),
+        ("stick_landing", StickLanding, false, false),
         ("cartwheel", Cartwheel, true, false),
         ("cartwheel_near", Arms(Cartwheel, AtHip, null), true, false),    // on the leading hand
         ("cartwheel_far", Arms(Cartwheel, null, Folded), true, false),    // on the other one

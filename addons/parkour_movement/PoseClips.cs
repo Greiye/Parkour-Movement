@@ -20,9 +20,10 @@ public static partial class PoseClips
         public float Twist { get; init; }   // chest to the left
         public float Nod { get; init; }     // head down
         public float Pitch { get; init; }   // hips forward
+        public float Turn { get; init; }    // the whole body round to the left
         public Vector3 Hips { get; init; }  // metres, for a 1.8 m person
 
-        public Pose Mirrored() => this with { Left = Right, Right = Left, LeftArm = RightArm, RightArm = LeftArm, Side = -Side, Twist = -Twist, Hips = Hips with { X = -Hips.X } };
+        public Pose Mirrored() => this with { Left = Right, Right = Left, LeftArm = RightArm, RightArm = LeftArm, Side = -Side, Twist = -Twist, Turn = -Turn, Hips = Hips with { X = -Hips.X } };
     }
 
     private static Arm A(float ux, float uy, float uz, float fx, float fy, float fz) => new(new Vector3(ux, uy, uz), new Vector3(fx, fy, fz));
@@ -475,7 +476,7 @@ public static partial class PoseClips
             Quaternion About(Vector3 axis, float degrees) => new(axis, Mathf.DegToRad(degrees));
             Vector3 Along(string from, string to) => (sk.GetBoneGlobalRest(bones[to]).Origin - sk.GetBoneGlobalRest(bones[from]).Origin).Normalized();
 
-            Quaternion pelvis = About(Vector3.Right, pose.Pitch);
+            Quaternion pelvis = About(Vector3.Up, pose.Turn) * About(Vector3.Right, pose.Pitch);
             Set("Hips", pelvis);
             Quaternion spine = pelvis;
             foreach (string n in new[] { "Spine", "Spine1", "Spine2" })
