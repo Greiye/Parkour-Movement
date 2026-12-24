@@ -46,6 +46,7 @@ public partial class Hold : Node
     public float Escape { get; private set; }
     public float HeldFor { get; private set; }
 
+    public event Action Taken;
     public event Action Released;               // for any reason, throws included
     public event Action Broke;                  // the victim escaped
     public event Action<Landing> Landed;
@@ -75,6 +76,7 @@ public partial class Hold : Node
         Escape = HeldFor = _moveTime = 0f;
         Move = HoldMove.Front;
         Ignore(victim, true);
+        Taken?.Invoke();
         return true;
     }
 
