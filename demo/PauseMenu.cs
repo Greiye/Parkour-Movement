@@ -267,7 +267,7 @@ public partial class PauseMenu : CanvasLayer
         Percent("Allies' damage", 0, 300, () => tuning.Damage, v => tuning.Damage = v);
         Percent("Allies' speed", 20, 200, () => tuning.Speed, v => tuning.Speed = v);
         Percent("Allies' aggression", 0, 100, () => tuning.Aggression, v => tuning.Aggression = v);
-        Percent("Allies' chance to block or dodge", 0, 100, () => tuning.BlockChance, v => tuning.BlockChance = v);
+        Percent("Allies block or dodge", 0, 100, () => tuning.BlockChance, v => tuning.BlockChance = v);
         Slide(group, () => $"Allies' reaction time: {tuning.Reaction * 1000f:0} ms", 0, 1000, 50, () => Mathf.Round(tuning.Reaction * 1000f), v => tuning.Reaction = (float)v / 1000f);
         Metres("Allies see as far as", 2, 40, () => tuning.Sight, v => tuning.Sight = v);
     }
