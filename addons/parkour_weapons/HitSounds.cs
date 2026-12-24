@@ -22,6 +22,7 @@ public partial class HitSounds : Node3D
         "knife_draw", "knife_away", "knife_drop", "stick_stone", "stick_wood", "stick_metal",
         "hammer_swing", "hammer_stone", "hammer_wood", "hammer_metal", "hammer_body",
         "seize", "scuffle", "body_fall", "hurt", "death", "war_cry", "taunt",
+        "glass_break",
     };
 
     private const float VoiceEvery = 0.6f;      // seconds between two cries from the same throat

@@ -14,7 +14,8 @@ public partial class GrabGlow : Node
     private static readonly Dictionary<(Mesh, BodyPart), ArrayMesh> Parts = new();      // skinned meshes have their parts cut out once
     private readonly List<MeshInstance3D> _lit = new();
     private ShaderMaterial _glow;
-    private ShaderMaterial Glow => _glow ??= new ShaderMaterial { Shader = new Shader { Code = """
+    private ShaderMaterial Glow => _glow ??= Shine();
+    public static ShaderMaterial Shine() => new() { Shader = new Shader { Code = """
         shader_type spatial;
         render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
         void fragment() {

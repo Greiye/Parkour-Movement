@@ -208,6 +208,7 @@ public partial class DemoPlayer : CharacterBody3D
         WoundMarks.On(Classes.Self, Weapons.Skeleton);
         AddChild(new StrikeArms { Classes = Classes, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton });
         AddChild(new GrabGlow { Classes = Classes });
+        SetUpProps();
         AddChild(SwordArms = new SwordArms { Sword = Classes.Sword, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
         AddChild(new KitProps { Classes = Classes, Skeleton = Weapons.Skeleton });
         Hud.GetParent().AddChild(Pad = new PadPanel
@@ -276,6 +277,8 @@ public partial class DemoPlayer : CharacterBody3D
         PadSlot.B => Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing ? "Let go" : Motor.IsProne ? "Rise to a crouch" : Motor.IsCrouching ? "Stand, prone (hold)" : IsSprinting || Velocity.Length() > 3.5f ? "Slide" : "Crouch, prone",
         PadSlot.RB => Motor.IsCrouching ? "" : Input.IsActionPressed("left") || Input.IsActionPressed("right") ? "Side aerial" : new Vector2(Velocity.X, Velocity.Z).Length() > 2.5f ? "Round-off" : "Backflip",
         PadSlot.L3 => Motor.UseStamina ? $"Sprint ({Motor.SprintLasts:0} s)" : "Sprint",
+        PadSlot.LT when PropHands.AimText != "" => PropHands.AimText,
+        PadSlot.RT when PropHands.AttackText != "" => PropHands.AttackText,
         PadSlot.LT => Weapons.Current == Weapon.Hammer ? "" : Weapons.Current != Weapon.None ? "Aim" : _usingPad ? "Weapon: D-pad right" : "Weapon: 1, 2, 3",
         PadSlot.RT => Weapons.Current switch { Weapon.Pistol => "Shoot", Weapon.Knife => Weapons.IsAiming ? "Throw" : "Slash", Weapon.Hammer => "Swing", _ => "" },
         _ => "",
@@ -358,9 +361,9 @@ public partial class DemoPlayer : CharacterBody3D
         return sound;
     }
 
-    public static readonly string[] ClassNames = { "None", "Fighter", "Duelist", "Rogue", "Ranger", "Monk", "Boxer", "Taekwondo", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Grappler" };
+    public static readonly string[] ClassNames = { "None", "Fighter", "Duelist", "Rogue", "Ranger", "Monk", "Boxer", "Taekwondo", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Grappler", "Gunslinger" };
 
-    public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Duelist" => new DuelistKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(),
+    public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Duelist" => new DuelistKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(), "Gunslinger" => new GunslingerKit(),
         "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Taekwondo" => new TaekwondoKit(),
         "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), _ => null };
 
@@ -368,6 +371,7 @@ public partial class DemoPlayer : CharacterBody3D
     {
         Classes.Use(KitNamed(name));
         CombatDummy.Dress(Visual, Classes.Kit?.Definition.Shirt);
+        if (Classes.Kit is GunslingerKit gunslinger) gunslinger.Time = SlowMotion;
         if (Classes.Kit is not GrapplerKit grappler) return;
         grappler.Hold.Taken += () => HitSounds.Play("seize", GlobalPosition + Vector3.Up * 1.2f);
         grappler.Hold.MoveStarted += move =>
@@ -500,7 +504,7 @@ public partial class DemoPlayer : CharacterBody3D
             Classes.Self.Wounds.Mend(dt);
         }
         Classes.Shover.Tick(dt, v, wishDir);
-        float speed = GaitSpeed(input) * Classes.MoveScale;
+        float speed = GaitSpeed(input) * Classes.MoveScale * PropHands.MoveScale;
         Camera.Aiming = Weapons.IsAiming;
         Camera.Steady = Weapons.IsRaised;
         Weapons.Sway = Camera.Sway;
@@ -527,6 +531,7 @@ public partial class DemoPlayer : CharacterBody3D
             }
             Velocity = v;
             MoveAndSlide();
+            Prop.RunInto(this, v);
         }
         else _push = Vector3.Zero;
 
@@ -604,6 +609,8 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.StayDown = false;
         Motor.CancelAll();
         Weapons.Restock();
+        PropHands.PutDown();
+        PropSpots?.Mend();
         _sinceHurt = 100f;
         Classes.StandDown();
         Classes.Self.Restore();
@@ -633,6 +640,7 @@ public partial class DemoPlayer : CharacterBody3D
             (Motor.IsBalancing ? $"Balance [{Meter(Motor.Lean)}]\n" : "") +
             (Motor.IsRagdolling ? Say("Limp: {slide} tuck, {jump} spread, hold {ragdoll} to stay limp, let go to recover. {limb_left_hand}, {limb_right_hand}, {limb_left_leg}, {limb_right_leg} move one limb; a hand grabs what it reaches") : "") +
             (Weapons.Current == Weapon.Pistol ? $"Pistol {(Weapons.IsReloading ? "reloading" : $"{Weapons.Ammo} / {Weapons.MagazineSize}")}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Knife ? $"{(Weapons.Item.Made != null ? Weapons.Item.Name : Weapons.Item.Taken ? "Taken knife" : "Knives")} {(Weapons.InfiniteKnives ? "unlimited" : Weapons.Knives)}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Hammer ? $"{Weapons.Item.Name}   {FamiliarityText(WeaponInHand)}\n" : "") +
+            (PropHands.Held is { } prop ? Say(prop.Kind.Heavy ? $"Carrying a {prop.Kind.Name}: {{attack}} throws, tap {{aim}} to put it down" : $"Holding a {prop.Kind.Name}: {{attack}} swings, hold {{aim}} and {{attack}} to throw, tap {{aim}} to put it down") : PropHands.Near is { } near ? Say($"{{attack}} picks up the {near.Kind.Name}") : "") +
             (Classes.Kit != null && UseFamiliarity ? $"{NameOf(WeaponInHand)}   {FamiliarityText(WeaponInHand)}\n" : "") +
             (SlowMotion.IsSlow ? "SLOW MOTION\n" : "") +
             $"Momentum {new string('|', Mathf.RoundToInt(Motor.Momentum * 20f))}\n" +

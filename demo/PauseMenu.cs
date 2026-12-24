@@ -176,6 +176,27 @@ public partial class PauseMenu : CanvasLayer
         Choice(enemies, () => "Held enemies escape", ["Never", "Slowly", "Normally", "Fast"], () => (int)Player.Classes.EscapeTime, i => Player.Classes.EscapeTime = (EscapeTime)i);
         AddFightingEnemies(enemies);
 
+        var props = Group(left, "Props");
+        Toggle(props, "Things to grab and break", () => Player.PropSpots?.On ?? true, on => Player.PropSpots.On = on);
+        Toggle(props, "They can break", () => Prop.Rules.Breakable, on => Prop.Rules.Breakable = on);
+        Toggle(props, "Light up the one in reach", () => Prop.Rules.Glow, on => Prop.Rules.Glow = on);
+        void Much(string text, float min, float max, float step, System.Func<PropRules, float> now, System.Action<PropRules, float> set)
+            => Slide(props, () => $"{text}: {now(Prop.Rules) * 100f:0}%", min * 100f, max * 100f, step * 100f, () => Mathf.Round(now(Prop.Rules) * 100f), v => set(Prop.Rules, (float)v / 100f));
+        Much("Toughness", 0.25f, 5f, 0.25f, r => r.Toughness, (r, v) => r.Toughness = v);
+        Much("Throwing speed", 0.5f, 2f, 0.1f, r => r.Throw, (r, v) => r.Throw = v);
+        Much("Damage to people", 0f, 3f, 0.25f, r => r.Hurt, (r, v) => r.Hurt = v);
+        Much("Number of pieces", 0.25f, 2f, 0.25f, r => r.Pieces, (r, v) => r.Pieces = v);
+        Slide(props, () => $"Pieces lie for {Prop.Rules.Lie:0} s", 1, 60, 1, () => Prop.Rules.Lie, v => Prop.Rules.Lie = (float)v);
+        Slide(props, () => Prop.Rules.Back <= 0f ? "New ones: never" : $"New ones after {Prop.Rules.Back:0} s", 0, 120, 5, () => Prop.Rules.Back, v => Prop.Rules.Back = (float)v);
+        Press(props, "Put them all back", () => Player.PropSpots.Restock());
+        Press(props, "Back to the usual numbers", () => { Prop.Rules = new(); Refresh(); });
+
+        var gunslinger = Group(left, "Gunslinger");
+        Toggle(gunslinger, "Slows time in slides, dives and the air", () => GunslingerKit.SlowsTime, on => GunslingerKit.SlowsTime = on);
+        Slide(gunslinger, () => $"Focus lasts: {GunslingerKit.FocusSeconds:0.#} s", 1, 15, 0.5, () => GunslingerKit.FocusSeconds, v => GunslingerKit.FocusSeconds = (float)v);
+        Slide(gunslinger, () => $"Focus fills in: {GunslingerKit.RefillSeconds:0.#} s", 0.5, 20, 0.5, () => GunslingerKit.RefillSeconds, v => GunslingerKit.RefillSeconds = (float)v);
+        Slide(gunslinger, () => $"Dive speed: {GunslingerKit.DiveSpeed:0.#} m/s", 4, 12, 0.5, () => GunslingerKit.DiveSpeed, v => GunslingerKit.DiveSpeed = (float)v);
+
         var stats = Group(left, "Stats");
         var self = Player.Classes.Self.Stats;
         Slide(stats, () => $"Agility {motor.Row.Rating} ({motor.Row.Label})", AgilityTable.Min, AgilityTable.Max, 1, () => motor.Row.Rating, v => motor.Agility.Rating = (int)v);

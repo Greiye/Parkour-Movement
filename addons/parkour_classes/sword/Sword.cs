@@ -243,6 +243,7 @@ public partial class Sword : Node
                 Strike(foe, body * BladePose.On(Pose, along), _from == Vector2.Zero ? null : body.Basis * (BladePose.On(Pose, along) - BladePose.On(BladePose.Cut(_from, t - 0.05f), along)));
             }
             if (!Wall(body * Pose.Origin, tip, out Vector3 at, out Vector3 normal)) continue;
+            if (_met is Prop prop) { prop.TakeBlow(_from == Vector2.Zero ? ThrustDamage : Damage, at, -normal); if (prop.IsBroken || !prop.Kind.Solid) continue; }
             _bounced = t;
             CombatFx.Burst(Fighter.Body.GetParent(), at, CombatFx.Gold, 14, 3f, 0.08f, normal);
             Met?.Invoke(BladeMeeting.Wall, true, at);
@@ -260,12 +261,15 @@ public partial class Sword : Node
         _ray = new PhysicsRayQueryParameters3D { Exclude = bodies };
     }
 
+    private GodotObject _met;
+
     private bool Wall(Vector3 from, Vector3 to, out Vector3 at, out Vector3 normal)
     {
-        (_ray.From, _ray.To, _ray.CollisionMask) = (from, to, WorldMask);
+        (_ray.From, _ray.To, _ray.CollisionMask) = (from, to, WorldMask | 2);     // small props are only on the second
         using var hit = Fighter.Body.GetWorld3D().DirectSpaceState.IntersectRay(_ray);
         (at, normal) = hit.Count > 0 ? (hit["position"].AsVector3(), hit["normal"].AsVector3()) : (default, default);
-        return hit.Count > 0;
+        _met = hit.Count > 0 ? hit["collider"].AsGodotObject() : null;
+        return hit.Count > 0 && (_met is Prop || _met is CollisionObject3D body && (body.CollisionLayer & WorldMask) != 0 || _met is not CollisionObject3D);
     }
 
     private HitInfo Blow(Combatant foe) => new()
