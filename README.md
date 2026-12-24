@@ -218,6 +218,8 @@ To give another weapon its own shape and numbers, set `WeaponItem.Made`. `core/`
 ## Classes
 `addons/parkour_classes/` is optional and needs `parkour_movement` and `parkour_weapons`. It adds fourteen classes, from Fighter and Rogue to Bard and Cartomancer, each with its own gamepad layout in combat, its own parkour moves and its own weight. Pick one in the demo's pause menu, then press R3 (Tab) to lock on. See [its guide](addons/parkour_classes/README.md).
 
+Enemies can have the same classes. Turn on *Fighting enemies* in the pause menu, or go to the station *Enemies that fight*: they wear the class's shirt over red pants, chase, take turns attacking, block and dodge. The menu sets their class, number, health, damage, speed, aggression and more. Nothing is kept after quitting.
+
 ## Buildings from the BuildingModule
 `addons/building_module/` loads what the [BuildingModule](https://github.com/Greiye/BuildingModule) sandbox exports (`.building.json`, the same files Iron Sparrow uses) or a bare save from it. It stands alone and needs neither this module nor the other addons.
 

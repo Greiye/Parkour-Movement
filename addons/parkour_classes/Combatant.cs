@@ -15,6 +15,7 @@ public partial class Combatant : Node3D
     [Export] public float MaxHealth { get; set; } = 100f;
     [Export] public float Radius { get; set; } = 0.35f;
     [Export] public float Weight { get; set; } = 1f;               // heavy ones are hard to push and stagger, and push harder
+    [Export] public float Might { get; set; } = 1f;                // multiplies the damage it deals
     [Export] public float StaminaRegrowth { get; set; } = 24f;      // per second
     [Export] public float GuardRegrowth { get; set; } = 8f;
     [Export] public float GuardBreakStun { get; set; } = 0.9f;
@@ -104,6 +105,7 @@ public partial class Combatant : Node3D
         }
         bool blocked = Guarding && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing);
         float damage = CombatRules.Damage(hit, CombatRules.IsBehind(from, here, Facing), blocked, hit.Source is { Buffed: > 0f }, Marked > 0f);
+        if (hit.Source is { Might: not 1f }) damage = Mathf.Round(damage * hit.Source.Might);
         if (Exposed > 0f) damage = Mathf.Round(damage * CombatRules.ExposedMult);
         float soaked = Mathf.Min(Shield, damage);
         (Shield, damage) = (Shield - soaked, damage - soaked);
