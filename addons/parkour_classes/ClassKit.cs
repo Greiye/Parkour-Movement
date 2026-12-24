@@ -159,7 +159,7 @@ public abstract class ClassKit
         Host.StayInCombat();
         return Projectile.Fire(new Projectile
         {
-            Source = Self, Velocity = way * speed, Gravity = gravity, Hit = hit with { Ranged = true }, Thickness = Mathf.Max(0.12f, size), Pierces = pierces, Homing = homing, Trail = color,
+            Source = Self, Velocity = way * speed, Gravity = gravity, Hit = hit with { Ranged = true }, Thickness = Mathf.Max(0.12f, size), Pierces = pierces, Homing = homing, HomesOn = homing == Host.Target ? Host.Called : null, Trail = color,
             Struck = (shot, foe, result) =>
             {
                 CombatFx.Burst(shot.GetParent(), Area.Middle(foe), color, 18);

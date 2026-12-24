@@ -12,6 +12,7 @@ public readonly record struct BodyLean(float Side, float Fore, float Turn, float
         + Vector3.Down * (Sink + Spine * (1f - Mathf.Cos(Side) * Mathf.Cos(Fore)));
 
     public static BodyLean operator *(BodyLean a, float by) => new(a.Side * by, a.Fore * by, a.Turn * by, a.Sink * by);
+    public static BodyLean operator +(BodyLean a, BodyLean b) => new(a.Side + b.Side, a.Fore + b.Fore, a.Turn + b.Turn, a.Sink + b.Sink);
     public BodyLean Toward(BodyLean b, float t) => new(Mathf.Lerp(Side, b.Side, t), Mathf.Lerp(Fore, b.Fore, t), Mathf.Lerp(Turn, b.Turn, t), Mathf.Lerp(Sink, b.Sink, t));
 
     // Out quickly, a moment there, and back. right and ahead are the way it goes, 0..1 each.
@@ -19,7 +20,7 @@ public readonly record struct BodyLean(float Side, float Fore, float Turn, float
     {
         float out_ = Mathf.SmoothStep(0f, 0.24f, t) * (1f - Mathf.SmoothStep(0.5f, 1f, t)), low = Mathf.Max(ahead, 0f);
         // Aside, the far shoulder comes round and loads the hand on that side. Ahead is a duck, back a pull away from the waist
-        return new BodyLean(0.66f * right, 0.26f * Mathf.Abs(right) + (ahead > 0f ? 0.62f : 0.5f) * ahead, 0.6f * right, 0.12f * Mathf.Abs(right) + 0.27f * low + 0.04f) * out_;
+        return new BodyLean(0.66f * right, 0.26f * Mathf.Abs(right) + (ahead > 0f ? 0.4f : 0.5f) * ahead, 0.6f * right, 0.12f * Mathf.Abs(right) + 0.2f * low + 0.04f) * out_;
     }
 
     // Down one side, under, and up the other
@@ -56,7 +57,7 @@ public partial class SlipBody : SkeletonModifier3D
 
     public override void _ProcessModificationWithDelta(double delta)
     {
-        var want = Classes is { Kit: not null, KitHasButtons: true } ? Classes.Kit.Lean : default;
+        var want = Classes is { Kit: not null, KitHasButtons: true } ? Classes.Lean : default;
         _lean = _lean.Toward(want, 1f - Mathf.Exp(-Quickness * (float)delta));
         _shoulders[0] = _shoulders[1] = Vector3.Zero;
         if (Mathf.Abs(_lean.Side) + Mathf.Abs(_lean.Fore) + Mathf.Abs(_lean.Turn) < 0.004f || _hips < 0 || _head < 0) return;

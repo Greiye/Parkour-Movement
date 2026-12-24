@@ -62,6 +62,9 @@ public partial class Combatant : Node3D
     public float Pace => Rooted > 0f ? 0f : (Slowed > 0f ? CombatRules.SlowPace : 1f) * (Hasted > 0f ? CombatRules.HastePace : 1f) * Wounds.Pace;
     private float _burn;
 
+    public Vector3 HeadShift { get; set; }          // how far a slip has the head from where it would be, metres
+    public bool HeadOffLine => HeadShift.Length() > 0.2f;
+
     public Wounds Wounds { get; } = new();          // the state of each part of the body
 
     public bool Hidden { get; set; }                // opponents shouldn't notice it from a distance
@@ -93,7 +96,7 @@ public partial class Combatant : Node3D
     public HitResult Take(HitInfo hit)
     {
         if (!IsAlive || (hit.Source != null && hit.Source != this && hit.Source.Team == Team)) return HitResult.None;
-        if (Invulnerable > 0f) { Struck?.Invoke(hit, HitResult.Evaded, 0f); return HitResult.Evaded; }
+        if (Invulnerable > 0f || (HeadOffLine && hit.At is { } aimed && ZoneAt(aimed) == BodyZone.Head)) { Struck?.Invoke(hit, HitResult.Evaded, 0f); return HitResult.Evaded; }
 
         Vector3 here = Body.GlobalPosition, from = hit.Source?.Body.GlobalPosition ?? here - hit.Direction;
         if (Parrying > 0f && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing))

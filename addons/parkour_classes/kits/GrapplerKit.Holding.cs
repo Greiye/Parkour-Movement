@@ -14,7 +14,10 @@ public partial class GrapplerKit
 
     // Where the camera looks picks the part: level is the torso
     public static BodyPart PartAt(float pitch) => Mathf.RadToDeg(pitch) switch { > 8f => BodyPart.Head, > -12f => BodyPart.Torso, > -30f => BodyPart.Wrists, _ => BodyPart.Ankles };
-    public BodyPart AimedPart => PartAt(Host.AimPitch);
+    public BodyPart AimedPart => Host.Called switch
+    {
+        null => PartAt(Host.AimPitch), BodyZone.Head => BodyPart.Head, BodyZone.Torso => BodyPart.Torso, BodyZone.LeftArm or BodyZone.RightArm => BodyPart.Wrists, _ => BodyPart.Ankles,
+    };
 
     private bool Liftable => Hold.Victim.Weight <= Self.Stats.LiftLimit;
 

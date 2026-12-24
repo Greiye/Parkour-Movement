@@ -78,7 +78,7 @@ public class MonkKit : ClassKit
     // Only a blow that would have landed opens them up
     private void OnStruck(HitInfo hit, HitResult result, float damage)
     {
-        if (result == HitResult.Evaded && _slipping > 0f) Open();
+        if (result == HitResult.Evaded && (_slipping > 0f || Self.HeadOffLine)) Open();
         if (damage > 0f) WasHurt();
     }
 
