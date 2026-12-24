@@ -1,6 +1,6 @@
 # Parkour classes
 
-Fourteen classes on top of `ParkourMotor`: Fighter, Rogue, Ranger, Monk, Boxer, Taekwondo, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist and Grappler. Each plays differently on the same pad.
+Fifteen classes on top of `ParkourMotor`: Fighter, Rogue, Ranger, Monk, Boxer, Taekwondo, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Stick Fighter and Grappler. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -39,15 +39,16 @@ The newer classes. LT and RT work in every move but limb climbing and going limp
 | LT | Draw (hold) | Parry | Blink | Lure | Lure |
 | RT | Snap shot | Power (hold). In a parkour move: kick | Gather (hold), let go to cast | Throw it. In a parkour move: stick it here, or throw it with nothing in reach | Squire: throw it where it should stand |
 
-| Button | Bard | Wizard | Cartomancer | Generalist |
-|---|---|---|---|---|
-| X | High note: a dart | Fire: burns, bursting, cone | Card cut | Quick shot, cut, bolt or snare |
-| Y | Middle note: a wave ahead | Air: pushes, swift, bolt | Hold a card: keep one aside, or swap it back | Power shot, heavy cut, nova or thrown snare |
-| B | Low note: a ring round you | Water: slows, seeking, ring | Play the hand: pair, run of three, flush of three | Shove |
-| RB | Dodge | Sidestep | Dodge | Dodge roll |
-| LB | Next song: tap. Hold to pick | Earth: stuns, lasting, ward | Next card: tap. Hold to pick | Next tool: tap. Hold to pick |
-| LT | Play again: a song you have played, for 20 | Prepared spells (hold) | Trick: throw and draw | Last tool: swap back |
-| RT | Finale: spends the crescendo | Cast what is written, or the next prepared | Play: the picked card | Use: the tool in hand, in any move |
+| Button | Bard | Wizard | Cartomancer | Generalist | Stick Fighter |
+|---|---|---|---|---|---|
+| X | High note: a dart | Fire: burns, bursting, cone | Card cut | Quick shot, cut, bolt or snare | Left stick |
+| Y | Middle note: a wave ahead | Air: pushes, swift, bolt | Hold a card: keep one aside, or swap it back | Power shot, heavy cut, nova or thrown snare | Right stick |
+| B | Low note: a ring round you | Water: slows, seeking, ring | Play the hand: pair, run of three, flush of three | Shove | Disarm. Nothing to take: wrist crack |
+| RB | Dodge | Sidestep | Dodge | Dodge roll | Side step |
+| LB | Next song: tap. Hold to pick | Earth: stuns, lasting, ward | Next card: tap. Hold to pick | Next tool: tap. Hold to pick | Whirl, all round |
+| LT | Play again: a song you have played, for 20 | Prepared spells (hold) | Trick: throw and draw | Last tool: swap back | Cross block (hold), parry as it goes up |
+| RT | Finale: spends the crescendo | Cast what is written, or the next prepared | Play: the picked card | Use: the tool in hand, in any move | Drumroll (hold). In a parkour move: flying double |
+| L3 | Play freely, see Music | | | | |
 
 RB while sprinting slides in combat, for every class.
 
@@ -69,13 +70,23 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Sorcerer | 12 | 90 | Everything | Holds one spell in a ring that closes: let go on the gold. Moving fills it faster |
 | Trapper | 10 | 100 | Everything | Bear trap, tripwire, launcher and grease, set, thrown or stuck to a wall; a lure to bring them in |
 | Tinkerer | 10 | 90 | Everything | A Trapper whose traps are machines: a scout that shoots, a squire that holds, parts to fit |
-| Bard | 9 | 100 | Everything | Three notes make a song. On the beat they hit three times as hard |
+| Bard | 9 | 100 | Everything | Three notes make a song. On the beat they hit three times as hard. L3 plays any instrument for real |
 | Wizard | 6 | 85 | Everything | Writes spells a glyph at a time, casts them again, and prepares them for later |
 | Cartomancer | 10 | 95 | Everything | A real deck of 52: suits, court cards that fight, and hands |
 | Generalist | 9 | 105 | Everything | Bow, blade, bolt and snare. A different tool right after another hits harder |
+| Stick Fighter | 12 | 95 | Everything | Two short sticks that never stop: each blow quickens the next, three strings end in something nastier, and B takes the weapon out of a hand |
 | Grappler | 8 | 120 | Climbs, vaults, slides, no wall tricks | Grabs go through guard; walls and other people do the damage |
 
 The Fighter fights with a knife, and carries two to throw.
+
+### Stick Fighter
+
+- **Strings:** X X Y is a temple shot (stuns), X Y X Y a four count (breaks poise), Y Y X a knee breaker (slows). The button that would finish one is named for it on the pad panel.
+- **Tempo:** every blow within 0.8 s of the last makes the next 6% faster, five times over.
+- **Disarm:** `ClassController.Disarm(foe)`, for any class. A knife or sword is taken with `TakeWeapon`, so it starts at no familiarity, and put by. A class's own weapon (bow, staff, hatchet, instrument, sticks, a drawn sword) is knocked away for `PickUpTime` (3 s): it can move and dodge until then, but not attack. Fists are nothing to take. After a parry it is quicker and leaves them reeling.
+- **In motion:** RT is a flying double in the air, a shin rap from a slide, and an ankle rap from a ledge.
+
+`tests/stick_fighter_test.tscn` covers it.
 
 ## Getting used to weapons
 
@@ -87,6 +98,7 @@ Shoves, bashes, cries, grabs and throws teach nothing.
 | Rogue | Blades x1.5 (daggers, thrown knives) |
 | Fighter | Blades x1.25 (knife), unarmed x1.25 (heavy, spin, leap, left hand) |
 | Grappler | Unarmed x1.5 |
+| Stick Fighter | Sticks x1.5 |
 
 ## Pushing
 
@@ -133,6 +145,22 @@ It is learned like any weapon, fastest by the Fighter. Taken from someone's hand
 **Sword yard** in the demo has a swordsman, and a practice post that attacks from every side in turn. Its lamp shows which side is next.
 
 In your own game: `Sword` is a node with `Steering`, `Steer`, `Swing`, `Break` and `Tick`, for players and enemies alike. `SwordArms` draws it in a humanoid's hands and `SwordDrill` fences for an enemy. Times, damage and how forgiving blocks and parries are, are its exports.
+
+## Music
+
+The Bard's notes are real ones, written on a staff in the top right corner. Fighting notes are the root, third and fifth of the bar's chord (C, Am, F, G), and each song is a tune.
+**L3** (Z) turns the buttons into an instrument, with or without an enemy near, and back. The first four notes of a song cast it: March 1 3 4 5, Anthem 3 3 4 5, Lullaby 3 3 5 3, Drums 1 5 1 5, from any note.
+
+| | Pad | Keyboard |
+|---|---|---|
+| Notes | X Y B RB: steps 1 to 4 of the scale. With LB: 5 to 8 | A to K white keys from C, W E T Y U black |
+| Flat, sharp | LT, RT held | The black keys |
+| Octave | D-pad up, down | C, X |
+| Notes, chords of the key, major, minor | D-pad left | V |
+| Lute, flute, violin, harp, drum | D-pad right | B |
+| Walk | Left stick | Arrow keys |
+
+Key, scale, band and staff are in the demo's pause menu under Sound (`BardKit.Key`, `Band`, `ShowStaff`). `BandSounds` makes every note in code, in tune, `MusicKey` spells them and `StaffView` draws them; none of the three needs a Bard.
 
 ## Wrestling
 

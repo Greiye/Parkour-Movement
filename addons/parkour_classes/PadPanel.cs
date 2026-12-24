@@ -17,6 +17,7 @@ public partial class PadPanel : Control
     private static readonly Color Faint = new(1f, 1f, 1f, 0.3f), Back = new(0.05f, 0.07f, 0.1f, 0.72f), Lit = new(0.56f, 0.82f, 0.86f);
     private const float Wide = 500f, High = 236f;
     private Font _font;
+    private Control _overlay;                                               // the class's own
 
     public System.Func<PadSlot, string> TextNow { get; set; }              // the same, but asked for every frame; wins when it isn't null
     public System.Func<string> JumpText { get; set; }                       // what the bottom button does outside combat
@@ -41,6 +42,10 @@ public partial class PadPanel : Control
     {
         Visible = Classes.Kit != null || AlwaysShown;
         if (Visible) QueueRedraw();
+        if (Classes.Kit?.Overlay == _overlay) return;
+        if (IsInstanceValid(_overlay)) RemoveChild(_overlay);
+        _overlay = Classes.Kit?.Overlay;
+        if (_overlay != null) AddChild(_overlay);
     }
 
     public override void _Draw()

@@ -97,7 +97,9 @@ public partial class ParkourMotor
     private bool TryGrabLedge(float dt, AgilityRow row, Vector3 velocity, Vector3 wishDir)
     {
         if (_ledgeCooldown > 0f) { _ledgeCooldown -= dt; return false; }
-        if (!row.Has(Maneuver.LedgeGrab) || velocity.Y > 1f || velocity.Y < -GrabMaxFallSpeed) return false;
+        if (!row.Has(Maneuver.LedgeGrab) || velocity.Y < -GrabMaxFallSpeed) return false;
+        // On the way up too, as soon as the hands get there, unless the jump goes high enough to pull straight up onto the top
+        if (velocity.Y > 1f && TryFindLedge(row, out _, RiseLeft(velocity))) return false;
         Vector3 dir = Flat(wishDir);
         if (dir.LengthSquared() < 0.01f) return false;
         dir = dir.Normalized();
