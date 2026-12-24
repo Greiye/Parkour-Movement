@@ -132,6 +132,7 @@ public partial class ClassEnemy : CombatDummy
     {
         Vector3 way = GlobalBasis.Inverse() * Motor.DashDirection;
         float time = Mathf.Max(Motor.ScaleDuration(0.4f), 0.32f);
+        if (Classes.Kit.StepClip == "") return;
         if (Classes.Kit.StepClip is { } own) OneShot(own + (way.X < 0f ? "_left" : "_right"), 0f, 0.99f, time * 1.2f);
         else if (way.Z > 0.75f) OneShot("dodge_back", 0.08f, 0.72f, time);
         else OneShot(way.X < 0f ? "side_step_left" : "side_step_right", 0f, 0.99f, time);

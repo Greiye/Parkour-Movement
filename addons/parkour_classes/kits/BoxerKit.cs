@@ -30,7 +30,7 @@ public class BoxerKit : MonkKit
     private bool Clinched => Hold.Victim != null;
     public override bool HandsFull => Clinched;
     public override bool BlocksJump => Clinched;
-    public override float MoveScale => Clinched ? 0.45f : 1f;
+    public override float MoveScale => Clinched ? 0.45f : _leaning < 1f || Rolling ? 0f : 1f;     // through a slip or a roll the feet stay under it
 
     private static readonly string[] Punches = ["monk_left", "monk_right", "monk_kick"];
     private float _roll, _slipHeld = -1f, _stance = -1f, _acting, _sinceParry = 9f;
@@ -95,7 +95,8 @@ public class BoxerKit : MonkKit
     protected override void Swap() => PeekABoo = !PeekABoo;
     protected override void Open() => _counter = CounterTime;
     protected override float SlipCost => _wall ? 0f : 5f;
-    protected override (float, float, float, float) SlipStep(Vector3 wishDir) => PeekABoo ? (1.4f, 0.1f, 0.2f, 0.28f) : (2f, 0.26f, 0.24f, 0.45f);
+    public override string StepClip => "";
+    protected override (float, float, float, float) SlipStep(Vector3 wishDir) => PeekABoo ? (0.3f, 0.1f, 0.2f, 0.28f) : (0.45f, 0.2f, 0.24f, 0.45f);     // a small step: the head is what gets out of the way
 
     protected override void Always(float dt)
     {
@@ -146,7 +147,7 @@ public class BoxerKit : MonkKit
         _side = Mathf.Abs(aside) > 0.3f ? (aside > 0f ? 1 : -1) : -_side;
         (_roll, _next, _leaning) = (RollTime, -1, 1f);      // the roll takes over from the slip it began as
         Untouchable(RollTime);
-        if (_wish.LengthSquared() > 0.01f) Host.Motor.TryDodgeStep(_wish, 0.9f, RollTime * 0.8f);
+        if (_wish.LengthSquared() > 0.01f) Host.Motor.TryDodgeStep(_wish, 0.4f, RollTime * 0.8f);
         Act(_side > 0 ? "roll_under_left" : "roll_under_right", RollTime);
         return true;
     }

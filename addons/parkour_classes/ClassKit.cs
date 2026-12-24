@@ -49,7 +49,7 @@ public abstract class ClassKit
     // How it stands with its weapons out, where that isn't as anyone does: a clip a second long that loops, how far through it is, and whether it walks in it too
     public virtual KitStance? StandsIn => null;
     // Dodges to the _left or _right with a clip of its own
-    public virtual string StepClip => null;
+    public virtual string StepClip => null;     // "": too small a step for a clip
 
     public virtual bool KeepsButtons => false;          // still the class's in the parkour move it is in, rather than the motor's
     protected virtual float Memory => PressMemory;      // seconds a press waits for its chance

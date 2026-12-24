@@ -138,6 +138,7 @@ public partial class CalledShotTest : Node
             await Face(Vector3.Forward * 1.3f);
             float tall = head.GlobalPosition.Y;
             Vector3 rest = Brow(), most = Vector3.Zero, model = Vector3.Zero;
+            Vector3 began = _player.GlobalPosition;
             if (way != "") Input.ActionPress(way);
             await Tap("monk_slip");
             float low = 0f;
@@ -149,6 +150,8 @@ public partial class CalledShotTest : Node
                 if ((off with { Y = 0f }).Length() > (most with { Y = 0f }).Length()) (most, model) = (off, _player.GlobalBasis.Inverse() * Self.HeadShift);
             }
             Free();
+            float went = _player.GlobalPosition.DistanceTo(began);
+            Check($"The feet take a small step ({name})", way == "" ? went < 0.05f : went is > 0.15f and < 0.75f, $"{went:0.00} m");
             bool ok = way switch { "left" => most.X < -0.22f, "right" => most.X > 0.22f, "backward" => most.Z > 0.15f, _ => low < -0.2f };
             Check($"The head goes {name}", ok, $"{most:0.00}, down {-low:0.00}, reckoned {model:0.00}");
             await Frames(20);
@@ -218,12 +221,16 @@ public partial class CalledShotTest : Node
         _player.UseClass("Boxer");
         var kit = (BoxerKit)Classes.Kit;
         await Face(Vector3.Forward * 1.3f);
+        Vector3 stood = _player.GlobalPosition;
+        Input.ActionPress("left");
         Input.ActionPress("monk_slip");
         await Frames(4);
         bool leant = kit.Lean != default;
         bool rolled = await Until(() => kit.Rolling, 40);
         Check("Held on, the slip's lean gives way to the roll", leant && rolled && kit.Lean == default, $"leant {leant}, rolled {rolled}, {kit.Lean}");
         await Until(() => !kit.Rolling, 60);
+        float went = _player.GlobalPosition.DistanceTo(stood);
+        Check("A roll takes no more than a step either", went is > 0.2f and < 1.2f, $"{went:0.00} m");
         Check("And doesn't come back after it", kit.Lean == default && !Self.HeadOffLine, $"{kit.Lean}");
         Free();
 
