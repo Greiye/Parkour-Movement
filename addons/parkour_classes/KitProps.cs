@@ -2,7 +2,7 @@ using Godot;
 
 namespace ParkourClasses;
 
-// What a class carries, in the right hand while the stance lasts: a bow, a hatchet, a staff, an instrument, a fan of cards. Sticks come in pairs, one in the left.
+// What a class carries, in the right hand while the stance lasts: a bow, a hatchet, a staff, an instrument, a fan of cards. A shield goes in the left. Sticks come in pairs, one in each.
 public partial class KitProps : Node
 {
     public ClassController Classes { get; init; }
@@ -28,8 +28,9 @@ public partial class KitProps : Node
         _shown = want;
         _held?.GetParent().QueueFree();
         _left?.GetParent().QueueFree();
-        _held = want == KitProp.None ? null : ParkourWeapons.WeaponModels.InHand(Skeleton, Make(want));
-        _left = want == KitProp.Sticks ? ParkourWeapons.WeaponModels.InHand(Skeleton, Make(want), true) : null;
+        _held = want == KitProp.None ? null : want == KitProp.Shield ? ParkourWeapons.WeaponModels.InHand(Skeleton, new ShieldOnArm { Classes = Classes }, "Left")
+            : ParkourWeapons.WeaponModels.InHand(Skeleton, Make(want));
+        _left = want == KitProp.Sticks ? ParkourWeapons.WeaponModels.InHand(Skeleton, Make(want), "Left") : null;
     }
 
     // Out of the hand and across the floor, for this long
@@ -42,7 +43,7 @@ public partial class KitProps : Node
             Vector3 aside = self.Body.GlobalBasis.X * side;
             var loose = new RigidBody3D { CollisionLayer = 0, CollisionMask = 1, Mass = 0.6f, AngularVelocity = aside * 9f + Vector3.Up * 5f * side, LinearVelocity = aside * 2.2f + Vector3.Up * 3.5f - self.Facing };
             loose.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(0.06f, 0.06f, 0.5f) } });
-            loose.AddChild(Make(prop));
+            loose.AddChild(prop == KitProp.Shield ? ShieldOnArm.Make() : Make(prop));
             self.Body.GetParent().AddChild(loose);
             loose.GlobalPosition = from.Chest + aside * 0.45f;
             loose.CreateTween().TweenCallback(Callable.From(loose.QueueFree)).SetDelay(seconds);
@@ -85,6 +86,9 @@ public partial class KitProps : Node
                 Add(new SphereMesh { Radius = 0.17f, Height = 0.22f, RadialSegments = 12, Rings = 6 }, pale, new(0f, 0.02f, 0.12f), new(0f, 0f, 90f));
                 Box(new(0.035f, 0.05f, 0.5f), wood, new(0f, 0.02f, -0.24f));
                 Box(new(0.03f, 0.09f, 0.1f), wood, new(0f, 0.05f, -0.52f), new(-40f, 0f, 0f));
+                break;
+            case KitProp.Pistol:
+                root.AddChild(ParkourWeapons.WeaponModels.Pistol());
                 break;
             case KitProp.Flute:
                 Box(new(0.03f, 0.03f, 0.62f), pale, new(0f, 0.02f, -0.16f));

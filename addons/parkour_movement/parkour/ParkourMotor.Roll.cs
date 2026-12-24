@@ -12,6 +12,8 @@ public partial class ParkourMotor
     [Export] public float RollBaseDuration { get; set; } = 0.6f;
     [Export] public float RollFollowSpeed { get; set; } = 2.5f;  // slower than this, the held direction picks the roll
 
+    public bool StaysUp { get; set; }                           // lands on the feet however hard, for whoever wants to stick it
+
     public event Action Rolled;
     public event Action RollEnded;
 

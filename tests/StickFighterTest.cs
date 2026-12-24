@@ -132,7 +132,7 @@ public partial class StickFighterTest : Node
     {
         var tuning = _player.FoeTuning;
         (tuning.Attack, tuning.Block, tuning.Dodge) = (false, false, false);
-        foreach (string name in new[] { "Fighter", "Rogue", "Ranger", "Wizard", "Stick Fighter", "Monk" })
+        foreach (string name in new[] { "Fighter", "Rogue", "Ranger", "Wizard", "Stick Fighter", "Staff Fighter", "Duelist", "Gunslinger", "Shieldbearer", "Monk" })
         {
             await Face(1.2f);
             _foe.QueueFree();

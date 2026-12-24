@@ -71,14 +71,14 @@ public static class WeaponModels
         return sword;
     }
 
-    // Puts a weapon in the right hand of a Mixamo-style skeleton, in metres whatever the skeleton's scale
-    public static Node3D InHand(Skeleton3D skeleton, Node3D weapon, bool left = false)
+    // Puts a weapon in a hand of a Mixamo-style skeleton, in metres whatever the skeleton's scale
+    public static Node3D InHand(Skeleton3D skeleton, Node3D weapon, string side = "Right")
     {
         int Bone(string ending) { for (int i = 0; i < skeleton.GetBoneCount(); i++) if (skeleton.GetBoneName(i).EndsWith(ending)) return i; return 0; }
-        int hand = Bone(left ? "LeftHand" : "RightHand");
+        int hand = Bone(side + "Hand");
         float scale = skeleton.GlobalBasis.Scale.X;
         Transform3D wrist = skeleton.GetBoneGlobalRest(hand);
-        Vector3 along = (wrist.Origin - skeleton.GetBoneGlobalRest(Bone(left ? "LeftForeArm" : "RightForeArm")).Origin).Normalized(), thumb = ParkourMovement.HandIK.Thumb(along);
+        Vector3 along = (wrist.Origin - skeleton.GetBoneGlobalRest(Bone(side + "ForeArm")).Origin).Normalized(), thumb = ParkourMovement.HandIK.Thumb(along);
         var grip = new Transform3D(new Basis(along.Cross(thumb), thumb, -along) * Basis.FromScale(Vector3.One / scale), wrist.Origin + along * (0.09f / scale));
         var holder = new BoneAttachment3D { BoneName = skeleton.GetBoneName(hand) };
         skeleton.AddChild(holder);

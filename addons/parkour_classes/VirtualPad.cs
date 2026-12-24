@@ -11,6 +11,8 @@ public sealed class VirtualPad
     public void Down(PadSlot slot) { if (_held.Add(slot)) _pressed.Add(slot); }
     public void Up(PadSlot slot) => _held.Remove(slot);
     public void UpAll() => _held.Clear();
+    public Godot.Vector2 Look { get; set; }         // the right stick, up being +Y
+
     public void Jump() => _jump = true;
 
     public bool IsHeld(PadSlot slot) => _held.Contains(slot);

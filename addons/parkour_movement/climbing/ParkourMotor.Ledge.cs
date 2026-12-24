@@ -158,6 +158,8 @@ public partial class ParkourMotor
                 _wasOnFloor = true;
                 ResetAirCounters();
                 LedgeClimbEnded?.Invoke();
+                if (_pressUp) { result.TookOver = false; StartHandstand(-LedgeNormal, ref result); }
+                _pressUp = false;
             }
             else _ledge = LedgeState.Hanging;
             return;
@@ -169,6 +171,7 @@ public partial class ParkourMotor
         ShimmyDirection = 0f;
 
         if (Input.IsActionJustPressed(SlideAction)) { ReleaseLedge(); Drop(-LedgeNormal); return; }
+        if (Input.IsActionJustPressed(FlipAction) && AttemptRow().Has(Maneuver.Handstand) && TryClimbLedge()) { _pressUp = true; return; } // up onto the edge and into a handstand
         if (JumpPressed)
         {
             if (away > 0.5f)
@@ -232,8 +235,11 @@ public partial class ParkourMotor
         return false;
     }
 
+    private bool _pressUp;
+
     private bool TryClimbLedge()
     {
+        _pressUp = false;
         Vector3 stand = LedgePoint - LedgeNormal * 0.3f;
         if (!HitPoint(stand + Vector3.Up * 0.3f, Vector3.Down, 0.5f, out Vector3 floor, out _)) return false;
         // The overlap test can miss a wall that passes right through the body's centre, so look for one directly

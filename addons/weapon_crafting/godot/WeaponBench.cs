@@ -17,6 +17,8 @@ public partial class WeaponBench : Node3D
     [Signal] public delegate void StruckEventHandler(string result);
 
     public Station At { get; private set; } = Station.Bench;
+    public event Action<string> Heard;      // a sound for the host to play: "whittle", "wood_tear", "saw", "flake", "stone_snap", "peck", "bind", "bench_put", "stump", "handle_snap", "stretch", and for bows "bow_draw", "bow_shot", "arrow_nock", "stick_wood", "arrow_stone", "arrow_straw", "arrow_break"
+    internal void Hear(string sound) => Heard?.Invoke(sound);
     public readonly List<Part> Parts = new();
     public readonly List<Weapon> Weapons = new();
     public Part Current { get; private set; }            // what is on the bench or mat
@@ -113,7 +115,7 @@ public partial class WeaponBench : Node3D
 
     public Part Pick(Part p)
     {
-        if (Current != p) _wasStats = null;
+        if (Current != p) { _wasStats = null; Hear("bench_put"); }
         Current = p; Held = Weapons.FirstOrDefault(w => w.Head == p || w.Handle == p) ?? Held; Roll = 0; Face = Side = 1;
         if (p.Blank == Blank.Billet) Handle = p; else Head = p;
         Go(p.Material.Stone ? Station.Mat : Station.Bench);
@@ -127,7 +129,7 @@ public partial class WeaponBench : Node3D
         return p;
     }
 
-    public void Hold(Weapon w) { Held = w; Handle = w.Handle; Head = w.Head; Message = $"{w.Name} in hand."; Go(Station.Stump); }
+    public void Hold(Weapon w) { Held = w; Handle = w.Handle; Head = w.Head; Message = $"{w.Name} in hand."; Hear("bench_put"); Go(Station.Stump); }
 
     public void Drop(Part p) { Parts.Remove(p); if (Current == p) Current = null; if (Handle == p) Handle = null; if (Head == p) Head = null; _dirty = true; }
 
@@ -145,6 +147,7 @@ public partial class WeaponBench : Node3D
         double off = Tools.Shave(Current, from, to, phi, pressure ?? Pressure, keen, out bool torn);
         if (off <= 0) return 0;
         if (Current.Ops.Count == 1) Go(At);     // the length is settled, so lean in to carve
+        Hear(torn ? "wood_tear" : "whittle");
         Message = torn ? "Against the grain, so it tore. Stroke the other way." : $"A clean shaving, {off * Current.Material.Density * 1000:F1} g.";
         Chip(At == Station.Bench ? BenchTop : MatTop, Current.Material.Cut, 1, new((float)Math.Abs(to - from) * 0.35f, 0.0015f, 0.012f), (float)((from + to) / 2));
         _dirty = true;
@@ -155,7 +158,7 @@ public partial class WeaponBench : Node3D
     {
         if (Current == null || Current.Material.Stone) return false;
         bool done = Tools.Saw(Current, y) > 0;
-        if (done) { Message = $"Sawn to {(Current.Ends.hi - Current.Ends.lo) * 100:F0} cm."; _dirty = true; Refit(Current); }
+        if (done) { Hear("saw"); Message = $"Sawn to {(Current.Ends.hi - Current.Ends.lo) * 100:F0} cm."; _dirty = true; Refit(Current); }
         return done;
     }
 
@@ -170,6 +173,7 @@ public partial class WeaponBench : Node3D
         double was = Current.Mass;
         var s = Tools.Knap(Current, y, Side, Face, bite, Angle, force, Antler, Rng);
         double off = (was - Current.Mass) * 1000;
+        Hear(s is Strike.Snap or Strike.Plunge ? "stone_snap" : s is Strike.Feather ? "flake" : "peck");
         Message = s switch
         {
             Strike.Feather => $"A clean flake, {off:F1} g.",
@@ -187,6 +191,7 @@ public partial class WeaponBench : Node3D
     public double PeckAt(double y, double phi)
     {
         double off = Tools.Peck(Current, y, phi);
+        Hear("peck");
         Message = $"Groove {Current.Groove * 1000:F1} mm deep. Aim for 4.";
         _dirty = true;
         return off;
@@ -199,6 +204,7 @@ public partial class WeaponBench : Node3D
     {
         var w = Weapon.Assemble(Handle, Head, WrapId, pull, () => Guid.NewGuid().ToString("N")[..12], out string why);
         if (w == null) { Message = why; return null; }
+        Hear("bind");
         Parts.Remove(Handle); Parts.Remove(Head); Weapons.RemoveAll(o => o.Id == w.Id);
         Weapons.Add(w); Held = w; Current = null; Know(w);
         Message = $"{w.Name} bound. " + (pull < 0.6 ? "It is loose already, so pull harder next time." : Weapon.Advice(w.Handle, w.Head) ?? "Try it on the stump.");
@@ -211,6 +217,7 @@ public partial class WeaponBench : Node3D
     {
         if (Held == null) return false;
         bool ok = Held.Retighten();
+        if (ok) Hear("bind");
         Message = ok ? $"Tight again, to {Held.Tension * 100:F0}%. The {Held.Wrap.Name.ToLowerInvariant()} has stretched a little." : Held.HeadOff || Held.Snapped ? "Take it apart and bind it again." : Held.MaxTension < 0.5 ? "This binding is worn out. Take it apart and use a new one." : "It is as tight as it goes.";
         _dirty = true;
         return ok;
@@ -221,6 +228,7 @@ public partial class WeaponBench : Node3D
         if (Held == null) return;
         if (Held.Head == null) { Message = "There is nothing tied to it."; return; }
         var (h, d) = Held.TakeApart();
+        Hear("bench_put");
         Weapons.Remove(Held);
         if (h.Crack < 1) { Parts.Add(h); Handle = h; } else Handle = null;
         Parts.Add(d); Head = d; Held = null;
@@ -239,6 +247,7 @@ public partial class WeaponBench : Node3D
     private void Land()
     {
         var hit = Held.Strike(1); Practice.Earn(Held.Id, hit != Hit.Useless);
+        Hear(hit is Hit.Snapped or Hit.HeadOff ? "handle_snap" : "stump");
         Message = hit switch
         {
             Hit.HeadOff => "The binding gave out and the head flew off.",
