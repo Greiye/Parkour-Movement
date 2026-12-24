@@ -23,6 +23,7 @@ public partial class Combatant : Node3D
     public float Health { get; set; } = 100f;
     public float Stamina { get; set; } = 100f;
     public bool Guarding { get; set; }
+    public Sword Sword { get; set; }                // with one drawn, only its blade stops a blow
     public bool Resting { get; set; } = true;       // false stops stamina growing back
 
     // Seconds left of each
@@ -99,7 +100,8 @@ public partial class Combatant : Node3D
         if (Invulnerable > 0f || (HeadOffLine && hit.At is { } aimed && ZoneAt(aimed) == BodyZone.Head)) { Struck?.Invoke(hit, HitResult.Evaded, 0f); return HitResult.Evaded; }
 
         Vector3 here = Body.GlobalPosition, from = hit.Source?.Body.GlobalPosition ?? here - hit.Direction;
-        if (Parrying > 0f && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing))
+        var (blade, turned) = hit.Swept || hit.Unblockable || Sword is not { Drawn: true } ? default : Sword.Answer(hit);
+        if ((Parrying > 0f && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing)) || turned)
         {
             Parrying = 0f;
             if (!hit.Ranged) hit.Source?.Unbalance(CombatRules.ParryPoise, hit.Recover + CombatRules.ParryStun);
@@ -107,8 +109,8 @@ public partial class Combatant : Node3D
             Struck?.Invoke(hit, HitResult.Evaded, 0f);
             return HitResult.Evaded;
         }
-        bool blocked = Guarding && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing);
-        float damage = CombatRules.Damage(hit, CombatRules.IsBehind(from, here, Facing), blocked, hit.Source is { Buffed: > 0f }, Marked > 0f);
+        bool blocked = hit.OnBlade || blade || (Guarding && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing));
+        float damage = hit.OnBlade ? 0f : CombatRules.Damage(hit, CombatRules.IsBehind(from, here, Facing), blocked, hit.Source is { Buffed: > 0f }, Marked > 0f);
         if (Exposed > 0f) damage = Mathf.Round(damage * CombatRules.ExposedMult);
         // A guard is held up with the arms, so they take what gets through
         var on = blocked ? Wounds.Arms : hit.On ?? [BodyZone.Torso];
@@ -119,6 +121,7 @@ public partial class Combatant : Node3D
         (Shield, damage) = (Shield - soaked, damage - soaked);
         Health = Mathf.Max(hit.NeverKills ? 1f : 0f, Health - damage);
         LastHit = on.Length == 1 ? on[0] : null;
+        Blow = blocked ? hit with { At = null, Along = null } : hit;
         if (Wounds.Enabled) Wounds.Take(damage / costs, on, hit.Cuts && !blocked, false);
         Push = new Vector3(hit.Direction.X, 0f, hit.Direction.Z).Normalized() * hit.Knockback * (blocked ? 0.4f : 1f) * (hit.Source?.Weight ?? 1f) / Weight;
         if (blocked)
@@ -143,6 +146,9 @@ public partial class Combatant : Node3D
         return result;
     }
 
+    // Pushed back this fast, m/s, and nothing else
+    public void Shove(Vector3 way, float speed) => Push = (way with { Y = 0f }).Normalized() * speed / Weight;
+
     // Takes this much balance away and stuns this long, damage or not
     public void Unbalance(float poise, float stun)
     {
@@ -157,6 +163,7 @@ public partial class Combatant : Node3D
     public void Heal(float amount) { if (IsAlive) Health = Mathf.Min(MaxHealth, Health + amount); }
 
     public BodyZone? LastHit { get; private set; }  // null when it was more than one part
+    public HitInfo Blow { get; private set; }           // the one that hurt last, none after a fall
 
     // The body as if it stood upright, 1.8 m tall, feet at the origin and facing -Z: from there to where it really is
     private Transform3D Frame()
@@ -182,6 +189,7 @@ public partial class Combatant : Node3D
     public void Suffer(float damage, BodyZone[] on = null, bool fall = false)
     {
         if (!IsAlive || damage <= 0f) return;
+        Blow = null;
         if (Wounds.Enabled) Wounds.Take(damage, on ?? Wounds.All, false, fall);
         Lose(damage);
     }

@@ -6,18 +6,34 @@ namespace ParkourClasses;
 
 public enum BodyZone { Head, Torso, LeftArm, RightArm, LeftLeg, RightLeg }
 
+// How harsh it all is, for everyone. As it stands these are Iron Sparrow's numbers; for most, 1 is the usual and 0 is none of it
+public sealed class WoundRules
+{
+    public float HeadDamage { get; set; } = 2f;         // of the overall health a hit there costs. The torso is 1
+    public float LimbDamage { get; set; } = 0.6f;
+    public float Toughness { get; set; } = 1f;          // how much each part takes before it is crippled
+    public float BleedChance { get; set; } = 1f;
+    public float BloodLoss { get; set; } = 1f;
+    public float BreakChance { get; set; } = 1f;
+    public float Handicap { get; set; } = 1f;           // how much hurt arms, legs and heads hold their owner back
+    public float Healing { get; set; } = 1f;
+}
+
+// What one hit did to one part. Bled is a new bleed, 1 light, 2 heavy
+public readonly record struct Injury(BodyZone Zone, float Damage, bool Cut, int Bled, bool Broke);
+
 // The state of each part of a body: its own health, whether it bleeds, whether it is broken. Overall health stays with the
 // Combatant. No nodes involved. The rules are Iron Sparrow's (src/game/wounds.js); what differs is noted.
 public sealed class Wounds
 {
     public static bool Enabled { get; set; } = true;            // false is one health bar for the whole body, for everyone
+    public static WoundRules Rules { get; set; } = new();
     public static Func<float> Roll { get; set; } = GD.Randf;    // 0 to 1
 
     public const int Count = 6;
     public static readonly BodyZone[] All = Enum.GetValues<BodyZone>(), Arms = [BodyZone.LeftArm, BodyZone.RightArm], Legs = [BodyZone.LeftLeg, BodyZone.RightLeg];
     private static readonly string[] Names = ["head", "torso", "left arm", "right arm", "left leg", "right leg"];
     private static readonly float[] Most = [40f, 100f, 50f, 50f, 60f, 60f];
-    private static readonly float[] Mult = [2f, 1f, 0.6f, 0.6f, 0.6f, 0.6f];            // of the health a hit there costs
     private static readonly float[] Odds = [0.09f, 0.45f, 0.1f, 0.1f, 0.13f, 0.13f];    // where an attack that isn't aimed lands
     private static readonly float[] Shares = [0.05f, 0.35f, 0.1f, 0.1f, 0.2f, 0.2f];    // of a hit that covers the body
 
@@ -31,6 +47,7 @@ public sealed class Wounds
     private readonly bool[] _broken = new bool[Count];
 
     public event Action<string> Worsened;       // "Broken left leg"
+    public event Action<Injury> Hurt;
 
     public static string Name(BodyZone zone) => Names[(int)zone];
     public static bool IsLimb(BodyZone zone) => zone >= BodyZone.LeftArm;
@@ -42,18 +59,18 @@ public sealed class Wounds
     public bool Bleeding => Array.Exists(_bleed, b => b > 0);
 
     // Limbs out of action, 0 to 2
-    private int Out(BodyZone[] pair) { int n = 0; foreach (var z in pair) if (Crippled(z) || Broken(z)) n++; return Enabled ? n : 0; }
+    private int Out(BodyZone[] pair) { int n = 0; foreach (var z in pair) if (Crippled(z) || Broken(z)) n++; return Enabled && Rules.Handicap > 0f ? n : 0; }
     public int ArmsHurt => Out(Arms);
     public int LegsHurt => Out(Legs);
-    public bool Dazed => Enabled && Crippled(BodyZone.Head);
+    public bool Dazed => Enabled && Rules.Handicap > 0f && Crippled(BodyZone.Head);
 
-    public float Pace => LegsHurt switch { 0 => 1f, 1 => 0.7f, _ => 0.5f };
-    public float Force => 1f - 0.2f * ArmsHurt;                                                                 // of blows struck with the hands
-    public float Unsteady => (ArmsHurt switch { 0 => 1f, 1 => 1.8f, _ => 2.5f }) + (Dazed ? 0.6f : 0f);         // times the spread of a shot
-    public float Fumble => 1f + 0.3f * ArmsHurt;                                                                // times how long a reload takes
+    public float Pace => 1f - Rules.Handicap * (LegsHurt switch { 0 => 0f, 1 => 0.3f, _ => 0.5f });
+    public float Force => 1f - 0.2f * Rules.Handicap * ArmsHurt;                                                // of blows struck with the hands
+    public float Unsteady => 1f + Rules.Handicap * ((ArmsHurt switch { 0 => 0f, 1 => 0.8f, _ => 1.5f }) + (Dazed ? 0.6f : 0f));  // times the spread of a shot
+    public float Fumble => 1f + 0.3f * Rules.Handicap * ArmsHurt;                                               // times how long a reload takes
 
     // What a hit there costs in overall health, for each point of damage
-    public float Costs(BodyZone zone) => Mult[(int)zone] * (zone == BodyZone.Head && Dazed ? 1.5f : 1f);
+    public float Costs(BodyZone zone) => (zone == BodyZone.Head ? Rules.HeadDamage : IsLimb(zone) ? Rules.LimbDamage : 1f) * (zone == BodyZone.Head && Dazed ? 1.5f : 1f);
 
     public static BodyZone Any()
     {
@@ -85,22 +102,24 @@ public sealed class Wounds
             int i = (int)z;
             float share = damage * Shares[i] / whole;
             if (share <= 0f) continue;
-            bool was = Crippled(z);
-            _health[i] = Mathf.Max(0f, _health[i] - share);
+            bool was = Crippled(z), whole_ = !_broken[i];
+            int bled = _bleed[i];
+            _health[i] = Mathf.Max(0f, _health[i] - share / Rules.Toughness);
             _hitAgo[i] = 0f;
             if (cuts) Cut(z, share);
             if (IsLimb(z) && !_broken[i])
             {
-                float odds = Crippled(z) ? 1f : fall ? (share >= 5f ? Mathf.Min(0.8f, share / 30f) : 0f) : share >= 20f ? Mathf.Min(0.35f, 0.08f + (share - 20f) / 50f) : 0f;
+                float odds = Rules.BreakChance <= 0f ? 0f : Crippled(z) ? 1f : Rules.BreakChance * (fall ? (share >= 5f ? Mathf.Min(0.8f, share / 30f) : 0f) : share >= 20f ? Mathf.Min(0.35f, 0.08f + (share - 20f) / 50f) : 0f);
                 if (odds >= 1f || (odds > 0f && Roll() < odds)) { _broken[i] = true; Worsened?.Invoke($"Broken {Name(z)}"); }
             }
             else if (!was && Crippled(z)) Worsened?.Invoke($"Crippled {Name(z)}");
+            Hurt?.Invoke(new Injury(z, share, cuts, _bleed[i] > bled ? _bleed[i] : 0, whole_ && _broken[i]));
         }
     }
 
     private void Cut(BodyZone zone, float damage)
     {
-        float heavy = damage >= 15f ? Mathf.Min(0.45f, 0.1f + (damage - 15f) / 60f) : 0f, light = damage >= 5f ? Mathf.Min(0.45f, damage / 45f) : 0f, r = Roll();
+        float heavy = damage >= 15f ? Mathf.Min(0.45f, 0.1f + (damage - 15f) / 60f) * Rules.BleedChance : 0f, light = damage >= 5f ? Mathf.Min(0.45f, damage / 45f) * Rules.BleedChance : 0f, r = Roll();
         int bleed = r < heavy ? 2 : r < heavy + light ? 1 : 0, i = (int)zone;
         if (bleed <= _bleed[i]) return;
         (_bleed[i], _clot[i]) = (bleed, 0f);
@@ -115,7 +134,7 @@ public sealed class Wounds
         {
             _hitAgo[i] += dt;
             if (_bleed[i] == 0) continue;
-            lost += BleedCosts[_bleed[i]] * dt;
+            lost += BleedCosts[_bleed[i]] * Rules.BloodLoss * dt;
             if ((_clot[i] += dt) >= (_bleed[i] == 2 ? HeavyTime : ClotTime)) { _bleed[i]--; _clot[i] = 0f; }
         }
         return lost;
@@ -126,7 +145,7 @@ public sealed class Wounds
     {
         if (Bleeding) return;
         for (int i = 0; i < Count; i++)
-            if ((_health[i] = Mathf.Min(Most[i], _health[i] + MendRate * dt)) >= Most[i]) _broken[i] = false;
+            if ((_health[i] = Mathf.Min(Most[i], _health[i] + MendRate * Rules.Healing * dt)) >= Most[i]) _broken[i] = false;
     }
 
     public void Reset()

@@ -28,7 +28,7 @@ public partial class CalledShotTest : Node
         await Frames(2);
         (_player.UseFamiliarity, _player.Motor.ClumsyMovement, _player.Enemies) = (false, false, false);
         Wounds.Roll = () => 0.999f;
-        try { await Picking(); await Hitting(); await Shooting(); await Slipping(); }
+        try { await Picking(); await Hitting(); await Shooting(); await Cutting(); await Slipping(); }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
         GetTree().Quit(_failures == 0 ? 0 : 1);
@@ -102,6 +102,29 @@ public partial class CalledShotTest : Node
             await Until(() => Foe.Health < Foe.MaxHealth, 60);
             Check($"A bolt at the {Wounds.Name(zone)}", Foe.LastHit == zone, $"{Foe.LastHit}");
         }
+    }
+
+    private async Task Cutting()
+    {
+        _player.UseClass("Fighter");
+        foreach (var (ways, zone) in Calls)
+        {
+            await Face(Vector3.Forward * 1.3f);
+            if (!Classes.Sword.Drawn) Classes.ToggleSword();
+            await Frames(5);
+            foreach (var way in ways) await Push(way, 0.45f);
+            await Tap(ClassController.SwingAction);
+            await Until(() => Foe.Health < Foe.MaxHealth, 60);
+            Check($"A cut at the {Wounds.Name(zone)}", Foe.LastHit == zone, $"{Foe.LastHit}, called {Classes.Called}");
+        }
+        await Frames(40);
+        Input.ActionPress(ClassController.SteerAction);
+        await Frames(5);
+        var had = Classes.Called;
+        Input.ActionPress("look_up", 0.6f); await Frames(12);
+        Check("With LT held the stick is the blade's", Classes.Steering && !Classes.Calling && Classes.Called == had && Glow.Lit == null && Classes.Sword.Spot.Y > 0.1f, $"{had}, {Classes.Called}, blade at {Classes.Sword.Spot}");
+        Free();
+        if (Classes.SwordOut) Classes.ToggleSword();
     }
 
     private async Task Slipping()

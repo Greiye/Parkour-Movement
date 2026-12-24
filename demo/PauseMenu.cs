@@ -139,10 +139,24 @@ public partial class PauseMenu : CanvasLayer
 
         var combat = Group(left, "Combat");
         Toggle(combat, "Infinite knives", () => Player.Weapons.InfiniteKnives, on => Player.Weapons.InfiniteKnives = on);
-        Toggle(combat, "Health for each body part", () => Player.BodyParts, on => Player.BodyParts = on);    // off is one bar for everyone
         Toggle(combat, "Aim at body parts with small stick movements", () => Player.Classes.CalledShots, on => Player.Classes.CalledShots = on);
         Toggle(combat, "Aim sway", () => Player.Camera.AimSway, on => Player.Camera.AimSway = on);
         AddFamiliarity(combat);
+
+        var body = Group(left, "Body parts");
+        Toggle(body, "Health for each body part", () => Player.BodyParts, on => Player.BodyParts = on);    // off is one bar for everyone
+        Toggle(body, "Wounds show on the body", () => WoundMarks.Enabled, on => WoundMarks.Enabled = on);
+        void Rule(string text, float min, float max, float step, System.Func<WoundRules, float> now, System.Action<WoundRules, float> set)
+            => Slide(body, () => $"{text}: {now(Wounds.Rules) * 100f:0}%", min * 100f, max * 100f, step * 100f, () => Mathf.Round(now(Wounds.Rules) * 100f), v => set(Wounds.Rules, (float)v / 100f));
+        Rule("Damage to the head", 0.5f, 5f, 0.25f, r => r.HeadDamage, (r, v) => r.HeadDamage = v);
+        Rule("Damage to arms and legs", 0.1f, 2f, 0.1f, r => r.LimbDamage, (r, v) => r.LimbDamage = v);
+        Rule("Toughness of each part", 0.25f, 4f, 0.25f, r => r.Toughness, (r, v) => r.Toughness = v);
+        Rule("Chance to bleed", 0f, 3f, 0.1f, r => r.BleedChance, (r, v) => r.BleedChance = v);
+        Rule("Blood loss", 0f, 5f, 0.25f, r => r.BloodLoss, (r, v) => r.BloodLoss = v);
+        Rule("Chance to break a limb", 0f, 3f, 0.1f, r => r.BreakChance, (r, v) => r.BreakChance = v);
+        Rule("Slowed by wounds", 0f, 1.5f, 0.1f, r => r.Handicap, (r, v) => r.Handicap = v);
+        Rule("Healing speed", 0f, 5f, 0.25f, r => r.Healing, (r, v) => r.Healing = v);
+        Press(body, "Back to the usual numbers", () => { Wounds.Rules = new(); Refresh(); });
 
         var enemies = Group(left, "Enemies");
         Toggle(enemies, "Practice enemies", () => Player.Enemies, on => Player.Enemies = on);

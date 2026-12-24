@@ -38,9 +38,12 @@ public partial class BodyPartTest : Node
             Rules();
             await Points();
             await Blows();
+            await Sword();
             await Falls();
             await HurtLimbs();
             await Healing();
+            await Marks();
+            await Sliders();
             await Switch();
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
@@ -245,6 +248,136 @@ public partial class BodyPartTest : Node
         Foe.Take(new HitInfo { Source = Self, Damage = 100f, At = Foe.PointOn(BodyZone.Head) });
         await Until(() => Foe.IsAlive, 400);
         Check("So are enemies", Foe.IsAlive && Foe.Wounds.Health(BodyZone.Head) == 1f, "");
+    }
+
+    // The part is the one the blade touches, whichever side it comes from
+    private async Task Sword()
+    {
+        _player.UseClass("Fighter");
+        foreach (var (from, zones) in new (Vector2, BodyZone[])[]
+        {
+            (new(0f, 1f), [BodyZone.Head]), (Vector2.Zero, [BodyZone.Torso]), (new(0f, -1f), Wounds.Legs),
+            (new(1f, 0f), [BodyZone.LeftArm, BodyZone.Torso, BodyZone.Head]), (new(-1f, 0f), [BodyZone.RightArm, BodyZone.Torso, BodyZone.Head]),
+        })
+        {
+            await Face(Near);
+            Look(0f);
+            if (!Classes.Sword.Drawn) Classes.ToggleSword();
+            var sword = Classes.Sword;
+            await Frames(3);
+            Input.ActionPress(ClassController.SteerAction);
+            await Frames(3);
+            Classes.SteerBy(from * 2000f * new Vector2(1f, -1f));
+            await Frames(45);
+            Wounds.Roll = () => 0f;
+            sword.Swing();
+            await Until(() => Dealt > 0f, 60);
+            Wounds.Roll = () => Never;
+            float want = Mathf.Round((from == Vector2.Zero ? sword.ThrustDamage : sword.Damage) * (Foe.LastHit is { } hit ? Foe.Wounds.Costs(hit) : 0f));
+            Check($"A cut from {from} lands where the blade touches", Foe.LastHit is { } on && zones.Contains(on) && Mathf.Abs(Dealt - want) < 2f && Foe.Wounds.Bleed(on) > 0, $"{Foe.LastHit}, {Dealt}, expected {want}, {Foe.Wounds.Summary()}");
+            Input.ActionRelease(ClassController.SteerAction);
+            await Frames(40);
+        }
+        if (Classes.SwordOut) Classes.ToggleSword();
+        _player.UseClass("");
+    }
+
+    // What a hit leaves on the body is on the part it hit, and goes with the wound
+    private async Task Marks()
+    {
+        WoundMarks On() => _foe.FindChildren("*", "", true, false).OfType<WoundMarks>().First();
+        Decal[] Stuck() => _foe.FindChildren("*", "Decal", true, false).OfType<Decal>().Where(d => !d.IsQueuedForDeletion()).ToArray();
+        foreach (var zone in Wounds.All)
+        {
+            await Face(Near);
+            Wounds.Roll = () => 0f;
+            Vector3 at = Foe.PointOn(zone);
+            _foe.TakeHit(16f, at, Vector3.Forward);
+            Wounds.Roll = () => Never;
+            await Frames(2);
+            var all = Stuck();
+            float off = all.Length > 0 ? all[0].GlobalPosition.DistanceTo(at) : 9f;
+            Check($"A bullet marks the {Wounds.Name(zone)}, and it runs", all.Length >= 2 && off < 0.4f && all.All(d => d.GlobalBasis.Y.Dot(Vector3.Back) > (Wounds.Arms.Contains(zone) ? 0f : 0.5f)), $"{all.Length} decals, {off:0.00} m off");
+        }
+        float Run() => Stuck().First(d => d.TextureAlbedo.GetHeight() == 128).Size.Z;
+        float run = Run();
+        await Frames(60);
+        Check("The blood runs further", Run() > run + 0.03f, $"{run:0.00} m, then {Run():0.00}");
+        await Face(Near);
+        Foe.Take(new HitInfo { Source = Self, Damage = 15f, Direction = Vector3.Forward });
+        await Frames(2);
+        bool bruise = On().Count == 1 && Stuck().Length == 1;
+        for (int i = 0; i < 8; i++) _foe.TakeHit(3f, Foe.PointOn(BodyZone.Torso), Vector3.Forward);
+        Check("A blow bruises, and there is a limit", bruise && On().Count == On().MostOnOnePart, $"{bruise}, {On().Count}");
+        float before = Stuck()[0].Modulate.A;
+        Foe.Wounds.Mend(9f);
+        await Frames(2);
+        float faded = Stuck()[0].Modulate.A;
+        Foe.Wounds.Mend(60f);
+        await Frames(3);
+        Check("They fade as it heals", faded < before && On().Count == 0 && Stuck().Length == 0, $"{before:0.00}, {faded:0.00}, {On().Count} left");
+        _foe.TakeHit(10f, Foe.PointOn(BodyZone.Torso), Vector3.Forward);
+        WoundMarks.Enabled = false;
+        await Frames(3);
+        Check("They can be switched off", On().Count == 0, $"{On().Count}");
+        WoundMarks.Enabled = true;
+    }
+
+    // Each slider in the menu does what it says
+    private async Task Sliders()
+    {
+        var menu = _scene.GetNode<PauseMenu>("PauseMenu");
+        menu.Open();
+        menu.Close();
+        var page = menu.FindChildren("*", "CheckButton", true, false).OfType<CheckButton>().First(b => b.Text == "Health for each body part").GetParent();
+        void Slide(string label, double to)
+        {
+            var row = page.FindChildren("*", "Label", true, false).OfType<Label>().First(l => l.Text.StartsWith(label)).GetParent();
+            row.GetChildren().OfType<HSlider>().First().Value = to;
+        }
+        await Face(Near);
+        Slide("Damage to the head", 300);
+        Slide("Damage to arms", 100);
+        _foe.TakeHit(10f, Foe.PointOn(BodyZone.Head), Vector3.Forward);
+        float head = Dealt;
+        _foe.TakeHit(10f, Foe.PointOn(BodyZone.LeftArm), Vector3.Forward);
+        Check("Damage to head and limbs", head == 30f && Dealt == 40f, $"{head}, {Dealt - head}");
+
+        var w = new Wounds();
+        Slide("Toughness", 200);
+        w.Take(60f, [BodyZone.LeftLeg], false, false);
+        Check("Toughness", Near01(w.Health(BodyZone.LeftLeg), 0.5f), $"{w.Health(BodyZone.LeftLeg)}");
+        w.Reset();
+        Wounds.Roll = () => 0.2f;
+        Slide("Chance to bleed", 0);
+        Slide("Chance to break", 0);
+        w.Take(110f, [BodyZone.LeftLeg], true, false);
+        bool none = !w.Bleeding && !w.Broken(BodyZone.LeftLeg);
+        Slide("Chance to bleed", 100);
+        Slide("Chance to break", 300);
+        w.Reset();
+        w.Take(24f, [BodyZone.LeftLeg], true, false);
+        Check("Bleeding and breaking", none && w.Bleeding && w.Broken(BodyZone.LeftLeg), w.Summary());
+        Slide("Blood loss", 0);
+        bool dry = w.Tick(1f) == 0f;
+        Slide("Blood loss", 200);
+        float lost = w.Tick(1f);
+        Check("Blood loss", dry && lost > 1.1f, $"{lost} a second");
+        w.Reset();
+        w.Take(120f, [BodyZone.LeftLeg], false, false);
+        Slide("Slowed", 0);
+        bool free = w.Pace == 1f && w.LegsHurt == 0;
+        Slide("Slowed", 150);
+        Check("Slowed by wounds", free && Near01(w.Pace, 0.55f), $"{w.Pace}");
+        Slide("Healing", 0);
+        w.Mend(1f);
+        float still = w.Health(BodyZone.LeftLeg);
+        Slide("Healing", 500);
+        w.Mend(1f);
+        Check("Healing", still == 0f && Near01(w.Health(BodyZone.LeftLeg), 0.25f), $"{still}, {w.Health(BodyZone.LeftLeg)}");
+        page.GetChildren().OfType<Button>().First(b => b.Text.StartsWith("Back to")).EmitSignal(BaseButton.SignalName.Pressed);
+        Check("Back to the usual", Wounds.Rules is { HeadDamage: 2f, LimbDamage: 0.6f, Toughness: 1f, BleedChance: 1f, BloodLoss: 1f, BreakChance: 1f, Handicap: 1f, Healing: 1f }, "");
+        Wounds.Roll = () => Never;
     }
 
     private async Task Switch()

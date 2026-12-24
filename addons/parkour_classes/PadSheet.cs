@@ -77,7 +77,7 @@ public static class PadSheet
         var layers = kit.Sheet.ToArray();
         var shared = new List<(PadPart, string)>
         {
-            (PadPart.LeftStick, "Move, aim dodges and throws"), (PadPart.RightStick, "Flick: next target"), (PadPart.FaceBottom, "Jump, vault, climb"), (PadPart.R3, "Lock on, or weapons away"),
+            (PadPart.LeftStick, "Move, aim dodges and throws"), (PadPart.RightStick, "Nudge: body part, flick: target"), (PadPart.FaceBottom, "Jump, vault, climb"), (PadPart.R3, "Lock on, or weapons away"),
         };
         if (!kit.ClaimsSprintToggle) shared.Add((PadPart.L3, "Sprint"));
         if (layers.Length > 0) layers[0] = layers[0] with { Lines = [.. layers[0].Lines, .. shared] };

@@ -15,7 +15,7 @@ public enum GainRate { Off, Normal, X10, X100, Max }
 // XP kept per weapon on the character is adapted from Weapon Mastery by Sk (MIT, see WeaponMastery-LICENSE.txt).
 public sealed class WeaponFamiliarity
 {
-    public const string Pistol = "pistol", Knife = "knife", Daggers = "daggers", Unarmed = "unarmed", Hammer = "hammer";
+    public const string Pistol = "pistol", Knife = "knife", Daggers = "daggers", Unarmed = "unarmed", Hammer = "hammer", Sword = "sword";
 
     public const float MaxXp = 3000f, Curve = 0.6f;
     public const float CarryOver = 0.5f;                                // of the best weapon in the same family
@@ -30,9 +30,9 @@ public sealed class WeaponFamiliarity
     public static readonly Dictionary<string, WeaponFamily> Families = new()
     {
         [Pistol] = WeaponFamily.Handguns, [Knife] = WeaponFamily.Blades, [Daggers] = WeaponFamily.Blades, [Unarmed] = WeaponFamily.Unarmed,
-        [Hammer] = WeaponFamily.Bludgeons,
+        [Hammer] = WeaponFamily.Bludgeons, [Sword] = WeaponFamily.Blades,
     };
-    public static readonly HashSet<string> Heavy = [Hammer];
+    public static readonly HashSet<string> Heavy = [Hammer, Sword];
 
     public static string KindOf(string weapon) => weapon.Split('#')[0];
     public static WeaponFamily? FamilyOf(string weapon) => Families.TryGetValue(KindOf(weapon), out var family) ? family : null;
@@ -40,6 +40,7 @@ public sealed class WeaponFamiliarity
 
     public GainRate Rate { get; set; } = GainRate.Normal;
     public Dictionary<WeaponFamily, float> LearnSpeed { get; } = new();     // 1 where nothing is set. A class sets its own
+    public Dictionary<string, float> LearnKind { get; } = new();            // on top of that, for one kind of weapon in it
     public Func<string, float> SkillSpeed { get; set; }                     // set by the host: how fast the character's skills let them learn this weapon
 
     // For the host to save and load. UsedToWeight is the weight the hands expect, kg, UsedToParts the part they expect in each slot.
@@ -117,7 +118,7 @@ public sealed class WeaponFamiliarity
             _parts[at] = fitted with { New = left };
         }
 
-        float learn = (FamilyOf(weapon) is { } family ? LearnSpeed.GetValueOrDefault(family, 1f) : 1f) * (SkillSpeed?.Invoke(weapon) ?? 1f);
+        float learn = (FamilyOf(weapon) is { } family ? LearnSpeed.GetValueOrDefault(family, 1f) : 1f) * LearnKind.GetValueOrDefault(KindOf(weapon), 1f) * (SkillSpeed?.Invoke(weapon) ?? 1f);
         float had = Xp.GetValueOrDefault(weapon), limit = hit ? MaxXp : XpFor(PracticeLimit);
         if (had < limit) Xp[weapon] = MathF.Min(limit, had + xp * learn * (hit ? 1f : PracticeShare));
     }

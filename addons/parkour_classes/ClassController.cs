@@ -54,15 +54,15 @@ public partial class ClassController : Node
     private bool _flicked;
 
     private bool Able => Self.IsAlive && Self.Stunned <= 0f && Self.HeldBy == null;
-    public bool CanAct => KitHasButtons && Able && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f;
-    public bool CanDodge => KitHasButtons && Able && Motor.FreeToAct && _recover <= 0f && (!Striker.IsBusy || Striker.HasLanded);
+    public bool CanAct => KitHasButtons && Able && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && !Sword.IsBusy;
+    public bool CanDodge => KitHasButtons && Able && Sword.State is not (SwordState.Swing or SwordState.Bounce or SwordState.Bound) && Motor.FreeToAct && _recover <= 0f && (!Striker.IsBusy || Striker.HasLanded);
 
     // An attack out of a wall run, a slide, a hang
     public bool CanActMoving => TriggersLive && !Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f;
 
-    public bool BlocksJump => Self.Stunned > 0f || Self.Rooted > 0f || Self.Wounds.LegsHurt == 2 || Self.HeldBy != null || (Kit?.BlocksJump ?? false);
+    public bool BlocksJump => Self.Stunned > 0f || Self.Rooted > 0f || Self.Wounds.LegsHurt == 2 || Self.HeldBy != null || Sword.Other != null || (Kit?.BlocksJump ?? false);
     public float MoveScale => !Able ? 0f : Kit == null ? (Shover?.MoveScale ?? 1f) * Self.Wounds.Pace
-        : Self.Pace * (Shover?.MoveScale ?? 1f) * Kit.Definition.SpeedScale * (InCombat ? Kit.MoveScale : 1f) * (Striker.IsBusy || _recover > 0f ? 0.35f : 1f) * (Self.Guarding ? 0.5f : 1f);
+        : Self.Pace * (Shover?.MoveScale ?? 1f) * Kit.Definition.SpeedScale * (InCombat ? Kit.MoveScale : 1f) * (Striker.IsBusy || _recover > 0f ? 0.35f : 1f) * (Self.Guarding ? 0.5f : 1f) * SwordPace;
 
     // How quickly the feet change speed. The host multiplies its ground acceleration by it.
     public float Grip => 1f / (Self.Weight * Self.Weight);
@@ -92,6 +92,7 @@ public partial class ClassController : Node
         Self.Struck += (_, result, _) => { if (Kit != null && result != HitResult.None) { _quiet = 0f; if (!InCombat && Self.IsAlive) Draw(); } };
         Striker.Started += _ => _quiet = 0f;
         Striker.Aim = strike => ZoneFor(false, strike.Left);
+        ReadySword();
     }
 
     // Null goes back to plain parkour.
@@ -100,6 +101,7 @@ public partial class ClassController : Node
         if (Kit != null)
         {
             StandDown();
+            SwordOut = false;
             Kit.Unequip();
             GiveBack();
             Motor.Moves = _moves;
@@ -116,7 +118,9 @@ public partial class ClassController : Node
         if (Striker.Familiarity is { } known)
         {
             known.LearnSpeed.Clear();
+            known.LearnKind.Clear();
             if (kit != null) foreach (var (family, speed) in kit.Definition.Learns) known.LearnSpeed[family] = speed;
+            if (kit != null) foreach (var (kind, speed) in kit.Definition.LearnsKind) known.LearnKind[kind] = speed;
         }
         if (kit == null)
         {
@@ -171,7 +175,13 @@ public partial class ClassController : Node
         if (!foe.Armed) return null;
         var item = foe.Holding ?? ParkourWeapons.WeaponItem.New(ParkourWeapons.Weapon.Knife);
         (foe.Armed, foe.Holding) = (false, null);
-        Weapons?.TakeFromEnemy(item);
+        if (item.Slot == ParkourWeapons.Weapon.Sword)
+        {
+            item.Taken = SwordOut = true;
+            Sword.Item = item;
+            Weapons?.Familiarity?.TakenFromEnemy(item.Id);
+        }
+        else Weapons?.TakeFromEnemy(item);
         return item;
     }
 
@@ -208,6 +218,7 @@ public partial class ClassController : Node
         if (slide != null) { Kit.Forget(PadSlot.RB); Striker.Cancel(); Self.Guarding = false; }
         if (InCombat) Kit.Tick(dt, wishDir);
         Self.HeadShift = Kit.Lean.Head(Self.Facing);
+        TickSword(dt);
         Striker.Tick(dt);
 
         // Last, so the motor's step this frame sees the right buttons
@@ -304,6 +315,7 @@ public partial class ClassController : Node
         Target = null;
         _recover = 0f;
         Striker.Cancel();
+        Sword.Drawn = Sword.Steering = false;
         Self.Guarding = false;
         Kit.Exit();
         Kit.ForgetPresses();
@@ -345,6 +357,7 @@ public partial class ClassController : Node
     // The stick has to come back to the middle before it can change target again
     private void Flick()
     {
+        if (Steering) { _flicked = true; return; }
         if (!FlickTargets || !FacesTarget || !InputMap.HasAction(LookLeftAction) || !InputMap.HasAction(LookRightAction)) return;
         float push = Input.GetAxis(LookLeftAction, LookRightAction);
         if (Mathf.Abs(push) < 0.3f) { _flicked = false; return; }

@@ -9,8 +9,6 @@ namespace ParkourClasses;
 public partial class ClassController
 {
     [Export] public bool CalledShots { get; set; } = true;
-    [Export] public StringName LookUpAction { get; set; } = "look_up";
-    [Export] public StringName LookDownAction { get; set; } = "look_down";
     [Export] public float CallPixels { get; set; } = 40f;       // of mouse movement for one step
 
     private const float CallPush = 0.12f, CallRest = 0.05f, CallDwell = 0.07f;     // of the stick, past its dead zone; seconds
@@ -23,7 +21,7 @@ public partial class ClassController
     private bool _pushed;
 
     // The look belongs to the part aimed at, not the camera
-    public bool Calling => CalledShots && FacesTarget && KitHasButtons;
+    public bool Calling => CalledShots && FacesTarget && KitHasButtons && !Steering;
     public BodyZone? Called => CalledShots && FacesTarget && Target == _calledOn ? _called : null;      // null until one is picked
 
     // Which part an attack goes for just now. A right hand reaches their left side
@@ -46,7 +44,7 @@ public partial class ClassController
     {
         get
         {
-            if (!CalledShots || Kit == null || !FacesView || (IsInstanceValid(Target) && !FacesTarget)) return null;
+            if (!CalledShots || Kit == null || !FacesView || Steering || (IsInstanceValid(Target) && !FacesTarget)) return null;
             var foe = IsInstanceValid(Target) ? Target : Kit.Aims ? UnderCrosshair() : Near(1.6f);
             return foe is { IsAlive: true } ? (foe, ZoneFor(Kit.Aims, Striker.Current?.Left ?? false)) : null;
         }
@@ -72,6 +70,7 @@ public partial class ClassController
 
     private void TickCalls(float dt)
     {
+        Sword.Called = Called is { } part ? (CutFor(part), part) : null;
         _nudge *= Mathf.Exp(-5f * dt);
         if (Target != _calledOn) (_calledOn, _called, _nudge, _pushed) = (Target, null, Vector2.Zero, true);     // the push that changed target picks nothing
         if (!Calling || !InputMap.HasAction(LookUpAction) || !InputMap.HasAction(LookLeftAction)) { _pushed = true; return; }
@@ -80,6 +79,15 @@ public partial class ClassController
         if (_pushed || stick.Length() < CallPush || (_pushing += dt) < CallDwell) return;
         _pushed = true;
         Call(stick);
+    }
+
+    // Where a cut at that part starts: over the head, low for a leg, straight in for the torso, and from an arm's own side
+    private Vector2 CutFor(BodyZone part)
+    {
+        if (part is BodyZone.Head) return Vector2.Down;     // (0, 1), which is up for a blade
+        if (part is BodyZone.Torso) return Vector2.Zero;
+        float side = (Target.PointOn(part) - Target.Body.GlobalPosition).Dot(Aim.Cross(Vector3.Up)) >= 0f ? 1f : -1f;
+        return part is BodyZone.LeftArm or BodyZone.RightArm ? new(side, 0f) : new(side * 0.4f, -0.9f);
     }
 
     // One step that way, as they are seen: right is the player's right, whichever way they face
