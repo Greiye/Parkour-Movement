@@ -2121,6 +2121,7 @@ public partial class ParkourSmokeTest : Node
         string keys = menu.MovesText;
         Check("Moves list shows keys and unlocks", keys.Contains("Hold C, or Z") && keys.Contains("Agility 14") && !keys.Contains("{") && !keys.Contains("not bound"), $"{MoveList.All.Length} moves");
         async Task Down(int times) { for (int i = 0; i < times; i++) await Button(JoyButton.DpadDown); }
+        async Task DownTo(string page) { for (int i = 0; i < 30 && !((GetViewport().GuiGetFocusOwner() as Button)?.Text.Contains(page) ?? false); i++) await Down(1); }
         await Down(3); // past the class and the moves list, to Movement
         await Button(JoyButton.DpadRight);
         await Down(3);
@@ -2150,14 +2151,14 @@ public partial class ParkourSmokeTest : Node
         // Pick a station and the slow motion speed, by gamepad
         GetNode<TestStations>("ParkourTest/Stations").Go(0);
         await Button(JoyButton.Start);
-        await Down(10); // Practice
+        await DownTo("Practice");
         for (int i = 0; i < 4; i++) await Button(JoyButton.DpadRight);
         await Button(JoyButton.A); // straight from the slider
         await Frames(3);
         var third = TestStations.All[3];
         Check("Picks a test station in the menu", !menu.Visible && _player.Motor.Row.Rating == third.Rating && _player.GlobalPosition.DistanceTo(third.Position) < 0.3f, third.Title);
         await Button(JoyButton.Start);
-        await Down(10);
+        await DownTo("Practice");
         await Button(JoyButton.A);
         await Down(4);
         for (int i = 0; i < 3; i++) await Button(JoyButton.DpadRight);
