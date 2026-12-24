@@ -7,7 +7,7 @@ namespace ParkourClasses;
 // A Trapper whose traps walk: a scout that flies along and a squire that holds the spot it is thrown at. The Tinkerer alone has only a shove.
 public class TinkererKit : TrapperKit
 {
-    public override ClassDefinition Definition { get; } = new("Tinkerer", 10, 1f, MoveSet.All, [], 90f, 0.9f);
+    public override ClassDefinition Definition { get; } = new("Tinkerer", 10, 1f, MoveSet.All, [], 90f, 0.9f) { Shirt = new(0.03f, 0.55f, 0.52f) };
     private static readonly Strike Shove = new(1.7f, 1.4f, 2f, 0.1f, 0.25f) { Poise = 14f, Knockback = 7f, Both = true };
     private static readonly AllyStats
         ScoutStats = new("Scout", 40f, 5f, 8f, 1.1f, 6f, CombatFx.Frost) { Flies = true, Shoots = true, Life = 60f, Weight = 0.5f },

@@ -114,10 +114,10 @@ The demo names gamepad buttons as on a Nintendo-style pad: B at the bottom, A on
 | Attack / aim | Left / right mouse | RT / LT |
 | Slow motion on and off | X | D-pad left |
 | Pause menu and moves list | Esc | Start |
-| Camera: third person, over the shoulder, first person | T | R3 |
+| Camera: third person, over the shoulder, first person | T | Back |
 | Agility down / up | `[` / `]` | Slider in the pause menu |
 | Photo / start or stop recording | P / V | D-pad up / down |
-| Reset | R | Back |
+| Reset | R | Hold Back |
 | Hide on-screen text | H | – |
 
 Wall runs start on their own: jump alongside a wall while holding forward, then Space to leap off. The on-screen readout shows the current rating, unlocked maneuvers and the last maneuver fired.
@@ -135,9 +135,11 @@ The soldier is animated with CC0 clips from Mesh2Motion (see `demo/models/CREDIT
 ## Pause menu
 The panel at the bottom right shows what each button does at that moment, with a class or without.
 
-On the station slider, the bottom button (or Enter) goes straight to that station.
+The options are in groups on the left: Movement, Combat, Enemies, Stats, Camera and screen, Sound and Practice. The group you stand on shows on the right. Right or the bottom button goes into it, the right button goes back, and LB and RB (Page Up and Page Down) turn to the next group. To add an option, add a line to its group in `AddOptions` in `demo/PauseMenu.cs`: `Toggle(combat, "Parry", () => x.Parry, on => x.Parry = on);`, or `Slide` or `Choice` for a slider or a list.
 
-LB and RB (Page Up and Page Down) turn from the moves list to a picture of the gamepad with every button named: on foot, climbing and limp, and each class. [The same sheet to print](docs/gamepad-sheet.pdf) is made from the same lines (`demo/PadPages.cs` and each class's `Sheet`). After changing them, run `godot --headless --fixed-fps 60 --path . res://tests/pad_sheet_test.tscn -- --write` and print `docs/gamepad-sheet.html` to PDF. Without `--write` it tests the sheet against the real buttons.
+On the station slider in Practice, the bottom button (or Enter) goes straight to that station.
+
+On **Moves and buttons**, where the menu opens, LB and RB turn from the moves list to a picture of the gamepad with every button named: on foot, climbing and limp, and each class. [The same sheet to print](docs/gamepad-sheet.pdf) is made from the same lines (`demo/PadPages.cs` and each class's `Sheet`). After changing them, run `godot --headless --fixed-fps 60 --path . res://tests/pad_sheet_test.tscn -- --write` and print `docs/gamepad-sheet.html` to PDF. Without `--write` it tests the sheet against the real buttons.
 
 Esc or Start lists every move with its button, the rating it needs and its current limits. Pick a test station and set the slow motion speed (10–90%) there too. Switches turn the climbing, parkour and free-running layers on and off, turn on infinite knives, magic moves and automatic vaulting (these last two are off by default), and turn off the slow motion button, attempts beyond your agility, motion smoothing, speed effects and first-person tilt. The list comes from `MoveList` in the addon, so your own menu can use it.
 

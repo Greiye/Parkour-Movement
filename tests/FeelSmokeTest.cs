@@ -62,6 +62,14 @@ public partial class FeelSmokeTest : Node
         var shirt = (MeshInstance3D)foes[0].FindChildren("body_Cube", "MeshInstance3D", true, false)[0];
         var red = (shirt.GetSurfaceOverrideMaterial(0) as StandardMaterial3D)?.AlbedoColor ?? Colors.Black;
         Check("They are the player's model in a red shirt", shirt.Mesh == mine.Mesh && red.R > 3f * red.G && red.R > 3f * red.B, $"{red}");
+        Color? Worn() => (mine.GetSurfaceOverrideMaterial(0) as StandardMaterial3D)?.AlbedoColor;
+        var worn = new List<(string Name, Color Shirt)> { ("Enemy", red) };
+        foreach (string name in DemoPlayer.ClassNames.Skip(1)) { _player.UseClass(name); worn.Add((name, Worn() ?? red)); }
+        static float Apart(Color a, Color b) => new Vector3(a.R - b.R, a.G - b.G, a.B - b.B).Length();
+        var alike = (from a in worn from b in worn where a.Name != b.Name orderby Apart(a.Shirt, b.Shirt) select (a.Name, b.Name, Gap: Apart(a.Shirt, b.Shirt))).First();
+        Check("Every class has a shirt of its own", alike.Gap > 0.2f, $"closest: {alike}");
+        _player.UseClass("None");
+        Check("Without a class it is the old shirt again", Worn() == null, "");
         var roamer = foes.Single(f => f.Mode == DummyMode.Roam);
         Vector3 home = roamer.GlobalPosition;
         float far = 0f, still = 0f;

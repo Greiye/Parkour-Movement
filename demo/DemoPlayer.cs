@@ -51,6 +51,8 @@ public partial class DemoPlayer : CharacterBody3D
     private SoldierAnimator _animator;
 
     private bool _sprintToggled;
+    private const float HoldToReset = 0.6f;
+    private float _backHeld = -1f;      // seconds, below zero when it isn't
     private bool _usingPad;
     private Label _help;
     private float _spawnYaw;
@@ -318,6 +320,7 @@ public partial class DemoPlayer : CharacterBody3D
     public void UseClass(string name)
     {
         Classes.Use(KitNamed(name));
+        CombatDummy.Dress(Visual, Classes.Kit?.Definition.Shirt);
         if (Classes.Kit is not GrapplerKit grappler) return;
         grappler.Hold.Taken += () => HitSounds.Play("seize", GlobalPosition + Vector3.Up * 1.2f);
         grappler.Hold.MoveStarted += move =>
@@ -384,14 +387,28 @@ public partial class DemoPlayer : CharacterBody3D
 
         if (e.IsActionPressed("agility_up")) Motor.Agility.Rating = Mathf.Min(Motor.Agility.Rating + 1, AgilityTable.Max);
         if (e.IsActionPressed("agility_down")) Motor.Agility.Rating = Mathf.Max(Motor.Agility.Rating - 1, AgilityTable.Min);
-        // With a class, R3 is lock-on
-        if (e.IsActionPressed("camera_view") && !(e is InputEventJoypadButton && Classes.Kit != null)) { Camera.Cycle(); Flash(ViewName()); }
+        // The pad's Back is both: a tap changes the view, holding it starts over
+        if (e is InputEventJoypadButton && e.IsAction("camera_view"))
+        {
+            if (e.IsPressed()) _backHeld = 0f;
+            else if (_backHeld >= 0f) { _backHeld = -1f; NextView(); }
+        }
+        else if (e.IsActionPressed("camera_view")) NextView();
         if (e.IsActionPressed("sprint_toggle") && !(Classes.KitHasButtons && Classes.Kit.ClaimsSprintToggle)) _sprintToggled = !_sprintToggled;
-        if (e.IsActionPressed("reset")) Respawn();
+        if (e.IsActionPressed("reset") && e is not InputEventJoypadButton) Respawn();
+    }
+
+    private void NextView()
+    {
+        Camera.Cycle();
+        Flash(ViewName());
     }
 
     public override void _PhysicsProcess(double delta)
     {
+        // Let go in the pause menu counts as neither
+        if (_backHeld >= 0f && !Input.IsActionPressed("camera_view")) _backHeld = -1f;
+        if (_backHeld >= 0f && (_backHeld += (float)delta) >= HoldToReset) { _backHeld = -1f; Respawn(); }
         float dt = (float)delta;
         Look(dt / (float)Engine.TimeScale); // looking round stays quick in slow motion
         Vector2 input = Input.GetVector("left", "right", "forward", "backward");
@@ -550,7 +567,7 @@ public partial class DemoPlayer : CharacterBody3D
             (Task != "" ? "\n" + MoveList.Fill(Task, _usingPad) : "");
         Pad.UsingPad = _usingPad;
         _help.Text = _usingPad
-            ? "D-pad right weapon, left slow motion, up photo, down record\nBack reset, Start pause, moves and test stations"
+            ? "D-pad right weapon, left slow motion, up photo, down record\nBack camera, hold it to start over, Start pause, moves and test stations"
             : (Classes.Kit == null ? "WASD move, Alt walk, Z prone, 1 pistol, 2 knife, 3 hammer, X slow motion, [ / ] agility\n" : "") + "R reset, Esc pause, moves and test stations\nT camera, P photo, V record, H hide this";
     }
 

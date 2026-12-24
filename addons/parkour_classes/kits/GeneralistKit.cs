@@ -7,7 +7,7 @@ namespace ParkourClasses;
 // A bit of everyone: a bow, a blade, a bolt and a snare, each a lighter version of a specialist's. Using one tool right after another is what pays.
 public class GeneralistKit : ClassKit
 {
-    public override ClassDefinition Definition { get; } = new("Generalist", 9, 1f, MoveSet.All, [], 105f);
+    public override ClassDefinition Definition { get; } = new("Generalist", 9, 1f, MoveSet.All, [], 105f) { Shirt = new(0.5f, 0.5f, 0.52f) };
 
     public override KitAction[] Actions { get; } =
     [

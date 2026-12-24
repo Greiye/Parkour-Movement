@@ -2115,11 +2115,24 @@ public partial class ParkourSmokeTest : Node
         Check("Escape pauses", menu.Visible && GetTree().Paused && _player.GlobalPosition == at, "frozen in the air");
         string keys = menu.MovesText;
         Check("Moves list shows keys and unlocks", keys.Contains("Hold C, or Z") && keys.Contains("Agility 14") && !keys.Contains("{") && !keys.Contains("not bound"), $"{MoveList.All.Length} moves");
-        for (int i = 0; i < 3; i++) await Button(JoyButton.DpadDown); // past the station picker
+        async Task Down(int times) { for (int i = 0; i < times; i++) await Button(JoyButton.DpadDown); }
+        await Down(3); // past the class and the moves list, to Movement
+        await Button(JoyButton.DpadRight);
+        await Down(3);
         await Button(JoyButton.A);
         string pad = menu.MovesText;
         Check("Gamepad toggles magic in the menu", !_player.Motor.AllowMagic && pad.Contains("Hold A. A rises") && !pad.Contains("not bound"), "off, gamepad buttons shown");
         await Button(JoyButton.A);
+        string Lit() => (GetViewport().GuiGetFocusOwner() as Button)?.Text;
+        await Button(JoyButton.B);
+        string back = Lit();
+        await Button(JoyButton.RightShoulder);
+        string next = Lit();
+        await Button(JoyButton.A);
+        string first = Lit();
+        await Button(JoyButton.LeftShoulder);
+        Check("B goes back to the groups, LB and RB turn them", menu.Visible && back == "Movement" && next == "Combat" && first == "Infinite knives" && Lit() == "Stamina", $"{back}, {next}, {first}, {Lit()}");
+        await Button(JoyButton.B);
         await Button(JoyButton.B);
         await Frames(2);
         Check("B closes the menu", !menu.Visible && !GetTree().Paused && _player.Motor.AllowMagic && !_player.Motor.IsCrouching, "running again");
@@ -2132,16 +2145,18 @@ public partial class ParkourSmokeTest : Node
         // Pick a station and the slow motion speed, by gamepad
         GetNode<TestStations>("ParkourTest/Stations").Go(0);
         await Button(JoyButton.Start);
-        await Button(JoyButton.DpadDown);
-        for (int i = 0; i < 3; i++) await Button(JoyButton.DpadRight);
+        await Down(9); // Practice
+        for (int i = 0; i < 4; i++) await Button(JoyButton.DpadRight);
         await Button(JoyButton.A); // straight from the slider
         await Frames(3);
         var third = TestStations.All[3];
         Check("Picks a test station in the menu", !menu.Visible && _player.Motor.Row.Rating == third.Rating && _player.GlobalPosition.DistanceTo(third.Position) < 0.3f, third.Title);
         await Button(JoyButton.Start);
-        for (int i = 0; i < 9; i++) await Button(JoyButton.DpadDown);
+        await Down(9);
+        await Button(JoyButton.A);
+        await Down(4);
         for (int i = 0; i < 3; i++) await Button(JoyButton.DpadRight);
-        await Button(JoyButton.B);
+        await Button(JoyButton.Start);
         await Tap("slowmo");
         await Frames(40);
         double slow = Engine.TimeScale;
@@ -2149,6 +2164,22 @@ public partial class ParkourSmokeTest : Node
         await Frames(40);
         Check("Slow motion speed can be set", Mathf.Abs(slow - 0.5) < 0.01 && Engine.TimeScale == 1.0, $"{slow:0.00}");
         _player.SlowMotion.Scale = 0.35f;
+
+        // Every switch: flipped, it stays so the next time the menu opens
+        var stuck = new List<string>();
+        var switches = menu.FindChildren("*", "CheckButton", true, false).Cast<CheckButton>().ToArray();
+        foreach (var one in switches)
+        {
+            menu.Open();
+            bool was = one.ButtonPressed;
+            one.ButtonPressed = !was;
+            menu.Close();
+            menu.Open();
+            if (one.ButtonPressed == was) stuck.Add(one.Text);
+            one.ButtonPressed = was;
+            menu.Close();
+        }
+        Check("Every switch in the menu works", stuck.Count == 0, stuck.Count == 0 ? $"{switches.Length} switches" : string.Join(", ", stuck));
     }
 
     private async Task AutoVault()
@@ -3241,10 +3272,10 @@ public partial class ParkourSmokeTest : Node
             return camera.Camera.GlobalPosition.DistanceTo(head);
         }
         float third = await Distance();
-        await Button(JoyButton.RightStick);
+        await Button(JoyButton.Back);
         float early = camera.Arm.SpringLength;
         float shoulder = await Distance();
-        await Button(JoyButton.RightStick);
+        await Button(JoyButton.Back);
         float first = await Distance();
         var head = (GeometryInstance3D)_player.Visual.FindChild("head_Cube_016", true, false).GetChild(0);
         var hand = (GeometryInstance3D)_player.Visual.FindChild("hand_r_Cube_015", true, false).GetChild(0);
@@ -3255,11 +3286,36 @@ public partial class ParkourSmokeTest : Node
         Check("First person sinks with the body", camera.Camera.GlobalPosition.Y < eyes - 0.3f && _player.Motor.IsCrouching, $"{eyes:0.0} to {camera.Camera.GlobalPosition.Y:0.0} m");
         await Tap("slide");
         await Frames(20);
-        await Button(JoyButton.RightStick);
+        await Button(JoyButton.Back);
         float back = await Distance();
         Check("Camera morphs between views", early > 1.7f && early < 4f, $"passing {early:0.0} m");
         Check("Camera views", third > 3.5f && shoulder > 1.2f && shoulder < 2f && first < 0.25f && back > 3.5f,
             $"{third:0.0} m, {shoulder:0.0} m, {first:0.00} m, {back:0.0} m");
+
+        // Back is the view with a class too, and R3 never is
+        var view = camera.View;
+        await Button(JoyButton.RightStick);
+        bool still = camera.View == view;
+        _player.UseClass("Fighter");
+        await Button(JoyButton.RightStick);
+        still &= camera.View == view;
+        await Button(JoyButton.Back);
+        Check("Back changes the view with a class, R3 only locks on", still && camera.View != view, $"{view} to {camera.View}");
+
+        // Held, it starts over and leaves the view alone
+        view = camera.View;
+        Vector3 away = _player.GlobalPosition;
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Pressed = true });
+        await Frames(20);
+        bool early20 = _player.GlobalPosition.DistanceTo(away) < 0.5f;
+        await Frames(30);
+        float moved = _player.GlobalPosition.DistanceTo(away);
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Pressed = false });
+        await Frames(2);
+        Check("Holding Back starts over", early20 && moved > 3f && camera.View == view, $"moved {moved:0.0} m, still {camera.View}");
+        _player.UseClass("None");
+        while (camera.View != CameraView.ThirdPerson) camera.Cycle();
+        await Frames(30);
     }
 
     private async Task<float> RunSpeed(int rating)
