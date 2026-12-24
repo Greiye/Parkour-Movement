@@ -22,10 +22,10 @@ public class RogueKit : ClassKit
     public override string WeaponInHand => _aiming ? Weapons.IdOf(Weapon.Knife) : Daggers;
 
     private static readonly Strike
-        OffHand = new(1.25f, 1.4f, 7f, 0.05f, 0.13f) { BackstabMult = 2f, Left = true, Blade = true, Weapon = Daggers },
-        MainHand = new(1.25f, 1.4f, 9f, 0.07f, 0.16f) { BackstabMult = 2f, Blade = true, Weapon = Daggers },
+        OffHand = new(1.25f, 1.4f, 7f, 0.05f, 0.13f) { Poise = 4f, BackstabMult = 2f, Left = true, Blade = true, Weapon = Daggers },
+        MainHand = new(1.25f, 1.4f, 9f, 0.07f, 0.16f) { Poise = 5f, BackstabMult = 2f, Blade = true, Weapon = Daggers },
         Takedown = new(1.6f, 7f, 30f, 0.05f, 0.4f) { Stun = 0.6f, Unblockable = true, Blade = true, Weapon = Daggers, Xp = 25f },
-        Shove = new(1.1f, 1.2f, 3f, 0.06f, 0.25f) { Knockback = 6f, Both = true };
+        Shove = new(1.1f, 1.2f, 3f, 0.06f, 0.25f) { Poise = 15f, Knockback = 6f, Both = true };
 
     private const float FlowTime = 1.2f, TakedownRange = 1.5f, StealthMult = 1.3f;
     private const int MostFlow = 5;

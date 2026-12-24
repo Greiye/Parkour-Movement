@@ -21,13 +21,13 @@ public class FighterKit : ClassKit
     private const string Knife = ParkourWeapons.WeaponFamiliarity.Knife, Fists = ParkourWeapons.WeaponFamiliarity.Unarmed;
 
     private static readonly Strike
-        Light = new(1.45f, 1.6f, 8f, 0.07f, 0.16f) { Blade = true, Weapon = Knife },
-        LastLight = new(1.45f, 1.6f, 12f, 0.07f, 0.3f) { Knockback = 5.5f, Blade = true, Weapon = Knife, Xp = 15f },
-        Heavy = new(1.65f, 1.8f, 20f, 0.26f, 0.34f) { Knockback = 8.25f, Weapon = Fists, Xp = 25f },
-        Shove = new(1.05f, 1.2f, 10f, 0.1f, 0.35f) { Knockback = 13f, Stun = 0.4f, Unblockable = true, Both = true },
-        Spin = new(2f, 7f, 14f, 0.12f, 0.35f) { Knockback = 7f, Weapon = Fists, Xp = 15f },
-        Leap = new(1.55f, 1.8f, 20f, 0.2f, 0.3f) { Knockback = 5f, Stun = 0.35f, Weapon = Fists, Xp = 25f },
-        Bash = new(1.25f, 1.4f, 8f, 0.1f, 0.3f) { Knockback = 8f, Stun = 0.9f, Unblockable = true, Both = true },
+        Light = new(1.45f, 1.6f, 8f, 0.07f, 0.16f) { Poise = 6f, Blade = true, Weapon = Knife },
+        LastLight = new(1.45f, 1.6f, 12f, 0.07f, 0.3f) { Poise = 12f, Knockback = 5.5f, Blade = true, Weapon = Knife, Xp = 15f },
+        Heavy = new(1.65f, 1.8f, 20f, 0.26f, 0.34f) { Poise = 20f, Knockback = 8.25f, Weapon = Fists, Xp = 25f },
+        Shove = new(1.05f, 1.2f, 10f, 0.1f, 0.35f) { Poise = 18f, Knockback = 13f, Stun = 0.4f, Unblockable = true, Both = true },
+        Spin = new(2f, 7f, 14f, 0.12f, 0.35f) { Poise = 15f, Knockback = 7f, Weapon = Fists, Xp = 15f },
+        Leap = new(1.55f, 1.8f, 20f, 0.2f, 0.3f) { Poise = 15f, Knockback = 5f, Stun = 0.35f, Weapon = Fists, Xp = 25f },
+        Bash = new(1.25f, 1.4f, 8f, 0.1f, 0.3f) { Poise = 18f, Knockback = 8f, Stun = 0.9f, Unblockable = true, Both = true },
         WarCry = new(3f, 7f, 0f, 0f, 0.1f) { Knockback = 9.5f, Stun = 0.25f, Cry = true };
 
     private const float ChainTime = 0.7f;

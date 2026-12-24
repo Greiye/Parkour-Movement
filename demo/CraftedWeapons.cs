@@ -18,9 +18,11 @@ public partial class CraftedWeapons : Node
     public Dictionary<Made, WeaponItem> Carried { get; } = new();
 
     private readonly HashSet<Made> _worn = new();
+    private Practice _practice;
 
     public override void _Ready()
     {
+        _practice = new(Player.Familiarity);
         foreach (var file in WeaponBench.Newest(Folder, Most))
         {
             try { Carry(WeaponFile.Read(FileAccess.GetFileAsString(file))); }
@@ -31,9 +33,10 @@ public partial class CraftedWeapons : Node
     public WeaponItem Carry(Made w)
     {
         bool knife = w.Kind == WeaponKind.Knife;
+        WeaponBench.Tell(_practice, w);
         var item = new WeaponItem
         {
-            Id = $"{(knife ? WeaponFamiliarity.Knife : WeaponFamiliarity.Hammer)}#{w.Id}", Name = w.Name, Slot = knife ? Slot.Knife : Slot.Hammer,
+            Id = _practice.KeyOf(w.Id), Name = w.Name, Slot = knife ? Slot.Knife : Slot.Hammer,
             Made = new MadeWeapon { Struck = what => Wear(w, what) },
         };
         Fit(w, item);
@@ -52,21 +55,19 @@ public partial class CraftedWeapons : Node
         var made = item.Made;
         (made.Swing, made.Stab, made.Throw) = (swing, swing * 5f / 3f, swing * 2f);     // as the game's own knife does
         made.Reach = knife ? Player.Weapons.KnifeReach + tip - 0.245f : Player.Weapons.HammerReach + tip - 0.565f;      // longer than theirs, or shorter
-        made.Pace = Mathf.Clamp((knife ? KnifeSpeed : ClubSpeed) / (float)s.Speed, 0.75f, 1.6f);
+        made.Pace = Mathf.Clamp((knife ? KnifeSpeed : ClubSpeed) / (float)s.Speed * Mathf.Max(1f, tip / 0.565f), 0.75f, 1.6f);      // a long one has further to go
         Player.Familiarity.SetWeight(item.Id, (float)s.Mass);
-        // A changed handle or head takes getting used to
-        foreach (var (slot, part) in new[] { ("handle", w.Handle), ("head", w.Head) }) Player.Familiarity.SetPart(item.Id, slot, $"{part.Material.Id} {part.Seed}");
     }
 
     // Bodies are softer than wood, and walls harder
     private void Wear(Made w, GodotObject what)
     {
-        int cuts = w.Head.Ops.Count;
+        int cuts = w.Head?.Ops.Count ?? 0;
         var hit = w.Strike(what is CharacterBody3D ? 0.5 : what is IDamageable ? 1 : 1.4);
         _worn.Add(w);
         Fit(w, Carried[w]);
         // Most blows leave the shape alone
-        if (hit is Hit.HeadOff or Hit.Snapped || w.Head.Ops.Count != cuts) Carried[w].Made.Mesh = Meshes.InHand(w);
+        if (hit is Hit.HeadOff or Hit.Snapped || (w.Head?.Ops.Count ?? 0) != cuts) Carried[w].Made.Mesh = Meshes.InHand(w);
         if (hit == Hit.Fine) return;
         Player.Flash(hit switch
         {

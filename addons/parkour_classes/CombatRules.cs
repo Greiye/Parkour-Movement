@@ -13,12 +13,25 @@ public sealed record HitInfo
     public float Stun { get; init; }
     public float BackstabMult { get; init; } = 1f;
     public bool Unblockable { get; init; }
+
+    public float Poise { get; init; }               // how much balance it knocks out of them. Out of balance, they stagger
+    public bool Ranged { get; init; }               // an arrow or a bolt: parrying it does nothing to whoever sent it
+    public bool NeverKills { get; init; }           // leaves at least 1 health
+    public float Recover { get; init; }             // seconds the attacker needs afterward, longer when parried
+
+    // Seconds of each, when it isn't blocked
+    public float Slow { get; init; }
+    public float Root { get; init; }
+    public float Burn { get; init; }
+    public float Floor { get; init; }               // knocked onto the back
 }
 
 // The arithmetic of a hit, with no nodes involved.
 public static class CombatRules
 {
     public const float Flinch = 0.2f, ShrugOff = 0.3f;     // seconds
+    public const float PoisePool = 100f, PoiseRegrowth = 5f, StaggerTime = 1.4f, ParryPoise = 40f, ParryStun = 0.35f;
+    public const float SlowPace = 0.5f, HastePace = 1.25f, BurnDamage = 2f, BurnEvery = 0.5f;
 
     // The light flinch at any hit that hurts. The heavy are stunned for less, and not at all by a small stun.
     public static float StunOn(float weight, float stun, float damage)

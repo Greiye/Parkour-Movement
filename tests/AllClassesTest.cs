@@ -1,0 +1,503 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using ParkourClasses;
+using ParkourMovement;
+
+// Plays every class through its own buttons, one kit at a time.
+// Run: godot --headless --fixed-fps 60 --path . res://tests/all_classes_test.tscn -- --class=Ranger   (none for all)
+public partial class AllClassesTest : Node
+{
+    private static readonly Vector3 Open = new(20f, 0.05f, 28f);    // empty floor, facing -Z
+    private Node3D _scene;
+    private DemoPlayer _player;
+    private CombatDummy _foe;
+    private int _failures;
+
+    private ParkourMotor Motor => _player.Motor;
+    private ClassController Classes => _player.Classes;
+    private Combatant Self => _player.Classes.Self;
+    private Combatant Foe => _foe.Combatant;
+    private float Dealt => Foe.MaxHealth - Foe.Health;
+    private T Kit<T>() where T : ClassKit => (T)Classes.Kit;
+
+    public override async void _Ready()
+    {
+        _scene = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>();
+        AddChild(_scene);
+        _player = _scene.GetNode<DemoPlayer>("Player");
+        await Frames(2);
+        _player.UseFamiliarity = false;
+        Motor.ClumsyMovement = false;
+        _player.Enemies = false;
+        string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--class="))?[8..] ?? "";
+        (string Name, Func<Task> Test)[] all = [("Ranger", Ranger), ("Monk", Monk), ("Boxer", Boxer), ("Taekwondo", Taekwondo),
+            ("Sorcerer", Sorcerer), ("Trapper", Trapper), ("Tinkerer", Tinkerer), ("Bard", Bard), ("Wizard", Wizard), ("Cartomancer", Cartomancer), ("Generalist", Generalist)];
+        try
+        {
+            foreach (var (name, test) in all)
+            {
+                if (only != "" && only != name) continue;
+                _player.UseClass(name);
+                Check($"{name} equips", Classes.Kit?.Definition.Name == name, Classes.Kit?.Definition.Name ?? "none");
+                await test();
+            }
+        }
+        catch (Exception e) { Check("No exception", false, e.ToString()); }
+        GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
+        GetTree().Quit(_failures == 0 ? 0 : 1);
+    }
+
+    private async Task Ranger()
+    {
+        var kit = Kit<RangerKit>();
+        await Face(Vector3.Forward * 9f);
+        Hold("ranger_draw");
+        await Frames(60);
+        await Press("ranger_loose", 30);
+        Check("Full draw hits hard", Dealt is >= 24f and <= 28f, $"{Dealt}");
+        Free();
+        await Face(Vector3.Forward * 9f);
+        await Press("ranger_loose", 30);
+        Check("Snap shot", Dealt is >= 6f and <= 10f, $"{Dealt}");
+        Check("Twelve arrows, less two", kit.Left(RangerKit.Arrow.Broadhead) is 10 or 11, $"{kit.Left(RangerKit.Arrow.Broadhead)}");
+
+        // A piton in the big wall, and then hanging from it
+        await Press("ranger_arrow", 5);
+        Check("LB is the next arrow", kit.Nocked == RangerKit.Arrow.Piton, $"{kit.Nocked}");
+        await Away();
+        await Place(new Vector3(29f, 0.05f, 8f), -Mathf.Pi / 2f);
+        await Look(0.35f);
+        await Press("shared_lock", 5);
+        await Press("ranger_loose", 30);
+        int holds = ParkourMotor.SharedHandholds.Count;
+        Vector3 at = holds > 0 ? ParkourMotor.SharedHandholds[0].Point : Vector3.Zero;
+        Check("Piton arrow leaves a hold", holds == 1 && at.Y > 1.5f, $"{holds} at {at}");
+        Classes.StandDown();
+        await Place(new Vector3(31.2f, Mathf.Max(0.05f, at.Y - 2.4f), at.Z), -Mathf.Pi / 2f);
+        Hold("forward");
+        await Tap("jump");
+        bool hung = await Until(() => Motor.IsOnLedge, 60);
+        Check("Hangs from it", hung, $"{_player.GlobalPosition}");
+        Free();
+        await Frames(20);
+
+        // A line up to the wall
+        await Away();
+        await Place(new Vector3(20f, 0.05f, 8f), -Mathf.Pi / 2f);
+        await Look(0.42f);
+        await Press("shared_lock", 5);
+        await Press("ranger_arrow", 5);
+        await Press("ranger_loose", 45);
+        var line = _player.GetParent().GetChildren().OfType<ZipLine>().LastOrDefault();
+        Check("Line arrow strings a zip line", kit.Nocked == RangerKit.Arrow.Line && line != null && line.High.Y - line.Low.Y > 1.5f, line == null ? "none" : $"{line.High} to {line.Low}");
+        if (line != null)
+        {
+            Classes.StandDown();
+            Vector3 along = line.High.Lerp(line.Low, 0.25f);
+            await Place(along + Vector3.Down * 2.1f, Mathf.Pi / 2f);
+            Hold("forward");
+            bool rode = await Until(() => Motor.IsOnZip, 40);
+            Check("Which can be ridden", rode, $"{_player.GlobalPosition}");
+        }
+
+        // From a wall run
+        Free();
+        await Face(Vector3.Forward * 9f);
+        for (int i = 0; i < 2; i++) await Press("ranger_arrow", 5);
+        await WallRunAt("ranger_loose", 9f);
+        Check("Shoots out of a wall run", Dealt > 5f && _wasRunning, $"{Dealt}, running {_wasRunning}");
+
+        await Face(Vector3.Forward * 1.3f);
+        Vector3 from = _player.GlobalPosition;
+        await Press("ranger_kickoff", 60);
+        Check("Kick-off springs back", Dealt > 5f && _player.GlobalPosition.DistanceTo(from) > 2f, $"{Dealt}, {_player.GlobalPosition.DistanceTo(from):0.0} m");
+    }
+
+    private async Task Monk()
+    {
+        var kit = Kit<MonkKit>();
+        await Face(Vector3.Forward * 1.1f);
+        await Press("monk_left", 14); await Press("monk_left", 14);
+        float two = Dealt;
+        await Press("monk_right", 24);
+        Check("X X Y string", two > 8f && Dealt - two > 9f, $"{two} then {Dealt - two}");
+        await Press("monk_kick", 40);
+        Check("Front kick", Foe.Health < Foe.MaxHealth - 28f, $"{Dealt}");
+
+        await Face(Vector3.Forward * 1.1f, DummyMode.Attack);
+        await Until(() => _foe.Striker.IsBusy, 200);
+        await Frames(25);
+        await Tap("monk_parry");
+        await Until(() => kit.Opening, 20);
+        Check("Parry opens them up", kit.Opening && Self.Health == Self.MaxHealth, $"{kit.Label(PadSlot.X)}, health {Self.Health}");
+        float before = Dealt;
+        await Press("monk_left", 20);
+        Check("Elbow out of a parry", Dealt > before + 7f, $"{Dealt - before}");
+
+        await Face(Vector3.Forward * 1.1f, DummyMode.Attack);
+        await Until(() => _foe.Striker.IsBusy, 200);
+        await Frames(27);
+        await Tap("monk_slip");
+        await Until(() => kit.Opening, 20);
+        Check("Slip opens them up", kit.Opening && Self.Health == Self.MaxHealth, $"health {Self.Health}");
+
+        await Face(Vector3.Forward * 1.1f);
+        Foe.Unbalance(200f, 0f);
+        await Frames(2);
+        Hold("monk_power");
+        await Press("monk_right", 30);
+        Free();
+        Check("Finisher floors", Dealt is > 30f and < 40f && Foe.Floored > 0f, $"{Dealt}, floored {Foe.Floored:0.0}");
+
+        await WallRunAt("monk_power", 3.5f);
+        Check("Flying kick out of a wall run", Dealt > 12f && _wasRunning, $"{Dealt}, running {_wasRunning}");
+
+        await SlideAt("monk_power", 4.5f);
+        Check("Slide sweep floors", Dealt > 4f && Foe.Floored > 0f && _wasRunning, $"{Dealt}, floored {Foe.Floored:0.0}, sliding {_wasRunning}");
+    }
+
+    private async Task Boxer()
+    {
+        var kit = Kit<BoxerKit>();
+        await Face(Vector3.Forward * 1.1f);
+        await Press("monk_left", 12);
+        float jab = Dealt;
+        Hold("monk_power");
+        await Press("monk_right", 40);
+        Free();
+        Check("Loaded cross", Dealt - jab > 18f, $"jab {jab}, loaded {Dealt - jab}");
+        await Press("monk_stance", 5);
+        await Face(Vector3.Forward * 1.1f, DummyMode.Attack);
+        Hold("monk_parry");
+        await Until(() => Self.Health < Self.MaxHealth, 200);
+        Check("Peek-a-boo guards", Self.Guarding && Self.Health > Self.MaxHealth - 5f, $"{Self.Health}");
+        Free();
+    }
+
+    private async Task Taekwondo()
+    {
+        var kit = Kit<TaekwondoKit>();
+        await Face(Vector3.Forward * 1.9f);
+        await Press("monk_right", 40);
+        float tip = Dealt;
+        await Face(Vector3.Forward * 0.85f);
+        await Press("monk_right", 40);
+        Check("Best at the end of its reach", tip > Dealt * 1.8f, $"{tip} against {Dealt}");
+        await Press("monk_stance", 5);
+        await Face(Vector3.Forward * 1.7f);
+        await Press("monk_right", 25);
+        Check("Low kicks slow", Foe.Slowed > 0f, $"{Foe.Slowed:0.0} s");
+    }
+
+    private async Task Sorcerer()
+    {
+        var kit = Kit<SorcererKit>();
+        await Face(Vector3.Forward * 8f);
+        await Press("sorcerer_bolt", 30);
+        Check("Quick bolt", Dealt is >= 3f and <= 5f, $"{Dealt}");
+        async Task<float> Gather(Func<bool> until, float at, int form = 0)
+        {
+            await Face(Vector3.Forward * at);
+            while ((int)kit.Now != form) await Press("sorcerer_shape", 4);
+            Hold("sorcerer_gather");
+            await Until(until, 300);
+            Free();
+            await Frames(45);
+            return Dealt;
+        }
+        float half = await Gather(() => kit.Ring > 0.4f, 8f), sweet = await Gather(() => kit.Sweet, 8f);
+        Check("Let go on the gold", sweet > 28f && half < sweet * 0.7f, $"{half} half way, {sweet} on the gold");
+        float over = await Gather(() => kit.Overcharged, 3f, 1);
+        Check("Overcharged nova floors", over > 15f && Foe.Floored > 0f && Self.Health < Self.MaxHealth, $"{over}, own health {Self.Health}");
+        float cone = await Gather(() => kit.Sweet, 3f, 2);
+        Check("Cone", cone > 20f, $"{cone}");
+        await Gather(() => kit.Ring == 0f && Self.Stunned > 0f, 8f);
+        Check("Held too long, it bursts", Self.Health < Self.MaxHealth - 5f, $"own health {Self.Health}");
+
+        await Face(Vector3.Forward * 9f);
+        Vector3 from = _player.GlobalPosition;
+        await Press("sorcerer_blink", 3);
+        Check("Blink", _player.GlobalPosition.DistanceTo(from) is > 2.8f and < 3.7f, $"{_player.GlobalPosition.DistanceTo(from):0.0} m");
+        while (kit.Now != 0) await Press("sorcerer_shape", 4);
+        float full = 0f;
+        await WallRunAt("sorcerer_gather", 9f, async () => { Hold("sorcerer_gather"); await Until(() => kit.Ring > 0.5f || !Motor.IsWallRunning, 60); full = kit.Ring; Input.ActionRelease("sorcerer_gather"); });
+        Check("Gathers and casts in a wall run", Dealt > 10f && full > 0.5f, $"{Dealt}, ring {full:0.0}");
+    }
+
+    private async Task Trapper()
+    {
+        var kit = Kit<TrapperKit>();
+        async Task Pick(TrapperKit.Trap trap) { while (kit.Next != trap) await Press("trapper_next", 4); }
+        await Face(Vector3.Forward * 1.6f);
+        await Press("trapper_set", 60);
+        Check("Bear trap roots", Dealt >= 14f && Foe.Rooted > 0f && kit.Out == 0, $"{Dealt}, rooted {Foe.Rooted:0.0}");
+        await Pick(TrapperKit.Trap.Launcher);
+        await Press("trapper_set", 5);
+        Vector3 stood = _foe.GlobalPosition;
+        await Until(() => Foe.Floored > 0f, 90);
+        await Frames(40);
+        Check("Launcher throws, linked hits more", _foe.GlobalPosition.DistanceTo(stood) > 1.5f && Dealt > 20f, $"{_foe.GlobalPosition.DistanceTo(stood):0.0} m, {Dealt}");
+
+        await Face(Vector3.Forward * 12f);
+        await Press("trapper_set", 40);
+        await Press("trapper_spring", 25);
+        Check("Launches the Trapper", _player.GlobalPosition.Y > 2f, $"{_player.GlobalPosition.Y:0.0} m up");
+        await Until(() => _player.IsOnFloor() && !Motor.IsRolling && !Motor.IsFallen, 240);
+
+        await Face(Vector3.Forward * 6f);
+        await Pick(TrapperKit.Trap.Bear);
+        await Press("trapper_throw", 90);
+        Check("Thrown trap catches", Foe.Rooted > 0f, $"rooted {Foe.Rooted:0.0}");
+        await Press("trapper_lure", 60);
+        await Face(Vector3.Forward * 7f);
+        await Frames(490);
+        await Press("trapper_lure", 40);
+        Check("Lure draws them", Foe.Lured > 0f, $"{Foe.Lured:0.0} s");
+        await Pick(TrapperKit.Trap.Tripwire);
+        await Face(new Vector3(0f, 0f, -8f), DummyMode.Idle);
+        await Press("trapper_set", 30);
+        await Frames(490);
+        await Press("trapper_lure", 5);
+        await Until(() => Foe.Floored > 0f, 400);
+        Check("The lure walks them over the tripwire", Foe.Floored > 0f, $"floored {Foe.Floored:0.0}, out {kit.Out}");
+
+        int before = kit.Out;
+        await Pick(TrapperKit.Trap.Bear);
+        await WallRunAt("trapper_throw", 30f);
+        var stuck = Placed.Of(Self).LastOrDefault(p => p.Kind == "Bear trap");
+        Check("Sticks one to the wall mid-run", stuck != null && Mathf.Abs(stuck.GlobalBasis.Y.Y) < 0.5f, stuck == null ? "none" : $"at {stuck.GlobalPosition}, faces {stuck.GlobalBasis.Y}");
+    }
+
+    private async Task Tinkerer()
+    {
+        var kit = Kit<TinkererKit>();
+        await Face(Vector3.Forward * 7f);
+        await Press("trapper_set", 200);
+        Check("Scout shoots", kit.Scout != null && Dealt >= 5f, $"{Dealt}");
+        await Face(Vector3.Forward * 6f);
+        await Press("trapper_throw", 30);
+        await Until(() => kit.Squire != null, 60);
+        float before = Dealt;
+        await Frames(200);
+        Check("Squire holds and hits", kit.Squire != null && Dealt > before + 10f, $"{Dealt - before}");
+        await Frames(300);
+        if (kit.Squire != null) { while (!kit.Label(PadSlot.B).Contains("shield")) await Press("trapper_next", 4); await Press("trapper_spring", 5); }
+        Check("Shield part", Self.Shield > 0f, $"{Self.Shield}");
+    }
+
+    private async Task Bard()
+    {
+        var kit = Kit<BardKit>();
+        async Task Note(string action) { await Until(() => !kit.OnBeat, 60); await Until(() => kit.OnBeat, 60); await Press(action, 12); }
+        await Face(Vector3.Forward * 2.4f);
+        await Note("bard_middle");
+        float on = Dealt;
+        await Face(Vector3.Forward * 2.4f);
+        await Until(() => kit.OnBeat, 60);
+        await Until(() => kit.ToBeat > 0.28f, 60);
+        await Press("bard_middle", 12);
+        Check("On the beat hits three times as hard", on >= Dealt * 2.5f && Dealt > 0f, $"{on} against {Dealt}");
+        foreach (var note in new[] { "bard_high", "bard_high", "bard_middle" }) await Note(note);
+        Check("X X Y is the March", kit.Knows(BardKit.Song.March) && Self.Hasted > 0f, $"hasted {Self.Hasted:0.0}, crescendo {kit.Crescendo:0}");
+        for (int i = 0; i < 4; i++) await Note("bard_low");
+        Self.Hasted = 0f;
+        float had = kit.Crescendo;
+        await Press("bard_replay", 10);
+        Check("Plays it again for 20", Self.Hasted > 0f && kit.Crescendo < had - 15f, $"{had:0} to {kit.Crescendo:0}");
+        for (int i = 0; i < 6; i++) await Note("bard_low");
+        Self.Health = 50f;
+        float before = Dealt;
+        await Press("bard_finale", 10);
+        Check("Finale heals and hits", Self.Health > 55f && Dealt > before + 8f && kit.Crescendo < 1f, $"health {Self.Health:0}, {Dealt - before:0}");
+    }
+
+    private async Task Wizard()
+    {
+        var kit = Kit<WizardKit>();
+        async Task Write(params string[] glyphs) { foreach (var g in glyphs) await Press($"wizard_{g}", 14); }
+        await Face(Vector3.Forward * 9f);
+        await Write("fire", "air");
+        await Press("wizard_cast", 30);
+        Check("Fire, swift bolt burns", Dealt >= 12f && Foe.Burning > 0f, $"{Dealt}, burning {Foe.Burning:0.0}");
+        float first = Dealt;
+        Foe.Burning = 0f;
+        await Press("wizard_cast", 30);
+        Check("Again at half", Dealt - first is > 4f and < 10f, $"{Dealt - first}");
+        await Face(Vector3.Forward * 3f);
+        await Write("water", "water", "water");
+        Hold("wizard_store"); await Frames(2); await Press("wizard_fire", 4); Free();
+        Check("Prepared for later", kit.Prepared == 1 && kit.Written.Count == 0, $"{kit.Prepared}");
+        await Frames(200);
+        await Press("wizard_cast", 30);
+        Check("Water ring slows", Dealt > 12f && Foe.Slowed > 0f && kit.Prepared == 0, $"{Dealt}, slowed {Foe.Slowed:0.0}");
+        await Face(Vector3.Forward * 1.2f);
+        await Write("earth", "earth");
+        await Press("wizard_cast", 60);
+        Check("Earth ward stuns", Dealt > 12f && Self.Shield > 0f, $"{Dealt}, shield {Self.Shield:0}");
+        await Face(Vector3.Forward * 9f);
+        await Write("air", "water", "fire", "air", "air");
+        Hold("wizard_store"); await Frames(2); await Press("wizard_air", 4); Free();
+        await Frames(180);
+        await WallRunAt("wizard_cast", 8f);
+        Check("Casts a prepared one in a wall run", Dealt > 20f && kit.Prepared == 0, $"{Dealt}, prepared {kit.Prepared}, running {_wasRunning}");
+    }
+
+    private async Task Cartomancer()
+    {
+        var kit = Kit<CartomancerKit>();
+        Check("Five cards of fifty-two", kit.Hand.Count == 5 && kit.DeckLeft == 47, $"{kit.Hand.Count}, {kit.DeckLeft}");
+        await Face(Vector3.Forward * 5f);
+        kit.Stack(new Card(14, Suit.Spades));
+        await Press("cards_play", 40);
+        Check("Ace of spades", Dealt >= 12f, $"{Dealt}");
+        await Face(Vector3.Forward * 5f);
+        kit.Stack(new Card(9, Suit.Diamonds));
+        await Press("cards_play", 60);
+        Check("Wave of spikes", Dealt >= 10f, $"{Dealt}");
+        Self.Health = 40f;
+        kit.Stack(new Card(8, Suit.Hearts));
+        await Press("cards_play", 30);
+        Check("Hearts heal", Self.Health >= 60f, $"{Self.Health}");
+        await Face(Vector3.Forward * 2f);
+        kit.Stack(new Card(10, Suit.Clubs));
+        await Press("cards_play", 20);
+        Check("Clubs floor", Dealt > 15f && Foe.Floored > 0f, $"{Dealt}");
+        await Face(Vector3.Forward * 5f);
+        kit.Stack(new Card(12, Suit.Clubs));
+        await Press("cards_play", 240);
+        Check("Queen of clubs fights", Dealt >= 10f && _scene.FindChildren("*", "", true, false).OfType<Ally>().Any(), $"{Dealt}");
+        await Face(Vector3.Forward * 6f);
+        kit.Stack(new Card(4, Suit.Spades), new Card(5, Suit.Hearts), new Card(6, Suit.Clubs));
+        Check("Sees a run", kit.Label(PadSlot.B).EndsWith("run"), kit.Label(PadSlot.B));
+        await Press("cards_hand", 20);
+        Check("Run strikes everyone near", Dealt >= 12f && Foe.Slowed > 0f, $"{Dealt}");
+        kit.Stack(new Card(3, Suit.Clubs), new Card(7, Suit.Hearts));
+        await Frames(30);
+        await Press("cards_hold", 10);
+        Check("Holds one aside", kit.Aside == new Card(3, Suit.Clubs) && kit.Hand[0] == new Card(7, Suit.Hearts), $"{kit.Aside}");
+        int hand = kit.Hand.Count;
+        await Press("cards_trick", 20);
+        Check("Trick draws", kit.Hand.Count == hand + 1, $"{hand} to {kit.Hand.Count}");
+    }
+
+    private async Task Generalist()
+    {
+        var kit = Kit<GeneralistKit>();
+        async Task Tool(GeneralistKit.Tool tool) { while (kit.Now != tool) await Press("general_tool", 4); await Frames(25); }
+        await Face(Vector3.Forward * 1.4f);
+        await Tool(GeneralistKit.Tool.Bolt);
+        await Press("general_light", 20);
+        float bolt = Dealt;
+        Input.ActionPress("general_tool"); await Frames(16); await Press("general_heavy", 2); Free();
+        await Frames(26);
+        float before = Dealt;
+        await Press("general_light", 25);
+        Check("Follow up with the blade hits 30% harder", kit.Now == GeneralistKit.Tool.Blade && Dealt - before is > 12f and < 20f, $"bolt {bolt}, blade {Dealt - before}");
+        await Face(Vector3.Forward * 9f);
+        await Tool(GeneralistKit.Tool.Bow);
+        await Frames(90);
+        await Press("general_heavy", 40);
+        Check("Power shot", Dealt is >= 16f and <= 18f, $"{Dealt}");
+        await Face(Vector3.Forward * 1.5f);
+        await Tool(GeneralistKit.Tool.Snare);
+        await Press("general_light", 60);
+        Check("Snare roots", Foe.Rooted > 0f, $"{Foe.Rooted:0.0}");
+        await Tool(GeneralistKit.Tool.Bolt);
+        await WallRunAt("general_use", 8f);
+        Check("Any tool in a wall run", Dealt > 4f && _wasRunning, $"{Dealt}, running {_wasRunning}");
+    }
+
+    // --- helpers
+
+    private bool _wasRunning;
+
+    // Runs along the long wall and presses the button with a foe that far ahead
+    private async Task WallRunAt(string action, float ahead, Func<Task> act = null)
+    {
+        await NewFoe(new Vector3(30.9f, 0.05f, 10f - ahead));
+        Motor.Agility.Rating = Mathf.Max(Motor.Agility.Rating, 11);
+        await Place(new Vector3(31.3f, 0.05f, 17f));
+        await Frames(10);
+        await Press("shared_lock", 5);
+        await Place(new Vector3(31.3f, 1.5f, 17f));
+        _player.Velocity = new Vector3(0f, 2f, -7f);
+        Hold("forward");
+        await Until(() => Motor.IsWallRunning, 40);
+        await Until(() => _player.GlobalPosition.Z < 11.5f || !Motor.IsWallRunning, 60);
+        _wasRunning = Motor.IsWallRunning;
+        if (act != null) await act(); else await Tap(action);
+        await Frames(60);
+        Free();
+    }
+
+    private async Task SlideAt(string action, float ahead)
+    {
+        await NewFoe(Open + Vector3.Forward * (6f + ahead));
+        await Place(Open);
+        await Frames(10);
+        await Press("shared_lock", 5);
+        _player.Velocity = Vector3.Forward * 8f;
+        Hold("forward");
+        Hold("sprint");
+        await Frames(20);
+        await Tap(Classes.Kit.Actions.First(a => a.Slot == PadSlot.RB).Name);
+        await Until(() => Motor.IsSliding, 10);
+        await Until(() => _foe.GlobalPosition.DistanceTo(_player.GlobalPosition) < 2.6f || !Motor.IsSliding, 60);
+        _wasRunning = Motor.IsSliding;
+        await Press(action, 25);
+        Free();
+    }
+
+    private async Task<CombatDummy> NewFoe(Vector3 at, DummyMode mode = DummyMode.Idle, float health = 100f)
+    {
+        await Away();
+        _foe = new CombatDummy { Mode = mode, Position = at, Rotation = new Vector3(0f, Mathf.Pi, 0f) };
+        _scene.AddChild(_foe);
+        Self.Restore();
+        await Frames(3);
+        return _foe;
+    }
+
+    private async Task Away()
+    {
+        Free();
+        Classes.StandDown();
+        if (IsInstanceValid(_foe)) { _foe.QueueFree(); await Frames(2); }
+    }
+
+    // A fresh foe ahead of a fresh player, locked on
+    private async Task Face(Vector3 offset, DummyMode mode = DummyMode.Idle)
+    {
+        await NewFoe(Open + offset, mode);
+        await Place(Open);
+        await Frames(10);
+        await Press("shared_lock", 25);
+    }
+
+    private async Task Look(float pitch) { _player.Camera.AddPitch(pitch - _player.Camera.Pitch); await Frames(20); }
+
+    private void Check(string name, bool ok, string detail)
+    {
+        GD.Print($"{(ok ? "PASS" : "FAIL")}  {name} ({detail})");
+        if (!ok) _failures++;
+    }
+
+    private static void Hold(string action) => Input.ActionPress(action);
+    private static void Free() { foreach (var a in InputMap.GetActions()) if (!a.ToString().StartsWith("ui_")) Input.ActionRelease(a); }
+    private async Task Press(string action, int then) { await Tap(action); await Frames(then); }
+    private async Task Tap(string action) { Input.ActionPress(action); await Frames(1); Input.ActionRelease(action); }
+    private async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
+    private async Task<bool> Until(Func<bool> done, int frames) { for (int i = 0; i < frames && !done(); i++) await Frames(1); return done(); }
+
+    private async Task Place(Vector3 at, float yaw = 0f)
+    {
+        Free();
+        _player.Rotation = new Vector3(0f, yaw, 0f);
+        _player.GlobalPosition = at;
+        _player.Velocity = Vector3.Zero;
+        Motor.CancelAll();
+        await Frames(1);
+    }
+}

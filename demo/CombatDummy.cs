@@ -146,7 +146,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (Mode == DummyMode.Guard) Combatant.Guarding = able;
         if (Mode is DummyMode.Attack or DummyMode.Knife && able) Attack(dt);
         if (Mode == DummyMode.Knife && !Combatant.Armed && Combatant.IsAlive && (_unarmed += dt) > RearmTime) Arm();
-        Vector3 walk = Mode == DummyMode.Roam && able ? Roam(dt) : Vector3.Zero;
+        Vector3 walk = able && Combatant.Lured > 0f ? Go(Combatant.LuredTo, dt) : Mode == DummyMode.Roam && able ? Roam(dt) : Vector3.Zero;
         Combatant.Tick(dt);
         Striker.Tick(dt);
 
@@ -174,9 +174,15 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
             _goal = _home + Vector3.Forward.Rotated(Vector3.Up, GD.Randf() * Mathf.Tau) * RoamRadius * (float)GD.RandRange(0.4, 1.0);
             return Vector3.Zero;
         }
-        Vector3 way = to.Normalized();
+        return Go(_goal, dt);
+    }
+
+    private Vector3 Go(Vector3 goal, float dt)
+    {
+        Vector3 way = (goal - GlobalPosition) with { Y = 0f };
+        if (way.Length() < 0.3f) return Vector3.Zero;
         Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-way.X, -way.Z), 4f * dt), 0f);
-        return Combatant.Facing * RoamSpeed;
+        return Combatant.Facing * RoamSpeed * Combatant.Pace;
     }
 
     private void Attack(float dt)
@@ -190,7 +196,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-to.X, -to.Z), 2f * dt), 0f);
         if ((_attackIn -= dt) > 0f) return;
         _attackIn = AttackEvery;
-        Striker.Begin(Combatant.Armed ? new Strike(1.55f, 1.6f, 16f, 0.5f, 0.45f) { Blade = true } : new Strike(1.45f, 1.6f, 10f, 0.5f, 0.3f));
+        Striker.Begin(Combatant.Armed ? new Strike(1.55f, 1.6f, 16f, 0.5f, 0.45f) { Blade = true, Poise = 10f } : new Strike(1.45f, 1.6f, 10f, 0.5f, 0.3f) { Poise = 10f });
     }
 
     // From however they were being held to the clip of lying on the back, without the body moving: the clip lies down by
@@ -258,7 +264,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         {
             float walking = (flat - Combatant.Push).Dot(Combatant.Facing);
             if (Combatant.Yielded > 0f && Combatant.IsAlive) Play("yield");
-            else if (Mode == DummyMode.Roam && walking > 0.2f && _pace > 0f) Play("walk", walking / _pace);
+            else if ((Mode == DummyMode.Roam || Combatant.Lured > 0f) && walking > 0.2f && _pace > 0f) Play("walk", walking / _pace);
             else if (Combatant.Guarding || (Mode is DummyMode.Attack or DummyMode.Knife && Combatant.IsAlive)) Play("guard");
             else Play("idle");
         }
@@ -272,6 +278,6 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (held > 0f) own = own.InterpolateWith(Combatant.HeldPose.Orthonormalized(), Mathf.SmoothStep(0f, 1f, held));
         _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f)), own.Origin);
 
-        _mark.Text = !Combatant.IsAlive ? "" : Combatant.Stunned > 0.3f ? "stunned" : Striker is { IsBusy: true, HasLanded: false } ? "!" : "";
+        _mark.Text = !Combatant.IsAlive ? "" : Combatant.Staggered > 0f ? "staggered" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : "";
     }
 }

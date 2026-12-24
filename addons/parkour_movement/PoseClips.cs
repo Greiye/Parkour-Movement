@@ -325,6 +325,59 @@ public static partial class PoseClips
         new(1f, new(38, 8, 60), new(25, 8, 40), Wide, Wide) { Bend = 16 },
     };
 
+    // Kicks. Each lands at about 0.4: chambered with the knee high, out, back to the stance
+    private static readonly Pose[] FrontKick =
+    {
+        new(0f, new(12, 6, 22), new(-12, 6, 20, 15), Guard, Guard) { Bend = 4 },
+        new(0.2f, new(8, 6, 20), new(88, 4, 105), Guard, Guard) { Bend = 2, Twist = 8 },
+        new(0.38f, new(-4, 6, 12), new(96, 2, 8, -10), Guard, Back) { Bend = -14, Twist = 18 },
+        new(0.58f, new(4, 6, 18), new(80, 4, 90), Guard, Guard) { Bend = -2, Twist = 8 },
+        new(1f, new(12, 6, 22), new(-12, 6, 20, 15), Guard, Guard) { Bend = 4 },
+    };
+
+    // Up round the outside at head height, the body leaning away
+    private static readonly Pose[] RoundKick =
+    {
+        new(0f, new(10, 6, 20), new(-12, 6, 22, 15), Guard, Guard) { Bend = 4 },
+        new(0.2f, new(4, 6, 18), new(60, 45, 110), Guard, Wide) { Side = 12, Twist = 30 },
+        new(0.4f, new(-6, 8, 8, 10), new(78, 62, 12, 25), Guard, Back) { Side = 34, Twist = 48 },
+        new(0.6f, new(0, 6, 16), new(60, 30, 80), Guard, Wide) { Side = 14, Twist = 36 },
+        new(1f, new(10, 6, 20), new(-12, 6, 22, 15), Guard, Guard) { Bend = 4 },
+    };
+
+    // Down on the left heel, the right leg swept along the floor
+    private static readonly Pose[] LegSweep =
+    {
+        new(0f, new(20, 8, 35), new(5, 8, 30), Guard, Guard) { Bend = 10 },
+        new(0.2f, new(92, 12, 128), new(30, 30, 50), Down, Guard) { Bend = 28, Twist = -20, Hips = new(0f, -0.5f, 0f) },
+        new(0.42f, new(100, 14, 138), new(78, 30, 6, 10), Down, Wide) { Bend = 30, Twist = 25, Hips = new(0f, -0.62f, 0f) },
+        new(0.62f, new(95, 12, 130), new(40, 55, 25), Down, Wide) { Bend = 28, Twist = 40, Hips = new(0f, -0.52f, 0f) },
+        new(1f, new(20, 8, 35), new(5, 8, 30), Guard, Guard) { Bend = 10 },
+    };
+
+    private static readonly Pose[] KneeStrike =
+    {
+        new(0f, new(10, 6, 20), new(-14, 6, 20, 15), Reach, Reach) { Bend = 6 },
+        new(0.36f, new(-6, 6, 10, 20), new(105, 2, 125, 20), Down, Down) { Bend = -6, Hips = new(0f, 0.02f, 0.05f) },
+        new(1f, new(10, 6, 20), new(-14, 6, 20, 15), Guard, Guard) { Bend = 4 },
+    };
+
+    // Through the air behind the right heel, held out until it lands
+    private static readonly Pose[] FlyingKick =
+    {
+        new(0f, new(40, 6, 70), new(70, 6, 90), Fore, Back) { Bend = 10 },
+        new(0.25f, new(78, 10, 125), new(94, 2, 6, -10), Fore, Back) { Bend = -18, Twist = 14, Pitch = -14 },
+        new(0.75f, new(80, 10, 125), new(94, 2, 4, -10), Fore, Back) { Bend = -18, Twist = 14, Pitch = -14 },
+        new(1f, new(35, 8, 50), new(40, 8, 60), Wide, Wide) { Bend = 14 },
+    };
+
+    private static readonly Pose[] ElbowStrike =
+    {
+        new(0f, new(16, 6, 28), new(-14, 6, 20, 15), Guard, Tucked) { Bend = 4, Twist = -25 },
+        new(0.34f, new(26, 6, 34), new(-22, 6, 10, 25), Guard, A(0.35f, 0.15f, 1f, -1f, 0.2f, 0.05f)) { Bend = 10, Twist = 45, Hips = new(0f, -0.06f, 0.04f) },
+        new(1f, new(12, 6, 22), new(-12, 6, 20, 15), Guard, Guard) { Bend = 4 },
+    };
+
     // Adds every clip to the player. The names end in _right or _left where a side leads.
     public static void AddTo(AnimationPlayer player, Skeleton3D skeleton)
     {
@@ -367,6 +420,12 @@ public static partial class PoseClips
         Add("lean_back", LeanBack, false, true);
         Add("lean_side", LeanSide, true, true);
         Add("wall_spin", WallSpin, false);
+        Add("front_kick", FrontKick, false);
+        Add("round_kick", RoundKick, false);
+        Add("leg_sweep", LegSweep, false);
+        Add("knee_strike", KneeStrike, false);
+        Add("flying_kick", FlyingKick, false);
+        Add("elbow_strike", ElbowStrike, false);
         foreach (var (name, poses, sides, loop) in Wrestling) Add(name, poses, sides, loop);
     }
 

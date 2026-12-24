@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace ParkourMovement;
@@ -46,6 +47,10 @@ public partial class ParkourMotor
     public Handhold HeldHandhold { get; private set; }
     private readonly List<Handhold> _handholds = new();
 
+    // Holds anyone may hang from, such as an arrow in a wall. Taking one out of the list drops whoever hangs from it.
+    public static readonly List<Handhold> SharedHandholds = new();
+    private bool HoldIsGone => IsOnLedge && HeldHandhold != null && !_handholds.Contains(HeldHandhold) && !SharedHandholds.Contains(HeldHandhold);
+
     public Handhold AddHandhold(Vector3 point, Vector3 normal)
     {
         var hold = new Handhold(point, Flat(normal).Normalized());
@@ -63,7 +68,7 @@ public partial class ParkourMotor
     private bool TryGrabHandhold(Vector3 dir)
     {
         Vector3 hands = Body.GlobalPosition + Vector3.Up * HangReach;
-        foreach (var hold in _handholds)
+        foreach (var hold in _handholds.Concat(SharedHandholds))
         {
             Vector3 to = hold.Point - hands;
             if (Flat(to).Length() > WallReach || to.Y > 0.15f || to.Y < -GrabWindow || dir.Dot(hold.Normal) > -0.5f) continue;
@@ -278,7 +283,7 @@ public partial class ParkourMotor
                 }
             }
         }
-        foreach (var hold in _handholds)
+        foreach (var hold in _handholds.Concat(SharedHandholds))
         {
             Vector3 move = hold.Point - LedgePoint;
             float along = move.Dot(dir), cost = move.Length() + 1.5f * (move - dir * along).Length();

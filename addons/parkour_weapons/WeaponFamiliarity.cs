@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace ParkourWeapons;
 
-public enum WeaponFamily { Handguns, Blades, Unarmed, Hammers }
+public enum WeaponFamily { Handguns, Blades, Unarmed, Bludgeons, Staffs, Bows }
 
 // How fast familiarity is gained, for testing. Off freezes it. Max treats every weapon as mastered without touching what was earned.
 public enum GainRate { Off, Normal, X10, X100, Max }
@@ -30,7 +30,7 @@ public sealed class WeaponFamiliarity
     public static readonly Dictionary<string, WeaponFamily> Families = new()
     {
         [Pistol] = WeaponFamily.Handguns, [Knife] = WeaponFamily.Blades, [Daggers] = WeaponFamily.Blades, [Unarmed] = WeaponFamily.Unarmed,
-        [Hammer] = WeaponFamily.Hammers,
+        [Hammer] = WeaponFamily.Bludgeons,
     };
     public static readonly HashSet<string> Heavy = [Hammer];
 

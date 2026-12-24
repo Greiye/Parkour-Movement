@@ -10,13 +10,15 @@ public partial class Workshop : Node3D
 
     public override void _Ready()
     {
-        AddChild(Bench = new WeaponBench { Name = "Bench", Folder = CraftedWeapons.Folder });
+        AddChild(Bench = new WeaponBench { Name = "Bench", Folder = CraftedWeapons.Folder, Practice = new Practice(StartMenu.Practice) });
         Bench.AddChild(new BenchPad { Name = "Pad", Bench = Bench, NameOf = PadButtons.Name });
-        foreach (var file in WeaponBench.Newest(Bench.Folder, CraftedWeapons.Most).Reverse()) Bench.Load(file);
+        foreach (var ending in new[] { WeaponBench.BowEnding, WeaponBench.Ending })
+            foreach (var file in WeaponBench.Newest(Bench.Folder, CraftedWeapons.Most, ending).Reverse()) Bench.Load(file);
         Bench.Go(Station.Bench, true);
         Bench.Message = Bench.Weapons.Count == 0 ? "Take a flint flake first: whittling needs something sharp." : "Your weapons are on the shelf.";
         // Kept as soon as it is tied
-        Bench.WeaponFinished += _ => { string said = Bench.Message; Bench.Save(Bench.Held); Bench.Message = said; };
+        Bench.WeaponFinished += json => Keep(json, WeaponBench.Ending);
+        Bench.BowFinished += json => Keep(json, WeaponBench.BowEnding);
 
         var layer = new CanvasLayer();
         AddChild(layer);
@@ -28,9 +30,12 @@ public partial class Workshop : Node3D
         Add("Main menu", Leave);
     }
 
+    private void Keep(string json, string ending) => WeaponBench.Store(Bench.Folder, (string)System.Text.Json.Nodes.JsonNode.Parse(json)["id"] + ending, json);
+
     // To the weapons range, with the one in hand here
     public void Fight()
     {
+        if (Bench.At is Station.Bow or Station.Range) { Bench.Message = "Bows only shoot on the range here for now."; return; }
         if (Bench.Held == null) { Bench.Message = "Bind a weapon first."; return; }
         StartMenu.InHand = Bench.Held.Id;
         StartMenu.Go(GetTree(), "weapons");
@@ -43,9 +48,10 @@ public partial class Workshop : Node3D
         if (!e.IsActionPressed("ui_cancel") && !e.IsActionPressed("pause")) return;
         if (e is InputEventJoypadButton { ButtonIndex: JoyButton.B }) return;   // undo here
         GetViewport().SetInputAsHandled();
-        Leave();
+        // Off the shooting range first, which gives the mouse back
+        if (Bench.At == Station.Range) Bench.Go(Station.Bow); else Leave();
     }
 
     // Blows on the stump and new edges count
-    public override void _ExitTree() { foreach (var w in Bench.Weapons) Bench.Save(w); }
+    public override void _ExitTree() { foreach (var w in Bench.Weapons) Bench.Save(w); foreach (var b in Bench.Bows) Keep(b.Write(), WeaponBench.BowEnding); }
 }

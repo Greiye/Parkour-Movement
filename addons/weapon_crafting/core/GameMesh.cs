@@ -15,7 +15,7 @@ public static class GameMesh
     {
         var t = new List<Tri>(300);
         Handle(w, t);
-        if (!w.HeadOff) { Loft(t, Fewer(HeadRings(w.Head), w.Kind == WeaponKind.Knife ? 9 : w.Kind == WeaponKind.Club ? 7 : 5), (r, k) => Colour(w.Head, r, k), w.Place); Binding(w, t); }
+        if (w.HasHead) { Loft(t, Fewer(HeadRings(w.Head), w.Kind == WeaponKind.Knife ? 9 : w.Kind == WeaponKind.Club ? 7 : 5), (r, k) => Colour(w.Head, r, k), w.Place); Binding(w, t); }
         return t;
     }
 
@@ -134,9 +134,9 @@ public static class GameMesh
 
     // ---- Handle ----
     // Half the thickness of what sits in the split at that height
-    private static double Gap(Weapon w) => w.HeadOff ? 0.0015 : w.Kind == WeaponKind.Hammer ? w.Head.Width(w.Head.WaistY) * 0.42 : w.Head.Width(w.Head.Ends.lo + w.Overlap * 0.6, Math.PI / 2) * 0.42;
+    private static double Gap(Weapon w) => !w.HasHead ? 0.0015 : w.Kind == WeaponKind.Hammer ? w.Head.Width(w.Head.WaistY) * 0.42 : w.Head.Width(w.Head.Ends.lo + w.Overlap * 0.6, Math.PI / 2) * 0.42;
 
-    private static double SplitFrom(Weapon w) => w.Kind == WeaponKind.Club ? double.MaxValue : w.Handle.Ends.hi - (w.Kind == WeaponKind.Hammer ? 0.105 : w.Overlap + 0.008);
+    private static double SplitFrom(Weapon w) => w.Kind is WeaponKind.Club or WeaponKind.Plain ? double.MaxValue : w.Handle.Ends.hi - (w.Kind == WeaponKind.Hammer ? 0.105 : w.Overlap + 0.008);
 
     private static double Open(Weapon w, double y)
     {

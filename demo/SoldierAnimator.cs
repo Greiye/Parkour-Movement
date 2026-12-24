@@ -146,6 +146,10 @@ public partial class SoldierAnimator : Node
     public void ShoveOff(float seconds) { if (Player.IsOnFloor()) OneShot("two_hand_shove", 0f, 0.99f, seconds); }
 
     // Over the shoulders and down, in time with the hold
+    // A whole-body move that no parkour state cuts short, such as a kick thrown out of a wall run
+    public void PlayMove(string clip, float seconds) { OneShot(clip, 0f, 0.99f, seconds); _moveTime = seconds; }
+    private float _moveTime;
+
     public void Suplex(float over) => OneShot("suplex", 0f, 0.99f, over / 0.48f);
 
     // Any clip of the Grappler's
@@ -252,7 +256,8 @@ public partial class SoldierAnimator : Node
         if (_lock > 0f) _lock -= dt;
         if (motor.IsMantling || motor.IsOnLedge || motor.IsVaulting || motor.IsHolding) (_leaping, _airClip) = (false, "jump_air"); // that jump is over
 
-        if (motor.IsFallen || motor.IsFlipping || motor.IsRagdolling) return;
+        if (motor.IsFallen || motor.IsFlipping || motor.IsRagdolling) { _moveTime = 0f; return; }
+        if ((_moveTime -= dt) > 0f) { _wasAirborne |= !onFloor; return; }
         if (Wrestled is { Victim: not null } hold && (hold.Ground != ParkourClasses.GroundPosition.None || hold.Move == ParkourClasses.HoldMove.Swing))
         {
             if (Current.StartsWith("ground_") && _lock > 0f) return;

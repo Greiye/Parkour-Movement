@@ -1,6 +1,6 @@
 # Parkour classes
 
-Fighter, Rogue and Grappler, on top of `ParkourMotor`. Each plays differently on the same pad.
+Fourteen classes on top of `ParkourMotor`: Fighter, Rogue, Ranger, Monk, Boxer, Taekwondo, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist and Grappler. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -25,7 +25,31 @@ The same in every class: left stick moves, **A** jumps, vaults and climbs, **R3*
 | RT | | Skills (hold) | | | Throw knife | Command grab | Lift overhead: X then hurls, Y slams down |
 | L3 | Sprint | Sprint | Sprint | Stealth | Stealth | Sprint | Sprint |
 
-The same table is in the demo's pause menu and in [a sheet to print](../../docs/gamepad-sheet.pdf), both made from each kit's `Sheet`. `PadSheetView` shows a page in your own menu.
+The newer classes. LT and RT work in every move but limb climbing and going limp, so they are live in a wall run or a slide.
+
+| Button | Ranger | Monk, Boxer, Taekwondo | Sorcerer | Trapper | Tinkerer |
+|---|---|---|---|---|---|
+| X | Bow shove | Elbow | Quick bolt: feeds the ring | Hatchet | Shove |
+| Y | Kick off: spring back | Knee | Set alight: the next spell burns | Set: the picked trap | Scout: flies along and shoots. Again: call it back |
+| B | Read the ground | Palm | Push | Spring a trap by hand, or take back one close by | Fit: the picked part to the nearest machine |
+| RB | Dodge roll | Slip toward the stick, weave without it | Sidestep | Dodge | Dodge |
+| LB | Next arrow: tap. Hold to pick | Iron stance or flow stance | Next shape: tap. Hold to pick | Next trap: tap. Hold to pick | Next part: tap. Hold to pick |
+| LT | Draw (hold) | Parry | Blink | Lure | Lure |
+| RT | Snap shot | Power (hold). In a parkour move: kick | Gather (hold), let go to cast | Throw it. In a parkour move: stick it here | Squire: throw it where it should stand |
+
+| Button | Bard | Wizard | Cartomancer | Generalist |
+|---|---|---|---|---|
+| X | High note: a dart | Fire: burns, bursting, cone | Card cut | Quick shot, cut, bolt or snare |
+| Y | Middle note: a wave ahead | Air: pushes, swift, bolt | Hold a card: keep one aside, or swap it back | Power shot, heavy cut, nova or thrown snare |
+| B | Low note: a ring round you | Water: slows, seeking, ring | Play the hand: pair, run of three, flush of three | Shove |
+| RB | Dodge | Sidestep | Dodge | Dodge roll |
+| LB | Next song: tap. Hold to pick | Earth: stuns, lasting, ward | Next card: tap. Hold to pick | Next tool: tap. Hold to pick |
+| LT | Play again: a song you have played, for 20 | Prepared spells (hold) | Trick: throw and draw | Last tool: swap back |
+| RT | Finale: spends the crescendo | Cast what is written, or the next prepared | Play: the picked card | Use: the tool in hand, in any move |
+
+RB while sprinting slides in combat, for every class.
+
+These tables are in the demo's pause menu and in [a sheet to print](../../docs/gamepad-sheet.pdf), both made from each kit's `Sheet`. `PadSheetView` shows a page in your own menu.
 
 On a keyboard: X left mouse, Y `F`, B `E`, RB `C`, LB `G`, LT right mouse, RT `Q`, L3 `Z`, R3 `Tab`.
 To move a button for every class, change `PadLayout.For`. A press up to 0.18 s early still counts.
@@ -36,6 +60,17 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 |---|---|---|---|---|
 | Fighter | 9 | 130 | Climbs, vaults, rolls, runs up walls | Guards, three skills with cooldowns |
 | Rogue | 12 | 85 | Wall-runs, cat leaps, air dash | Alternate X and Y for up to +40%; double damage from behind; knives stick in walls and can be climbed |
+| Ranger | 11 | 95 | Everything | Arrows that stick in walls as climbing holds and zip lines anyone can use |
+| Monk | 13 | 100 | Everything | Slips and parries open elbow, knee and palm; strikes in every move; floors, never kills |
+| Boxer | 10 | 100 | Everything | A Monk with hands only: slips, counters, a knockout build-up |
+| Taekwondo | 13 | 100 | Everything | A Monk who kicks, further and higher |
+| Sorcerer | 12 | 90 | Everything | Holds one spell in a ring that closes: let go on the gold. Moving fills it faster |
+| Trapper | 10 | 100 | Everything | Bear trap, tripwire, launcher and grease, set, thrown or stuck to a wall; a lure to bring them in |
+| Tinkerer | 10 | 90 | Everything | A Trapper whose traps are machines: a scout that shoots, a squire that holds, parts to fit |
+| Bard | 9 | 100 | Everything | Three notes make a song. On the beat they hit three times as hard |
+| Wizard | 6 | 85 | Everything | Writes spells a glyph at a time, casts them again, and prepares them for later |
+| Cartomancer | 10 | 95 | Everything | A real deck of 52: suits, court cards that fight, and hands |
+| Generalist | 9 | 105 | Everything | Bow, blade, bolt and snare. A different tool right after another hits harder |
 | Grappler | 8 | 120 | Climbs, vaults, slides, no wall tricks | Grabs go through guard; walls and other people do the damage |
 
 The Fighter fights with a knife, and carries two to throw.
