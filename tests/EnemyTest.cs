@@ -302,7 +302,12 @@ public partial class EnemyTest : Node
         foe.Classes.Props.Taken += _ => taken++;
         foe.Classes.Props.Thrown += _ => thrown++;
         foe.Classes.Striker.Started += s => { if (s.Whole && s.Damage > 0f && foe.Classes.Props.Held != null) swung++; };
-        for (int i = 0; i < 1500 && (taken < 2 || swung + thrown < 2); i++) { await Frames(1); Self.Health = Self.MaxHealth; }
+        for (int i = 0; i < 3000 && (taken < 2 || swung + thrown < 2); i++)       // which move it picks is chance
+        {
+            await Frames(1);
+            Self.Health = Self.MaxHealth;
+            if (_player.GlobalPosition.DistanceTo(Open) > 1.5f) _player.GlobalPosition = Open;      // knocked out of the ring, away from the props
+        }
         Check("A Brawler fights with props", taken >= 1 && swung + thrown >= 2, $"{taken} taken, {swung} swung, {thrown} thrown");
         foreach (var node in GetTree().GetNodesInGroup(Prop.Group)) if (node is Prop p && p.GlobalPosition.DistanceTo(Open) < 14f) p.QueueFree();
     }
