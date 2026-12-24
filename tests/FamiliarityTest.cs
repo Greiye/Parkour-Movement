@@ -6,7 +6,7 @@ using ParkourWeapons;
 // Run: godot --headless --path . res://tests/familiarity_test.tscn
 public partial class FamiliarityTest : Node
 {
-    private const string Pistol = WeaponFamiliarity.Pistol, Knife = WeaponFamiliarity.Knife, Daggers = WeaponFamiliarity.Daggers;
+    private const string Pistol = WeaponFamiliarity.Pistol, Knife = WeaponFamiliarity.Knife, Daggers = WeaponFamiliarity.Daggers, Hammer = WeaponFamiliarity.Hammer;
     private int _failures;
 
     public override void _Ready()
@@ -18,6 +18,10 @@ public partial class FamiliarityTest : Node
             Rates();
             Family();
             Weight();
+            Parts();
+            Exact();
+            Skills();
+            Circle();
             Effects();
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
@@ -111,15 +115,77 @@ public partial class FamiliarityTest : Node
         Check("A loaded save keeps the weight it was used to", Near(saved.LostToWeight(Pistol), 0.05f), $"{saved.LostToWeight(Pistol):0.000}");
     }
 
+    private void Parts()
+    {
+        WeaponFamiliarity Fitted(float level, params string[] changed)
+        {
+            var k = new WeaponFamiliarity();
+            foreach (var slot in new[] { "sight", "grip", "barrel" }) k.SetPart(Pistol, slot, "stock");
+            k.SetLevel(Pistol, level);
+            foreach (var slot in changed) k.SetPart(Pistol, slot, "new");
+            return k;
+        }
+        Check("Each changed part costs 5 points", Near(Fitted(0.6f).Level(Pistol), 0.6f) && Near(Fitted(0.6f, "sight").Level(Pistol), 0.55f) && Near(Fitted(0.6f, "sight", "grip", "barrel").Level(Pistol), 0.45f), "0.60, 0.55, 0.45");
+        var known = Fitted(0.6f, "sight");
+        known.SetPart(Pistol, "sight", "stock");
+        Check("The old part back gives it back", Near(known.Level(Pistol), 0.6f), $"{known.Level(Pistol):0.000}");
+        known.SetPart(Pistol, "sight", "new");
+        for (int i = 0; i < 40; i++) known.Earn(Pistol, 10f, false);
+        Check("Use adjusts the hands to the new part", known.LostToParts(Pistol) == 0f && known.UsedToParts[(Pistol, "sight")] == "new", $"{known.LostToParts(Pistol):0.000} left");
+        known.SetPart(Pistol, "sight", "stock");
+        Check("And then the old one is the strange one", Near(known.LostToParts(Pistol), 0.05f), $"{known.LostToParts(Pistol):0.000}");
+        known = Fitted(0.6f, "sight");
+        known.SetWeight(Pistol, 1f);
+        known.SetWeight(Pistol, 1.1f);
+        Check("On top of its weight, and never below nothing", Near(known.Level(Pistol), 0.5f) && Fitted(0.02f, "sight").Level(Pistol) == 0f, $"{known.Level(Pistol):0.000}");
+    }
+
+    private void Exact()
+    {
+        string other = WeaponItem.New(Weapon.Knife).Id, taken = WeaponItem.New(Weapon.Knife).Id;
+        Check("Every weapon has its own name and its kind's family", other != taken && WeaponFamiliarity.KindOf(other) == Knife && WeaponFamiliarity.FamilyOf(other) == WeaponFamily.Blades && WeaponItem.Own(Weapon.Knife).Id == Knife, other);
+        var known = After(300);
+        known.Earn(other, 10f, true);
+        Check("Another knife is learned on its own", known.Level(other) < 0.2f && known.Level(Knife) == 1f, $"{known.Level(other):0.000}");
+        known.Drawn(other);
+        Check("With half carried over from the first", Near(known.Level(other), 0.5f), $"{known.Level(other):0.000}");
+        known.TakenFromEnemy(taken);
+        known.Drawn(taken);
+        Check("One taken from an enemy starts at nothing", known.Level(taken) == 0f, $"{known.Level(taken):0.000}");
+        known.Earn(taken, 10f, true);
+        Check("And is learned with use", known.Level(taken) > 0f, $"{known.Level(taken):0.000}");
+        known.TakenFromEnemy(Knife);
+        known.Drawn(Knife);
+        Check("Even one that was mastered before", known.Level(Knife) == 0f, "0");
+    }
+
+    private void Skills()
+    {
+        var known = new WeaponFamiliarity { SkillSpeed = weapon => WeaponFamiliarity.IsHeavy(weapon) ? 1.5f : 0.5f };
+        known.Earn(Hammer, 10f, true);
+        known.Earn(Knife, 10f, true);
+        Check("Skills set the speed, heavy and light apart", Near(known.Xp[Hammer], 15f) && Near(known.Xp[Knife], 5f), $"{known.Xp[Hammer]}, {known.Xp[Knife]}");
+    }
+
+    private void Circle()
+    {
+        var known = new WeaponFamiliarity();
+        float fresh = known.Spread(Pistol);
+        known.SetLevel(Pistol, 0.5f);
+        float half = known.Spread(Pistol);
+        known.SetLevel(Pistol, 1f);
+        Check("The shot circle shrinks from 3 degrees to 0.4", Near(fresh, 3f) && Near(half, 1.095f, 0.002f) && Near(known.Spread(Pistol), 0.4f), $"{fresh:0.00}, {half:0.00}, {known.Spread(Pistol):0.00}");
+    }
+
     private void Effects()
     {
         var known = new WeaponFamiliarity();
-        Check("New: twice the sway, a quarter slower, weaker", Near(known.Sway(Knife), 2f) && Near(known.Time(Knife), 1.25f) && Near(known.Damage(Knife), 0.87f, 0.001f), $"{known.Damage(Knife):0.000}");
+        Check("New: twice the kick, a quarter slower, weaker", Near(known.Kick(Knife), 2f) && Near(known.Time(Knife), 1.25f) && Near(known.Damage(Knife), 0.87f, 0.001f), $"{known.Damage(Knife):0.000}");
         known.SetLevel(Knife, 0.5f);
         known.SetLevel(Pistol, 0.5f);
-        Check("Half: exactly as without it", Near(known.Sway(Knife), 1f) && Near(known.Time(Knife), 1f) && Near(known.Damage(Knife), 1f) && Near(known.Arc(Knife), 1f), "all 1");
+        Check("Half: exactly as without it", Near(known.Kick(Knife), 1f) && Near(known.Time(Knife), 1f) && Near(known.Damage(Knife), 1f) && Near(known.Arc(Knife), 1f), "all 1");
         known.Rate = GainRate.Max;
-        Check("Mastered: half the sway, a fifth faster, stronger", Near(known.Sway(Knife), 0.5f) && Near(known.Time(Knife), 0.8f) && Near(known.Damage(Knife), 1.15f), "0.5, 0.8, 1.15");
+        Check("Mastered: half the kick, a fifth faster, stronger", Near(known.Kick(Knife), 0.5f) && Near(known.Time(Knife), 0.8f) && Near(known.Damage(Knife), 1.15f), "0.5, 0.8, 1.15");
         Check("A gun never hits harder", known.Damage(Pistol) == 1f, "1");
     }
 

@@ -34,6 +34,7 @@ public partial class Combatant : Node3D
     public float Exposed { get; set; }              // off balance after a shove: blows hurt far more
     public float Floored { get; set; }              // on their back after a throw. For the body's owner to show and to get up from
     public bool Armed { get; set; }                 // has a blade that can be taken away
+    public ParkourWeapons.WeaponItem Holding { get; set; }     // which one. Null is a knife of no note
 
     public bool Hidden { get; set; }                // opponents shouldn't notice it from a distance
 

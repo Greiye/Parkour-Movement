@@ -19,7 +19,7 @@ public class RogueKit : ClassKit
     public override float MoveScale => _aiming ? 0.6f : 1f;
 
     private const string Daggers = WeaponFamiliarity.Daggers;
-    public override string WeaponInHand => _aiming ? WeaponFamiliarity.Knife : Daggers;
+    public override string WeaponInHand => _aiming ? Weapons.IdOf(Weapon.Knife) : Daggers;
 
     private static readonly Strike
         OffHand = new(1.25f, 1.4f, 7f, 0.05f, 0.13f) { BackstabMult = 2f, Left = true, Blade = true, Weapon = Daggers },

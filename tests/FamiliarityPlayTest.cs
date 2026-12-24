@@ -30,12 +30,18 @@ public partial class FamiliarityPlayTest : Node
         await Frames(5);
         _player.Enemies = false;
         _player.Motor.ClumsyMovement = false;
+        Known.SkillSpeed = null; // tested on its own
+        Weapons.Rng.Seed = 7;
         try
         {
             await Shooting();
             await Knives();
             await Strikes();
             await Handling();
+            await Grouping();
+            await Taking();
+            await Hammering();
+            await Skills();
             await Menu();
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
@@ -165,7 +171,7 @@ public partial class FamiliarityPlayTest : Node
 
     private async Task Handling()
     {
-        async Task<(int Frames, float Kick, float Scale)> Reload(float level)
+        async Task<(int Frames, float Kick, float Spread)> Reload(float level)
         {
             await Fresh();
             Known.SetLevel(Pistol, level);
@@ -173,7 +179,7 @@ public partial class FamiliarityPlayTest : Node
             Input.ActionPress("aim");
             await Frames(30);
             float pitch = _player.Camera.Pitch;
-            float scale = _player.Camera.SwayScale;
+            float spread = Weapons.Spread;
             int guard = 0;
             float kick = 0f;
             Action onFired = () => { if (kick == 0f) kick = _player.Camera.Pitch - pitch; };
@@ -183,13 +189,13 @@ public partial class FamiliarityPlayTest : Node
             int took = 0;
             while (Weapons.Ammo == 0 && took < 300) { await Frames(1); took++; }
             Input.ActionRelease("aim");
-            return (took, Mathf.Abs(kick), scale);
+            return (took, Mathf.Abs(kick), spread);
         }
         var fresh = await Reload(0f);
         var half = await Reload(0.5f);
         var master = await Reload(1f);
         Check("Reloads get quicker", fresh.Frames > half.Frames && half.Frames > master.Frames && master.Frames > 5, $"{fresh.Frames}, {half.Frames}, {master.Frames} frames");
-        Check("The hand gets steadier", Near(fresh.Scale, 2f) && Near(half.Scale, 1f) && Near(master.Scale, 0.5f), $"{fresh.Scale}, {half.Scale}, {master.Scale}");
+        Check("The circle gets tighter, and the hand no shakier", Near(fresh.Spread, 3f, 0.05f) && Near(half.Spread, 1.1f, 0.05f) && Near(master.Spread, 0.4f, 0.05f) && _player.Camera.SwayScale == 1f, $"{fresh.Spread:0.00}, {half.Spread:0.00}, {master.Spread:0.00} degrees");
         Check("And the gun kicks less", Near(half.Kick, 0.012f, 0.002f) && Near(fresh.Kick, 0.024f, 0.003f) && Near(master.Kick, 0.006f, 0.002f), $"{fresh.Kick:0.0000}, {half.Kick:0.0000}, {master.Kick:0.0000}");
 
         async Task<float> Slash(float level, bool use = true)
@@ -210,6 +216,120 @@ public partial class FamiliarityPlayTest : Node
         Check("The knife cuts deeper, and is as it was at halfway or without", weak < even && even < strong && even == without && Near(strong, 34f), $"{weak:0.0}, {even}, {strong:0.0}, {without}");
     }
 
+    // Where shots land, how wide the circle is in each stance, and when it becomes a dot
+    private async Task Grouping()
+    {
+        async Task<float> Widest(float level, int shots)
+        {
+            await Fresh();
+            Known.SetLevel(Pistol, level);
+            Weapons.Draw(Weapon.Pistol);
+            Input.ActionPress("aim");
+            await Frames(40);
+            float widest = 0f, allowed = Weapons.Spread;
+            Vector3 aim = _player.GlobalPosition + new Vector3(0f, 1.4f, -20f);
+            Action<Vector3, Vector3> onShot = (a, b) => widest = Mathf.Max(widest, Mathf.RadToDeg((b - a).AngleTo(aim - a)));
+            Weapons.AimOverride = aim;
+            Weapons.Shot += onShot;
+            for (int i = 0; i < shots; i++)
+            {
+                Weapons.Restock();
+                Known.SetLevel(Pistol, level);
+                await Tap("attack");
+                await Frames(14);
+            }
+            Weapons.Shot -= onShot;
+            Weapons.AimOverride = null;
+            Input.ActionRelease("aim");
+            Check($"Every shot lands in the circle at {level * 100f:0}%", widest > allowed * 0.5f && widest < allowed * 1.15f, $"{widest:0.00} of {allowed:0.00} degrees");
+            return widest;
+        }
+        float fresh = await Widest(0f, 16), master = await Widest(1f, 16);
+        Check("Groups are tighter once mastered", master < fresh * 0.35f, $"{fresh:0.00}, {master:0.00} degrees");
+
+        await Fresh();
+        Known.SetLevel(Pistol, 0.8f);
+        Weapons.Draw(Weapon.Pistol);
+        await Frames(60);
+        float stand = Weapons.Spread, drawn = Weapons.CircleRadius;
+        Input.ActionPress("forward");
+        await Frames(60);
+        float run = Weapons.Spread;
+        Input.ActionRelease("forward");
+        await Frames(60);
+        await Tap("prone");
+        await Frames(150);
+        bool dot = _player.Motor.IsProne && Weapons.IsPinpoint && Weapons.Spread == 0f && Weapons.CircleRadius == 0f;
+        Known.SetLevel(Pistol, 0.5f);
+        await Frames(60);
+        float prone = Weapons.Spread;
+        Check("Wider at a run", run > stand * 1.5f && drawn > 0f, $"{stand:0.00}, {run:0.00} degrees");
+        Check("A dot when lying still at 75% or more, a smaller circle below", dot && Near(prone, 1.095f * 0.5f, 0.05f), $"{prone:0.00} degrees at 50%");
+        await Tap("jump");
+        await Frames(60);
+        _player.UseFamiliarity = false;
+        await Frames(60);
+        Check("Without familiarity shots go where they are aimed", Weapons.Spread < 0.05f && Weapons.CircleRadius == 0f, $"{Weapons.Spread:0.000}");
+        _player.UseFamiliarity = true;
+    }
+
+    private async Task Taking()
+    {
+        await Fresh();
+        Known.SetLevel(Knife, 1f);
+        var foe = Foe(Vector3.Forward * 1.1f);
+        Check("Nothing to take from empty hands", _player.Classes.TakeWeapon(foe.Combatant) == null && Weapons.Items.Count == 3, $"{Weapons.Items.Count} carried");
+        foe.Combatant.Armed = true;
+        var held = foe.Combatant.Holding = WeaponItem.New(Weapon.Knife);
+        var got = _player.Classes.TakeWeapon(foe.Combatant);
+        Weapons.Draw(Weapon.Knife);
+        await Frames(5);
+        Check("A knife taken from an enemy is theirs no more", got == held && !foe.Combatant.Armed && Weapons.Item == held && Weapons.Knives == 1, _player.NameOf(held.Id));
+        Check("It starts at nothing though one's own is mastered", Known.Level(held.Id) == 0f && Known.Level(Knife) == 1f && _player.Hud.Text.Contains("Unfamiliar 0%"), _player.FamiliarityText(held.Id));
+        await Tap("attack");
+        await Frames(45);
+        Check("And is the one that learns", Known.Learned(held.Id) > 0f, $"{Known.Xp[held.Id]}");
+        Weapons.AimOverride = _player.GlobalPosition + Vector3.Forward * 6f;
+        Weapons.TryThrow();
+        await Frames(60);
+        Weapons.AimOverride = null;
+        Check("Once thrown, one's own come out", Weapons.Item?.Id == Knife && held.Count == 0, Weapons.Item?.Id);
+        Weapons.DropTaken();
+        Check("Dropped, it is gone", Weapons.Items.Count == 3, $"{Weapons.Items.Count} carried");
+    }
+
+    private async Task Hammering()
+    {
+        async Task<(float Damage, float Xp)> Swing(float level, float away)
+        {
+            await Fresh();
+            Known.SetLevel(WeaponFamiliarity.Hammer, level);
+            var foe = Foe(Vector3.Forward * away);
+            await Tap("hammer");
+            await Frames(20);
+            float before = Known.Xp.GetValueOrDefault(WeaponFamiliarity.Hammer);
+            await Tap("attack");
+            await Frames(70);
+            return (100f - foe.Combatant.Health, Known.Xp.GetValueOrDefault(WeaponFamiliarity.Hammer) - before);
+        }
+        var fresh = await Swing(0f, 1.2f);
+        var half = await Swing(0.5f, 1.2f);
+        Check("The hammer hits hard, and harder with practice", Near(half.Damage, 45f, 1f) && fresh.Damage < half.Damage && Near(fresh.Xp, 20f), $"{fresh}, {half}");
+    }
+
+    // The character's own skills, as the demo sets them up
+    private async Task Skills()
+    {
+        await Fresh();
+        var stats = _player.Classes.Self.Stats;
+        (int strength, int agility) = (stats.Strength, _player.Motor.Agility.Rating);
+        float Rate(int strong, int quick, string weapon) { (stats.Strength, _player.Motor.Agility.Rating) = (strong, quick); return _player.Classes.SkillSpeed(weapon); }
+        float normal = Rate(8, 8, WeaponFamiliarity.Hammer), strong = Rate(20, 8, WeaponFamiliarity.Hammer), weak = Rate(1, 20, WeaponFamiliarity.Hammer);
+        float quick = Rate(8, 20, Knife), slow = Rate(20, 1, Knife);
+        (stats.Strength, _player.Motor.Agility.Rating) = (strength, agility);
+        Check("Strength learns the hammer faster, agility the knife", Near(normal, 1f) && Near(strong, 1.8f) && Near(weak, 0.6f) && Near(quick, 1.8f) && Near(slow, 0.6f), $"{weak}, {normal}, {strong}; {slow}, {quick}");
+    }
+
     private async Task Menu()
     {
         await Fresh();
@@ -221,7 +341,7 @@ public partial class FamiliarityPlayTest : Node
         await Frames(3);
         var picks = menu.FindChildren("*", "OptionButton", true, false).Cast<OptionButton>().ToArray();
         var rate = picks.Single(p => p.ItemCount == 5 && p.GetItemText(4) == "Max");
-        var weapon = picks.Single(p => p.ItemCount == 4 && p.GetItemText(0) == "Pistol");
+        var weapon = picks.Single(p => p.ItemCount == 5 && p != rate && p.GetItemText(0) == "Pistol");
         var sliders = rate.GetParent().GetChildren().OfType<HSlider>().Where(s => s.GetIndex() > rate.GetIndex()).ToArray();
         void Pick(int i) { rate.Select(i); rate.EmitSignal(OptionButton.SignalName.ItemSelected, i); }
         Check("The menu opens on the weapon in hand", weapon.GetItemText(weapon.Selected) == "Knife" && rate.Selected == (int)GainRate.Normal, weapon.GetItemText(weapon.Selected));
@@ -229,6 +349,8 @@ public partial class FamiliarityPlayTest : Node
         float set = Known.Level(Knife);
         sliders[1].Value = 80;
         Check("Sliders set the level, and a new weight costs some", Near(set, 0.8f) && Near(Known.Level(Knife), 0.7f), $"{set:0.00}, then {_player.FamiliarityText(Knife)}");
+        sliders[2].Value = 2;
+        Check("So does each changed part", Near(Known.Level(Knife), 0.6f), _player.FamiliarityText(Knife));
         Pick((int)GainRate.Max);
         bool max = Known.Level(Knife) == 1f && !sliders[0].Editable;
         Pick((int)GainRate.X100);
@@ -253,6 +375,7 @@ public partial class FamiliarityPlayTest : Node
         _foes.Clear();
         foreach (var a in InputMap.GetActions()) if (!a.ToString().StartsWith("ui_")) Input.ActionRelease(a);
         Weapons.Draw(Weapon.None);
+        Weapons.DropTaken();
         Weapons.Restock();
         _player.Classes.Striker.Cancel();
         _player.Rotation = Vector3.Zero;
