@@ -37,6 +37,9 @@ public abstract class ClassKit
     public virtual bool ClaimsSprintToggle => false;    // L3 is the class's in combat
     public virtual float MoveScale => 1f;
     public virtual bool BlocksJump => false;
+    public virtual bool ClaimsFlick => false;           // flicking the right stick is the class's
+    public virtual bool TakesLook => false;             // the camera leaves the right stick and mouse alone, and Swept hears the mouse
+    public virtual void Swept(Vector2 by) { }
     public virtual bool HandsFull => false;             // holding someone, so there is no hand for a sword
 
     public virtual bool TriggersInMotion => false;      // LT and RT stay the class's during every parkour move
