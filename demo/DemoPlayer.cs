@@ -180,6 +180,10 @@ public partial class DemoPlayer : CharacterBody3D
             if (result == HitResult.Hit) Animator.Sounds.Say("grunt");
             if (result == HitResult.Hit) Flash($"Hit, {damage:0} damage");
         };
+        HearSword(Classes.Sword);
+        Classes.Sword.Met += (kind, mine, _) => Flash(SwordWord(kind, mine));
+        Classes.Sword.LockEnded += won => Flash(won ? "Won the lock" : "Lost the lock");
+        Classes.Sword.Disarmed += won => Flash(won ? "Disarm" : "Sword lost");
         self.Died += () =>
         {
             _outCold = OutColdTime;
@@ -193,6 +197,7 @@ public partial class DemoPlayer : CharacterBody3D
         foreach (var weapon in WeaponNames.Keys) Familiarity.SetWeight(weapon, 1f);
         UseFamiliarity = true;
         AddChild(new StrikeArms { Classes = Classes, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton });
+        AddChild(SwordArms = new SwordArms { Sword = Classes.Sword, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
         AddChild(new KitProps { Classes = Classes, Skeleton = Weapons.Skeleton });
         Hud.GetParent().AddChild(Pad = new PadPanel
         {
@@ -205,11 +210,13 @@ public partial class DemoPlayer : CharacterBody3D
         });
     }
 
+    public SwordArms SwordArms { get; private set; }
+
     // Getting used to weapons. Kept through respawns, changes of class and the start menu, gone on quitting
     public WeaponFamiliarity Familiarity { get; } = StartMenu.Practice ?? new();
     public static readonly Dictionary<string, string> WeaponNames = new()
     {
-        [WeaponFamiliarity.Pistol] = "Pistol", [WeaponFamiliarity.Knife] = "Knife", [WeaponFamiliarity.Daggers] = "Daggers", [WeaponFamiliarity.Unarmed] = "Unarmed", [WeaponFamiliarity.Hammer] = "Hammer",
+        [WeaponFamiliarity.Pistol] = "Pistol", [WeaponFamiliarity.Knife] = "Knife", [WeaponFamiliarity.Daggers] = "Daggers", [WeaponFamiliarity.Unarmed] = "Unarmed", [WeaponFamiliarity.Hammer] = "Hammer", [WeaponFamiliarity.Sword] = "Sword",
     };
 
     public string NameOf(string weapon) => Weapons.Items.Find(i => i.Id == weapon) is { Made: not null } made ? made.Name : (Weapons.Items.Find(i => i.Id == weapon) is { Taken: true } ? "Taken " : "") + WeaponNames[WeaponFamiliarity.KindOf(weapon)];
@@ -218,11 +225,11 @@ public partial class DemoPlayer : CharacterBody3D
     public bool UseFamiliarity
     {
         get => Weapons.Familiarity != null;
-        set => Weapons.Familiarity = Classes.Striker.Familiarity = value ? Familiarity : null;
+        set => Weapons.Familiarity = Classes.Striker.Familiarity = Classes.Sword.Familiarity = value ? Familiarity : null;
     }
 
     // Null with empty hands and no class
-    public string WeaponInHand => Classes.Kit?.WeaponInHand ?? Weapons.IdInHand;
+    public string WeaponInHand => Classes.Sword.Drawn ? Classes.Sword.Item.Id : Classes.Kit?.WeaponInHand ?? Weapons.IdInHand;
 
     public string FamiliarityText(string weapon)
     {
@@ -288,8 +295,28 @@ public partial class DemoPlayer : CharacterBody3D
     }
 
     // An enemy: their steps, cries and falls
+    private static string SwordWord(BladeMeeting kind, bool mine) => kind switch
+    {
+        BladeMeeting.Lock => "Blades locked", BladeMeeting.Wall => "Hit the wall", BladeMeeting.Block => mine ? "Blocked" : "Block",
+        BladeMeeting.Parry => mine ? "Parried" : "Parry", _ => mine ? "Your blade is caught" : "Crossguard catch",
+    };
+
+    private void HearSword(Sword sword)
+    {
+        Vector3 Chest() => sword.Fighter.Body.GlobalPosition + Vector3.Up * 1.25f;
+        sword.Swung += thrust => HitSounds.Play("swing", Chest(), -3f, thrust ? 1.15f : 0.9f);
+        sword.Cut += (foe, result, damage) => HitSounds.Play(result == HitResult.Blocked ? "clang" : "cut", foe.Body.GlobalPosition + Vector3.Up * 1.25f, 1f);
+        sword.Met += (kind, mine, at) =>
+        {
+            if (mine) HitSounds.Play(kind == BladeMeeting.Parry ? "ring" : "clang", at, 1f, kind switch { BladeMeeting.Lock => 0.8f, BladeMeeting.Catch => 0.9f, BladeMeeting.Wall => 1.2f, _ => 1f });
+        };
+        sword.LockEnded += won => { if (won) HitSounds.Play("scuffle", Chest()); };
+        sword.Disarmed += won => { if (won) HitSounds.Play("ring", Chest(), -2f, 1.2f); };
+    }
+
     private void HearFoe(CombatDummy foe)
     {
+        if (foe.Sword != null) HearSword(foe.Sword);
         foe.Stepped += on => Animator.Sounds.PlayFor(foe, "step_" + on, -6f);
         foe.Combatant.Struck += (_, result, damage) => { if (result == HitResult.Hit && damage >= 4f && foe.Combatant.IsAlive) HitSounds.Say("hurt", foe); };
         foe.Combatant.Died += () =>
@@ -366,10 +393,28 @@ public partial class DemoPlayer : CharacterBody3D
         }
     }
 
+    // A swordsman and a practice post, there once someone goes to them
+    public static readonly Vector3 SwordYard = new(68f, 0.1f, 30f);
+    private bool _yardOpen;
+
+    private void OpenSwordYard()
+    {
+        if (_yardOpen) return;
+        _yardOpen = true;
+        var foe = new CombatDummy { Mode = DummyMode.Sword, Position = SwordYard + new Vector3(2.5f, -0.05f, -4f), Rotation = new Vector3(0f, Mathf.Pi, 0f) };
+        var rig = new SwordRig { Position = SwordYard + new Vector3(-2.5f, -0.1f, -4f), Rotation = new Vector3(0f, Mathf.Pi, 0f) };
+        GetParent().AddChild(foe);
+        GetParent().AddChild(rig);
+        Hear(foe.Striker, foe.Combatant);
+        HearFoe(foe);
+        HearSword(rig.Sword);
+    }
+
     public override void _UnhandledInput(InputEvent e)
     {
         if (e is InputEventMouseMotion m && Input.MouseMode == Input.MouseModeEnum.Captured)
         {
+            if (Classes.Steering) { Classes.SteerBy(m.Relative); return; }
             if (!Motor.IsWallJumping && !Classes.FacesTarget) RotateY(-m.Relative.X * MouseSensitivity);
             Camera.AddPitch(-m.Relative.Y * MouseSensitivity);
         }
@@ -452,6 +497,7 @@ public partial class DemoPlayer : CharacterBody3D
     private void Look(float dt)
     {
         Vector2 stick = Input.GetVector("look_left", "look_right", "look_up", "look_down");
+        if (Classes.Steering) stick = Vector2.Zero;     // the blade has it
         stick *= stick.Length(); // finer control near the centre
         if (Classes.FacesTarget)
         {
@@ -497,6 +543,7 @@ public partial class DemoPlayer : CharacterBody3D
     public void GoTo(Vector3 position, float yaw, int rating)
     {
         (_spawn, _spawnYaw) = (position, yaw);
+        if (position == SwordYard) OpenSwordYard();
         if (Classes.Kit == null) Motor.Agility.Rating = rating;
         Respawn();
     }
@@ -547,8 +594,8 @@ public partial class DemoPlayer : CharacterBody3D
             (Task != "" ? "\n" + MoveList.Fill(Task, _usingPad) : "");
         Pad.UsingPad = _usingPad;
         _help.Text = _usingPad
-            ? "D-pad right weapon, left slow motion, up photo, down record\nBack reset, Start pause, moves and test stations"
-            : (Classes.Kit == null ? "WASD move, Alt walk, Z prone, 1 pistol, 2 knife, 3 hammer, X slow motion, [ / ] agility\n" : "") + "R reset, Esc pause, moves and test stations\nT camera, P photo, V record, H hide this";
+            ? "D-pad right weapon or sword, left slow motion, up photo, down record\nBack reset, Start pause, moves and test stations"
+            : (Classes.Kit == null ? "WASD move, Alt walk, Z prone, 1 pistol, 2 knife, 3 hammer, X slow motion, [ / ] agility\n" : "4 sword or the class's own weapons\n") + "R reset, Esc pause, moves and test stations\nT camera, P photo, V record, H hide this";
     }
 
     private string Say(string text) => MoveList.Fill(text, _usingPad) + "\n";

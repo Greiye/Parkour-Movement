@@ -4,10 +4,10 @@ using ParkourClasses;
 using ParkourMovement;
 using ParkourWeapons;
 
-public enum DummyMode { Idle, Guard, Attack, Roam, Knife }
+public enum DummyMode { Idle, Guard, Attack, Roam, Knife, Sword }
 
 // Someone to try the classes on: the player's soldier in a red shirt, who stands there, blocks, punches every two seconds,
-// walks about, or has a knife.
+// walks about, has a knife, or fights with a sword.
 public partial class CombatDummy : CharacterBody3D, IDamageable
 {
     [Export] public DummyMode Mode { get; set; }
@@ -20,6 +20,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
 
     public Combatant Combatant { get; } = new() { Team = 1 };
     public Striker Striker { get; } = new();
+    public Sword Sword { get; private set; }         // with DummyMode.Sword, and the head behind it
+    public SwordDrill Drill { get; private set; }
     public event System.Action<string> Stepped;      // on what, for footsteps
     public string Current { get; private set; } = "";
 
@@ -64,6 +66,14 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         skeleton.AddChild(_reel = new Reel());
         skeleton.AddChild(_legs = StepFeet.LegIk());
         _knife = WeaponModels.InHand(skeleton, WeaponModels.Knife());
+        if (Mode == DummyMode.Sword)
+        {
+            AddChild(Combatant.Sword = Sword = new Sword { Fighter = Combatant, Parries = false, Catches = false, Pushing = 0.6f, WindUpTime = 0.18f, SwingTime = 0.24f, Damage = 14f });
+            Drill = new SwordDrill { Sword = Sword };
+            var hands = new HandIK();
+            skeleton.AddChild(hands);
+            AddChild(new SwordArms { Sword = Sword, Ik = hands, Skeleton = skeleton, Offset = () => Vector3.Down * _reel.HipDrop, Owns = true });
+        }
         Arm();
         AddChild(_mark = new Label3D { Position = Vector3.Up * 2.05f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, PixelSize = 0.004f, FontSize = 48, OutlineSize = 14, Modulate = new Color(1f, 0.45f, 0.3f) });
         Play("idle");
@@ -108,12 +118,13 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         OneShot(behind ? "flinch_back" : damage >= 14f ? "flinch_head" : "flinch_body", 0f, 0.99f, 0.6f, 0.05f);
     }
 
-    // A knife of their own, unlike any other
+    // A knife or a sword of their own, unlike any other
     private void Arm()
     {
         _unarmed = 0f;
-        Combatant.Armed = Mode == DummyMode.Knife;
-        Combatant.Holding = Combatant.Armed ? WeaponItem.New(Weapon.Knife) : null;
+        Combatant.Armed = Mode is DummyMode.Knife or DummyMode.Sword;
+        Combatant.Holding = Combatant.Armed ? WeaponItem.New(Mode == DummyMode.Sword ? Weapon.Sword : Weapon.Knife) : null;
+        if (Sword != null) Sword.Item = Combatant.Holding;
     }
 
     public override void _PhysicsProcess(double delta)
@@ -123,10 +134,12 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         bool able = Combatant.IsAlive && Combatant.Stunned <= 0f && Combatant.HeldBy == null && !_floored && Combatant.Yielded <= 0f;
         if (Mode == DummyMode.Guard) Combatant.Guarding = able;
         if (Mode is DummyMode.Attack or DummyMode.Knife && able) Attack(dt);
-        if (Mode == DummyMode.Knife && !Combatant.Armed && Combatant.IsAlive && (_unarmed += dt) > RearmTime) Arm();
+        if (Sword != null) Fence(dt, able);
+        if (Mode is DummyMode.Knife or DummyMode.Sword && !Combatant.Armed && Combatant.IsAlive && (_unarmed += dt) > RearmTime) Arm();
         Vector3 walk = able && Combatant.Lured > 0f ? Go(Combatant.LuredTo, dt) : Mode == DummyMode.Roam && able ? Roam(dt) : Vector3.Zero;
         Combatant.Tick(dt);
         Striker.Tick(dt);
+        Sword?.Tick(dt);
 
         if (Combatant.Carried) { Velocity = Vector3.Zero; return; }
         Vector3 push = Combatant.Push;
@@ -163,15 +176,29 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         return Combatant.Facing * RoamSpeed * Combatant.Pace;
     }
 
-    private void Attack(float dt)
+    // Whoever is near, once turned a little more toward them
+    private Combatant Watch(float dt)
     {
-        if (Striker.IsBusy) return;
         Combatant foe = null;
         foreach (var node in GetTree().GetNodesInGroup(Combatant.Group))
             if (node is Combatant c && c.Team != Combatant.Team && c.IsAlive && c.GlobalPosition.DistanceTo(GlobalPosition) < (c.Hidden ? 1.5f : 6f)) foe = c;
-        if (foe == null) return;
+        if (foe == null) return null;
         Vector3 to = foe.GlobalPosition - GlobalPosition;
         Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-to.X, -to.Z), 2f * dt), 0f);
+        return foe;
+    }
+
+    // Bare-handed until the sword is back
+    private void Fence(float dt, bool able)
+    {
+        Sword.Drawn = Combatant.Armed && Combatant.IsAlive;
+        Sword.Able = able || Sword.Other != null;
+        if (able && Watch(dt) is var foe) Drill.Tick(dt, foe);
+    }
+
+    private void Attack(float dt)
+    {
+        if (Striker.IsBusy || Watch(dt) == null) return;
         if ((_attackIn -= dt) > 0f) return;
         _attackIn = AttackEvery;
         Striker.Begin(Combatant.Armed ? new Strike(1.55f, 1.6f, 16f, 0.5f, 0.45f) { Blade = true, Poise = 10f } : new Strike(1.45f, 1.6f, 10f, 0.5f, 0.3f) { Poise = 10f });
@@ -243,10 +270,10 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
             float walking = (flat - Combatant.Push).Dot(Combatant.Facing);
             if (Combatant.Yielded > 0f && Combatant.IsAlive) Play("yield");
             else if ((Mode == DummyMode.Roam || Combatant.Lured > 0f) && walking > 0.2f && _pace > 0f) Play("walk", walking / _pace);
-            else if (Combatant.Guarding || (Mode is DummyMode.Attack or DummyMode.Knife && Combatant.IsAlive)) Play("guard");
+            else if (Combatant.Guarding || (Mode is DummyMode.Attack or DummyMode.Knife or DummyMode.Sword && Combatant.IsAlive)) Play("guard");
             else Play("idle");
         }
-        _knife.Visible = Combatant.Armed;
+        _knife.Visible = Combatant.Armed && Sword == null;
 
         // The model faces +Z. Someone who has hold of the body says where it goes
         var own = new Transform3D(GlobalBasis.Orthonormalized() * new Basis(Vector3.Up, Mathf.Pi), GlobalPosition + Vector3.Down * _reel.HipDrop);

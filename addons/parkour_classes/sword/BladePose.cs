@@ -7,8 +7,8 @@ namespace ParkourClasses;
 public static class BladePose
 {
     public const float Guard = 0.1f, Tip = 0.95f;       // metres along the blade: where the crossguard is, and the point
-    private const float Arm = 0.7f, Middle = 0.5f;
-    private static readonly Vector3 Shoulder = new(0.2f, 1.42f, 0f);
+    private const float Arm = 0.66f, Middle = 0.5f;
+    private static readonly Vector3 Shoulder = new(0.18f, 1.4f, 0.05f);
 
     // With the button let go: point forward, low enough to see over
     public static readonly Transform3D Neutral = Held(new(0.2f, 1f, -0.36f), new(-0.12f, 0.45f, -0.85f), Vector3.Back);

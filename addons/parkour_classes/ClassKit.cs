@@ -36,6 +36,7 @@ public abstract class ClassKit
     public virtual bool ClaimsSprintToggle => false;    // L3 is the class's in combat
     public virtual float MoveScale => 1f;
     public virtual bool BlocksJump => false;
+    public virtual bool HandsFull => false;             // holding someone, so there is no hand for a sword
 
     public virtual bool TriggersInMotion => false;      // LT and RT stay the class's during every parkour move
     public virtual KitPose Pose => default;             // what the arms are doing, beyond striking
@@ -113,7 +114,7 @@ public abstract class ClassKit
         if (!Host.CanDodge || !Ready("dodge") || Self.Stamina < DodgeCost * 0.5f || !Pressed(action)) return false;
         if (!move(wishDir.LengthSquared() > 0.01f ? wishDir : -Self.Facing)) return false;
         Striker.Cancel();
-        Host.Sword?.Cancel();
+        Host.Sword.Cancel();
         Self.Spend(DodgeCost);
         Self.Guarding = false;
         Self.Invulnerable = Mathf.Max(Self.Invulnerable, untouchable);

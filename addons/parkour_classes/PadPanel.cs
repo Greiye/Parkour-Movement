@@ -24,7 +24,7 @@ public partial class PadPanel : Control
     public bool AlwaysShown { get; set; } = true;                           // also without a class
 
     // L3 stays the host's sprint unless the class takes it
-    public string TextFor(PadSlot slot) => Classes.KitHasButtons && (slot != PadSlot.L3 || Classes.Kit.ClaimsSprintToggle) ? Classes.Kit.Label(slot) : TextNow?.Invoke(slot) ?? ParkourText.GetValueOrDefault(slot, "");
+    public string TextFor(PadSlot slot) => Classes.SwordLabel(slot) ?? (Classes.KitHasButtons && (slot != PadSlot.L3 || Classes.Kit.ClaimsSprintToggle) ? Classes.Kit.Label(slot) : TextNow?.Invoke(slot) ?? ParkourText.GetValueOrDefault(slot, ""));
 
     public override void _Ready()
     {
@@ -47,7 +47,7 @@ public partial class PadPanel : Control
         var self = Classes.Self;
         Bar(o + new Vector2(12f, 26f), 230f, self.Health / self.MaxHealth, new Color(0.85f, 0.35f, 0.3f), $"Health {self.Health:0}");
         Bar(o + new Vector2(258f, 26f), 230f, self.Stamina / 100f, new Color(0.45f, 0.75f, 0.4f), $"Stamina {self.Stamina:0}");
-        Write(o + new Vector2(12f, 54f), Classes.Kit == null ? $"No class   {Note?.Invoke()}" : $"{Classes.Kit.Definition.Name}: {(Classes.InCombat ? Classes.Kit.Status : "weapons away")}", 13, Lit);
+        Write(o + new Vector2(12f, 54f), Classes.Kit == null ? $"No class   {Note?.Invoke()}" : $"{Classes.Kit.Definition.Name}: {(Classes.InCombat ? Classes.SwordStatus ?? Classes.Kit.Status : "weapons away")}", 13, Lit);
 
         // Left column reads left to right, right column mirrors it, as on the pad
         Row(o, 0, false, PadSlot.LT); Row(o, 0, true, PadSlot.RT);

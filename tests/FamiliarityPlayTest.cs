@@ -342,7 +342,7 @@ public partial class FamiliarityPlayTest : Node
         await Frames(3);
         var picks = menu.FindChildren("*", "OptionButton", true, false).Cast<OptionButton>().ToArray();
         var rate = picks.Single(p => p.ItemCount == 5 && p.GetItemText(4) == "Max");
-        var weapon = picks.Single(p => p.ItemCount == 5 && p != rate && p.GetItemText(0) == "Pistol");
+        var weapon = picks.Single(p => p != rate && p.GetItemText(0) == "Pistol");
         var sliders = rate.GetParent().GetChildren().OfType<HSlider>().Where(s => s.GetIndex() > rate.GetIndex()).ToArray();
         void Pick(int i) { rate.Select(i); rate.EmitSignal(OptionButton.SignalName.ItemSelected, i); }
         Check("The menu opens on the weapon in hand", weapon.GetItemText(weapon.Selected) == "Knife" && rate.Selected == (int)GainRate.Normal, weapon.GetItemText(weapon.Selected));

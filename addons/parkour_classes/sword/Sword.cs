@@ -22,7 +22,7 @@ public partial class Sword : Node
     [Export] public float SwingTime { get; set; } = 0.2f;
     [Export] public float RecoverTime { get; set; } = 0.24f;
     [Export] public float Quickness { get; set; } = 1f;             // how fast the blade follows the stick
-    [Export] public float Thickness { get; set; } = 0.1f;           // metres between two blades that still count as touching
+    [Export] public float Thickness { get; set; } = 0.1f;           // metres between two blades that still count as touching, more when both are cutting
     [Export] public float ParrySpeed { get; set; } = 1.2f;          // m/s: a blade moving into a swing this fast knocks it away
     [Export] public float HiltReach { get; set; } = 0.24f;          // share of the blade next to the crossguard that catches
     [Export] public float LockTime { get; set; } = 2.5f;
@@ -38,6 +38,7 @@ public partial class Sword : Node
 
     public bool Steering { get; set; }          // the blade goes where Steer says
     public Vector2 Steer { get; set; }          // (1, 0) is the holder's right, (0, 1) overhead
+    public bool Able { get; set; } = true;      // false while its holder's hands or feet are busy with something else
     public float Pushing { get; set; } = 0.5f;  // how hard it leans into a blade lock, on top of the holder's strength
 
     public SwordState State { get; private set; }
@@ -82,8 +83,9 @@ public partial class Sword : Node
     public override void _ExitTree() { Release(); All.Remove(this); }
 
     private Transform3D Body => new(Fighter.Body.GlobalBasis.Orthonormalized(), Fighter.Body.GlobalPosition);
+    private bool InTheWay => Usable && (Steering || IsBusy);        // held loosely it stops nothing
     public Vector3 On(float along) => Body * BladePose.On(Pose, along);
-    private bool Usable => Drawn && Fighter.IsAlive && Fighter.Stunned <= 0f && Fighter.HeldBy == null && Fighter.Floored <= 0f;
+    private bool Usable => Drawn && Able && Fighter.IsAlive && Fighter.Stunned <= 0f && Fighter.HeldBy == null && Fighter.Floored <= 0f;
 
     // From wherever the blade is. Pressed early, it follows the swing before.
     public bool Swing()
@@ -163,6 +165,7 @@ public partial class Sword : Node
                 Pose = _start.InterpolateWith(BladePose.Cut(_from, 0f), Mathf.SmoothStep(0f, 1f, t));
                 if (t < 1f) break;
                 Enter(SwordState.Swing, SwingTime * _pace);
+                Clear();
                 Swung?.Invoke(_from == Vector2.Zero);
                 break;
             case SwordState.Swing:
@@ -220,8 +223,8 @@ public partial class Sword : Node
             Vector3 hilt = body * BladePose.On(Pose, 0f), tip = body * BladePose.On(Pose, 1f);
             foreach (var other in All)
             {
-                if (other == this || !other.Usable || other.Fighter.Team == Fighter.Team || other.Fighter.Body.GlobalPosition.DistanceTo(body.Origin) > 3.5f) continue;
-                if (BladePose.Gap(hilt, tip, other.On(0f), other.On(1f), out float mine, out float theirs) > Thickness) continue;
+                if (other == this || !other.InTheWay || other.Fighter.Team == Fighter.Team || other.Fighter.Body.GlobalPosition.DistanceTo(body.Origin) > 3.5f) continue;
+                if (BladePose.Gap(hilt, tip, other.On(0f), other.On(1f), out float mine, out float theirs) > Thickness * (other.State is SwordState.WindUp or SwordState.Swing ? 2.5f : 1f)) continue;
                 _bounced = t;
                 Meet(other, mine, theirs, dt);
                 return;
@@ -242,9 +245,17 @@ public partial class Sword : Node
         }
     }
 
+    // People aren't walls
+    private void Clear()
+    {
+        var bodies = new Godot.Collections.Array<Rid>();
+        foreach (var node in GetTree().GetNodesInGroup(Combatant.Group))
+            if (node is Combatant { Body: CollisionObject3D body }) bodies.Add(body.GetRid());
+        _ray = new PhysicsRayQueryParameters3D { Exclude = bodies };
+    }
+
     private bool Wall(Vector3 from, Vector3 to, out Vector3 at, out Vector3 normal)
     {
-        _ray ??= new PhysicsRayQueryParameters3D { Exclude = [Fighter.Body.GetRid()] };
         (_ray.From, _ray.To, _ray.CollisionMask) = (from, to, WorldMask);
         using var hit = Fighter.Body.GetWorld3D().DirectSpaceState.IntersectRay(_ray);
         (at, normal) = hit.Count > 0 ? (hit["position"].AsVector3(), hit["normal"].AsVector3()) : (default, default);
@@ -326,12 +337,13 @@ public partial class Sword : Node
     {
         var bind = _bind;
         var other = Other;
+        _time += dt;
         Fighter.BlowIn = 0f;
         if (!IsInstanceValid(other) || !other.Usable || other.Fighter.Body.GlobalPosition.DistanceTo(Fighter.Body.GlobalPosition) > 2.6f) { Release(); return; }
         if (!bind.Catch)
         {
             var pose = BladePose.Crossed;
-            pose.Origin += new Vector3(0f, 0.04f * Mathf.Sin((float)Time.GetTicksMsec() * 0.03f) * 0.2f, -0.12f * Mathf.Clamp(Lean, -1f, 1f));
+            pose.Origin += new Vector3(0f, 0.008f * Mathf.Sin(_time * 30f), -0.12f * Mathf.Clamp(Lean, -1f, 1f));
             Follow(pose, dt, 1f);
         }
         if (bind.A != this) return;
@@ -353,7 +365,7 @@ public partial class Sword : Node
     // Whether the blade is between the two chests just now, and moving to meet it
     public (bool Blocks, bool Parries) Answer(HitInfo hit)
     {
-        if (!Usable || State is SwordState.Swing or SwordState.Bounce or SwordState.Bound) return default;
+        if (!InTheWay || State is SwordState.Swing or SwordState.Bounce or SwordState.Bound) return default;
         Vector3 chest = Fighter.Body.GlobalPosition + Vector3.Up * 1.25f, from = hit.Source != null ? hit.Source.Body.GlobalPosition + Vector3.Up * 1.25f : chest - hit.Direction * 1.5f;
         if ((from - chest).Dot(Fighter.Facing) <= 0f || BladePose.Gap(from, chest, On(0f), On(1f), out _, out float along) > 0.28f) return default;
         return (true, Parries && Steering && SpeedAt(along, 1f / Engine.PhysicsTicksPerSecond).Length() > ParrySpeed * 1.5f);
