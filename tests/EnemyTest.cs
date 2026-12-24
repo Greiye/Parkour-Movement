@@ -8,7 +8,7 @@ using ParkourClasses;
 // Run: godot --headless --fixed-fps 60 --path . res://tests/enemy_test.tscn -- --part=1   (1 to 4, or none for all; --class=Monk for one class in part 4)
 public partial class EnemyTest : Node
 {
-    private static readonly Vector3 Open = new(66f, 0.05f, 36f);    // empty floor, facing -Z
+    private static readonly Vector3 Open = new(50f, 0.05f, 36f);    // empty floor, facing -Z
 
     private DemoPlayer _player;
     private int _failures;
@@ -235,7 +235,7 @@ public partial class EnemyTest : Node
         var foe = await One("Boxer", 3f);
         await Until(() => foe.Brain.Foe != null, 60);
         Vector3 home = Open + new Vector3(0f, 0f, -3f);
-        _player.GlobalPosition = new Vector3(66f, 0.05f, -20f);     // the length of the hall away
+        _player.GlobalPosition = new Vector3(50f, 0.05f, -20f);     // the length of the hall away
         await Until(() => foe.Brain.Foe == null, 900);
         Check("Loses someone too far off", foe.Brain.Foe == null && !foe.Classes.InCombat, foe.Brain.Doing);
         await Until(() => foe.GlobalPosition.DistanceTo(home) < 1f, 900);

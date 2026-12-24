@@ -6,7 +6,7 @@ using ParkourClasses;
 // The enemies that fight back: how many, of which class, and the switches for how they behave. Nothing is kept after quitting.
 public partial class DemoPlayer
 {
-    public static readonly Vector3 FoeArena = new(66f, 0.1f, 43f);
+    public static readonly Vector3 FoeArena = new(50f, 0.1f, 43f);
     public const string AnyClass = "Mixed";
     private static readonly string[] Mix = ["Fighter", "Monk", "Ranger", "Boxer", "Sorcerer", "Rogue", "Taekwondo", "Wizard"];
 

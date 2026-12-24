@@ -30,8 +30,10 @@ public sealed class EnemyBrain
     private EnemyMove _next;
     private float _clock, _look, _unseen, _rest, _tryFor, _circle, _stuck, _search, _steer, _react = -1f, _guard, _calm;
     private int _turn = 1, _blows;
-    private bool _blowSeen;
+    private bool _blowSeen, _stepping;
     private Vector3 _was;
+
+    private const float StepAhead = 0.12f;      // seconds
 
     private EnemyTuning Tuning => _squad.Tuning;
     private Vector3 Here => Self.Body.GlobalPosition;
@@ -139,15 +141,20 @@ public sealed class EnemyBrain
         if ((_calm += dt) > 2f) (_calm, _blows) = (0f, 0);
         if (_react < 0f || (_react -= dt) > 0f) return;
         _react = -1f;
+        if (_stepping) { _stepping = false; if (Able && coming && _host.CanDodge) Step(); return; }
         if (!Able || _guard > 0f || GD.Randf() > Tuning.BlockChance * (_blows >= 3 ? 1.6f : 1f)) return;
         bool dodge = Tuning.Dodge && _book.Dodge != null && _host.CanDodge && (!Tuning.Block || _book.Guard == null || GD.Randf() < 0.35f);
-        if (dodge)
-        {
-            _hands.Play(_book.Dodge);
-            _guard = 0.15f;
-            _turn = -_turn;
-        }
+        // Only just before it lands: any sooner and the step is over by then
+        if (dodge && Foe.BlowIn > StepAhead) (_stepping, _react) = (true, Foe.BlowIn - StepAhead);
+        else if (dodge) Step();
         else if (Tuning.Block && _book.Guard != null && _host.CanAct) { _hands.Play(_book.Guard); _guard = _book.Guard.Contains('*') ? 0.7f : 0.2f; }
+    }
+
+    private void Step()
+    {
+        _hands.Play(_book.Dodge);
+        _guard = 0.15f;
+        _turn = -_turn;
     }
 
     private void Defend(float dt)

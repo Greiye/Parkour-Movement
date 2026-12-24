@@ -19,6 +19,7 @@ public partial class StartMenu : Control
         Place("climbing", "Climbing wall", "Move one hand or foot at a time up the wall.", "Limb climbing", player => player.Motor.LimbClimbing = true),
         Place("weapons", "Weapons range", "Pistol, knives, hammer, and whatever you made at the crafting bench.", "Knife", TakeUp),
         Place("arena", "Class arena", "Fight as the class picked beside it.", "Class arena", player => player.UseClass(ArenaClass)),
+        Place("swords", "Sword yard", "Steer the blade yourself against a swordsman and a practice post, as the class picked for the arena.", "Sword yard", player => { player.UseClass(ArenaClass); player.Classes.ToggleSword(); }),
         new("random", "Random course", "Every obstacle once, in a new order each time.", Map, map => { Crafted(map); map.GetNode<RandomCourse>("RandomCourse").Go(GD.Randi() % 10000); }),
         Place("buildings", "Building yard", "Parkour through buildings from the BuildingModule. Drop a .building.json on the window to load your own.", "Building yard:"),
         new("crafting", "Weapon crafting", "Whittle, knap and bind your own knife, club or hammer, then fight with it.", Bench),
