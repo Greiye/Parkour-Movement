@@ -410,11 +410,11 @@ public partial class DemoPlayer : CharacterBody3D
         return sound;
     }
 
-    public static readonly string[] ClassNames = { "None", "Fighter", "Duelist", "Rogue", "Ranger", "Monk", "Boxer", "Taekwondo", "Capoeirista", "Brawler", "Gymnast", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Stick Fighter", "Grappler", "Jiu-Jitsu Fighter", "Gunslinger", "Shieldbearer", "Staff Fighter" };
+    public static readonly string[] ClassNames = { "None", "Fighter", "Duelist", "Rogue", "Ranger", "Monk", "Boxer", "Taekwondo", "Capoeirista", "Brawler", "Gymnast", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Stick Fighter", "Grappler", "Jiu-Jitsu Fighter", "Gunslinger", "Shieldbearer", "Staff Fighter", "Luchador" };
 
     public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Duelist" => new DuelistKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(), "Jiu-Jitsu Fighter" => new JiuJitsuKit(), "Gunslinger" => new GunslingerKit(),
         "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Taekwondo" => new TaekwondoKit(), "Capoeirista" => new CapoeiristaKit(), "Brawler" => new BrawlerKit(), "Gymnast" => new GymnastKit(),
-        "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), "Stick Fighter" => new StickFighterKit(), "Shieldbearer" => new ShieldbearerKit(), "Staff Fighter" => new StaffFighterKit(), _ => null };
+        "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), "Stick Fighter" => new StickFighterKit(), "Shieldbearer" => new ShieldbearerKit(), "Staff Fighter" => new StaffFighterKit(), "Luchador" => new LuchadorKit(), _ => null };
 
     public void UseClass(string name)
     {
