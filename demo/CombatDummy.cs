@@ -177,7 +177,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     private void Feel(HitInfo hit, HitResult result, float damage)
     {
         if (result != HitResult.Hit || !Combatant.IsAlive || Combatant.HeldBy != null) return;
-        _reel.Hit(hit.Direction, Mathf.Clamp(0.2f + damage / 40f + hit.Knockback / 25f, 0.2f, 0.9f));
+        HitImpact.React(_reel, Combatant.LastHit, hit.Direction, Mathf.Clamp(0.2f + damage / 40f + hit.Knockback / 25f, 0.2f, 0.9f));
         if (_floored || Combatant.Floored > 0f || (damage < 4f && hit.Knockback < 5f)) return;
         bool behind = hit.Direction.Dot(Combatant.Facing) > 0.4f;
         OneShot(behind ? "flinch_back" : damage >= 14f ? "flinch_head" : "flinch_body", 0f, 0.99f, 0.6f, 0.05f);
@@ -364,7 +364,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         _legs.Left.Shift = _legs.Right.Shift = held > 0f ? Vector3.Zero : Vector3.Up * _reel.HipDrop;
         own = Combatant.Leaning(own);
         if (held > 0f) own = own.InterpolateWith(Combatant.HeldPose.Orthonormalized(), Mathf.SmoothStep(0f, 1f, held));
-        _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f)), own.Origin);
+        _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f)), own.Origin + Combatant.Shiver);
 
         _mark.Text = Thought + (!Combatant.IsAlive ? "" : Combatant.Staggered > 0f ? "staggered" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : Wounds.Enabled ? Combatant.Wounds.Summary() : "");
     }
