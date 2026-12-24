@@ -172,7 +172,8 @@ public partial class Hold
         if (t >= SmashAt && !_smashed)
         {
             _smashed = true;
-            if (Ray(_spot - _into * 0.1f + Vector3.Up * 0.3f, (_into + Vector3.Down) * 0.6f) is { What: RigidBody3D prop }) prop.ApplyImpulse((_into + Vector3.Down * 0.5f) * 40f, _spot - prop.GlobalPosition);
+            if (Ray(_spot - _into * 0.1f + Vector3.Up * 0.3f, (_into + Vector3.Down) * 0.6f) is { What: RigidBody3D prop } && !Prop.Rammed(prop, 40f, _spot, (_into + Vector3.Down * 0.5f).Normalized()) && prop is not Prop)
+                prop.ApplyImpulse((_into + Vector3.Down * 0.5f) * 40f, _spot - prop.GlobalPosition);
             var victim = Victim;
             Hurt(victim, 22f, 1.1f, _into, on: [BodyZone.Head]);
             victim.Unbalance(50f, 0f);

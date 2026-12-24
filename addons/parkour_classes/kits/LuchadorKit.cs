@@ -44,7 +44,7 @@ public partial class LuchadorKit : ClassKit
     ];
     public override string SheetNote => "The further a dive comes down, the harder it lands. One that finds nobody leaves you on the floor.";
 
-    public override string Status => $"{(Grounded ? "" : $"{Drop:0.0} m up   ")}{(_plancha.Going || _splash.Going || _moonsault.Going ? "Flying" : _sprung > 0 && !Grounded ? "Sprung: LT or RT to come down on them" : "")}";
+    public override string Status => $"{(Grounded ? "" : $"{Drop:0.0} m up   ")}{(_plancha.Going || _splash.Going || _moonsault.Going ? "Flying" : _sprung > 0 && !Grounded ? "Sprung: dive or moonsault down on them" : "")}";
 
     private bool Grounded => Self.Body.IsOnFloor();
     private float Drop => Area.Ray(Self, Self.Body.GlobalPosition + Vector3.Up * 0.3f, Self.Body.GlobalPosition + Vector3.Down * 30f, out var floor, out _, out _) ? Self.Body.GlobalPosition.Y - floor.Y : 30f;

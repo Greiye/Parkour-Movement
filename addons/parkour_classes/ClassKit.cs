@@ -12,10 +12,13 @@ public sealed record ClassDefinition(string Name, int Agility, float SpeedScale,
     public Color Shirt { get; init; } = Colors.Gray;    // what tells the class apart
 }
 
+// A way of standing: the clip, how far through it is, how many times a second it goes round, and whether it walks in it
+public readonly record struct KitStance(string Clip, float At, float Rate, bool Walks = false);
+
 // What the arms are held in. Amount is how far along, 0..1
-public enum KitPoseKind { None, Bow, Cast, CastBoth, Guard, Play }
+public enum KitPoseKind { None, Bow, Cast, CastBoth, Guard, Play, Shield }
 public readonly record struct KitPose(KitPoseKind Kind, float Amount = 1f);
-public enum KitProp { None, Bow, Hatchet, Staff, Lute, Cards, Flute, Violin, Harp, Drum }
+public enum KitProp { None, Bow, Hatchet, Staff, Lute, Cards, Flute, Violin, Harp, Drum, Pistol, Shield }
 
 // How one class fights: its buttons, and what they do. Make one per player.
 public abstract class ClassKit
@@ -40,17 +43,60 @@ public abstract class ClassKit
     public virtual bool ClaimsFlick => false;           // flicking the right stick is the class's
     public virtual bool TakesLook => false;             // the camera leaves the right stick and mouse alone, and Swept hears the mouse
     public virtual void Swept(Vector2 by) { }
+    public virtual Hold Hold => null;                   // for a class that takes hold of people
     public virtual bool HandsFull => false;             // holding someone, so there is no hand for a sword
+
+    // How it stands with its weapons out, where that isn't as anyone does: a clip a second long that loops, how far through it is, and whether it walks in it too
+    public virtual KitStance? StandsIn => null;
+    // Dodges to the _left or _right with a clip of its own
+    public virtual string StepClip => null;
+
+    public virtual bool KeepsButtons => false;          // still the class's in the parkour move it is in, rather than the motor's
+    protected virtual float Memory => PressMemory;      // seconds a press waits for its chance
+    public virtual bool UsesProps => false;             // fights with what it picks up, and gives PropHands its orders in combat
+    public virtual bool Fences => false;                // the sword is this class's own weapon, so it is out whenever the class is ready to fight
+    public virtual PadSlot? Counter => null;            // the button that answers a blow just stopped, for an enemy of this class
 
     public virtual bool TriggersInMotion => false;      // LT and RT stay the class's during every parkour move
     public virtual KitPose Pose => default;             // what the arms are doing, beyond striking
     public virtual bool Aims => Pose.Kind is KitPoseKind.Bow or KitPoseKind.Cast or KitPoseKind.CastBoth;     // shows where a shot would go
     public virtual KitProp Prop => KitProp.None;        // what is in the hand
     public virtual Control Overlay => null;             // something of its own on the screen. The kit makes it and frees it
+    public virtual bool MakesMusic => false;           // keeps a beat of its own, so no other music plays over it
     public virtual bool Performing => false;            // the buttons are an instrument just now, so none of them slides or swings
 
-    public virtual void Equip() { }                     // this class is chosen
-    public virtual void Unequip() { }                   // another one is
+    // This class is chosen
+    public virtual void Equip()
+    {
+        if (Hold == null) return;
+        Hold.Fighter = Self;
+        Hold.Released += OnReleased;
+        Host.AddChild(Hold);
+    }
+
+    // Another one is
+    public virtual void Unequip()
+    {
+        if (Hold == null) return;
+        Hold.Released -= OnReleased;
+        Hold.QueueFree();
+        Host.RemoveChild(Hold);
+    }
+
+    // Nobody vaults or climbs with a body in their arms
+    protected bool Seize(Combatant victim, BodyPart part = BodyPart.Torso) => Hold.Take(victim, part) && Carry();
+
+    protected bool Carry()
+    {
+        Striker.Cancel();
+        Host.Motor.TryStand();
+        Host.Motor.Moves = MoveSet.Movement;
+        Host.Motor.AlsoAllow = new Godot.Collections.Array<Maneuver>();
+        return true;
+    }
+
+    protected virtual void OnReleased() => Host.ApplyMoves();
+
     public virtual void Enter() { }                     // the combat stance begins
     public virtual void Exit() { }                      // it ends, or the class changes
     public abstract void Tick(float dt, Vector3 wishDir);   // every physics frame of the combat stance
@@ -69,7 +115,7 @@ public abstract class ClassKit
     protected void Cool(string key, float seconds) => _cooldowns[key] = seconds;
 
     protected bool Held(string action) => Live(SlotOf(action).GetValueOrDefault()) && Host.IsHeld(action);
-    protected bool Live(PadSlot slot) => !Host.SwordTakes(slot) && (Host.KitHasButtons || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
+    protected bool Live(PadSlot slot) => !Host.SwordTakes(slot) && (Host.KitListens || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
     internal PadSlot? SlotOf(string action) => Array.Find(Actions, a => a.Name == action)?.Slot;
     internal string ActionOn(PadSlot slot) => Array.Find(Actions, a => a.Slot == slot)?.Name;
 
@@ -120,13 +166,13 @@ public abstract class ClassKit
         foreach (var action in Actions)
         {
             float was = _presses.GetValueOrDefault(action.Name);
-            _presses[action.Name] = Live(action.Slot) && Host.IsJustPressed(action.Name) ? PressMemory : was - dt;
+            _presses[action.Name] = Live(action.Slot) && Host.IsJustPressed(action.Name) ? Memory : was - dt;
             // Nothing took it up
             if (was > 0f && _presses[action.Name] <= 0f && !Choosing && Why(action.Name) is { Length: > 0 } why) Host.Say(why);
         }
     }
 
-    private string Why(string action) => action != _dodge ? WhyNot(action) : !Ready("dodge") ? Wait("Dodge", "dodge") : Self.Stamina < DodgeCost * 0.5f ? "Too tired" : "";
+    public string Why(string action) => action != _dodge ? WhyNot(action) : !Ready("dodge") ? Wait("Dodge", "dodge") : Self.Stamina < DodgeCost * 0.5f ? "Too tired" : "";
     private string _dodge;
 
     // Toward the stick, or straight back. It can cut an attack short once that has landed.
@@ -142,6 +188,21 @@ public abstract class ClassKit
         Self.Invulnerable = Mathf.Max(Self.Invulnerable, untouchable);
         Cool("dodge", DodgeCooldown);
         return true;
+    }
+
+    // Over the hands, the legs sweeping whoever it passes. The stick aims it.
+    protected bool CartwheelKick(Vector3 way, float mult = 1f)
+    {
+        if (!Host.Motor.TryCartwheel(way, true)) return false;
+        Striker.Begin(CartwheelBlow(mult));
+        return true;
+    }
+
+    // What its legs do from here to the end of it
+    protected Strike CartwheelBlow(float mult = 1f)
+    {
+        float time = Host.Motor.FlipDuration, at = Host.Motor.FlipProgress;
+        return new Strike(1.9f, 7f, 12f * mult, time * Mathf.Max(0.4f - at, 0.08f), time * Mathf.Min(0.45f, 0.85f - at)) { Poise = 18f, Knockback = 3f, Stun = 0.3f, Weapon = ParkourWeapons.WeaponFamiliarity.Unarmed, Moving = true, Whole = true };
     }
 
     // On foot or in the middle of a parkour move
@@ -193,6 +254,8 @@ public abstract class ClassKit
         }, from, look ?? CombatFx.Ball(color, size));
     }
 
+    protected virtual string BlastSound => "slam";      // of magic, or of fists and feet
+
     // A ring of force round a point, or a cone of it when there is an arc
     protected List<Combatant> Blast(Vector3 at, float radius, HitInfo hit, Color color, float arc = 7f, Action<Combatant> each = null, float volume = -4f)
     {
@@ -201,7 +264,7 @@ public abstract class ClassKit
         if (arc > 6.2f) CombatFx.Ring(host, at, radius, color);
         else for (int i = -2; i <= 2; i++) CombatFx.Beam(host, at, at + Self.Facing.Rotated(Vector3.Up, arc * 0.25f * i) * radius, color, 0.35f, 0.07f);
         CombatFx.Burst(host, at, color, 40, radius * 2.2f, 0.16f, arc > 6.2f ? null : Self.Facing);
-        Host.Sound("slam", at, volume, 1.2f);
+        Host.Sound(BlastSound, at, BlastSound == "slam" ? volume : volume + 4f, BlastSound == "slam" ? 1.2f : 1f);
         return Area.Hit(Self, at, radius, hit, arc, Self.Facing, foe => { CombatFx.Burst(host, Area.Middle(foe), color, 12); each?.Invoke(foe); });
     }
 

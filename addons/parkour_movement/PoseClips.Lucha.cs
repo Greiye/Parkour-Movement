@@ -3,16 +3,16 @@ namespace ParkourMovement;
 // Flying. Made when asked for, since they use shapes from the other files. The dives turn over in the first half and hold the last shape until something is met: body_land takes it from there.
 public static partial class PoseClips
 {
-    private static readonly Arm Spread = A(1f, 0.15f, 0.35f, 0.9f, 0.1f, 0.5f), Grab = A(0.2f, -0.6f, 0.7f, -0.3f, 0.5f, 0.8f);
+    private static readonly Arm Splayed = A(1f, 0.15f, 0.35f, 0.9f, 0.1f, 0.5f), Grab = A(0.2f, -0.6f, 0.7f, -0.3f, 0.5f, 0.8f);
 
     // Belly down, all spread
-    private static Pose FlatOut => new(1f, new(4, 16, 22, 40), new(-2, 16, 18, 40), Spread, Spread) { Pitch = 84, Bend = -12, Nod = -20 };
+    private static Pose FlatOut => new(1f, new(4, 16, 22, 40), new(-2, 16, 18, 40), Splayed, Splayed) { Pitch = 84, Bend = -12, Nod = -20 };
 
     private static Pose[] Plancha => new Pose[]
     {
         new(0f, new(46, 8, 74), new(-8, 8, 40, 20), Fore, Fore) { Pitch = 8, Bend = 18 },
-        new(0.2f, new(4, 12, 30, 35), new(-14, 12, 20, 40), Spread, Spread) { Pitch = 52, Bend = -16, Nod = -20 },
-        new(0.5f, new(2, 14, 20, 40), new(-6, 14, 16, 40), Spread, Spread) { Pitch = 76, Bend = -16, Nod = -22 },
+        new(0.2f, new(4, 12, 30, 35), new(-14, 12, 20, 40), Splayed, Splayed) { Pitch = 52, Bend = -16, Nod = -20 },
+        new(0.5f, new(2, 14, 20, 40), new(-6, 14, 16, 40), Splayed, Splayed) { Pitch = 76, Bend = -16, Nod = -22 },
         FlatOut,
     };
 
@@ -22,7 +22,7 @@ public static partial class PoseClips
         new(0f, new(30, 10, 60), new(20, 10, 50), Up, Up) { Pitch = 20, Bend = 0 },
         new(0.25f, new(118, 24, 130), new(118, 24, 130), Balled, Balled) { Pitch = 62, Bend = 34, Nod = -10 },
         new(0.45f, new(122, 26, 132), new(122, 26, 132), Balled, Balled) { Pitch = 74, Bend = 38, Nod = -16 },
-        new(0.7f, new(8, 24, 40, 40), new(8, 24, 40, 40), Spread, Spread) { Pitch = 84, Bend = -10, Nod = -22 },
+        new(0.7f, new(8, 24, 40, 40), new(8, 24, 40, 40), Splayed, Splayed) { Pitch = 84, Bend = -10, Nod = -22 },
         FlatOut,
     };
 
@@ -32,14 +32,14 @@ public static partial class PoseClips
         new(0f, new(44, 8, 78), new(44, 8, 78), Back, Back) { Bend = 12, Hips = new(0f, -0.1f, 0f) },
         new(0.12f, new(-8, 6, 10, 30), new(-8, 6, 10, 30), Up, Up) { Pitch = -34, Bend = -26, Nod = -24 },
         new(0.35f, new(70, 10, 84), new(70, 10, 84), Tucked, Tucked) { Pitch = -140, Bend = 14 },
-        new(0.6f, new(30, 14, 50, 20), new(30, 14, 50, 20), Spread, Spread) { Pitch = -228, Bend = -4, Nod = -10 },
+        new(0.6f, new(30, 14, 50, 20), new(30, 14, 50, 20), Splayed, Splayed) { Pitch = -228, Bend = -4, Nod = -10 },
         FlatOut with { Pitch = -276 },
     };
 
     // Flat on the front, then up off the hands
     private static Pose[] BodyLand => new Pose[]
     {
-        new(0f, new(4, 16, 24, 40), new(-2, 16, 20, 40), Spread, Spread) { Pitch = 86, Bend = -4, Nod = -14, Hips = new(0f, -0.76f, 0f) },
+        new(0f, new(4, 16, 24, 40), new(-2, 16, 20, 40), Splayed, Splayed) { Pitch = 86, Bend = -4, Nod = -14, Hips = new(0f, -0.76f, 0f) },
         new(0.4f, new(6, 14, 30, 38), new(0, 14, 26, 38), Plant, Plant) { Pitch = 84, Bend = -6, Nod = -20, Hips = new(0f, -0.75f, 0f) },
         new(0.72f, new(86, 12, 98), new(8, 10, 86, 25), Plant, Plant) { Pitch = 18, Bend = 34, Hips = new(0f, -0.46f, 0f) },
         Stood,

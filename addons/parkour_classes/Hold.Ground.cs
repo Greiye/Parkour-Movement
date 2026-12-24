@@ -21,8 +21,9 @@ public partial class Hold
     // Onto someone who is already on the floor. From the side it is side control, from the feet half guard
     public bool Mount(Combatant victim)
     {
-        bool front = victim.FaceDown;
-        Vector3 head = front ? victim.Facing : -victim.Facing, hips = victim.Body.GlobalPosition + head * FeetBehind;
+        // Someone crawling is on their front, with their own position at the hips
+        bool low = victim.Crawling && victim.Floored <= 0f && victim.Height < 1f, front = low || victim.FaceDown;
+        Vector3 head = front ? victim.Facing : -victim.Facing, hips = victim.Body.GlobalPosition + head * (low ? 0f : FeetBehind);
         if (!Take(victim)) return false;
         Vector3 me = Fighter.Body.GlobalPosition - hips;
         bool feet = me.Dot(head) < 0f && Mathf.Abs(me.Dot(head.Cross(Vector3.Up))) < 0.6f;
@@ -43,7 +44,7 @@ public partial class Hold
 
     private void Shift(GroundPosition place)
     {
-        (Ground, _settle) = (place, 0.45f);
+        (Ground, _settle, Locked) = (place, 0.45f, null);
         Shifted?.Invoke(place);
     }
 
@@ -96,7 +97,8 @@ public partial class Hold
         _rolled = Mathf.MoveToward(_rolled, Ground == GroundPosition.BackControl ? 1f : 0f, dt / 0.35f);
         Vector3 across = _head.Cross(Vector3.Up) * _side;
         (float along, float aside) = Ground switch { GroundPosition.HalfGuard => (-0.3f, 0f), GroundPosition.SideControl => (0.3f, 0.5f), _ => (0.1f, 0f) };
-        _faces = Ground == GroundPosition.SideControl ? -across : _head;
+        if (Locked != null) (along, aside) = (Locked.Along, Locked.Aside);
+        _faces = Locked?.Across ?? Ground == GroundPosition.SideControl ? -across : _head;
         Vector3 step = (_hips + _head * along + across * aside - Fighter.Body.GlobalPosition) with { Y = 0f };
         Fighter.Body.MoveAndCollide(step.LimitLength(4f * dt));
 
