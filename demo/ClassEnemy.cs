@@ -115,7 +115,8 @@ public partial class ClassEnemy : CombatDummy
     {
         velocity.Y = 0f;
         float speed = velocity.Length();
-        if (!IsOnFloor()) Play("jump_air");
+        if (Motor.IsProne) Play("prone_aim");
+        else if (!IsOnFloor()) Play("jump_air");
         else if (speed < 0.25f) Play(Classes.InCombat ? "guard" : "idle");
         else
         {

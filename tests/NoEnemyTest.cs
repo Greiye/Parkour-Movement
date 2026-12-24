@@ -20,6 +20,8 @@ public partial class NoEnemyTest : Node
     private Vector3 _speed;
     private string _status;
     private bool _raised;
+    private int _ammo;
+    private bool _reloading;
     private string Status => new(Kit.Status.Where(c => !char.IsDigit(c)).ToArray());
 
     private ParkourMotor Motor => _player.Motor;
@@ -149,7 +151,7 @@ public partial class NoEnemyTest : Node
     {
         _seen.Clear();
         _labels = Slots.ToDictionary(s => s, s => _player.Pad.TextFor(s));
-        (_pose, _speed, _status, _raised) = (Kit.Pose.Kind, _player.Velocity, Status, _player.Weapons.IsRaised);
+        (_pose, _speed, _status, _raised, _ammo, _reloading) = (Kit.Pose.Kind, _player.Velocity, Status, _player.Weapons.IsRaised, _player.Weapons.Ammo, _player.Weapons.IsReloading);
     }
 
     private void Look()
@@ -161,6 +163,8 @@ public partial class NoEnemyTest : Node
         if (Kit.Pose.Kind != _pose) _seen.Add("pose");
         if (Kit is MonkKit && Status != _status) _seen.Add("status");
         if (_player.Weapons.IsRaised && !_raised) _seen.Add("aim");
+        if (_player.Weapons.Ammo < _ammo) _seen.Add("shot");
+        if (_player.Weapons.IsReloading && !_reloading) _seen.Add("reload");
         foreach (var slot in Slots) if (Classes.InCombat && _player.Pad.TextFor(slot) != _labels[slot]) _seen.Add($"now {_player.Pad.TextFor(slot)}");
         if (typeof(ClassController).GetProperty("Notice")?.GetValue(Classes) is string { Length: > 0 } why) _seen.Add($"\"{why}\"");
     }

@@ -34,7 +34,7 @@ public partial class AllClassesTest : Node
         Wounds.Roll = () => 0.95f; // nothing bleeds, so damage is to the point
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--class="))?[8..] ?? "";
         (string Name, Func<Task> Test)[] all = [("Ranger", Ranger), ("Monk", Monk), ("Boxer", Boxer), ("Taekwondo", Taekwondo),
-            ("Sorcerer", Sorcerer), ("Trapper", Trapper), ("Tinkerer", Tinkerer), ("Bard", Bard), ("Wizard", Wizard), ("Cartomancer", Cartomancer), ("Generalist", Generalist)];
+            ("Sorcerer", Sorcerer), ("Trapper", Trapper), ("Tinkerer", Tinkerer), ("Bard", Bard), ("Wizard", Wizard), ("Cartomancer", Cartomancer), ("Generalist", Generalist), ("Gunslinger", Gunslinger)];
         try
         {
             foreach (var (name, test) in all)
@@ -416,6 +416,107 @@ public partial class AllClassesTest : Node
     private bool _wasRunning;
 
     // Runs along the long wall and presses the button with a foe that far ahead
+    private async Task Gunslinger()
+    {
+        var kit = Kit<GunslingerKit>();
+        var guns = _player.Weapons;
+        var slow = _player.SlowMotion;
+        int Left() => guns.Ammo;
+
+        await Face(Vector3.Forward * 6f);
+        Check("The pistol comes out with the stance", guns.Current == ParkourWeapons.Weapon.Pistol, $"{guns.Current}");
+        await Frames(20);
+        await Press("gunslinger_shoot", 40);
+        Check("Shoots", Dealt >= 30f && Left() == guns.MagazineSize - 1, $"{Dealt}, {Left()} left");
+
+        await Face(Vector3.Forward * 6f);
+        guns.Restock();
+        await Press("gunslinger_fan", 60);
+        Check("Fans six rounds", Left() == guns.MagazineSize - 6 && !kit.IsFanning, $"{Left()} left");
+        await Press("gunslinger_reload", 10);
+        Check("Reloads", guns.IsReloading, "");
+        await Until(() => !guns.IsReloading, 200);
+        Check("To the full", Left() == guns.MagazineSize, $"{Left()}");
+
+        await Face(Vector3.Forward * 1.1f);
+        await Press("gunslinger_whip", 30);
+        Check("Pistol-whips", Dealt is >= 10f and <= 14f, $"{Dealt}");
+
+        // Out of a slide
+        await SlideAt("gunslinger_shoot", 3f);
+        Check("Shoots from a slide", _wasRunning && Dealt >= 30f, $"{_wasRunning} {Dealt}");
+        foreach (var (name, stick, back) in new[] { ("ahead", "forward", false), ("aside", "right", false), ("back", "backward", true) })
+        {
+            await Face(Vector3.Forward * 8f);
+            guns.Restock();
+            await Until(() => kit.Focus >= 1f, 700);
+            Vector3 was = _player.GlobalPosition;
+            Hold(stick);
+            Hold("gunslinger_aim");
+            await Frames(20);
+            Check($"Aiming on foot leaves time alone ({name})", !slow.IsSlow, "");
+            was = _player.GlobalPosition;
+            await Tap("gunslinger_dive");
+            bool off = await Until(() => Motor.IsDiving, 20);
+            await Frames(8);
+            Check($"Dives {name}, and time slows", off && slow.IsSlow && kit.IsSlowing && Motor.IsSupine == back, $"{off} {slow.IsSlow} on the back {Motor.IsSupine}");
+            await Tap("gunslinger_shoot");
+            await Frames(15);
+            await Tap("gunslinger_shoot");
+            bool stillUp = Motor.IsDiving;
+            float high = _player.GlobalPosition.Y;
+            await Until(() => !Motor.IsDiving, 300);
+            await Frames(20);
+            float far = (_player.GlobalPosition - was).Length();
+            Check($"Hits from the dive ({name})", stillUp && Dealt >= 60f, $"{stillUp} {Dealt}, {high:0.00} up");
+            Check($"Comes down lying, {far:0.0} m on ({name})", Motor.IsProne && !Motor.IsRagdolling && far is > 3f and < 8f, $"{far}");
+            Check($"Time is back ({name})", !slow.IsSlow && kit.Focus < 1f, $"{kit.Focus:0.00}");
+            Free();
+            await Until(() => Engine.TimeScale > 0.99, 100);
+        }
+
+        // It runs out, and gives way to the player's own button
+        await Face(Vector3.Forward * 8f);
+        (GunslingerKit.FocusSeconds, float usual) = (0.4f, GunslingerKit.FocusSeconds);
+        Hold("gunslinger_aim");
+        await Tap("gunslinger_dive");
+        await Until(() => slow.IsSlow, 20);
+        await Until(() => !slow.IsSlow, 60);
+        Check("Focus runs out in the air", Motor.IsDiving && !slow.IsSlow && kit.Focus < 0.05f, $"{Motor.IsDiving} {kit.Focus:0.00}");
+        GunslingerKit.FocusSeconds = usual;
+        Free();
+        await Face(Vector3.Forward * 8f);
+        slow.IsSlow = true;
+        await Tap("gunslinger_dive");
+        Hold("gunslinger_aim");
+        await Until(() => Motor.IsDiving, 20);
+        await Until(() => !Motor.IsDiving, 300);
+        Check("Slow motion that was already on stays on", slow.IsSlow, "");
+        slow.IsSlow = false;
+        Free();
+        await Frames(60);
+        GunslingerKit.SlowsTime = false;
+        await Face(Vector3.Forward * 8f);
+        Hold("gunslinger_aim");
+        await Tap("gunslinger_dive");
+        await Until(() => Motor.IsDiving, 20);
+        await Frames(5);
+        Check("Switched off, a dive is at full speed", Motor.IsDiving && !slow.IsSlow, "");
+        GunslingerKit.SlowsTime = true;
+        Free();
+
+        // Standing down puts everything back
+        await Face(Vector3.Forward * 8f);
+        Hold("gunslinger_aim");
+        await Tap("gunslinger_dive");
+        await Until(() => slow.IsSlow, 20);
+        Classes.StandDown();
+        await Frames(3);
+        Check("Standing down lets go of time and the pistol", !slow.IsSlow && guns.Current == ParkourWeapons.Weapon.None, $"{slow.IsSlow} {guns.Current}");
+
+        Free();
+    }
+
     private async Task WallRunAt(string action, float ahead, Func<Task> act = null)
     {
         await NewFoe(new Vector3(30.9f, 0.05f, 10f - ahead));

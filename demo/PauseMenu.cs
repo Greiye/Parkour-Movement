@@ -176,6 +176,12 @@ public partial class PauseMenu : CanvasLayer
         Choice(enemies, () => "Held enemies escape", ["Never", "Slowly", "Normally", "Fast"], () => (int)Player.Classes.EscapeTime, i => Player.Classes.EscapeTime = (EscapeTime)i);
         AddFightingEnemies(enemies);
 
+        var gunslinger = Group(left, "Gunslinger");
+        Toggle(gunslinger, "Slows time in slides, dives and the air", () => GunslingerKit.SlowsTime, on => GunslingerKit.SlowsTime = on);
+        Slide(gunslinger, () => $"Focus lasts: {GunslingerKit.FocusSeconds:0.#} s", 1, 15, 0.5, () => GunslingerKit.FocusSeconds, v => GunslingerKit.FocusSeconds = (float)v);
+        Slide(gunslinger, () => $"Focus fills in: {GunslingerKit.RefillSeconds:0.#} s", 0.5, 20, 0.5, () => GunslingerKit.RefillSeconds, v => GunslingerKit.RefillSeconds = (float)v);
+        Slide(gunslinger, () => $"Dive speed: {GunslingerKit.DiveSpeed:0.#} m/s", 4, 12, 0.5, () => GunslingerKit.DiveSpeed, v => GunslingerKit.DiveSpeed = (float)v);
+
         var stats = Group(left, "Stats");
         var self = Player.Classes.Self.Stats;
         Slide(stats, () => $"Agility {motor.Row.Rating} ({motor.Row.Label})", AgilityTable.Min, AgilityTable.Max, 1, () => motor.Row.Rating, v => motor.Agility.Rating = (int)v);

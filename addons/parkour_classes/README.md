@@ -1,6 +1,6 @@
 # Parkour classes
 
-Fifteen classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Taekwondo, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist and Grappler. Each plays differently on the same pad.
+Sixteen classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Taekwondo, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Grappler and Gunslinger. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -76,6 +76,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Cartomancer | 10 | 95 | Everything | A real deck of 52: suits, court cards that fight, and hands |
 | Generalist | 9 | 105 | Everything | Bow, blade, bolt and snare. A different tool right after another hits harder |
 | Grappler | 8 | 120 | Climbs, vaults, slides, no wall tricks | Grabs go through guard; walls and other people do the damage |
+| Gunslinger | 11 | 90 | Everything | Shoots in every move; dives; slows time in the middle of one |
 
 The Fighter fights with a knife, and carries two to throw.
 
@@ -90,6 +91,7 @@ Shoves, bashes, cries, grabs and throws teach nothing.
 | Rogue | Blades x1.5 (daggers, thrown knives) |
 | Fighter | Blades x1.25 (knife), unarmed x1.25 (heavy, spin, leap, left hand) |
 | Grappler | Unarmed x1.5 |
+| Gunslinger | Handguns x1.5 |
 
 ## Pushing
 
@@ -208,6 +210,22 @@ Keep the button of a takedown held to go down with them: half guard, then side c
 No chokes and no joint locks.
 
 `ClassController.EscapeTime` sets how fast enemies get out: `Never` (for testing), `Slow`, `Normal` or `Fast`. It and the four stats are in the demo's pause menu.
+
+## Gunslinger
+
+The pistol is `ParkourWeapons`' own, so the shot circle, getting used to it, reloading and the dot when lying still all hold.
+
+| Button | Move | |
+|---|---|---|
+| RT | Shoot | In any move |
+| LT | Aim, slow time | Held in a slide, dive, roll, lunge, vault or the air, time slows while the focus lasts. Hits give 6% of it back |
+| B | Dive | The way the stick points, or ahead. Backward lands on the back. Ends prone |
+| Y | Fan the hammer | 6 fast shots, in a circle 2.2 times as wide. Goes on through a dive |
+| X | Pistol-whip | |
+| RB | Dodge roll, slide at a sprint | |
+| LB | Reload | |
+
+Each move in `GunslingerKit` keeps its own state, cooldown and reasons under its own heading. They share only the pistol. `ParkourMotor.Dive` is the leap itself, for any class. Slow motion needs `Time` set to the game's `SlowMotion`; an enemy has none, so it never slows the player's. Focus and dive speed are in the demo's pause menu, under Gunslinger.
 
 ## Being held and thrown
 
