@@ -67,7 +67,7 @@ public class MonkKit : ClassKit
             (PadSlot.LT, "Parry"), (PadSlot.RT, "Power (hold). In a parkour move: kick"), (PadSlot.LB, "Iron stance or flow stance")),
         PadLayer.Of("!", "after a slip or a parry", (PadSlot.X, "Elbow"), (PadSlot.Y, "Knee"), (PadSlot.B, "Palm")),
     ];
-    public override string SheetNote => "Hold RT and press Y on someone staggered for the finisher.";
+    public override string SheetNote => $"Hold RT and press {PadLayout.Name(PadSlot.Y, true)} on someone staggered for the finisher.";
 
     public override string Status => $"{(Iron ? "Iron" : "Flow")}   String {Combo}: {_string}{(Opening ? "   OPENING" : "")}{(_bounce > 0f ? "   JUMP to bounce" : "")}";
 

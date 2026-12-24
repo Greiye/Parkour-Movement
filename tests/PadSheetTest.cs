@@ -48,7 +48,7 @@ public partial class PadSheetTest : Node
             foreach (var slot in slots)
             {
                 string live = kit.Label(slot), said = layer.Lines.Where(l => l.Part == PadSheet.PartOf(slot)).Select(l => l.Text).FirstOrDefault("");
-                if (live == "" ? said != "" && !said.Contains(", if ") : !said.StartsWith(live)) wrong.Add($"{layer.Tag} {slot}: '{live}' is '{said}'");
+                if (live == "" ? said != "" && !said.Contains(", if ") : !Says(said, live)) wrong.Add($"{layer.Tag} {slot}: '{live}' is '{said}'");
             }
         }
         var slots = kit.Actions.Select(a => a.Slot).Distinct().ToArray();
@@ -70,6 +70,10 @@ public partial class PadSheetTest : Node
         wrong.AddRange(slots.Where(s => !covered.Contains(PadSheet.PartOf(s))).Select(s => $"{s} is missing"));
         Check($"{name}: the sheet matches the buttons", wrong.Count == 0, wrong.Count == 0 ? $"{slots.Length} buttons" : string.Join("; ", wrong));
     }
+
+    // A button that changes with what's in hand ("Next trap: Tripwire") is told by its first words, or named among the others
+    private static bool Says(string said, string live) =>
+        said.StartsWith(live) || said.Contains(live, System.StringComparison.OrdinalIgnoreCase) || (live.IndexOf(':') is > 0 and var colon && said.StartsWith(live[..(colon + 1)]));
 
     private void Pages()
     {
