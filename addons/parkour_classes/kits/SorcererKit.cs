@@ -79,6 +79,17 @@ public class SorcererKit : ClassKit
         if (_ring != null) _ring.Visible = _goal.Visible = false;
     }
 
+    private string Needs(float mana) => Mana < mana ? $"Needs {mana:0} mana" : "";
+    protected override string WhyNot(string action) => action switch
+    {
+        "sorcerer_blink" => !Ready("blink") ? Wait("Blink", "blink") : Needs(12f),
+        "sorcerer_push" => !Ready("push") ? Wait("Push", "push") : Needs(10f),
+        "sorcerer_bolt" => Needs(4f),
+        "sorcerer_ignite" => Needs(15f),
+        "sorcerer_gather" => Needs(8f),
+        _ => "",
+    };
+
     public override void Tick(float dt, Vector3 wishDir)
     {
         _form = Choose("sorcerer_shape", _form, 3, dt);

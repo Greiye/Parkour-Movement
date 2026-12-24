@@ -67,6 +67,14 @@ public class BardKit : ClassKit
     public override void Equip() { (Crescendo, _beat, _line) = (0f, 0f, ""); }
     public override void Exit() => (_line, _drums) = ("", 0f);
 
+    protected override string WhyNot(string action) => action switch
+    {
+        "bard_finale" when Crescendo < 10f => "Needs 10 crescendo",
+        "bard_replay" when !_known[_picked] => $"Play {Names[_picked]} once first",
+        "bard_replay" when Crescendo < ReplayCost => $"Needs {ReplayCost:0} crescendo",
+        _ => "",
+    };
+
     public override void Tick(float dt, Vector3 wishDir)
     {
         if ((_beat += dt) >= Beat) { _beat -= Beat; OnTheBeat(); }

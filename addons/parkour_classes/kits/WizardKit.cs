@@ -46,6 +46,7 @@ public class WizardKit : ClassKit
     public override string Label(PadSlot slot) => slot switch
     {
         _ when Array.IndexOf(Slots, slot) is >= 0 and var i && Storing => _stored[i] is { } spell ? $"Cast: {NameOf(spell)}" : _written.Count > 0 ? "Prepare here" : "Empty",
+        PadSlot.LB or PadSlot.RT when Storing => "",
         PadSlot.X => "Fire",
         PadSlot.Y => "Air",
         PadSlot.B => "Water",
@@ -92,6 +93,7 @@ public class WizardKit : ClassKit
             if (_written.Count > 0) { var spell = _written.ToArray(); Clear(); if (Cast(spell, 1f)) (_last, _again) = (spell, AgainTime); }
             else if (_again > 0f && _last != null) { _again = 0f; Cast(_last, 0.5f, free: true); }
             else if (Array.FindIndex(_stored, s => s != null) is >= 0 and var next) { var spell = _stored[next]; _stored[next] = null; Cast(spell, 1f, free: true); }
+            else Host.Say("Nothing written");
             return;
         }
         if (!Host.CanAct) return;
@@ -108,13 +110,14 @@ public class WizardKit : ClassKit
         {
             if (!Pressed(ActionOn(Slots[i]))) continue;
             if (_stored[i] is { } spell) { if (CanActAnywhere) { _stored[i] = null; Cast(spell, 1f, free: true); } }
-            else if (_written.Count > 0 && Pay(_written.Count)) { _stored[i] = [.. _written]; Clear(); Host.Sound("spell_cast", Host.Chest, -6f, 1.25f); }
+            else if (_written.Count == 0) Host.Say("Write a spell to prepare it");
+            else if (Pay(_written.Count)) { _stored[i] = [.. _written]; Clear(); Host.Sound("spell_cast", Host.Chest, -6f, 1.25f); }
         }
     }
 
     private bool Pay(int glyphs)
     {
-        if (Mana < GlyphMana * glyphs) { CombatFx.Burst(Self.Body, Host.Chest, CombatFx.Steel, 8, 1f); return false; }
+        if (Mana < GlyphMana * glyphs) { Host.Say($"Needs {GlyphMana * glyphs:0} mana"); CombatFx.Burst(Self.Body, Host.Chest, CombatFx.Steel, 8, 1f); return false; }
         Mana -= GlyphMana * glyphs;
         return true;
     }
@@ -123,7 +126,7 @@ public class WizardKit : ClassKit
 
     private void Write(Glyph glyph)
     {
-        if (_written.Count >= Longest) return;
+        if (_written.Count >= Longest) { Host.Say($"{Longest} glyphs at most"); return; }
         _written.Add(glyph);
         _fade = FadeAfter;
         Host.StayInCombat();

@@ -44,6 +44,7 @@ public class FighterKit : ClassKit
         (PadSlot.Y, true) => "Leap",
         (PadSlot.B, true) => "Bash",
         (PadSlot.LB, true) => Weapons is { Knives: > 0 } ? "Throw knife" : "",
+        (PadSlot.LT, true) => "",
         (PadSlot.X, _) => _chain == 2 ? "Finisher" : "Light attack",
         (PadSlot.Y, _) => "Heavy attack",
         (PadSlot.B, _) => "Shove",
@@ -107,7 +108,7 @@ public class FighterKit : ClassKit
 
         if (Palette)
         {
-            if (Weapons is { IsRaised: false } && Pressed("fighter_throw")) { if (Weapons.TryThrow()) { Host.StayInCombat(); Host.Recover(0.5f); } }
+            if (Weapons is { IsRaised: false } && Pressed("fighter_throw")) { if (Weapons.TryThrow()) { Host.StayInCombat(); Host.Recover(0.5f); } else if (Weapons.Knives == 0) Host.Say("No knives left"); }
             else if (Pressed("fighter_light")) Skill("spin", 3f, 20f, Spin);
             else if (Self.Body.IsOnFloor() && Pressed("fighter_heavy")) { if (Skill("leap", 4f, 20f, Leap)) Host.Motor.TryDodgeStep(Host.Aim, 4.25f, 0.2f); }
             else if (Pressed("fighter_grab")) Skill("bash", 5f, 0f, Bash);
@@ -129,7 +130,8 @@ public class FighterKit : ClassKit
 
     private bool Skill(string key, float cooldown, float stamina, Strike strike)
     {
-        if (!Ready(key) || !Self.Spend(stamina)) return false;
+        if (!Ready(key)) { Host.Say(Wait(char.ToUpper(key[0]) + key[1..], key)); return false; }
+        if (!Self.Spend(stamina)) return false;
         Cool(key, cooldown);
         Self.Guarding = false;
         Striker.Begin(strike);
