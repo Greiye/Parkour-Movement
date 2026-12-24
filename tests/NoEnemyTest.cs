@@ -170,7 +170,7 @@ public partial class NoEnemyTest : Node
         Free();
         _player.UseClass("None");
         _player.UseClass(name);
-        if (Kit is GrapplerKit grappler) grappler.Performed += (clip, _) => _seen.Add(clip);
+        if (Kit is IHolds grappler) grappler.Performed += (clip, _) => _seen.Add(clip);
         Classes.Self.Restore();
         await Place();
         await Frames(20);

@@ -95,6 +95,7 @@ public static partial class PoseClips
             ("prone_swipe", ProneSwipe, true, false), ("prone_grab", ProneGrab, true, false), ("prone_bite", ProneBite, false, false),
             ("mount_arm_bar", Strain(BarOn, BarFull), false, false), ("mount_knee_bar", Strain(KneeOn, KneeFull), false, false), ("mount_shoulder", Strain(ShoulderOn, ShoulderFull), false, false),
             ("mount_choke", Strain(BackOn, BackFull), false, false), ("mount_neck", Strain(NeckOn, NeckFull), false, false),
+            ("prone_flat", [Prone with { Bend = 0, Nod = 0 }, Prone with { At = 1f, Bend = 0, Nod = 0 }], false, false),
             ("lock_choke", Strain(StandingOn, StandingFull), false, false), ("lock_guillotine", Strain(GuillotineOn, GuillotineFull), false, false), ("lock_neck", Strain(HeadOn, HeadFull), false, false), ("lock_arm_twist", Strain(TwistOn, TwistFull), false, false),
             ("held_arm_bar", Fight(InBar, InBarFull, 22f), true, false), ("held_shoulder", Fight(InShoulder, InShoulderFull, 22f), true, false), ("held_knee_bar", Strain(InKnee, InKneeFull), true, false),
             ("held_choke", Fight(Choked, ChokedFull, 16f), false, false), ("held_neck", Strain(Wrung, WrungFull), false, false), ("held_choke_standing", Fight(ChokedStanding, ChokedStandingFull, 14f), false, false),

@@ -124,7 +124,7 @@ public abstract class ClassKit
         }
     }
 
-    private string Why(string action) => action != _dodge ? WhyNot(action) : !Ready("dodge") ? Wait("Dodge", "dodge") : Self.Stamina < DodgeCost * 0.5f ? "Too tired" : "";
+    public string Why(string action) => action != _dodge ? WhyNot(action) : !Ready("dodge") ? Wait("Dodge", "dodge") : Self.Stamina < DodgeCost * 0.5f ? "Too tired" : "";
     private string _dodge;
 
     // Toward the stick, or straight back. It can cut an attack short once that has landed.
