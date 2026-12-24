@@ -37,6 +37,7 @@ public partial class DemoPlayer : CharacterBody3D
     public ClassController Classes { get; private set; }
     public PadPanel Pad { get; private set; }
     public HitSounds HitSounds { get; private set; }
+    public FightMusic Music { get; private set; }
     public AudioStreamPlayer Ambience { get; private set; }     // the air of the hall
     private readonly List<CombatDummy> _dummies = new();
     private readonly HashSet<Combatant> _grabbed = new();       // held on to while limp
@@ -165,6 +166,8 @@ public partial class DemoPlayer : CharacterBody3D
         AddChild(HitSounds = Weapons.Sounds = new HitSounds());
         AddChild(Ambience = new AudioStreamPlayer { Stream = Looped("res://demo/sounds/hall_loop.wav"), VolumeDb = -4f, Autoplay = true });
         Classes.StanceChanged += () => { if (Classes.Kit is RogueKit) HitSounds.Play(Classes.InCombat ? "knife_draw" : "knife_away", GlobalPosition + Vector3.Up); }; // daggers aren't one of Weapons' own
+        AddChild(Music = new FightMusic { Classes = Classes });
+        Weapons.HitAt += (what, _, damage) => { if (what is CombatDummy) Music.Stir(damage); };
         Hear(striker, self);
         striker.Started += strike =>
         {
@@ -178,6 +181,7 @@ public partial class DemoPlayer : CharacterBody3D
         {
             if (result == HitResult.Evaded) return;
             _sinceHurt = 0f;
+            if (hit.Source != null) Music.Stir(damage);
             Animator.Reel.Hit(hit.Direction, Mathf.Clamp(0.15f + damage / 50f, 0.15f, 0.7f) * (result == HitResult.Blocked ? 0.4f : 1f));
             if (result == HitResult.Hit) Animator.Sounds.Say("grunt");
             if (result == HitResult.Hit) Flash($"Hit, {damage:0} damage");
@@ -306,21 +310,22 @@ public partial class DemoPlayer : CharacterBody3D
     private void HearSword(Sword sword)
     {
         Vector3 Chest() => sword.Fighter.Body.GlobalPosition + Vector3.Up * 1.25f;
-        sword.Swung += thrust => HitSounds.Play("swing", Chest(), -3f, thrust ? 1.15f : 0.9f);
-        sword.Cut += (foe, result, damage) => HitSounds.Play(result == HitResult.Blocked ? "clang" : "cut", foe.Body.GlobalPosition + Vector3.Up * 1.25f, 1f);
+        sword.Swung += thrust => HitSounds.Play("sword_swing", Chest(), thrust ? -2f : 0f, thrust ? 1.15f : 1f);
+        sword.DrawnChanged += drawn => { if (drawn || sword.Fighter.IsAlive) HitSounds.Play(drawn ? "sword_draw" : "sword_away", Chest()); };
+        sword.Cut += (foe, result, damage) => HitSounds.Play(result == HitResult.Blocked ? "sword_clash" : "cut", foe.Body.GlobalPosition + Vector3.Up * 1.25f, 1f);
         sword.Met += (kind, mine, at) =>
         {
-            if (mine) HitSounds.Play(kind == BladeMeeting.Parry ? "ring" : "clang", at, 1f, kind switch { BladeMeeting.Lock => 0.8f, BladeMeeting.Catch => 0.9f, BladeMeeting.Wall => 1.2f, _ => 1f });
+            if (mine) HitSounds.Play(kind switch { BladeMeeting.Parry => "sword_parry", BladeMeeting.Lock or BladeMeeting.Catch => "sword_lock", BladeMeeting.Wall => "sword_wall", _ => "sword_clash" }, at, 1f);
         };
         sword.LockEnded += won => { if (won) HitSounds.Play("scuffle", Chest()); };
-        sword.Disarmed += won => { if (won) HitSounds.Play("ring", Chest(), -2f, 1.2f); };
+        sword.Disarmed += won => { if (won) HitSounds.Play("sword_parry", Chest(), 0f, 0.92f); };
     }
 
     private void HearFoe(CombatDummy foe)
     {
         if (foe.Sword != null) HearSword(foe.Sword);
         foe.Stepped += on => Animator.Sounds.PlayFor(foe, "step_" + on, -6f);
-        foe.Combatant.Struck += (_, result, damage) => { if (result == HitResult.Hit && damage >= 4f && foe.Combatant.IsAlive) HitSounds.Say("hurt", foe); };
+        foe.Combatant.Struck += (hit, result, damage) => { if (hit.Source == Classes.Self && result != HitResult.None) Music.Stir(damage); if (result == HitResult.Hit && damage >= 4f && foe.Combatant.IsAlive) HitSounds.Say("hurt", foe); };
         foe.Combatant.Died += () =>
         {
             HitSounds.Say("death", foe);

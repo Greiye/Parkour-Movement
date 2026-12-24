@@ -22,6 +22,12 @@ public partial class HitSounds : Node3D
         "knife_draw", "knife_away", "knife_drop", "stick_stone", "stick_wood", "stick_metal",
         "hammer_swing", "hammer_stone", "hammer_wood", "hammer_metal", "hammer_body",
         "seize", "scuffle", "body_fall", "hurt", "death", "war_cry", "taunt",
+        "bow_draw", "bow_shot", "arrow_nock", "arrow_stone", "arrow_straw", "arrow_break",
+        "trap_set", "trap_snap", "trap_spring", "tool_swap", "lure",
+        "spell_bolt", "spell_cast", "spell_fire", "spell_frost", "spell_burst", "spell_blink", "glyph",
+        "card_flick", "card_play", "card_hand", "note", "beat", "song",
+        "sword_draw", "sword_away", "sword_swing", "sword_clash", "sword_parry", "sword_lock", "sword_wall",
+        "whittle", "wood_tear", "saw", "flake", "stone_snap", "peck", "bind", "bench_put", "stump", "handle_snap", "stretch",
     };
 
     private const float VoiceEvery = 0.6f;      // seconds between two cries from the same throat

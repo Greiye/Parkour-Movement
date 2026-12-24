@@ -172,6 +172,8 @@ public abstract class ClassKit
         }, from, look ?? CombatFx.Ball(color, size));
     }
 
+    protected virtual string BlastSound => "slam";      // of magic, or of fists and feet
+
     // A ring of force round a point, or a cone of it when there is an arc
     protected List<Combatant> Blast(Vector3 at, float radius, HitInfo hit, Color color, float arc = 7f, Action<Combatant> each = null)
     {
@@ -180,7 +182,7 @@ public abstract class ClassKit
         if (arc > 6.2f) CombatFx.Ring(host, at, radius, color);
         else for (int i = -2; i <= 2; i++) CombatFx.Beam(host, at, at + Self.Facing.Rotated(Vector3.Up, arc * 0.25f * i) * radius, color, 0.35f, 0.07f);
         CombatFx.Burst(host, at, color, 40, radius * 2.2f, 0.16f, arc > 6.2f ? null : Self.Facing);
-        Host.Sound("slam", at, -4f, 1.2f);
+        Host.Sound(BlastSound, at, BlastSound == "slam" ? -4f : 0f, BlastSound == "slam" ? 1.2f : 1f);
         return Area.Hit(Self, at, radius, hit, arc, Self.Facing, foe => { CombatFx.Burst(host, Area.Middle(foe), color, 12); each?.Invoke(foe); });
     }
 

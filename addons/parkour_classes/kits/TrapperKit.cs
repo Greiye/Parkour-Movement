@@ -127,7 +127,7 @@ public class TrapperKit : ClassKit
         if (Materials < cost) return null;
         Materials -= cost;
         Host.StayInCombat();
-        Host.Sound("clang", at, -8f, 1.4f);
+        Host.Sound("trap_set", at);
         CombatFx.Burst(Self.Body.GetParent(), at, CombatFx.Stone, 10, 2f, 0.08f, up);
         var placed = Placed.Put(trap switch
         {
@@ -164,7 +164,7 @@ public class TrapperKit : ClassKit
         int links = _links.GetValueOrDefault(foe).Count;
         if (foe.Take(hit with { Source = Self, Direction = way == Vector3.Zero ? Vector3.Up : way, Damage = hit.Damage * (1f + 0.25f * links), Root = hit.Root + 0.4f * links, Unblockable = true }) != HitResult.Hit) return;
         _links[foe] = (links + 1, LinkTime);
-        Host.Sound("clang", trap.GlobalPosition);
+        Host.Sound("trap_snap", trap.GlobalPosition);
         CombatFx.Burst(Self.Body.GetParent(), Area.Middle(foe), links > 0 ? CombatFx.Gold : CombatFx.Steel, 20 + links * 15);
     }
 
@@ -183,7 +183,7 @@ public class TrapperKit : ClassKit
             near.Free();
             Host.Motor.Launch(Self.Facing * 5f + Vector3.Up * 9.5f, 0.2f);
             CombatFx.Ring(Self.Body.GetParent(), Self.Body.GlobalPosition, 1.6f, CombatFx.Gold);
-            Host.Sound("slam", Self.Body.GlobalPosition);
+            Host.Sound("trap_spring", Self.Body.GlobalPosition, 2f);
             return;
         }
         Materials = Mathf.Min(MostMaterials, Materials + Costs[Array.IndexOf(Names, near.Kind)]);
@@ -205,7 +205,7 @@ public class TrapperKit : ClassKit
     {
         at = Area.Floor(Self, at);
         CombatFx.Ring(Self.Body.GetParent(), at + Vector3.Up * 0.05f, 9f, CombatFx.Gold, 0.8f);
-        Host.Sound("ring", at, 2f, 1.5f);
+        Host.Sound("lure", at, 2f);
         foreach (var foe in Area.Within(Self, at, 9f)) (foe.Lured, foe.LuredTo) = (6f, at);
     }
 

@@ -108,7 +108,7 @@ public class WizardKit : ClassKit
         {
             if (!Pressed(ActionOn(Slots[i]))) continue;
             if (_stored[i] is { } spell) { if (CanActAnywhere) { _stored[i] = null; Cast(spell, 1f, free: true); } }
-            else if (_written.Count > 0 && Pay(_written.Count)) { _stored[i] = [.. _written]; Clear(); Host.Sound("ring", Host.Chest, -8f, 1.8f); }
+            else if (_written.Count > 0 && Pay(_written.Count)) { _stored[i] = [.. _written]; Clear(); Host.Sound("spell_cast", Host.Chest, -6f, 1.25f); }
         }
     }
 
@@ -119,6 +119,8 @@ public class WizardKit : ClassKit
         return true;
     }
 
+    protected override string BlastSound => "spell_burst";
+
     private void Write(Glyph glyph)
     {
         if (_written.Count >= Longest) return;
@@ -126,7 +128,7 @@ public class WizardKit : ClassKit
         _fade = FadeAfter;
         Host.StayInCombat();
         Host.Recover(0.16f);
-        Host.Sound("ring", Host.Chest, -12f, 1f + 0.2f * (int)glyph);
+        Host.Sound("glyph", Host.Chest, 0f, 0.84f + 0.12f * (int)glyph);
         var mark = CombatFx.Ball(Paints[(int)glyph], 0.07f);
         _row.AddChild(mark);
         for (int i = 0; i < _written.Count; i++) if (_row.GetChild(i) is Node3D orb) orb.Position = Vector3.Right.Rotated(Vector3.Up, Mathf.Tau * i / _written.Count) * (_written.Count > 1 ? 0.35f : 0f);
@@ -152,7 +154,7 @@ public class WizardKit : ClassKit
         {
             Glyph.Fire => hit with { Burn = 3f }, Glyph.Air => hit with { Knockback = 10f }, Glyph.Water => hit with { Slow = 3f }, _ => hit with { Stun = 0.6f, Poise = hit.Poise + 12f },
         };
-        Host.Sound("swing", Host.Chest, 0f, 0.7f);
+        Host.Sound(what switch { Glyph.Fire => "spell_fire", Glyph.Water => "spell_frost", _ => "spell_cast" }, Host.Chest);
         switch (shape)
         {
             case Glyph.Fire: After(how, Host.Chest + Self.Facing * 2.5f, hit, color); Blast(Host.Chest, how == Glyph.Air ? 7f : 5f, hit, color, how == Glyph.Water ? 1.8f : 1.1f); break;

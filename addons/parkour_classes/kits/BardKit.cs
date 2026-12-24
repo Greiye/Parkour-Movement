@@ -84,11 +84,13 @@ public class BardKit : ClassKit
         else if (Pressed("bard_low")) Play('B');
     }
 
+    protected override string BlastSound => "spell_burst";
+
     private void OnTheBeat()
     {
         Vector3 feet = Self.Body.GlobalPosition + Vector3.Up * 0.05f;
         CombatFx.Ring(Self.Body, feet, 1.1f, new Color(Crescendo > 66f ? CombatFx.Gold : CombatFx.Arcane, 0.7f), Beat * 0.6f);
-        Host.Sound("punch", feet, -14f, 0.6f);
+        Host.Sound("beat", feet, -3f);
         if (_drums <= 0f) return;
         _drums -= Beat;
         Blast(feet + Vector3.Up, 6f, new HitInfo { Damage = 4f, Poise = 8f }, CombatFx.Fire);
@@ -110,7 +112,7 @@ public class BardKit : ClassKit
         float mult = (on ? 1.5f : 0.5f) * (1f + Crescendo * 0.003f);
         Gain(on ? NoteGain : -NoteLoss);
         Host.Recover(0.28f);
-        Host.Sound("ring", Host.Chest, on ? -2f : -8f, note == 'X' ? 1.6f : note == 'Y' ? 1.2f : 0.8f);
+        Host.Sound("note", Host.Chest, on ? 1f : -6f, note == 'X' ? 1.5f : note == 'Y' ? 1.189f : 0.749f);
         var color = on ? CombatFx.Gold : CombatFx.Arcane;
         if (note == 'X') Shoot(new HitInfo { Damage = 7f * mult, Poise = 4f }, 26f, color, 0.07f);
         else if (note == 'Y') Blast(Host.Chest, 3.4f, new HitInfo { Damage = 9f * mult, Poise = 8f, Knockback = 3f }, color, 1.4f);
@@ -126,7 +128,7 @@ public class BardKit : ClassKit
     {
         Vector3 here = Self.Body.GlobalPosition + Vector3.Up * 0.1f;
         CombatFx.Ring(Self.Body.GetParent(), here, SongReach, Paints[song], 0.9f);
-        Host.Sound("ring", here, 2f, 0.6f);
+        Host.Sound("song", here, 2f);
         Host.StayInCombat();
         var friends = Area.Within(Self, here, SongReach, true);
         float For(Combatant c) => c == Self ? SongTime * 0.5f : SongTime;      // the Bard gets half of it
@@ -149,6 +151,6 @@ public class BardKit : ClassKit
         for (int i = 1; i <= 3; i++) CombatFx.Ring(Self.Body.GetParent(), here, reach * i / 3f, CombatFx.Gold, 0.3f + 0.2f * i);
         foreach (var friend in Area.Within(Self, here, reach, true)) { friend.Heal(friend == Self ? 20f * part : 40f * part); CombatFx.Burst(Self.Body.GetParent(), Area.Middle(friend), CombatFx.Life, 24, 2f); }
         Blast(here, reach, new HitInfo { Damage = 30f * part, Poise = 40f * part, Knockback = 6f + 8f * part, Stun = 0.4f * part }, CombatFx.Gold);
-        Host.Sound("ring", here, 3f, 0.5f);
+        Host.Sound("song", here, 3f, 0.749f);
     }
 }
