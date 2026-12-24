@@ -18,6 +18,16 @@ public sealed record Strike(float Range, float Arc, float Damage, float WindUp, 
     public string Weapon { get; init; }                 // what it is done with, for familiarity. Null teaches nothing
     public float Xp { get; init; } = 10f;               // taught by a hit
     public float Pace { get; init; } = 1f;              // set by the Striker: how much slower than written, for the unpractised
+    public float Poise { get; init; }
+    public bool NeverKills { get; init; }
+    public float Slow { get; init; }                    // seconds, as in HitInfo
+    public float Root { get; init; }
+    public float Burn { get; init; }
+    public float Floor { get; init; }
+    public string Clip { get; init; }                   // an animation of its own, for what isn't done with the hands
+    public bool Moving { get; init; }                   // thrown out of a parkour move, which doesn't cut it short
+    public float Low { get; init; }                     // passes over anyone who stands lower than this
+    public Action OnSwing { get; init; }                // as it would land, whether or not anyone is there
     public Combatant Only { get; init; }                // hits nobody else
     public Action<Combatant> OnHit { get; init; }       // not called when blocked or evaded
 }
@@ -76,6 +86,7 @@ public partial class Striker : Node
     private void Land(Strike strike)
     {
         bool hurt = false;
+        strike.OnSwing?.Invoke();
         foreach (var target in Reached(strike))
         {
             Vector3 way = target.Body.GlobalPosition - Fighter.Body.GlobalPosition;
@@ -84,6 +95,7 @@ public partial class Striker : Node
             {
                 Source = Fighter, Direction = new Vector3(way.X, 0f, way.Z).Normalized(), Damage = strike.Damage, Knockback = strike.Knockback,
                 Stun = strike.Stun, BackstabMult = strike.BackstabMult, Unblockable = strike.Unblockable,
+                Poise = strike.Poise, NeverKills = strike.NeverKills, Slow = strike.Slow, Root = strike.Root, Burn = strike.Burn, Floor = strike.Floor, Recover = strike.Recover,
             });
             hurt |= target.Health < health;
             Landed?.Invoke(strike, target, result);
@@ -101,6 +113,7 @@ public partial class Striker : Node
         {
             if (node is not Combatant other || other == Fighter || other.Team == Fighter.Team || !other.IsAlive) continue;
             if (strike.Only != null && other != strike.Only) continue;
+            if (other.Height < strike.Low) continue;
             Vector3 at = other.Body.GlobalPosition;
             if (Mathf.Abs(at.Y - from.Y) > HeightReach || !CombatRules.InReach(from, Fighter.Facing, strike.Range, strike.Arc, at, other.Radius)) continue;
             if (CanSee(other)) found.Add(other);
