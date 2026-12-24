@@ -300,20 +300,36 @@ public partial class DuelistTest : Node
         Check("An enemy's sword doesn't hear the player's pad", its.Drawn && !its.Steering && !its.IsBusy, $"drawn {its.Drawn}, {its.State}");
         Free();
         var states = new HashSet<SwordState>();
-        bool guards = false, steered = false;
+        bool steered = false;
         float least = Self.Health;
         for (int i = 0; i < 1500; i++)
         {
             await Frames(1);
             states.Add(its.State);
             steered |= its.Steering && its.Spot.Length() > 0.5f;
-            guards |= its.Steering && foe.Brain.Doing == "blocking";
             least = Mathf.Min(least, Self.Health);
             if (Self.Health < 40f) Self.Restore();
             if (i % 40 == 0) await Tap("fighter_light");
         }
         Check("It comes and cuts", states.Contains(SwordState.Swing) && steered && least < Self.MaxHealth, $"{string.Join(' ', states)}, health down to {least}");
-        Check("And guards with the blade", guards, "");
+        // On guard for every blow it sees coming, and each one thrown straight at it: in the fight above both are chance
+        var tuning = _player.FoeTuning;
+        var was = (tuning.Attack, tuning.Dodge, tuning.BlockChance, tuning.Reaction);
+        (tuning.Attack, tuning.Dodge, tuning.BlockChance, tuning.Reaction) = (false, false, 1f, 0f);
+        int guards = 0;
+        for (int i = 0; i < 10; i++)
+        {
+            // Its answer to the last one over first: it can't guard in the middle of a cut
+            await Until(() => foe.Classes.CanAct && its.CanCut && foe.Brain.Doing is not ("blocking" or "attacking") && !Classes.Striker.IsBusy, 150);
+            foe.Combatant.Restore();
+            Self.Restore();
+            Vector3 to = foe.GlobalPosition - _player.GlobalPosition;
+            _player.Rotation = new Vector3(0f, Mathf.Atan2(-to.X, -to.Z), 0f);
+            Classes.Striker.Begin(new Strike(3.3f, 1.6f, 10f, 0.35f, 0.3f));
+            if (await Until(() => its.Steering && foe.Brain.Doing == "blocking", 50)) guards++;
+        }
+        (tuning.Attack, tuning.Dodge, tuning.BlockChance, tuning.Reaction) = was;
+        Check("And guards with the blade", guards >= 8, $"{guards} of 10");
         Check("Its sword can be taken, and it fetches another", foe.Combatant.Armed, "");
         Classes.TakeWeapon(foe.Combatant);
         await Frames(4);
