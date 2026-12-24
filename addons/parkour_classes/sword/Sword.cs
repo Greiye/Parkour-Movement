@@ -53,8 +53,9 @@ public partial class Sword : Node
     public bool IsCaught => _bind is { Catch: true } bind && bind.B == this;
     public float Lean => _bind == null ? 0f : _bind.A == this ? _bind.Lean : -_bind.Lean;    // 1 has won the lock
     public bool IsBusy => State != SwordState.Ready;
-    public bool Drawn { get => _drawn; set { if (_drawn == value) return; _drawn = value; Cancel(); Spot = Vector2.Zero; if (value) Familiarity?.Drawn(Item.Id); } }
+    public bool Drawn { get => _drawn; set { if (_drawn == value) return; _drawn = value; Cancel(); Spot = Vector2.Zero; if (value) Familiarity?.Drawn(Item.Id); DrawnChanged?.Invoke(value); } }
 
+    public event Action<bool> DrawnChanged;                             // in the hand, or away or lost
     public event Action<bool> Swung;                                    // a thrust?
     public event Action<BladeMeeting, bool, Vector3> Met;               // was it this one's swing, and where
     public event Action<Combatant, HitResult, float> Cut;               // the damage
