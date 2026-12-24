@@ -3,13 +3,16 @@ using Godot;
 
 namespace ParkourMovement;
 
-// Sliding, and slide-hops that keep its speed.
+// Sliding, and slide-hops that keep its speed. It takes a real run to start one, and it ends lying on the front.
 public partial class ParkourMotor
 {
     [ExportGroup("Slide")]
     [Export] public CollisionShape3D Collider { get; set; }     // capsule to lower while sliding; optional
-    [Export] public float SlideSpeed { get; set; } = 9f;
-    [Export] public float SlideMinSpeed { get; set; } = 3f;     // speed needed to start
+    [Export] public float SlideMinSpeed { get; set; } = 4.3f;   // speed needed to start, before agility
+    [Export] public float SlideRunUp { get; set; } = 0.2f;      // seconds at that speed first
+    [Export] public float SlideGain { get; set; } = 1.15f;      // dropping into it adds this much to the run
+    [Export] public bool SlideEndsProne { get; set; } = true;
+    [Export] public float SlideCrashSpeed { get; set; } = 5f;   // into a wall
     [Export] public float SlideHeight { get; set; } = 0.9f;
     [Export] public float SlideHopGain { get; set; } = 1.06f;       // speed gained by each slide chained onto a hop
     [Export] public float SlideHopMaxSpeed { get; set; } = 11.5f;
@@ -22,7 +25,7 @@ public partial class ParkourMotor
 
     public bool IsSliding { get; private set; }
 
-    private float _slideTimer;
+    private float _slideTimer, _runUp;
     private Vector3 _slideDir;
     private float _slideStartSpeed;
 
@@ -30,14 +33,14 @@ public partial class ParkourMotor
     {
         if (!row.Has(Maneuver.Slide) || !(SlidePressed || (_hopSpeed > 0f && _slideBuffer > 0f))) return false;
         Vector3 flat = new Vector3(result.Velocity.X, 0f, result.Velocity.Z);
-        if (flat.Length() < SlideMinSpeed) return false;
+        if (_hopSpeed <= 0f && (_runUp < SlideRunUp || flat.Length() < ScaleGroundSpeed(SlideMinSpeed))) return false;
 
         IsSliding = true;
         _dashTimer = 0f;
         _slideTimer = 0f;
         _slideDir = flat.Normalized();
-        _slideStartSpeed = Mathf.Max(flat.Length(), SlideSpeed * row.MoveSpeed);
-        if (_hopSpeed > 0f) _slideStartSpeed = Mathf.Max(_slideStartSpeed, Mathf.Min(_hopSpeed * SlideHopGain, SlideHopMaxSpeed));
+        float gained = _hopSpeed > 0f ? _hopSpeed * SlideHopGain : flat.Length() * SlideGain;
+        _slideStartSpeed = Mathf.Max(flat.Length(), Mathf.Min(gained, SlideHopMaxSpeed));
         _hopSpeed = _slideBuffer = 0f;
         LowerCollider(SlideHeight);
         SlideStarted?.Invoke();
@@ -70,6 +73,7 @@ public partial class ParkourMotor
                 StumbleIfDue(result.Velocity);
                 return IsRagdolling || IsFallen;
             }
+            if (SlideEndsProne && !jump && onFloor) { StartCrouch(true, ref result); return true; }
             return false; // the host handles the jump
         }
 
@@ -80,13 +84,26 @@ public partial class ParkourMotor
         // Blocked by a wall: turn back rather than being stuck under a low ceiling
         if (Body.IsOnWall() && _slideDir.Dot(Body.GetWallNormal()) < -0.7f)
         {
-            if (canStand) { EndSlide(); return false; }
+            if (CrashInto(_slideDir * speed, SlideCrashSpeed, 0.45f, ref result)) return true;
+            if (canStand)
+            {
+                EndSlide();
+                if (!SlideEndsProne || !onFloor) return false;
+                StartCrouch(true, ref result);
+                return true;
+            }
             _slideDir = -_slideDir;
         }
 
         result.Velocity = new Vector3(_slideDir.X * speed, result.Velocity.Y, _slideDir.Z * speed);
         result.JumpConsumed = jump;
         return true;
+    }
+
+    // Seconds at a proper run; a jump doesn't interrupt it
+    private void TrackRunUp(float dt, bool onFloor, Vector3 velocity)
+    {
+        if (onFloor) _runUp = Flat(velocity).Length() >= ScaleGroundSpeed(SlideMinSpeed) ? _runUp + dt : 0f;
     }
 
     // After a slide-hop the air steers but doesn't slow; the speed is lost soon after touching down.

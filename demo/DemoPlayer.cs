@@ -251,7 +251,7 @@ public partial class DemoPlayer : CharacterBody3D
         return IsOnFloor() ? "Jump" : "";
     }
 
-    private string StateNow() => Motor.IsRagdolling ? "limp" : Motor.IsLimbClimbing ? "limb climbing" : Motor.IsSupine ? "prone, face up" : Motor.IsProne ? "prone" : Motor.IsCrouching ? "crouched" : Weapons.Current switch
+    private string StateNow() => Motor.IsRagdolling ? "limp" : Motor.IsLimbClimbing ? "limb climbing" : Motor.IsSupine ? "prone, face up" : Motor.IsProne ? "prone" : Motor.IsTakingCover ? Motor.IsLowCover ? "behind cover" : "against the wall" : Motor.IsCrouching ? "crouched" : Weapons.Current switch
     {
         Weapon.Pistol => $"pistol {Weapons.Ammo}/{Weapons.MagazineSize}", Weapon.Knife => Weapons.InfiniteKnives ? "knives" : $"knives {Weapons.Knives}", Weapon.Hammer => "hammer", _ => "unarmed",
     };
@@ -366,6 +366,7 @@ public partial class DemoPlayer : CharacterBody3D
         v += _push = Classes.Self.Push;
 
         Motor.FaceView = Camera.View == CameraView.FirstPerson || Weapons.IsRaised || Classes.FacesView;
+        (Motor.CoverReady, Motor.CoverAiming) = (Weapons.Current != Weapon.None && !IsSprinting, Weapons.IsAiming || Weapons.IsRaised);
         var step = Motor.Step(delta, v, wishDir);
         if (!step.TookOver)
         {

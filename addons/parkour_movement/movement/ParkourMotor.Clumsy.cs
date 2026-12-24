@@ -99,6 +99,7 @@ public partial class ParkourMotor
         EndSlide();
         EndCrouch();
         EndBalance();
+        _riseTimer = 0f;
         IsPrecisionJumping = IsSteppingUp = false;
         EndRoll();
         EndFlip();
@@ -120,7 +121,8 @@ public partial class ParkourMotor
         Vector3 v = Body.Velocity;
         result.Velocity = new Vector3(v.X * keep, result.Velocity.Y, v.Z * keep);
         result.JumpConsumed = true;
-        if (IsPronedOut && !_gettingUp && onFloor && (Input.IsActionPressed(SlideAction) || PronePressed()))
+        const float drop = 0.6f; // time taken to hit the ground
+        if (IsPronedOut && !_gettingUp && onFloor && (Input.IsActionPressed(SlideAction) || PronePressed() || (RagdollEndsProne && _fallTimer >= drop + DownTime)))
         {
             // Stays down: ordinary prone from here
             IsFallen = IsPronedOut = false;
@@ -128,7 +130,6 @@ public partial class ParkourMotor
             StartCrouch(true, ref result);
             return;
         }
-        const float drop = 0.6f; // time taken to hit the ground
         if (!_gettingUp && _fallTimer >= drop + DownTime) { _gettingUp = true; IsPronedOut = false; GettingUp?.Invoke(); }
         if (_fallTimer >= drop + DownTime + GetUpTime) StandUp();
     }

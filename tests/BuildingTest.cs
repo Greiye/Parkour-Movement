@@ -163,7 +163,11 @@ public partial class BuildingTest : Node
         await Tap("slide");
         await Until(() => At.Z > from.Z + 9.8f, 200);
         bool under = At.Z > from.Z + 9.7f;
-        await Until(() => !Motor.IsSliding && !Motor.IsCrouching, 60);
+        await Until(() => !Motor.IsSliding, 60);
+        Input.ActionRelease("forward");
+        if (Motor.IsCrouching) await Tap("jump"); // a slide ends lying down
+        await Until(() => !Motor.IsCrouching && !Motor.IsRising, 90);
+        Input.ActionPress("forward");
         await Until(() => At.Z > from.Z + 14.7f, 200);
         await Tap("jump");
         await Until(() => At.Z > from.Z + 17.5f, 90);

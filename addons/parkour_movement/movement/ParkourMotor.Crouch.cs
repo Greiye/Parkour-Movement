@@ -40,6 +40,35 @@ public partial class ParkourMotor
         return true;
     }
 
+    [Export] public float RiseTime { get; set; } = 0.95f;        // seconds from lying down to standing, before agility
+
+    public event Action<bool> Rising;                           // pushing up with the hands: true = off the front, false = off the back
+
+    public bool IsRising => _riseTimer > 0f;
+    public float RiseProgress => IsRising ? Mathf.Clamp(1f - _riseTimer / ScaleDuration(RiseTime), 0f, 1f) : 0f;
+
+    private float _riseTimer;
+
+    private void Rise()
+    {
+        bool front = !IsSupine;
+        EndCrouch();
+        _riseTimer = ScaleDuration(RiseTime);
+        Rising?.Invoke(front);
+    }
+
+    // Returns true while getting to the feet. The last of it can be the first step of a run.
+    private bool StepRise(float dt, bool onFloor, Vector3 wishDir, ref StepResult result)
+    {
+        _riseTimer -= dt;
+        if (!onFloor || (RiseProgress > 0.8f && Flat(wishDir).LengthSquared() > 0.01f)) _riseTimer = 0f;
+        if (!IsRising) return false;
+        Vector3 v = Flat(result.Velocity).LimitLength(0.4f);
+        result.Velocity = new Vector3(v.X, result.Velocity.Y, v.Z);
+        result.JumpConsumed = true;
+        return true;
+    }
+
     private float _crouchAir;
     private float _proneHold;       // seconds slide has been held since crouching, below 0 once let go
     private float _crouchLimit;     // speed, easing down after dropping from a run
@@ -83,7 +112,7 @@ public partial class ParkourMotor
         bool slide = Input.IsActionJustPressed(SlideAction), prone = PronePressed();
         bool stand = JumpPressed || _crouchAir > 0.15f || (IsProne ? prone : slide);
         Vector3 feet = Body.GlobalPosition;
-        if (stand && Fits(feet)) { EndCrouch(); return; }
+        if (stand && Fits(feet)) { if (IsProne && onFloor) Rise(); else EndCrouch(); return; }
         if (IsProne && Input.IsActionJustPressed(DashAction)) TryTurnOver();
         if (IsProne) IsProne = !stand && !slide; // rises as far as there is room for
         else if (prone) GoProne();

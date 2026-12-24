@@ -10,11 +10,11 @@ Rating 8 is normal movement. Rating 1 is a ponderous character: unfit and in hea
 | Vault (speed, step, kong, lazy, window dive) | 1 | Obstacles 0.4 m up to 0.80–1.37 m high and 1.2 m thick, with no loss of speed |
 | Ledge grab, hang, shimmy, climb up, drop | 5 | Shimmy and climb speed. Hands give out after 2 s at 1, 10 s at 8, 139 s at 20 |
 | Step up, stairs | 1 | Blocks up to 0.30–0.87 m (0.51 m at 8), automatic and without slowing |
-| Beam balance | 1 | Walking speed 0.7–5 m/s. Below 8 you tip over unless you steer against the lean |
+| Beam balance | 1 | Walking speed 0.7–5 m/s. Lean grows by itself at every rating, faster below 8: steer against it |
 | Crouch, crawl, prone | 1 | – |
 | Zip line | 4 | – |
 | Mantle (ledge pull-up) | 6 | Reach 0.9–1.6 m above the feet at the grab (a standing jump adds about 1.3 m), duration |
-| Slide | 7 | Lasts 0.70–1.09 s, faster at higher ratings; lowers the collider and stays low until there is headroom |
+| Slide | 7 | Needs a run first, and ends prone unless you jump out of it. Lasts 0.70–1.09 s, faster at higher ratings; lowers the collider and stays low until there is headroom |
 | Pole climb | 7 | Climbing speed |
 | Precision jump | 8 | Reach |
 | Bar swing, pipe hang | 8 | Speed along a pipe |
@@ -140,7 +140,7 @@ Esc or Start lists every move with its button, the rating it needs and its curre
 Mistakes cost health. A landing hurts by its speed and by the length of the drop: nothing below about 3 m, 14 of 100 from 5 m and 35 from 8 m at rating 8. A landing roll saves 70% of it. Crashes, falls, stumbles and a ragdoll's knocks hurt too. The motor has no health of its own: it raises `Hurt(amount, cause)` and the host takes it off, as `demo/DemoPlayer.cs` does. Tune it under **Getting hurt** on the motor; `FallDamage` turns it off.
 
 ## Limb climbing
-Off by default (`LimbClimbing`). Jump at any steep wall to take hold with both hands and feet. Pushing moves whichever limb lags behind most; holding a limb's button moves that one alone, and letting go puts it down. Jump springs up, slide lets go. Bare wall is poor to hold. For good holds, put `Node3D`s in the group `climb_hold`, with an optional `quality` metadata of 0–1, as `demo/ClimbingWall.cs` does. The hands tire faster the less the feet carry and the poorer the holds are.
+Off by default (`LimbClimbing`). Jump at a wall with holds or small ledges on it to take hold with hands and feet. Pushing moves whichever limb lags behind most; holding a limb's button moves that one alone, and letting go puts it down. Jump springs up, slide lets go. Bare wall can't be held. Anything that sticks out about 2 cm or more counts as a small ledge (`LedgeQuality`); for other holds, put `Node3D`s in the group `climb_hold`, with an optional `quality` metadata of 0–1. `demo/ClimbingWall.cs` builds a climbing wall this way, with three routes: big holds and ledges, thin ledges and a crack round a bare panel, and small poor holds with one good ledge to rest on. The hands tire faster the less the feet carry and the poorer the holds are.
 
 ## A hand on the wall
 Standing or walking close to a wall, the near hand goes to it and walks along. `LedgeHands` does it: set its `Facing` and `HandsFree` every frame, as `demo/SoldierAnimator.cs` does. `TouchWalls` turns it off.
@@ -268,7 +268,10 @@ The pause menu has switches for sounds, and for shake and rumble.
 A jump pressed up to 0.12 s after running off an edge still counts (`LateJumpTime`), and a jump or slide pressed up to 0.15 s before landing happens on landing (`EarlyPressTime`). This covers every move that starts with the button on the ground. Your controller should do its plain jump when `Step()` returns `Jump`.
 
 ## Meeting a wall
-Running straight into a wall, the character stops themselves with their hands (`BraceAtWalls`). Sprinting into one is a crash and a ragdoll (`CrashIntoWalls`, `CrashSpeed`). Hitting it at a slant slides along it. To go up it instead, press jump at any point from the run-up to just after stopping, and keep holding forward.
+Running straight into a wall, the character stops themselves with their hands (`BraceAtWalls`). Sprinting into one is a crash and a ragdoll (`CrashIntoWalls`, `CrashSpeed`), and so is a dash, lunge, roll, slide, flip or round-off without the room for it (`SlideCrashSpeed`, `FlipCrashSpeed`). Hitting it at a slant slides along it. To go up it instead, press jump at any point from the run-up to just after stopping, and keep holding forward.
+
+## Taking cover
+With a weapon that shoots or is thrown in hand, standing still at a wall leans on it: a shoulder on it, or the back when looking away from it. At something 0.5 to 1.25 m high the character crouches behind it, and stands up to aim over it. Walking away ends it. Crouch, jump, dash or prone by hand switches it off until you have moved on. The motor knows nothing of weapons: set `CoverReady` and `CoverAiming` every physics frame, as `demo/DemoPlayer.cs` does. `AutoCover` turns it off. Events: `CoverTaken`, `CoverLeft`. State: `IsTakingCover`, `IsLowCover`, `CoverNormal`, `CoverPoint`.
 
 ## Steps and stairs
 Moving into a low block steps onto it, leading foot planted on top. It needs no jump and keeps your speed, stairs included. Height is `StepUpHeight` in the agility table; `AutoStepUp` turns it off. `StepFeet` places the foot.
@@ -277,7 +280,7 @@ Moving into a low block steps onto it, leading foot planted on top. It needs no 
 Holding the dash past its end becomes a low lunge (`LungeSpeed`, `LungeBaseDuration`). Still held, it goes into a roll; with slide held, a lunge or any roll ends prone. Rolls follow the way the body falls. Set `FaceView` while your character faces the view (aiming, first person), so backing off an edge gives a back roll.
 
 ## Loose legs
-`LooseLegs` lets the legs swing from ledges and bars: they carry on after a catch, trail a shimmy and bump the wall. `Stiffness` and `Damping` tune it. Add it under the skeleton after any leg IK.
+`LooseLegs` lets the legs swing from ledges and bars: they carry on after a catch, trail a shimmy and bump the wall. `Stiffness` and `Damping` tune it. On a ledge they hang firm and only swing a little to balance the body (`LedgeStiffness`, `LedgeDamping`, `LedgeMaxBend`). Add it under the skeleton after any leg IK.
 
 ## Motion smoothing
 The motor moves the body exactly where each move needs it. Two things keep that from looking mechanical:
@@ -288,10 +291,10 @@ The motor moves the body exactly where each move needs it. Two things keep that 
 Holding forward through a mantle or ledge climb comes out of it already moving (`ClimbExitSpeed`).
 
 ## Precision jumps and beams
-Jump toward a small top (posts, rails, beam ends) and the jump is aimed to land on it and stick. On anything up to 0.45 m wide the character balances. From rating 8 they right themselves; below that they tip over unless you steer against the lean. Hold sideways to step off. Events: `PrecisionJumped`, `PrecisionLanded`, `BalanceStarted`, `BalanceEnded`, `BalanceLost`. State: `IsBalancing`, `Lean`.
+Jump toward a small top (posts, rails, beam ends) and the jump is aimed to land on it and stick. On anything up to 0.45 m wide the character balances. Moving along it the lean grows by itself, faster at low ratings, and they come off unless you steer against it. Standing still they steady themselves. Hold sideways to step off. Events: `PrecisionJumped`, `PrecisionLanded`, `BalanceStarted`, `BalanceEnded`, `BalanceLost`. State: `IsBalancing`, `Lean`.
 
 ## Crouching, crawling and prone
-The slide action crouches when standing or moving slowly, and again to stand. A crouched character goes down to a crawl by themselves under gaps lower than 1.05 m, down to 0.7 m, and stays low until there is headroom. The prone action, or holding slide, lies down; slide rises to a crouch and jump stands up.
+The slide action crouches when standing or moving slowly, and again to stand. A crouched character goes down to a crawl by themselves under gaps lower than 1.05 m, down to 0.7 m, and stays low until there is headroom. The prone action, or holding slide, lies down; slide rises to a crouch and jump stands up, pushing up with the hands (`RiseTime`, `Rising`, `IsRising`). A slide ends prone, and so does a ragdoll.
 
 Dash while prone rolls onto the back and over again (`IsSupine`, `RolledOver`). Feet toward the view, the character can aim, shoot, throw and push along from there.
 
