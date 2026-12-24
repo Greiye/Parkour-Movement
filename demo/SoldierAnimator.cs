@@ -173,7 +173,7 @@ public partial class SoldierAnimator : Node
         else OneShot(way.X < 0f ? "side_step_left" : "side_step_right", 0f, 0.99f, time);
     }
 
-    private ParkourClasses.Hold Wrestled => (Player.Classes.Kit as ParkourClasses.GrapplerKit)?.Hold;
+    private ParkourClasses.Hold Wrestled => Player.Classes.Kit?.Hold;
 
     private bool FacesView => Player.Camera.View == CameraView.FirstPerson || Player.Weapons.IsRaised || Player.Classes.FacesView;
 

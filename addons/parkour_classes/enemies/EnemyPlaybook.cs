@@ -5,7 +5,10 @@ namespace ParkourClasses;
 
 // Something an enemy of a class knows how to do, as buttons. "X X Y" is three presses, each when the last allows it. "RT+X" holds RT and
 // presses X, "LT*0.9 LT+RT" holds LT that long and presses RT without letting go, and "~0.4" waits.
-public sealed record EnemyMove(string Buttons, float From, float To, float Weight = 1f, float Every = 0f);
+public sealed record EnemyMove(string Buttons, float From, float To, float Weight = 1f, float Every = 0f)
+{
+    public bool Prop { get; init; }     // only with something near to go and pick up
+}
 
 // How a class likes to fight: how far off it stands between attacks, what it does, and how it defends itself.
 public sealed record EnemyPlaybook(float Stand, EnemyMove[] Moves, string Guard = null, string Dodge = "RB")
@@ -19,6 +22,7 @@ public sealed record EnemyPlaybook(float Stand, EnemyMove[] Moves, string Guard 
         ["Boxer"] = new(2.2f, [new("X X Y", 0f, 1.4f, 3f), new("X Y B", 0f, 1.35f, 3f), new("X X", 0f, 1.45f, 2f), new("B", 0f, 1.35f), new("RT+Y", 0f, 1.4f, 1f, 4f)], "LT"),
         ["Monk"] = new(2.4f, [new("X Y X Y", 0f, 1.35f, 3f), new("X Y B", 0f, 1.4f, 2f), new("B", 1.2f, 1.8f, 2f), new("RT+Y", 0f, 1.4f, 1f, 4f)], "LT"),
         ["Taekwondo"] = new(2.8f, [new("X X Y", 0f, 1.7f, 3f), new("Y", 0f, 1.9f, 2f), new("X B", 0f, 1.7f, 2f), new("RT*0.4 RT+Y", 1.2f, 2f, 1f, 4f)], "LT"),
+        ["Brawler"] = new(2.5f, [new("X X Y", 0f, 1.5f, 3f), new("Y", 0f, 1.6f, 2f), new("B", 0.6f, 1.9f, 2f, 4f), new("RT", 1.5f, 4.5f, 2f, 5f), new("LB", 0f, 9f, 3f, 3f) { Prop = true }], "LT*0.7"),
         ["Grappler"] = new(2.4f, [new("X X", 0f, 1.4f, 3f), new("X Y", 0f, 1.4f, 2f), new("Y", 1.2f, 2.6f, 2f, 3f)], "LT*0.8"),
         ["Rogue"] = new(2.8f, [new("X Y X Y", 0f, 1.3f, 3f), new("Y X", 0f, 1.3f, 2f), new("B X Y", 0f, 1.2f, 1f, 5f)]),
         ["Ranger"] = new(10f, [new("LT*0.9 LT+RT", 4f, 22f, 4f), new("RT", 3f, 14f, 1f), new("X", 0f, 1.6f, 4f), new("Y", 0f, 1.6f, 4f, 3f)]),
