@@ -35,7 +35,7 @@ public partial class MoveSounds : Node3D
     private Dictionary<string, (AudioStream Stream, float Trim)> _recorded = new();
     private int _next;
     private float _sinceStep, _breath, _sinceVoice = 10f, _sinceKnock = 10f, _knock;
-    private bool _in, _wasLimp;
+    private bool _in;
     private ParkourRagdoll _ragdoll;
     private PhysicsRayQueryParameters3D _ray;
 
@@ -63,10 +63,8 @@ public partial class MoveSounds : Node3D
         Motor.SlideStarted += () => { FindSurface(); Play("skid", 2f, 0.8f, "slide_start_" + SlideSurface); };
         Motor.SlideEnded += () => { if (Motor.Body.IsOnFloor()) Play("slide_end_" + SlideSurface, -3f); };
         Motor.Crashed += () => { Play("crash", 6f, take: "land_hard"); Say("grunt"); };
-        Motor.Fell += _ => { if (!_wasLimp) { Play("crash", 0f, take: "land_hard"); Say("grunt"); } _wasLimp = false; };
+        Motor.Fell += _ => { if (!Motor.IsPronedOut) { Play("crash", 0f, take: "land_hard"); Say("grunt"); } };
         Motor.RagdollStarted += ListenToRagdoll;
-        Motor.RagdollEnded += () => _wasLimp = true;
-        Motor.RagdollRecovered += () => _wasLimp = false;
         Motor.Braced += () => Play("grab", 2f);
         Motor.LedgeGrabbed += () => Play("grab", 2f);
         Motor.BarGrabbed += () => Play("grab", 0f, 1.3f);

@@ -33,7 +33,6 @@ public partial class SoldierAnimator : Node
     private float _airTime;
     private bool _wasAirborne;
     private bool _fellFront;
-    private bool _ragdolled;
     private bool _backward;
     private float _crawlTime;
     private float _strafe;     // -1 or 1 while side-stepping with the body square to the view
@@ -104,20 +103,17 @@ public partial class SoldierAnimator : Node
         {
             _fellFront = front;
             Reel.Stop();
-            if (_ragdolled) { FaceGetUp(motor); Play("prone_aim", 1f, 0.05f); return; } // rolled onto the front, and lies there a moment
+            if (motor.IsPronedOut) { FaceGetUp(motor); Play("prone_aim", 1f, 0.05f); return; } // rolled onto the front, and lies there a moment
             if (front) OneShot("fall_front", 1.7f, 3.85f, 0.75f); else OneShot("fall_back", 0.06f, 0.56f, 0.6f);
         };
         motor.GettingUp += () =>
         {
-            _ragdolled = false;
             OneShot(_fellFront ? "push_up" : "sit_up", 0f, 0.99f, motor.GetUpTime, 0.2f);
         };
         motor.RagdollStarted += () => { _lock = 0f; Reel.Stop(); Play("idle", 0f, 0.1f); };
-        motor.RagdollEnded += () => _ragdolled = true;
         motor.RagdollRecovered += () =>
         {
             FaceGetUp(motor);
-            _ragdolled = false;
             _airClip = "jump_air";
             _airTime = Player.IsOnFloor() ? 0f : 1f;
         };
