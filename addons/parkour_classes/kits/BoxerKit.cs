@@ -23,7 +23,24 @@ public class BoxerKit : MonkKit
     protected override bool Armoured => _loadedOnSlip && Striker.IsBusy;
     private bool _loadedOnSlip;
 
-    public override KitPose Pose => PeekABoo && Held("monk_parry") ? new(KitPoseKind.Guard) : base.Pose;
+    public override KitPose Pose => _leaning < 0.9f || (PeekABoo && Held("monk_parry")) ? new(KitPoseKind.Guard) : base.Pose;
+
+    // The head goes first and furthest, the feet follow. In peek-a-boo less far, quicker, and with the hands up
+    private const float LeanTime = 0.52f, WeaveTime = 0.62f, Tight = 0.68f;
+    private float _leaning = 1f, _right, _ahead, _weave = 1f;
+    private bool _weaving, _tight;
+
+    public override BodyLean Lean => _leaning >= 1f ? default : (_weaving ? BodyLean.Weave(_weave, _leaning) : BodyLean.Slip(_right, _ahead, _leaning)) * (_tight ? Tight : 1f);
+
+    protected override void Slipping(Vector3 wishDir)
+    {
+        (_leaning, _tight, _weaving) = (0f, PeekABoo, wishDir.LengthSquared() < 0.01f);
+        if (_weaving) { _weave = -_weave; return; }     // the other way each time
+        _right = wishDir.Dot(Self.Facing.Cross(Vector3.Up));
+        _ahead = wishDir.Dot(Self.Facing);
+    }
+
+    public override void Exit() { base.Exit(); _leaning = 1f; }
 
     public override string Label(PadSlot slot) => slot switch
     {
@@ -53,6 +70,7 @@ public class BoxerKit : MonkKit
     protected override void Always(float dt)
     {
         _counter = Mathf.Max(0f, _counter - dt);
+        _leaning = Mathf.Min(1f, _leaning + dt / ((_weaving ? WeaveTime : LeanTime) * (_tight ? 0.75f : 1f)));
         _wall = Area.Ray(Self, Host.Chest, Host.Chest - Self.Facing, out _, out _, out _);
         if (!Striker.IsBusy) _loadedOnSlip = false;
     }

@@ -140,8 +140,10 @@ public class MonkKit : ClassKit
         Self.Invulnerable = Mathf.Max(Self.Invulnerable, untouchable);
         _slipping = untouchable + 0.02f;
         Cool("slip", wait);
+        Slipping(wishDir);
         return true;
     }
+    protected virtual void Slipping(Vector3 wishDir) { }
     protected virtual float SlipCost => 5f;
     protected bool Slipped => _slipping > 0f;
 

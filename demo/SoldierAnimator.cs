@@ -202,6 +202,7 @@ public partial class SoldierAnimator : Node
     }
 
     public Reel Reel { get; private set; }
+    public ParkourClasses.SlipBody Slip { get; private set; }
     private PoseInertia _inertia;
     public LedgeHands Hands { get; private set; }
 
@@ -213,6 +214,7 @@ public partial class SoldierAnimator : Node
         skeleton.AddChild(_inertia = new PoseInertia());
         skeleton.AddChild(Upper = new UpperBody { Motor = motor });
         skeleton.AddChild(Reel = new Reel());
+        skeleton.AddChild(Slip = new ParkourClasses.SlipBody());
         var ik = new HandIK();
         skeleton.AddChild(ik);
         var legs = StepFeet.LegIk();
@@ -656,7 +658,7 @@ public partial class SoldierAnimator : Node
         }
         Vector3 up = Player.Visual.Basis.Y.Normalized();
         _tiltOffset = (Vector3.Up - up) * pivot;
-        _feet.Dropped = _dip + _landDip + _feet.HipDrop + (Player.IsOnFloor() ? Reel.HipDrop : 0f);
+        _feet.Dropped = _dip + _landDip + _feet.HipDrop + (Player.IsOnFloor() ? Reel.HipDrop + Slip.HipDrop : 0f);
         Player.Visual.Position = _wallLean + _tiltOffset + Vector3.Down * _feet.Dropped + Player.GlobalBasis.Inverse() * Player.Smoother.Offset + Player.Camera.Settle;
     }
 
