@@ -9,7 +9,7 @@ namespace ParkourClasses;
 public partial class BrawlerKit : ClassKit
 {
     public override ClassDefinition Definition { get; } = new("Brawler", 9, 1f, MoveSet.Climbing | MoveSet.Parkour, [], 120f, 1.2f)
-        { Shirt = new(0.38f, 0.47f, 0.06f), Learns = new() { [WeaponFamily.Unarmed] = 1.5f } };
+        { Shirt = new(0.24f, 0.3f, 0.03f), Learns = new() { [WeaponFamily.Unarmed] = 1.5f } };
 
     public override KitAction[] Actions { get; } =
     [
@@ -263,8 +263,9 @@ public partial class BrawlerKit : ClassKit
         Host.Recover(0.45f);
         Host.Sound("seize", motor.LedgePoint);
         Vector3 at = motor.LedgePoint - motor.LedgeNormal * 0.6f + Vector3.Up * 0.7f;
+        Vector3 past = (motor.LedgeNormal + motor.LedgeNormal.Cross(Vector3.Up)).Normalized();     // out over the edge, beside whoever hangs there
         CombatFx.Burst(Self.Body.GetParent(), motor.LedgePoint + Vector3.Up * 0.1f, CombatFx.Stone, 8, 1.5f, 0.06f);
-        Area.Hit(Self, at, 1.4f, new HitInfo { Damage = 6f, Poise = 12f, Stun = 1f, Knockback = 9f, Direction = motor.LedgeNormal, Unblockable = true }, each: foe => Host.Sound("punch", Area.Middle(foe)));
+        Area.Hit(Self, at, 1.4f, new HitInfo { Damage = 6f, Poise = 12f, Stun = 1f, Knockback = 11f, Direction = past, Floor = 1.3f, Unblockable = true }, each: foe => Host.Sound("punch", Area.Middle(foe)));
     }
 
     // Somebody by the scruff

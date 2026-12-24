@@ -252,6 +252,20 @@ public partial class AllClassesTest : Node
         Check("Diving tackle out of a slide", Dealt > 8f && Foe.Floored > 0f && _wasRunning, $"{Dealt}, floored {Foe.Floored:0.0}");
         await WallRunAt("brawl_guard", 3.5f);
         Check("Flying boot out of a wall run", Dealt > 8f && _wasRunning, $"{Dealt}, running {_wasRunning}");
+
+        await Face(Vector3.Forward * 1.7f);
+        Classes.StandDown();
+        var ledge = Block(new(0f, 1.3f, -2.8f), new(4f, 2.6f, 4f));
+        Foe.Body.GlobalPosition = Open + new Vector3(0f, 2.65f, -1.5f);
+        Hold("forward");
+        await Tap("jump");
+        bool hung = await Until(() => Motor.IsOnLedge, 90);
+        Free();
+        await Frames(20);
+        said = Kit<BrawlerKit>().Label(PadSlot.RT);
+        await Press("brawl_rush", 60);
+        Check("Hanging, pulls them off the edge", hung && said == "Pull them off" && Foe.Body.GlobalPosition.Y < 1f, $"{said}, foe at {Foe.Body.GlobalPosition - Open}");
+        ledge.QueueFree();
     }
 
     // Something solid to send people into, placed from Open
