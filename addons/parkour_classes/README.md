@@ -1,6 +1,6 @@
 # Parkour classes
 
-Fourteen classes on top of `ParkourMotor`: Fighter, Rogue, Ranger, Monk, Boxer, Taekwondo, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist and Grappler. Each plays differently on the same pad.
+Fifteen classes on top of `ParkourMotor`: Fighter, Rogue, Ranger, Monk, Boxer, Taekwondo, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Grappler and Luchador. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -49,6 +49,19 @@ The newer classes. LT and RT work in every move but limb climbing and going limp
 | LT | Play again: a song you have played, for 20 | Prepared spells (hold) | Trick: throw and draw | Last tool: swap back |
 | RT | Finale: spends the crescendo | Cast what is written, or the next prepared | Play: the picked card | Use: the tool in hand, in any move |
 
+| Button | Luchador | High up, or out of a parkour move |
+|---|---|---|
+| X | Chop, chop, big chop | |
+| Y | Hurricanrana: over they go, legs round the neck | |
+| B | Dropkick. At a run or in the air it flies further | |
+| RB | Tumble | |
+| LB | Leap. By a wall, a table or somebody: springboard off them | |
+| LT | Shooting star | Moonsault off the wall or the ledge |
+| RT | Plancha: a flying body press | Over 1.5 m up: frog splash |
+
+A dive turns toward whoever is ahead and hits 15% harder for each metre it comes down. The ones who dive don't get hurt by the fall. `LuchaRules.Now` has the numbers, and the demo has them under **Flying moves**.
+A table is anything 0.7 to 1.35 m high.
+
 RB while sprinting slides in combat, for every class.
 
 These tables are in the demo's pause menu and in [a sheet to print](../../docs/gamepad-sheet.pdf), both made from each kit's `Sheet`. `PadSheetView` shows a page in your own menu.
@@ -74,6 +87,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Cartomancer | 10 | 95 | Everything | A real deck of 52: suits, court cards that fight, and hands |
 | Generalist | 9 | 105 | Everything | Bow, blade, bolt and snare. A different tool right after another hits harder |
 | Grappler | 8 | 120 | Climbs, vaults, slides, no wall tricks | Grabs go through guard; walls and other people do the damage |
+| Luchador | 13 | 95 | Everything | Flies at people off walls, tables and ledges. The longer the fall the harder it lands, and a miss leaves them on the floor |
 
 The Fighter fights with a knife, and carries two to throw.
 
@@ -87,6 +101,7 @@ Shoves, bashes, cries, grabs and throws teach nothing.
 | Rogue | Blades x1.5 (daggers, thrown knives) |
 | Fighter | Blades x1.25 (knife), unarmed x1.25 (heavy, spin, leap, left hand) |
 | Grappler | Unarmed x1.5 |
+| Luchador | Unarmed x1.3 |
 
 ## Pushing
 
