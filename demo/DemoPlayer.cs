@@ -579,6 +579,9 @@ public partial class DemoPlayer : CharacterBody3D
     };
 
     // Moves the player to a test station, and makes it the reset point.
+    // Where to come back to from now on
+    public void Checkpoint(Vector3 position, float yaw) => (_spawn, _spawnYaw) = (position, yaw);
+
     public void GoTo(Vector3 position, float yaw, int rating)
     {
         (_spawn, _spawnYaw) = (position, yaw);

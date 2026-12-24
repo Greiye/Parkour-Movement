@@ -199,6 +199,24 @@ public partial class PauseMenu : CanvasLayer
         Press(practice, "New random course", () => { Close(); Course.Go(GD.Randi() % 10000); });
         Toggle(practice, "Slow motion button", () => Player.SlowMotion.Allowed, on => Player.SlowMotion.Allowed = on);
         Slide(practice, () => $"Slow motion speed: {Player.SlowMotion.Scale * 100f:0}%", 10, 90, 5, () => Mathf.Round(Player.SlowMotion.Scale * 100f), v => Player.SlowMotion.Scale = (float)v / 100f);
+        AddCampaign(Group(left, "Campaign"));
+    }
+
+    // Its enemies have numbers of their own
+    private void AddCampaign(Container group)
+    {
+        var rules = TavernCampaign.Rules;
+        void Percent(string text, int from, int to, System.Func<float> now, System.Action<float> set) =>
+            Slide(group, () => $"{text}: {now() * 100f:0}%", from, to, 10, () => Mathf.Round(now() * 100f), v => set((float)v / 100f));
+        Press(group, "Start the tavern campaign", () => { Close(); Stations.Go(System.Array.FindIndex(TestStations.All, s => s.Title == TavernCampaign.Title)); });
+        Slide(group, () => $"Waves: {rules.Waves}", 1, 10, 1, () => rules.Waves, v => rules.Waves = (int)v);
+        Slide(group, () => $"Enemies in the first wave: {rules.FirstWave}", 1, 8, 1, () => rules.FirstWave, v => rules.FirstWave = (int)v);
+        Slide(group, () => $"More with each wave: {rules.MoreEachWave}", 0, 3, 1, () => rules.MoreEachWave, v => rules.MoreEachWave = (int)v);
+        Percent("Enemy health", 10, 300, () => rules.FoeHealth, v => rules.FoeHealth = v);
+        Percent("Enemy damage", 0, 300, () => rules.FoeDamage, v => rules.FoeDamage = v);
+        Percent("Boss health", 50, 1000, () => rules.BossHealth, v => rules.BossHealth = v);
+        Percent("Boss damage", 0, 300, () => rules.BossDamage, v => rules.BossDamage = v);
+        Slide(group, () => $"Helpers the boss calls: {rules.Helpers}", 0, 4, 1, () => rules.Helpers, v => rules.Helpers = (int)v);
     }
 
     // An entry on the left, with its own page on the right

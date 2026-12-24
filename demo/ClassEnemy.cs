@@ -113,12 +113,12 @@ public partial class ClassEnemy : CombatDummy
     protected override bool Gait(Vector3 velocity)
     {
         velocity.Y = 0f;
-        float speed = velocity.Length();
+        float speed = velocity.Length() / Size;     // longer legs take fewer steps
         if (!IsOnFloor()) Play("jump_air");
         else if (speed < 0.25f) Play(Classes.InCombat ? "guard" : "idle");
         else
         {
-            Vector3 way = GlobalBasis.Inverse() * velocity / speed;
+            Vector3 way = GlobalBasis.Inverse() * velocity.Normalized();
             string clip = Mathf.Abs(way.X) > 0.75f ? way.X < 0f ? "strafe_left" : "strafe_right" : way.Z > 0f ? "walk_back" : speed > 4.4f ? "sprint" : speed > 2.6f ? "jog" : "walk";
             Play(clip, clip.StartsWith("strafe") ? Mathf.Max(speed / 1.6f, 0.4f) : speed / Pace(clip));
         }

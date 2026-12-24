@@ -172,7 +172,7 @@ public partial class ClassController : Node
     // The motor's skids and push-offs last longer for the heavy
     private void Bear(float weight)
     {
-        Self.Weight = weight;
+        Self.Weight = weight * Self.Size * Self.Size * Self.Size;
         (Motor.SkidBaseDuration, Motor.SkidPerSpeed, Motor.StartBaseDuration) = (_feet.Skid * weight, _feet.PerSpeed * weight, _feet.Start * weight);
     }
 
@@ -235,7 +235,7 @@ public partial class ClassController : Node
         KitHasButtons = InCombat && upright;
         TriggersLive = InCombat && Able && !Limp;
         if (!upright) { if (Striker.Current is not { Moving: true }) Striker.Cancel(); Self.Guarding = false; }
-        Self.Height = Motor.IsProne ? 0.5f : Motor.IsSliding || Motor.IsCrouching ? 1.1f : 1.8f;
+        Self.Height = (Motor.IsProne ? 0.5f : Motor.IsSliding || Motor.IsCrouching ? 1.1f : 1.8f) * Self.Size;
 
         Kit.Advance(dt);
         string slide = SlideButton();
