@@ -1672,17 +1672,29 @@ public partial class ParkourSmokeTest : Node
         }
         await Place(new Vector3(-16f, 0.05f, -24f), 8);
         var flat = await Heights(_ => 0f);
-        string bad = "";
+        string bad = "", broke = "";
+        var feet = _player.Animator.GetChildren().OfType<StepFeet>().First();
         foreach (float yaw in new[] { 0f, 1.57f, 3.14f })
         {
             var slope = Slab(new Vector3(8f, 1f, 8f), new Vector3(0f, 30f, 0f), 0.45f);
             await Place(new Vector3(0f, 30.8f, 0f), 8, yaw);
             var on = await Heights(p => slope.GlobalPosition.Y + 0.5f / Mathf.Cos(0.45f) - Mathf.Tan(0.45f) * p.Z);
             if (Mathf.Abs(on.Left - flat.Left) > 0.04f || Mathf.Abs(on.Right - flat.Right) > 0.04f) bad += $" {yaw:0.0}: {on.Left - flat.Left:0.00}, {on.Right - flat.Right:0.00};";
+            // On and off it in the smallest steps: rounding errors must not add up
+            try
+            {
+                for (int i = 0; i < 10000; i++)
+                {
+                    if (i % 200 == 0) _player.GlobalPosition += Vector3.Right * (i % 400 == 0 ? 20f : -20f);
+                    feet._Process(0.001);
+                }
+            }
+            catch (InvalidOperationException e) { broke = e.Message; }
             slope.QueueFree();
             await Frames(1);
         }
         Check("Feet stand on a slope, whichever way it faces", bad == "", bad == "" ? $"ankles {flat.Left:0.00} m up, as on the flat" : bad);
+        Check("Feet go on and off a slope for long at a high frame rate", broke == "", broke == "" ? "steady" : broke);
         // One foot on a kerb
         Slab(new Vector3(8f, 1f, 8f), new Vector3(0f, 29.5f, 0f));
         Slab(new Vector3(2f, 0.2f, 4f), new Vector3(1.02f, 30.1f, 0f));
