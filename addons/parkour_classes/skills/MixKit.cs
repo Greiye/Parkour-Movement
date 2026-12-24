@@ -149,6 +149,7 @@ public sealed class MixKit : ClassKit
     public override Hold Hold => Kits.Select(k => k.Hold).Where(h => h != null).OrderBy(h => h.Victim == null).FirstOrDefault();
     public override KitStance? StandsIn => Front.StandsIn;
     public override string StepClip => Front.StepClip;
+    public override BodyLean Lean => Kits.Select(k => k.Lean).FirstOrDefault(l => l != default);
     public override bool KeepsButtons => Kits.Any(k => k.KeepsButtons);
     public override bool UsesProps => Kits.Any(k => k.UsesProps);
     public override bool MakesMusic => Kits.Any(k => k.MakesMusic);

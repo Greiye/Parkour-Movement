@@ -34,7 +34,7 @@ public partial class MixTest : Node
         try
         {
             if (Arg("--part=") == "fuzz") await Fuzz(int.Parse(Arg("--seed=") ?? "1"));
-            else { Catalogue(); Loadouts(); await Strikes(); await Lending(); await Hands(); await Grabs(); await Magic(); await Blades(); await Pistols(); await Holds(); await Upside(); await Carried(); await Remapped(); await Needs(); await Menu(); await Bare(); }
+            else { Catalogue(); Loadouts(); await Strikes(); await Lending(); await Hands(); await Grabs(); await Magic(); await Blades(); await Slips(); await Pistols(); await Holds(); await Upside(); await Carried(); await Remapped(); await Needs(); await Menu(); await Bare(); }
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
@@ -263,6 +263,27 @@ public partial class MixTest : Node
         _player.UseClass("Monk");
         await Frames(3);
         Check("No sword is left over", !blade.Drawn, "");
+    }
+
+    // A Fighter who slips like a Boxer, and calls where the cut goes
+    private async Task Slips()
+    {
+        Use("Fighter", (PadSlot.RB, "Boxer.RB"), (PadSlot.B, "Gunslinger.RT"));
+        await Face(2.5f);
+        bool still = Mix.Lean == default;
+        Input.ActionPress("left");
+        await Frames(2);
+        Hold(PadSlot.RB); await Frames(1); Release(PadSlot.RB);
+        float most = 0f;
+        for (int i = 0; i < 40; i++) { await Frames(1); most = Mathf.Max(most, Self.HeadShift.Length()); }
+        Free();
+        await Frames(60);
+        Check("The head slips aside and comes back", still && most > 0.2f && Mix.Lean == default, $"{most:0.00} m");
+        await Face(4f);
+        Classes.Call(new(0f, 1f));
+        var called = Classes.Called;
+        await Tap(PadSlot.B, 30);
+        Check("A called shot from a mix", called == BodyZone.Head && Dealt > 0f, $"{called}, {Dealt}");
     }
 
     // A Monk with a Gunslinger's aim and shot, and a Boxer's jab

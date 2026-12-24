@@ -21,7 +21,7 @@ public partial class StrikeArms
         bool up = out_ && !Classes.Motor.IsRolling && (Classes.KitHasButtons || strike is { Moving: true });
         if (_sticks <= 0f && !up) return false;
         _sticks = Mathf.MoveToward(_sticks, up ? 1f : 0f, dt * 8f);
-        if (strike != null && !ReferenceEquals(strike, _swung)) _backhand = !_backhand && Classes.Kit is StickFighterKit { Tempo: > 2 };
+        if (strike != null && !ReferenceEquals(strike, _swung)) _backhand = !_backhand && Classes.Kit.InHand is StickFighterKit { Tempo: > 2 };
         _swung = strike;
 
         Vector3 ahead = Classes.Self.Facing, right = ahead.Cross(Vector3.Up);
