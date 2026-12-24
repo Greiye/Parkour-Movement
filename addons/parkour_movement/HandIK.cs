@@ -23,7 +23,7 @@ public partial class HandIK : SkeletonModifier3D
 
     public Hand Left, Right;
 
-    // For legs: the joint in the middle only ever points ahead of the body, and folds no further than a knee does
+    // For legs: the joint in the middle only ever points to the front of the thigh, and folds no further than a knee does
     public bool Knees { get; set; }
     public float MaxFold { get; set; } = 135f;      // degrees from straight
 
@@ -90,7 +90,8 @@ public partial class HandIK : SkeletonModifier3D
         else if (Knees)
         {
             // A nearly straight leg may lean either way by a hair, which the solver would turn into a knee bent backward
-            Vector3 front = Square(Vector3.Back, dir);
+            // The thigh's own front, not the body's: lying down or rolling over, those are different ways
+            Vector3 front = Square(upper.Basis.Orthonormalized() * sk.GetBoneGlobalRest(bones[0]).Basis.Orthonormalized().Inverse() * Vector3.Back, dir);
             float ahead = bend.Dot(front);
             if (ahead < 0.35f) bend = (bend + front * (0.7f - ahead)).Normalized();
         }
