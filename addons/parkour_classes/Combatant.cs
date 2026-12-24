@@ -54,6 +54,8 @@ public partial class Combatant : Node3D
     public float Rooted { get; set; }
     public float Hasted { get; set; }
     public float Burning { get; set; }
+    public float Lured { get; set; }                // drawn to a noise. Players needn't mind it
+    public Vector3 LuredTo { get; set; }
 
     public float Shield { get; set; }               // taken before health
     public float Height { get; set; } = 1.8f;       // how tall it stands just now, for what passes over the low
@@ -173,6 +175,7 @@ public partial class Combatant : Node3D
         Slowed = Mathf.Max(0f, Slowed - dt);
         Rooted = Mathf.Max(0f, Rooted - dt);
         Hasted = Mathf.Max(0f, Hasted - dt);
+        Lured = Mathf.Max(0f, Lured - dt);
         if (Staggered > 0f) { if ((Staggered = Mathf.Max(0f, Staggered - dt)) <= 0f) Poise = MostPoise; }
         else Poise = Mathf.Min(MostPoise, Poise + CombatRules.PoiseRegrowth * dt);
         if (Burning > 0f)
@@ -193,7 +196,7 @@ public partial class Combatant : Node3D
         Resting = true;
         Stunned = Invulnerable = Marked = Buffed = Exposed = Floored = Yielded = BlowIn = 0f;
         FaceDown = false;
-        Parrying = Slowed = Rooted = Hasted = Burning = Staggered = Shield = 0f;
+        Parrying = Slowed = Rooted = Hasted = Lured = Burning = Staggered = Shield = 0f;
         Poise = MostPoise;
         HeldPoseWeight = 0f;
         Push = Vector3.Zero;

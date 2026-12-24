@@ -117,7 +117,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (Mode == DummyMode.Guard) Combatant.Guarding = able;
         if (Mode is DummyMode.Attack or DummyMode.Knife && able) Attack(dt);
         if (Mode == DummyMode.Knife && !Combatant.Armed && Combatant.IsAlive && (_unarmed += dt) > RearmTime) Arm();
-        Vector3 walk = Mode == DummyMode.Roam && able ? Roam(dt) : Vector3.Zero;
+        Vector3 walk = able && Combatant.Lured > 0f ? Go(Combatant.LuredTo, dt) : Mode == DummyMode.Roam && able ? Roam(dt) : Vector3.Zero;
         Combatant.Tick(dt);
         Striker.Tick(dt);
 
@@ -139,7 +139,13 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
             _goal = _home + Vector3.Forward.Rotated(Vector3.Up, GD.Randf() * Mathf.Tau) * RoamRadius * (float)GD.RandRange(0.4, 1.0);
             return Vector3.Zero;
         }
-        Vector3 way = to.Normalized();
+        return Go(_goal, dt);
+    }
+
+    private Vector3 Go(Vector3 goal, float dt)
+    {
+        Vector3 way = (goal - GlobalPosition) with { Y = 0f };
+        if (way.Length() < 0.3f) return Vector3.Zero;
         Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-way.X, -way.Z), 4f * dt), 0f);
         return Combatant.Facing * RoamSpeed * Combatant.Pace;
     }
@@ -223,7 +229,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         {
             float walking = (flat - Combatant.Push).Dot(Combatant.Facing);
             if (Combatant.Yielded > 0f && Combatant.IsAlive) Play("yield");
-            else if (Mode == DummyMode.Roam && walking > 0.2f && _pace > 0f) Play("walk", walking / _pace);
+            else if ((Mode == DummyMode.Roam || Combatant.Lured > 0f) && walking > 0.2f && _pace > 0f) Play("walk", walking / _pace);
             else if (Combatant.Guarding || (Mode is DummyMode.Attack or DummyMode.Knife && Combatant.IsAlive)) Play("guard");
             else Play("idle");
         }

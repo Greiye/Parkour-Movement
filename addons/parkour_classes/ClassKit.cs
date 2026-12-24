@@ -150,6 +150,52 @@ public abstract class ClassKit
         return time;
     }
 
+    // Anything cast or thrown from the hand toward what the eye is on. Ends is told where it stopped, and on whom.
+    protected Projectile Shoot(HitInfo hit, float speed, Color color, float size = 0.09f, float gravity = 0f, int pierces = 0, Node3D look = null, Combatant homing = null, float aside = 0f, Action<Vector3, Vector3, Combatant> ends = null)
+    {
+        Vector3 from = Host.Chest + Self.Facing * 0.45f, way = (Host.AimPoint(from, speed, gravity) - from).Normalized().Rotated(Vector3.Up, Mathf.DegToRad(aside));
+        Host.StayInCombat();
+        return Projectile.Fire(new Projectile
+        {
+            Source = Self, Velocity = way * speed, Gravity = gravity, Hit = hit with { Ranged = true }, Thickness = Mathf.Max(0.12f, size), Pierces = pierces, Homing = homing, Trail = color,
+            Struck = (shot, foe, result) =>
+            {
+                CombatFx.Burst(shot.GetParent(), Area.Middle(foe), color, 18);
+                Host.Sound(result == HitResult.Hit ? "punch" : "clang", Area.Middle(foe), -3f, 1.3f);
+                if (shot.Pierces <= 0) ends?.Invoke(Area.Middle(foe), Vector3.Up, foe);
+            },
+            Landed = (shot, at, normal, _) => { CombatFx.Burst(shot.GetParent(), at, color, 14, 3f, 0.1f, normal); ends?.Invoke(at, normal, null); },
+        }, from, look ?? CombatFx.Ball(color, size));
+    }
+
+    // A ring of force round a point, or a cone of it when there is an arc
+    protected List<Combatant> Blast(Vector3 at, float radius, HitInfo hit, Color color, float arc = 7f, Action<Combatant> each = null)
+    {
+        Host.StayInCombat();
+        var host = Self.Body.GetParent();
+        if (arc > 6.2f) CombatFx.Ring(host, at, radius, color);
+        else for (int i = -2; i <= 2; i++) CombatFx.Beam(host, at, at + Self.Facing.Rotated(Vector3.Up, arc * 0.25f * i) * radius, color, 0.35f, 0.07f);
+        CombatFx.Burst(host, at, color, 40, radius * 2.2f, 0.16f, arc > 6.2f ? null : Self.Facing);
+        Host.Sound("slam", at, -4f, 1.2f);
+        return Area.Hit(Self, at, radius, hit, arc, Self.Facing, foe => { CombatFx.Burst(host, Area.Middle(foe), color, 12); each?.Invoke(foe); });
+    }
+
+    // The nearest solid thing to the hands and feet: the wall being run along, the ledge being hung from, the ground
+    protected bool Touching(float reach, out Vector3 point, out Vector3 normal)
+    {
+        Vector3 from = Host.Chest, best = Vector3.Zero, up = Vector3.Up;
+        float least = float.MaxValue;
+        for (int i = 0; i < 9; i++)
+        {
+            Vector3 way = i == 8 ? Vector3.Down * (reach + 0.6f) : Self.Facing.Rotated(Vector3.Up, Mathf.Tau * i / 8f) * reach;
+            if (!Area.Ray(Self, from, from + way, out var at, out var n, out _)) continue;
+            float far = at.DistanceTo(from) + (i == 8 ? 0.4f : 0f);
+            if (far < least) (least, best, up) = (far, at, n);
+        }
+        (point, normal) = (best, up);
+        return least < float.MaxValue;
+    }
+
     protected string Cooling(params string[] keys)
         => string.Join("   ", Array.ConvertAll(keys, k => Ready(k) ? $"{k} ready" : $"{k} {CooldownLeft(k):0.0}"));
 }
