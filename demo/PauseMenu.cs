@@ -58,9 +58,20 @@ public partial class PauseMenu : CanvasLayer
         columns.AddThemeConstantOverride("separation", 40);
         margin.AddChild(columns);
 
+        var column = new VBoxContainer();
+        columns.AddChild(column);
+        var title = new Label { Text = "Paused" };
+        title.AddThemeFontSizeOverride("font_size", 30);
+        column.AddChild(title);
+        // More groups than fit on the screen, so it scrolls along with the pick
+        var scroll = new ScrollContainer { FollowFocus = true, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(270f, 0f) };
+        column.AddChild(scroll);
+        var edge = new MarginContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };   // room for the frame around the first and last
+        foreach (var side in new[] { "left", "right", "top", "bottom" }) edge.AddThemeConstantOverride("margin_" + side, 3);
+        scroll.AddChild(edge);
         var left = new VBoxContainer { CustomMinimumSize = new Vector2(250f, 0f) };
         left.AddThemeConstantOverride("separation", 4);
-        columns.AddChild(left);
+        edge.AddChild(left);
         _right = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         columns.AddChild(_right);
         _right.AddChild(new Control { CustomMinimumSize = new Vector2(0f, 14f) }); // the capture buttons are above
@@ -68,9 +79,6 @@ public partial class PauseMenu : CanvasLayer
         _title.AddThemeFontSizeOverride("font_size", 20);
         _right.AddChild(_title);
 
-        var title = new Label { Text = "Paused" };
-        title.AddThemeFontSizeOverride("font_size", 30);
-        left.AddChild(title);
         _resume = Press(left, "Resume", Close);
         _resume.FocusEntered += () => ShowGroup(-1);
         ClassPicker = new OptionButton { TooltipText = "Class" };
