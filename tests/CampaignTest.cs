@@ -5,7 +5,7 @@ using Godot;
 using ParkourClasses;
 
 // Headless test of the tavern campaign: on foot from the street to the win, then falling, leaving and the settings.
-// Run: godot --headless --fixed-fps 60 --path . res://tests/campaign_test.tscn -- --part=1   (1 to 3, or none for all)
+// Run: godot --headless --fixed-fps 60 --path . res://tests/campaign_test.tscn -- --part=1   (1 to 4, or none for all)
 public partial class CampaignTest : Node
 {
     private Node3D _map;
@@ -28,6 +28,7 @@ public partial class CampaignTest : Node
             if (part is 0 or 1) await Through();
             if (part is 0 or 2) { await Falls(); await Leaves(); }
             if (part is 0 or 3) await Settings();
+            if (part is 0 or 4) await Things();
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
@@ -172,6 +173,67 @@ public partial class CampaignTest : Node
     }
 
     // --- helpers
+
+    // Furniture and bottles to fight with
+    private async Task Things()
+    {
+        var rules = TavernCampaign.Rules;
+        await Begin();
+        string Laid() => string.Join(" ", _game.Things.Standing.Select(p => $"{p.Kind.Name}{p.GlobalPosition.X:0.0},{p.GlobalPosition.Z:0.0}"));
+        async Task<string> Layout(int number) { rules.Layout = number; _game.Restart(); string laid = Laid(); await Frames(2); return laid; }
+        string first = await Layout(0), second = await Layout(0);
+        Check("Another layout each time", first != second && first != "", $"{first.Length} and {second.Length}");
+        string seven = await Layout(7), eight = await Layout(8), again = await Layout(7);
+        Check("The same number lays the same things out", seven == again && seven != eight, seven[..40]);
+        foreach (int number in new[] { 7, 8, 9, 10 })
+        {
+            await Layout(number);
+            var was = _game.Things.Standing.ToDictionary(p => p, p => (p.GlobalPosition, p.Kind.Name));
+            int[] rooms = [was.Count(p => Room(p.Value.Item1.Z) == 0), was.Count(p => Room(p.Value.Item1.Z) == 1), was.Count(p => Room(p.Value.Item1.Z) == 2)];
+            Check($"Layout {number}: some in every room", rooms.All(r => r >= 5), string.Join(", ", rooms));
+            await Frames(120);
+            var gone = was.Where(p => !IsInstanceValid(p.Key) || p.Key.IsBroken || p.Key.GlobalPosition.DistanceTo(p.Value.Item1) > 0.35f).ToList();
+            Check("They stay where they are put", gone.Count == 0, string.Join("; ", gone.Select(p => $"{p.Value.Name} at {p.Value.Item1 - TavernCampaign.Site:0.0} to {(IsInstanceValid(p.Key) ? $"{p.Key.GlobalPosition - TavernCampaign.Site:0.0}" : "gone")}")));
+        }
+        rules.Clutter = 2f; await Layout(7); int many = _game.Things.Count;
+        rules.Clutter = 1f; await Layout(7); int usual = _game.Things.Count;
+        rules.Clutter = 0f; await Layout(7);
+        Check("The slider sets how many", many > usual * 1.3f && _game.Things.Count == 0, $"{_game.Things.Count}, {usual}, {many}");
+        rules.Clutter = 1f; await Layout(7);
+
+        await ToWave(1);
+        Self.Invulnerable = 1000f;
+        var prop = _game.Things.Standing.Where(p => p.CanLift && !p.Kind.Heavy && Room(p.GlobalPosition.Z) == 1).OrderBy(p => p.GlobalPosition.DistanceTo(_player.GlobalPosition)).First();
+        foreach (var other in _game.Foes.Skip(1).ToArray()) Finish(other);
+        var foe = _game.Foes[0];
+        _player.GlobalPosition = prop.GlobalPosition with { Y = 0.1f } + Vector3.Back * 0.9f;
+        _player.Rotation = Vector3.Zero;
+        await Frames(10);
+        await Press("attack");
+        await Frames(30);
+        Check($"The attack button picks up a {prop.Kind.Name}", _player.PropHands.Held == prop, $"near {_player.PropHands.Near?.Kind.Name}, free {_player.PropHands.HandsFree}");
+        float health = foe.Combatant.Health;
+        for (int i = 0; i < 600 && foe.Combatant.Health >= health; i++)
+        {
+            Vector3 to = foe.GlobalPosition - _player.GlobalPosition;
+            _player.Rotation = new(0f, Mathf.Atan2(-to.X, -to.Z), 0f);
+            if (to.Length() < 1.9f) _player.PropHands.Swing();
+            await Frames(1);
+        }
+        Check("It hurts an enemy", foe.Combatant.Health < health, $"{health:0} to {foe.Combatant.Health:0}");
+        _game.Restart();
+        await Frames(5);
+        Check("Starting over empties the hands", _player.PropHands.Held == null, "");
+        _player.PropSpots.On = false;
+        await Frames(3);
+        Check("The switch for props clears the tavern too", !_game.Things.Standing.Any(), $"{_game.Things.Standing.Count()}");
+        _player.PropSpots.On = true;
+        rules.Layout = 0;
+    }
+
+    private static int Room(float z) => z - TavernCampaign.Site.Z < -6f ? 0 : z - TavernCampaign.Site.Z < 14f ? 1 : 2;
+
+    private async Task Press(string action) { Input.ActionPress(action); await Frames(3); Input.ActionRelease(action); }
 
     private async Task Begin()
     {

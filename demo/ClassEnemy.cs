@@ -87,7 +87,7 @@ public partial class ClassEnemy : CombatDummy
         Motor.FaceView = true;
         var step = Motor.Step(delta, v, IsOnFloor() ? wish : Vector3.Zero);
         if (step.TookOver) _push = Vector3.Zero;
-        else { Velocity = step.Velocity; MoveAndSlide(); }
+        else { Velocity = step.Velocity; MoveAndSlide(); Prop.RunInto(this, step.Velocity); }
         // It can't work its way out of a ledge or a bar it happened to catch
         _stuckInMove = Motor.FreeToAct ? 0f : _stuckInMove + dt;
         if (_stuckInMove > 1.5f) Motor.CancelAll();

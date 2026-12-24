@@ -113,7 +113,7 @@ for (const x of [-1.2, 1.2]) mark('help', x, 58);
 for (const [x, z, yaw] of [[-7.1, 8, 90], [-4.6, 7.2, -90], [6.4, 13.2, 180]]) mark('patron', x, z, { yaw });
 // Tables with stools round them, then loose things. "room" is where they are, and one is taken at random for each
 for (const [x, z] of [[4, 4], [5.5, 14.5], [-2.8, 15]]) mark('table', x, z, { room: 'tavern' });
-for (const [x, z] of [[-6, 21], [6, 21], [-6.5, 34], [6.5, 34], [0, 35.5]]) mark('table', x, z, { room: 'waves' });
+for (const [x, z] of [[-6, 21], [6, 21], [-6.5, 34], [6.5, 34]]) mark('table', x, z, { room: 'waves' });
 for (const [x, z] of [[-6, 41.5], [6, 41.5], [-6, 48.5], [6, 48.5]]) mark('table', x, z, { room: 'boss' });
 for (const z of [5, 7, 9, 11]) mark('bar', -5.25, z, { room: 'tavern', y: 1.5 });
 for (const [x, z] of [[-3, 22], [3, 22], [-8.5, 24], [8.5, 24], [-2, 27], [2, 29], [-8.5, 31.5], [8.5, 31.5], [-3, 34], [3.5, 33], [-6.5, 28], [6.5, 28]]) mark('prop', x, z, { room: 'waves' });

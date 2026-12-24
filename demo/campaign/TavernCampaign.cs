@@ -25,6 +25,7 @@ public partial class TavernCampaign : Node3D
     public int Falls { get; private set; }
     public int Beaten { get; private set; }
     public float Time { get; private set; }
+    public PropSpots Things { get; private set; }                   // the furniture and bottles to fight with
 
     private const float Floor = 0.5f, Away = 90f, Rest = 3f, BossSize = 1.3f;
     private static readonly Color Lamplight = new(1f, 0.72f, 0.42f), Brown = new(0.2f, 0.13f, 0.08f);
@@ -35,7 +36,6 @@ public partial class TavernCampaign : Node3D
     private readonly RandomNumberGenerator _random = new();
     private CampaignScreen _screen;
     private Building _house;
-    private Node _things;
     private float _next = -1f, _heed;
     private bool _out, _called;
     private Godot.Environment _day;
@@ -98,12 +98,36 @@ public partial class TavernCampaign : Node3D
         LayOut();
     }
 
+    // Furniture and bottles in every room, other ones in other places each time. All of it can be picked up, thrown or broken.
     private void LayOut()
     {
-        _things?.QueueFree();
-        AddChild(_things = new Node3D { Name = "Things" });
+        Player.PropHands.PutDown();
+        if (Things != null) { RemoveChild(Things); Things.QueueFree(); }
+        AddChild(Things = new PropSpots { Name = "Things" });
         _random.Seed = Rules.Layout == 0 ? GD.Randi() : (ulong)Rules.Layout;
+        Vector3 top = PropKind.Table.Mesh.GetAabb().Size;
+        foreach (var mark in Marks("table"))
+        {
+            if (Some(0.85f) == 0) continue;
+            float turn = _random.RandiRange(0, 1) * Mathf.Pi * 0.5f + _random.RandfRange(-0.2f, 0.2f);
+            var basis = new Basis(Vector3.Up, turn);
+            Lay(PropKind.Table, At(mark), turn);
+            foreach (var side in new Vector3[] { new(-0.45f, 0f, 1f), new(0.45f, 0f, 1f), new(-0.45f, 0f, -1f), new(0.45f, 0f, -1f) })
+                if (Some(0.6f) > 0)
+                    Lay(_random.Randf() < 0.5f ? PropKind.Chair : PropKind.Stool, At(mark) + basis * new Vector3(side.X, 0f, side.Z * (top.Z * 0.5f + 0.45f)), turn + (side.Z > 0f ? Mathf.Pi : 0f) + _random.RandfRange(-0.4f, 0.4f));
+            for (int i = 0; i < 3; i++) if (Some(0.55f) > 0) Lay(PropKind.Bottle, At(mark) + basis * new Vector3((i - 1) * 0.5f, top.Y + 0.02f, _random.RandfRange(-0.2f, 0.2f)), 0f);
+        }
+        foreach (var mark in Marks("bar"))
+            for (int i = 0; i < 3; i++) if (Some(0.6f) > 0) Lay(PropKind.Bottle, At(mark) + new Vector3(_random.RandfRange(-0.1f, 0.1f), 0.02f, i * 0.4f), 0f);
+        PropKind[] loose = [PropKind.Chair, PropKind.Stool, PropKind.Bottle, PropKind.Bottle, PropKind.Box, PropKind.Crate, PropKind.Barrel];
+        foreach (var mark in Marks("prop"))
+            for (int i = Some(0.8f), k = 0; k < i; k++) Lay(loose[_random.RandiRange(0, loose.Length - 1)], At(mark) + new Vector3(k * 1f, 0f, 0f), _random.RandfRange(0f, Mathf.Tau));
     }
+
+    // How many of something that is there this often: 0 or 1, and up to 2 with the most clutter
+    private int Some(float often) => Mathf.FloorToInt(often * Rules.Clutter + _random.Randf());
+
+    private void Lay(PropKind kind, Vector3 at, float yaw) => Things.Add(kind, GlobalPosition + at, yaw);
 
     private void Task(string text) => Player.Task = $"{Title}: {text}";
 
@@ -114,6 +138,7 @@ public partial class TavernCampaign : Node3D
         if (at.Length() > Away) { Leave(); return; }
         if (Now != Part.Won) Time += dt;
         Tune();
+        Things.On = Player.PropSpots?.On ?? true;       // the switch in the pause menu
 
         // Down and up again: the room starts over, not the whole tavern
         if (!Player.Classes.Self.IsAlive) { if (!_out) { _out = true; Falls++; _screen.Say("You are down", ""); } }
@@ -226,6 +251,7 @@ public partial class TavernCampaign : Node3D
 
     private void Retry()
     {
+        Things.Mend();
         if (Now is Part.Waves) { Clear(); Wave = Math.Max(0, _next >= 0f ? Wave : Wave - 1); _next = 1.5f; }
         else if (Now is Part.Boss) { Clear(); EnterBoss(); }
     }
@@ -249,6 +275,7 @@ public partial class TavernCampaign : Node3D
 
     private void Leave()
     {
+        Player.PropHands.PutDown();
         Clear();
         if (Player.Task.StartsWith(Title)) Player.Task = "";
         GetParent().RemoveChild(this);
