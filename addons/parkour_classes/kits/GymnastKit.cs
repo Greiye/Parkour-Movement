@@ -66,7 +66,7 @@ public class GymnastKit : ClassKit
     [
         PadLayer.Of("", "In combat", (PadSlot.X, "Cartwheel kick, toward the stick"), (PadSlot.Y, "Handspring kick: both feet"), (PadSlot.B, "Leg circles (hold to go on): trips"),
             (PadSlot.RB, "Flip dodge toward the stick. Hold for straight, sideways adds a twist"), (PadSlot.LB, "Handstand. On your back: kip-up"),
-            (PadSlot.LT, "Spring over whoever is ahead, off their shoulders"), (PadSlot.RT, "Stick the landing: spends the routine")),
+            (PadSlot.LT, "High flip. With someone ahead: spring over them, off their shoulders"), (PadSlot.RT, "Stick the landing: spends the routine")),
         PadLayer.Of("!", "in a handstand", (PadSlot.X, "Heels down on whoever is in front"), (PadSlot.LB, "Come down")),
     ];
     public override string SheetNote => "Link different moves to raise the routine. Bars, walls, vaults and ledges count. Press RT just before you touch down for half as much again.";
