@@ -10,10 +10,10 @@ public class BoxerKit : MonkKit
     public override ClassDefinition Definition { get; } = Body("Boxer", 10, new(0.95f, 0.85f, 0.1f));
 
     private static readonly Strike
-        Jab = new(1.35f, 1.3f, 6f, 0.09f, 0.17f) { Poise = 5f, Left = true, Weapon = Fists, Clip = "box_jab", Lands = Third, Fist = true },
-        Cross = new(1.4f, 1.3f, 12f, 0.13f, 0.25f) { Poise = 11f, Weapon = Fists, Clip = "box_cross", Lands = Third, Fist = true },
-        Hook = new(1.2f, 2f, 14f, 0.16f, 0.28f) { Poise = 16f, Left = true, Knockback = 2.5f, Weapon = Fists, Clip = "box_hook", Lands = Third, Fist = true },
-        Uppercut = new(1.15f, 1.3f, 15f, 0.18f, 0.32f) { Poise = 20f, Knockback = 2f, Weapon = Fists, Clip = "box_uppercut", Lands = Third, Fist = true },
+        Jab = new(1.35f, 1.3f, 6f, 0.09f, 0.17f) { Poise = 5f, Left = true, Weapon = Fists, Clip = "box_jab", Lands = Third, Aimed = true },
+        Cross = new(1.4f, 1.3f, 12f, 0.13f, 0.25f) { Poise = 11f, Weapon = Fists, Clip = "box_cross", Lands = Third, Aimed = true },
+        Hook = new(1.2f, 2f, 14f, 0.16f, 0.28f) { Poise = 16f, Left = true, Knockback = 2.5f, Weapon = Fists, Clip = "box_hook", Lands = Third, Aimed = true },
+        Uppercut = new(1.15f, 1.3f, 15f, 0.18f, 0.32f) { Poise = 20f, Knockback = 2f, Weapon = Fists, Clip = "box_uppercut", Lands = Third, Aimed = true },
         BodyJab = new(1.35f, 1.3f, 4f, 0.11f, 0.2f) { Drain = 14f, Knockback = 0.5f, Poise = 4f, Left = true, Weapon = Fists, Clip = "body_straight_left" },
         BodyCross = new(1.4f, 1.3f, 8f, 0.14f, 0.26f) { Drain = 22f, Knockback = 0.5f, Poise = 8f, Weapon = Fists, Clip = "body_straight_right" },
         BodyHook = new(1.2f, 1.8f, 10f, 0.17f, 0.31f) { Drain = 30f, Knockback = 0.5f, Poise = 12f, Left = true, Weapon = Fists, Clip = "body_hook" },

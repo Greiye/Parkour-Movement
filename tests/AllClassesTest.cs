@@ -34,7 +34,7 @@ public partial class AllClassesTest : Node
         Wounds.Roll = () => 0.95f; // nothing bleeds, so damage is to the point
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--class="))?[8..] ?? "";
         (string Name, Func<Task> Test)[] all = [("Ranger", Ranger), ("Monk", Monk), ("Boxer", Boxer), ("Karate", Karate), ("Taekwondo", Taekwondo), ("Capoeirista", Capoeirista), ("Brawler", Brawler), ("Gymnast", Gymnast),
-            ("Sorcerer", Sorcerer), ("Trapper", Trapper), ("Tinkerer", Tinkerer), ("Bard", Bard), ("Wizard", Wizard), ("Cartomancer", Cartomancer), ("Generalist", Generalist), ("Gunslinger", Gunslinger), ("Shieldbearer", Shieldbearer)];
+            ("Sorcerer", Sorcerer), ("Trapper", Trapper), ("Tinkerer", Tinkerer), ("Bard", Bard), ("Wizard", Wizard), ("Cartomancer", Cartomancer), ("Generalist", Generalist), ("Gunslinger", Gunslinger), ("Shieldbearer", Shieldbearer), ("Staff Fighter", StaffFighter)];
         try
         {
             foreach (var (name, test) in all)
@@ -905,6 +905,104 @@ public partial class AllClassesTest : Node
         await Tool(GeneralistKit.Tool.Bolt);
         await WallRunAt("general_use", 8f);
         Check("Any tool in a wall run", Dealt > 4f && _wasRunning, $"{Dealt}, running {_wasRunning}");
+    }
+
+    private async Task StaffFighter()
+    {
+        await Face(Vector3.Forward * 2.2f);
+        await Press("staff_sweep", 30); await Press("staff_sweep", 30);
+        float two = Dealt;
+        await Press("staff_sweep", 40);
+        Check("Sweeps reach, the third hits harder", two is > 17f and < 23f && Dealt - two > 12f && _foe.GlobalPosition.Z < Open.Z - 2.7f, $"{two} then {Dealt - two}, now {Open.Z - _foe.GlobalPosition.Z:0.0} m off");
+        await Face(Vector3.Forward * 2.1f);
+        await Press("staff_smash", 45);
+        Check("Overhead smash", Dealt > 18f, $"{Dealt}");
+        await Face(Vector3.Forward * 2.1f);
+        await Press("staff_low", 25);
+        Check("Low sweep floors", Dealt > 4f && Foe.Floored > 0f, $"{Dealt}, floored {Foe.Floored:0.0}");
+        await Face(Vector3.Back * 1.8f);
+        await Press("staff_whirl", 30);
+        Check("Whirl catches who is behind", Dealt > 9f, $"{Dealt}");
+
+        await Face(Vector3.Forward * 1.1f, DummyMode.Attack);
+        Hold("staff_block");
+        await Until(() => Self.Health < Self.MaxHealth, 200);
+        Check("Blocks", Self.Guarding && Self.Health > Self.MaxHealth - 5f, $"{Self.Health}");
+        Free();
+
+        // From a stand, a run, and again before landing
+        async Task<(float Up, float Along)> Vault(string held, Func<Task> then = null)
+        {
+            await Face(Vector3.Forward * 25f, DummyMode.Idle);
+            if (held != null) { Hold(held); await Frames(40); }
+            Vector3 from = _player.GlobalPosition;
+            float top = 0f;
+            await Tap("staff_vault");
+            for (int i = 0; i < 12; i++) { await Frames(1); top = Mathf.Max(top, _player.GlobalPosition.Y); }
+            if (then != null) await then();
+            for (int i = 0; i < 200 && !(_player.IsOnFloor() && _player.Velocity.Y <= 0f); i++) { await Frames(1); top = Mathf.Max(top, _player.GlobalPosition.Y); }
+            float along = (_player.GlobalPosition - from).Length();
+            Free();
+            await Frames(50);
+            return (top, along);
+        }
+        var still = await Vault(null);
+        var run = await Vault("forward");
+        Check("Vaults from a stand", still.Up is > 2.5f and < 3.5f && still.Along > 1f, $"{still}");
+        Check("Further from a run", run.Up is > 2.5f and < 3.5f && run.Along > still.Along + 2f, $"{run}");
+        Check("Lands on its feet", !Motor.IsFallen && Self.Health == Self.MaxHealth, $"health {Self.Health}");
+        var twice = await Vault("forward", async () => { await Until(() => _player.Velocity.Y < -3f && _player.GlobalPosition.Y < 1.3f, 120); await Tap("staff_vault"); await Frames(12); });
+        Check("Chains before it lands", twice.Along > run.Along * 1.7f && twice.Up is > 2.5f and < 5f, $"{twice} against {run}");
+        await Face(Vector3.Forward * 3.2f);
+        await Press("staff_vault", 40);
+        float high = _player.GlobalPosition.Y;
+        await Press("staff_smash", 60);
+        Check("Drop smash out of a vault", high > 2f && Dealt > 18f && Foe.Floored > 0f, $"from {high:0.0} m, {Dealt}, floored {Foe.Floored:0.0}");
+        await Face(Vector3.Forward * 5f);
+        await Press("staff_vault", 25);
+        await Press("staff_low", 50);
+        Check("Vault kick flies at them", Dealt > 10f, $"{Dealt}");
+
+        // Out of parkour moves and into them
+        async Task<string> From(string name, Func<bool> doing, float faster)
+        {
+            bool was = doing();
+            await Tap("staff_vault");
+            bool rose = await Until(() => _player.Velocity.Y > faster && !doing(), 30);
+            return was && rose ? "" : $"{name}: doing it {was}, up at {_player.Velocity.Y:0.0}";
+        }
+        string wall = "";
+        Vector3 off = Vector3.Zero;
+        await WallRunAt("staff_vault", 30f, async () => { wall = await From("wall run", () => Motor.IsWallRunning, 5f); off = _player.Velocity; });
+        Check("Vaults off a wall run", wall == "" && off.X < -3f && off.Z < -4f, $"{wall} {off}");
+
+        await Away();
+        await Place(Open);
+        _player.Velocity = Vector3.Forward * 8f;
+        Hold("forward"); Hold("sprint"); await Frames(20);
+        await Tap("slide"); await Frames(12);
+        string slide = await From("slide", () => Motor.IsSliding, 5f);
+        Free();
+        Check("Vaults out of a slide", slide == "", slide);
+        await Frames(120);
+
+        // The hands catch the top of a wall no jump reaches, and the staff goes on from there
+        var tall = new CsgBox3D { Size = new(6f, 4.4f, 6f), Position = Open + new Vector3(0f, 2.2f, -6.5f), UseCollision = true };
+        _scene.AddChild(tall);
+        await Place(Open + Vector3.Forward * 0.5f);
+        await Press("shared_lock", 5);
+        Hold("forward"); await Frames(8);
+        await Tap("staff_vault");
+        bool caught = await Until(() => Motor.IsOnLedge || Motor.IsMantling || Motor.IsWallClimbing, 90);
+        Check("A vault ends on the ledge", caught, $"{_player.GlobalPosition}");
+        await Until(() => Motor.IsHanging, 60);
+        Free(); await Frames(20);
+        string ledge = await From("ledge", () => Motor.IsHanging, 4f);
+        Hold("forward");
+        bool top = await Until(() => _player.IsOnFloor() && _player.GlobalPosition.Y > 4.2f, 150);
+        Free();
+        Check("And over the top from it", ledge == "" && top, $"{ledge} at {_player.GlobalPosition}");
+        tall.QueueFree();
     }
 
     // --- helpers

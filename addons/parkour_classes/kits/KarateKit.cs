@@ -10,8 +10,8 @@ public class KarateKit : MonkKit
 
     private const float Third = 1f / 3f;
     private static readonly Strike
-        Lunge = new(1.5f, 1.2f, 10f, 0.17f, 0.3f) { Poise = 10f, Left = true, Weapon = Fists, Clip = "karate_lunge_punch", Lands = Third, Fist = true, Moving = true },
-        Reverse = new(1.5f, 1.2f, 14f, 0.15f, 0.3f) { Poise = 14f, Weapon = Fists, Clip = "karate_reverse_punch", Lands = Third, Fist = true },
+        Lunge = new(1.5f, 1.2f, 10f, 0.17f, 0.3f) { Poise = 10f, Left = true, Weapon = Fists, Clip = "karate_lunge_punch", Lands = Third, Aimed = true, Moving = true },
+        Reverse = new(1.5f, 1.2f, 14f, 0.15f, 0.3f) { Poise = 14f, Weapon = Fists, Clip = "karate_reverse_punch", Lands = Third, Aimed = true },
         Front = new(1.9f, 1.2f, 13f, 0.19f, 0.32f) { Poise = 12f, Knockback = 3f, Weapon = Fists, Clip = "karate_front_kick", Lands = Third },
         Side = new(2.1f, 1.1f, 14f, 0.22f, 0.36f) { Poise = 16f, Knockback = 8f, Weapon = Fists, Clip = "karate_side_kick", Lands = Third },
         Round = new(2f, 1.9f, 16f, 0.24f, 0.38f) { Poise = 16f, Knockback = 3f, Weapon = Fists, Clip = "karate_round_kick", Lands = Third };

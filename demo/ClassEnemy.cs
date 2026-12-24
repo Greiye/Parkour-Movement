@@ -47,6 +47,7 @@ public partial class ClassEnemy : CombatDummy
         AddChild(new StrikeArms { Classes = Classes, Ik = arms, Skeleton = _skeleton });
         AddChild(new SwordArms { Sword = Classes.Sword, Ik = arms, Skeleton = _skeleton, Offset = () => Vector3.Down * _reel.HipDrop });
         AddChild(new KitProps { Classes = Classes, Skeleton = _skeleton });
+        AddChild(new StaffArms { Classes = Classes, Ik = arms, Skeleton = _skeleton, Owns = true });
         LimpLimbs.On(Combatant, _skeleton);
         if (kit.UsesProps) AddChild(new PropHands { Classes = Classes, Ik = arms, Skeleton = _skeleton, Listens = false });
         Brain = new EnemyBrain(Classes, Squad, GlobalPosition, _facing);

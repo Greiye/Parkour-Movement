@@ -29,7 +29,7 @@ public sealed record Strike(float Range, float Arc, float Damage, float WindUp, 
     public float Floor { get; init; }
     public string Clip { get; init; }                   // an animation of its own, for what isn't done with the hands
     public float Lands { get; init; }                   // how far into that clip the blow lands, 0..1. 0 plays it evenly
-    public bool Fist { get; init; }                     // that clip is a blow with the hands after all
+    public bool Aimed { get; init; }                    // a clip of its own, and yet done with the hands: it can be aimed at a part
     public bool Moving { get; init; }                   // thrown out of a parkour move, which doesn't cut it short
     public float Drain { get; init; }                   // as in HitInfo
     public float Low { get; init; }                     // passes over anyone who stands lower than this
@@ -97,7 +97,7 @@ public partial class Striker : Node
 
     private void Land(Strike strike)
     {
-        bool hurt = false, hands = strike is { On: null, Whole: false } && (strike.Clip == null || strike.Fist);
+        bool hurt = false, hands = strike is { On: null, Whole: false } and ({ Clip: null } or { Aimed: true });
         strike.OnSwing?.Invoke();
         foreach (var target in Reached(strike))
         {
