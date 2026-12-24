@@ -39,7 +39,13 @@ public partial class CombatDummy
     {
         IsCrawling = true;
         _floored = false;
-        if (!_onFront) { Rotation += Vector3.Up * Mathf.Pi; _over = 1f; OneShot("prone_flat", 0f, 1f, TurnOver * 0.7f, 0f); }
+        if (!_onFront)
+        {
+            Rotation += Vector3.Up * Mathf.Pi;
+            _over = 1f;
+            Combatant.Stunned = Mathf.Max(Combatant.Stunned, TurnOver);     // busy with that
+            OneShot("prone_flat", 0f, 1f, TurnOver * 0.7f, 0f);
+        }
         Shift(Combatant.Facing * Middle);
         (_capsule.Height, _collider.Position) = (0.7f, Vector3.Up * 0.35f);
     }
