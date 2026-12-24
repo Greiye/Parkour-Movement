@@ -395,7 +395,7 @@ public partial class FeelSmokeTest : Node
         bool armed = foe.Combatant.Armed && kit.Label(PadSlot.LB) == "Disarm";
         await Tap("grap_disarm");
         await Frames(30);
-        Check("Takes a knife away", armed && !foe.Combatant.Armed && kit.Label(PadSlot.LB) == "", "disarmed");
+        Check("Takes a knife away", armed && !foe.Combatant.Armed && kit.Label(PadSlot.LB) == "Taunt", "disarmed");
         foe.QueueFree();
         _player.HitSounds.Played -= onSound;
         Classes.StandDown();

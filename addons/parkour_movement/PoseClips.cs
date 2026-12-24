@@ -5,7 +5,7 @@ namespace ParkourMovement;
 
 // Animations for moves the clip library lacks, written as key poses and built for whatever Mixamo-style skeleton they are
 // given (facing +Z, standing at rest). Each lasts one second: play it at 1 / duration. Hands and feet are finished by IK.
-public static class PoseClips
+public static partial class PoseClips
 {
     // Degrees. Flex brings the knee up in front, Out spreads the leg, Knee bends it, Toe points the foot.
     public record struct Leg(float Flex, float Out, float Knee, float Toe = 0f);
@@ -227,6 +227,7 @@ public static class PoseClips
         Add("two_hand_shove", TwoHandShove, false);
         Add("round_off", RoundOff, false);
         Add("wall_spin", WallSpin, false);
+        foreach (var (name, poses, sides, loop) in Wrestling) Add(name, poses, sides, loop);
     }
 
     public static Animation Build(Skeleton3D sk, string path, Pose[] poses, bool loop = false)

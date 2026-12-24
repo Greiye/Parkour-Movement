@@ -3,10 +3,15 @@ using Godot;
 
 namespace ParkourClasses;
 
-public enum Landing { Splat, Crash, Thud, Suplex }
+public enum Landing { Splat, Crash, Thud, Suplex, Slam }
 
-// In the arms chest to chest, on the way over in a suplex, or held up overhead
-public enum HoldMove { Front, Suplex, Overhead }
+public enum BodyPart { Torso, Head, Wrists, Ankles }
+
+// How soon whoever is held gets out. Never is for trying things out
+public enum EscapeTime { Never, Slow, Normal, Fast }
+
+// Just held, or on the way through one of these
+public enum HoldMove { Front, Suplex, Overhead, BellyToBack, Spinebuster, RockBottom, Takeover, Snapdown, Tackle, AnklePick, ArmDrag, Ram, Swing }
 
 // Keeps a grabbed body in its owner's arms, and flies it when thrown. Put it below the owner's body in the tree, so it runs
 // after the owner has moved.
@@ -22,13 +27,21 @@ public partial class Hold : Node
     [Export] public float SuplexTime { get; set; } = 0.55f;         // from the lift to the ground
     [Export] public float SuplexDamage { get; set; } = 24f;
     [Export] public float LiftTime { get; set; } = 0.5f;
+    [Export] public float WhipPower { get; set; } = 1.2f;           // by the wrists they run on further, and hit harder
+    [Export] public float WhipTime { get; set; } = 0.6f;
+    [Export] public float SafeDrop { get; set; } = 1.5f;            // thrown off something higher than this, the fall hurts too
+    [Export] public float DropDamage { get; set; } = 6f;            // for each metre past that
     [Export] public float OverheadPower { get; set; } = 1.5f;       // what a throw from overhead does, compared with one from the chest
 
     public Combatant Fighter { get; set; }
     public Combatant Victim { get; private set; }
     public bool Pinning { get; set; }
+    public BodyPart Part { get; private set; }
+    public bool Behind { get; private set; }                        // at their back
+    public EscapeTime EscapeTime { get; set; } = EscapeTime.Normal;
     public HoldMove Move { get; private set; }
-    public float MoveProgress => Mathf.Clamp(_moveTime / (Move == HoldMove.Suplex ? SuplexTime : LiftTime), 0f, 1f);
+    public float MoveProgress => Mathf.Clamp(_moveTime / TimeOf(Move), 0f, 1f);
+    public bool IsBusy => Move is not (HoldMove.Front or HoldMove.Overhead);    // nothing else can be started until it is over
     public bool IsLifted => Move == HoldMove.Overhead && MoveProgress >= 1f;
     public float Escape { get; private set; }
     public float HeldFor { get; private set; }
@@ -41,21 +54,24 @@ public partial class Hold : Node
     private readonly float _gravity = ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle();
     private Combatant _thrown;
     private Vector3 _flight;
-    private float _flown, _moveTime, _power = 1f;
+    private float _flown, _moveTime, _power = 1f, _flightTime, _from;
 
     public override void _Ready() => Fighter.Struck += OnStruck;
     public override void _ExitTree() { Fighter.Struck -= OnStruck; Release(); EndFlight(); }
 
     private void OnStruck(HitInfo hit, HitResult result, float damage) { if (Victim != null && damage >= GripBreakDamage) Release(); }
 
-    public bool Take(Combatant victim)
+    public bool Take(Combatant victim, BodyPart part = BodyPart.Torso)
     {
         if (Victim != null || !victim.IsAlive || victim.HeldBy != null || victim.Carried || Fighter.Stunned > 0f) return false;
         Victim = victim;
+        (Part, Ground) = (part, GroundPosition.None);
+        Behind = CombatRules.IsBehind(Fighter.Body.GlobalPosition, victim.Body.GlobalPosition, victim.Facing);
         victim.HeldBy = Fighter;
         victim.Carried = true;
         victim.Guarding = false;
-        Pinning = false;
+        (victim.Floored, victim.FaceDown, victim.Yielded) = (0f, false, 0f);
+        Pinning = Follow = false;
         Escape = HeldFor = _moveTime = 0f;
         Move = HoldMove.Front;
         Ignore(victim, true);
@@ -65,14 +81,15 @@ public partial class Hold : Node
     public void Release() => LetGo(false);
 
     // Over backward, onto their neck and shoulders
-    public bool Suplex() => Begin(HoldMove.Suplex);
+    public bool Suplex() => Begin(Behind ? HoldMove.BellyToBack : HoldMove.Suplex);
 
     // Up over the head, to throw or slam from there
     public bool Lift() => Begin(HoldMove.Overhead);
 
-    private bool Begin(HoldMove move)
+    public bool Begin(HoldMove move)
     {
-        if (Victim == null || Move != HoldMove.Front) return false;
+        if (Victim == null || Move != HoldMove.Front || Ground != GroundPosition.None) return false;
+        if (move == HoldMove.Swing) (_out, _turned, _letGo) = (Fighter.Facing, 0f, null);
         (Move, _moveTime, Pinning) = (move, 0f, false);
         MoveStarted?.Invoke(move);
         return true;
@@ -80,27 +97,35 @@ public partial class Hold : Node
 
     public void Throw(Vector3 dir)
     {
+        if (Move == HoldMove.Swing) { _letGo = dir; return; }
+        if (Move == HoldMove.Overhead) Fling(dir, OverheadPower, ThrowTime, 2.5f);
+        else if (Part == BodyPart.Wrists) Fling(dir, WhipPower, WhipTime, 0f);
+        else Fling(dir, 1f, ThrowTime, 0f);
+    }
+
+    private void Fling(Vector3 dir, float power, float time, float rise)
+    {
         var body = Victim;
         if (body == null) return;
-        bool high = Move == HoldMove.Overhead;
         LetGo(true);
         EndFlight();
-        _power = high ? OverheadPower : 1f;
+        float strength = Fighter.Stats.ThrowPower;
+        _power = power * strength;
         _thrown = body;
-        _flight = new Vector3(dir.X, 0f, dir.Z).Normalized() * ThrowSpeed + Vector3.Up * (high ? 2.5f : 0f);
-        _flown = 0f;
-        body.Stunned = Mathf.Max(body.Stunned, ThrowTime + 0.1f);
+        _flight = new Vector3(dir.X, 0f, dir.Z).Normalized() * ThrowSpeed * strength + Vector3.Up * rise;
+        (_flown, _flightTime, _from) = (0f, time, body.Body.GlobalPosition.Y);
+        body.Stunned = Mathf.Max(body.Stunned, time + 0.1f);
     }
 
     private void LetGo(bool flying)
     {
         if (Victim is not { } victim) return;
         Victim = null;
-        Pinning = false;
+        (Pinning, Ground) = (false, GroundPosition.None);
         Fighter.Resting = true;
         if (IsInstanceValid(victim))
         {
-            victim.HeldBy = null;
+            (victim.HeldBy, victim.HeldClip) = (null, "");
             victim.Carried = flying;
             Move = HoldMove.Front;
             if (!flying) Ignore(victim, false);
@@ -127,70 +152,117 @@ public partial class Hold : Node
         if (!IsInstanceValid(Victim) || Victim.IsQueuedForDeletion() || !Victim.IsAlive || !Fighter.IsAlive || Fighter.Stunned > 0f) { Release(); return; }
         HeldFor += dt;
         Fighter.Resting = !Pinning;
+        bool tires = EscapeTime != EscapeTime.Never;
         if (Pinning)
         {
-            Fighter.Stamina = Mathf.Max(0f, Fighter.Stamina - PinCost * dt);
+            if (tires) Fighter.Stamina = Mathf.Max(0f, Fighter.Stamina - PinCost * Fighter.Stats.StaminaCost * dt);
             Victim.Marked = Mathf.Max(Victim.Marked, 0.2f);
-            if (Fighter.Stamina <= 0f) { Release(); return; }
+            if (Fighter.Stamina <= 0f) { if (Ground == GroundPosition.None) { Release(); return; } Pinning = false; }
         }
-        else if (HeldFor > LongestHold) { Release(); return; }
+        else if (tires && !IsBusy && Ground == GroundPosition.None && HeldFor > LongestHold * Fighter.Stats.HoldTime) { Release(); return; }
 
         _moveTime += dt;
-        if (Move == HoldMove.Suplex) { Over(); return; }
-        Escape += dt * EscapeRate * (Move == HoldMove.Overhead ? 0.6f : 1f) * (Pinning ? 0.5f : 1f) * (0.6f + 0.4f * Victim.Stamina / 100f);
-        if (Escape >= EscapeAt)
-        {
-            Victim.Invulnerable = Mathf.Max(Victim.Invulnerable, 0.4f);
-            Fighter.Stunned = Mathf.Max(Fighter.Stunned, 0.35f);
-            Release();
-            Broke?.Invoke();
-            return;
-        }
+        Victim.HeldClip = ClipHeld;
+        if (Falls.TryGetValue(Move, out var fall)) { Falling(fall); return; }
+        if (Move == HoldMove.Swing) { Swinging(dt); return; }
+        if (!IsBusy && Struggle(dt)) return;
+        if (Ground != GroundPosition.None) { OnGround(dt); return; }
 
         // Moved out from where the owner stands, which is always clear, so they never end up inside a wall
         Vector3 ahead = Fighter.Facing;
-        Victim.Body.GlobalPosition = Fighter.Body.GlobalPosition + Vector3.Up * 0.02f;
-        Victim.Body.Rotation = new Vector3(0f, Mathf.Atan2(ahead.X, ahead.Z), 0f);
-        Victim.Body.MoveAndCollide(ahead * (Fighter.Radius + Victim.Radius - 0.15f));
-        if (Move != HoldMove.Overhead) return;
+        Stand(ahead, Behind);
+        var hit = Victim.Body.MoveAndCollide(ahead * (Fighter.Radius + Victim.Radius - 0.15f + Reach));
+        if (Move == HoldMove.Ram) { Ramming(ahead, hit); return; }
+        if (Move == HoldMove.ArmDrag) { Dragged(ahead); return; }
+        if (Part == BodyPart.Ankles) { Show(ByTheAnkles(ahead, AnkleTilt), dt); return; }
+        if (Move != HoldMove.Overhead) { Victim.HeldPoseWeight = Mathf.MoveToward(Victim.HeldPoseWeight, 0f, dt * 6f); return; }
         // Across the shoulders' line, face up, as high as the arms go
         float up = Mathf.SmoothStep(0f, 1f, MoveProgress);
         Vector3 right = ahead.Cross(Vector3.Up);
-        var lying = new Transform3D(new Basis(-(right.Cross(Vector3.Up)), -right, Vector3.Up), Fighter.Body.GlobalPosition + Vector3.Up * 2.02f + right * 0.95f);
-        Victim.HeldPose = Standing(ahead, 0.5f, 0f).InterpolateWith(lying, up);
+        Victim.HeldPose = Standing(ahead, 0.5f, 0f).InterpolateWith(Lying(Fighter.Body.GlobalPosition + Vector3.Up * 2.02f, -right), up);
         Victim.HeldPoseWeight = Mathf.Min(1f, _moveTime / 0.12f);
     }
 
-    // The victim's model on its feet this far ahead, facing the holder
-    private Transform3D Standing(Vector3 ahead, float distance, float lift)
-        => new(new Basis(ahead.Cross(Vector3.Up), Vector3.Up, -ahead), Fighter.Body.GlobalPosition + ahead * distance + Vector3.Up * lift);
+    // Where the holder's arms keep each part, past a hug
+    private float Reach => Part switch { BodyPart.Head => 0.25f, BodyPart.Wrists => 0.3f, BodyPart.Ankles => 0.65f, _ => 0f };
 
-    // Lifted, then round over the holder's hips as they arch backward
-    private void Over()
+    // How they look meanwhile. Empty is their own business
+    private string ClipHeld => Ground switch
     {
-        Vector3 ahead = Fighter.Facing, right = ahead.Cross(Vector3.Up);
-        float t = MoveProgress, lift = Mathf.SmoothStep(0f, 0.45f, t), round = Mathf.Pow(Mathf.Clamp((t - 0.3f) / 0.7f, 0f, 1f), 1.4f);
-        Vector3 pivot = Fighter.Body.GlobalPosition + Vector3.Up * Mathf.Lerp(0.95f, 0.55f, round);
-        Transform3D from = Standing(ahead, Mathf.Lerp(0.5f, 0.38f, lift), 0.25f * lift);
-        var turn = new Basis(right, 2.75f * round);
-        Victim.HeldPose = new Transform3D(turn * from.Basis, pivot + turn * (from.Origin - pivot));
-        Victim.HeldPoseWeight = Mathf.Min(1f, _moveTime / 0.12f);
-        Victim.Body.GlobalPosition = Fighter.Body.GlobalPosition + Vector3.Up * 0.02f;
-        Victim.Body.Rotation = new Vector3(0f, Mathf.Atan2(ahead.X, ahead.Z), 0f); // their back to where they will lie
-        if (t < 1f) return;
-        var victim = Victim;
-        victim.Body.MoveAndCollide(-ahead * 1.7f);
+        GroundPosition.BackControl => "held_front",
+        not GroundPosition.None => "held_guard",
+        _ => Move switch
+        {
+            HoldMove.Suplex or HoldMove.BellyToBack or HoldMove.Overhead => "",
+            HoldMove.Swing or HoldMove.AnklePick => "held_ankles",
+            HoldMove.Front or HoldMove.Ram => Part switch { BodyPart.Head => "held_head", BodyPart.Wrists => "held_wrists", BodyPart.Ankles => "held_ankles", _ => "" },
+            _ => "held_loose",
+        },
+    };
+
+    // How fast they are getting out just now, against EscapeAt. Strength on both sides decides, and the weak-willed barely try
+    public float EscapePace
+    {
+        get
+        {
+            if (Victim == null || IsBusy) return 0f;
+            float time = EscapeTime switch { EscapeTime.Never => 0f, EscapeTime.Slow => 0.5f, EscapeTime.Fast => 2f, _ => 1f };
+            float place = Ground switch
+            {
+                GroundPosition.HalfGuard => 1.2f, GroundPosition.FullMount => 0.8f, GroundPosition.BackControl => 0.75f, GroundPosition.SideControl => 1f,
+                _ => Move == HoldMove.Overhead ? 0.6f : Part switch { BodyPart.Head => 0.9f, BodyPart.Wrists => 1.3f, BodyPart.Ankles => 0.8f, _ => Behind ? 0.7f : 1f },
+            };
+            return EscapeRate * time * place * (Pinning ? 0.5f : 1f) * (0.6f + 0.4f * Victim.Stamina / 100f) * Victim.Stats.Grip / Fighter.Stats.Grip * (Fighter.Cows(Victim) ? 0.35f : 1f);
+        }
+    }
+
+    public float BreaksIn => EscapePace > 0f ? (EscapeAt - Escape) / EscapePace : float.PositiveInfinity;
+    public bool SeesEscape => BreaksIn < Fighter.Stats.Warning;      // the holder is wise enough to feel it coming
+
+    // Takes the fight out of them, or with less than nothing gives it back
+    public void Jolt(float amount) => Escape = Mathf.Clamp(Escape - amount, 0f, EscapeAt);
+
+    // True once they are out
+    private bool Struggle(float dt)
+    {
+        Escape += dt * EscapePace;
+        if (Escape < EscapeAt) return false;
+        if (Bucked()) return false;
+        Victim.Invulnerable = Mathf.Max(Victim.Invulnerable, 0.4f);
+        Fighter.Stunned = Mathf.Max(Fighter.Stunned, 0.35f);
+        if (Lies) Victim.Floored = 0.3f;
         Release();
-        victim.Take(new HitInfo { Source = Fighter, Direction = -ahead, Damage = SuplexDamage, Stun = 1.4f, Knockback = 0f, Unblockable = true });
-        victim.Floored = 2.2f;
-        Landed?.Invoke(Landing.Suplex);
+        Broke?.Invoke();
+        return true;
+    }
+
+    private bool Lies => Ground != GroundPosition.None || (Part == BodyPart.Ankles && Move == HoldMove.Front);
+
+    private void Stand(Vector3 ahead, bool turned)
+    {
+        Victim.Body.GlobalPosition = Fighter.Body.GlobalPosition + Vector3.Up * 0.02f;
+        Victim.Body.Rotation = new Vector3(0f, Mathf.Atan2(ahead.X, ahead.Z) + (turned ? Mathf.Pi : 0f), 0f);
+    }
+
+    // Goes over to a new pose rather than jumping there
+    private void Show(Transform3D pose, float dt)
+    {
+        Victim.HeldPose = Victim.HeldPoseWeight > 0f ? Victim.HeldPose.InterpolateWith(pose, 1f - Mathf.Exp(-18f * dt)) : pose;
+        Victim.HeldPoseWeight = Mathf.MoveToward(Victim.HeldPoseWeight, 1f, dt * 8f);
+    }
+
+    // The victim's model on its feet this far ahead, facing the holder or away
+    private Transform3D Standing(Vector3 ahead, float distance, float lift, bool turned = false)
+    {
+        Vector3 face = turned ? ahead : -ahead;
+        return new(new Basis(Vector3.Up.Cross(face), Vector3.Up, face), Fighter.Body.GlobalPosition + ahead * distance + Vector3.Up * lift);
     }
 
     private void Fly(float dt)
     {
         if (!IsInstanceValid(_thrown) || _thrown.IsQueuedForDeletion() || !_thrown.IsAlive || (_flown += dt) > 6f) { EndFlight(); return; }
         var body = _thrown.Body;
-        if (_flown > ThrowTime) _flight = new Vector3(_flight.X * Mathf.Exp(-2f * dt), _flight.Y, _flight.Z * Mathf.Exp(-2f * dt));
+        if (_flown > _flightTime) _flight = new Vector3(_flight.X * Mathf.Exp(-2f * dt), _flight.Y, _flight.Z * Mathf.Exp(-2f * dt));
         _flight.Y -= _gravity * dt;
 
         Vector3 along = new Vector3(_flight.X, 0f, _flight.Z) * dt;
@@ -203,7 +275,7 @@ public partial class Hold : Node
         if (body.MoveAndCollide(Vector3.Up * _flight.Y * dt) is not { } ground) return;
         if (FighterOf(ground.GetCollider()) is { } under) { Crash(under); return; }
         _flight.Y = 0f;
-        if (_flown >= ThrowTime) Land(Landing.Thud, 10f, 0.4f);
+        if (_flown >= _flightTime) Land(Landing.Thud, 10f + Mathf.Max(0f, _from - body.GlobalPosition.Y - SafeDrop) * DropDamage / _power, 0.4f);
     }
 
     private void Crash(Combatant other)
@@ -219,8 +291,12 @@ public partial class Hold : Node
         EndFlight();
         body.Take(new HitInfo { Source = Fighter, Damage = Mathf.Round(damage * _power), Stun = stun * _power, Knockback = 0f, Unblockable = true });
         body.Floored = 1.6f;
+        if (how == Landing.Splat) Slump(body, _flight);
         Landed?.Invoke(how);
     }
+
+    // Off a wall they go down away from it, not through it
+    private static void Slump(Combatant who, Vector3 into) => who.FaceDown = who.Facing.Dot(into) < 0f;
 
     private void EndFlight()
     {

@@ -33,7 +33,13 @@ public partial class Combatant : Node3D
 
     public float Exposed { get; set; }              // off balance after a shove: blows hurt far more
     public float Floored { get; set; }              // on their back after a throw. For the body's owner to show and to get up from
+    public bool FaceDown { get; set; }              // on their front instead
+    public float Yielded { get; set; }              // has given up for now
     public bool Armed { get; set; }                 // has a blade that can be taken away
+    public float BlowIn { get; set; }               // seconds until the attack it is winding up lands. 0 when it isn't
+
+    // Little enough left that this one could talk them out of fighting
+    public bool Cows(Combatant other) => other.Health < other.MaxHealth * Stats.YieldBelow;
 
     public bool Hidden { get; set; }                // opponents shouldn't notice it from a distance
 
@@ -43,6 +49,7 @@ public partial class Combatant : Node3D
     // While someone else moves this body about: where its model should be (feet at the origin, facing +Z), and how far it is there
     public Transform3D HeldPose { get; set; }
     public float HeldPoseWeight { get; set; }
+    public string HeldClip { get; set; } = "";      // what its limbs do in the meantime. Empty is up to the host
 
     public bool IsAlive => Health > 0f;
     public Vector3 Facing => new Vector3(-Body.GlobalBasis.Z.X, 0f, -Body.GlobalBasis.Z.Z).Normalized();
@@ -114,6 +121,7 @@ public partial class Combatant : Node3D
         Buffed = Mathf.Max(0f, Buffed - dt);
         Exposed = Mathf.Max(0f, Exposed - dt);
         Floored = Mathf.Max(0f, Floored - dt);
+        Yielded = Mathf.Max(0f, Yielded - dt);
         if (HeldBy == null) HeldPoseWeight = Mathf.MoveToward(HeldPoseWeight, 0f, dt * 3.5f);
         if (Resting && IsAlive) Stamina = Mathf.Min(100f, Stamina + (Guarding ? GuardRegrowth : StaminaRegrowth) * Stats.Regrowth * dt);
     }
@@ -124,7 +132,8 @@ public partial class Combatant : Node3D
         Stamina = 100f;
         Guarding = false;
         Resting = true;
-        Stunned = Invulnerable = Marked = Buffed = Exposed = Floored = 0f;
+        Stunned = Invulnerable = Marked = Buffed = Exposed = Floored = Yielded = BlowIn = 0f;
+        FaceDown = false;
         HeldPoseWeight = 0f;
         Push = Vector3.Zero;
     }

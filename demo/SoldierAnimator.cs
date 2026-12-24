@@ -140,6 +140,9 @@ public partial class SoldierAnimator : Node
     // Over the shoulders and down, in time with the hold
     public void Suplex(float over) => OneShot("suplex", 0f, 0.99f, over / 0.48f);
 
+    // Any clip of the Grappler's
+    public void Wrestle(string clip, float seconds) => OneShot(clip, 0f, 0.99f, seconds);
+
     private Vector3 Facing => new(Mathf.Sin(_yaw), 0f, Mathf.Cos(_yaw)); // the model's, in the body's own space
 
     private void FaceGetUp(ParkourMotor motor)
@@ -157,6 +160,8 @@ public partial class SoldierAnimator : Node
         else if (way.Z > 0.75f) OneShot("dodge_back", 0.08f, 0.72f, time);
         else OneShot(way.X < 0f ? "side_step_left" : "side_step_right", 0f, 0.99f, time);
     }
+
+    private ParkourClasses.Hold Wrestled => (Player.Classes.Kit as ParkourClasses.GrapplerKit)?.Hold;
 
     private bool FacesView => Player.Camera.View == CameraView.FirstPerson || Player.Weapons.IsRaised || Player.Classes.FacesView;
 
@@ -237,6 +242,18 @@ public partial class SoldierAnimator : Node
         if (_lock > 0f) _lock -= dt;
 
         if (motor.IsFallen || motor.IsFlipping || motor.IsRagdolling) return;
+        if (Wrestled is { Victim: not null } hold && (hold.Ground != ParkourClasses.GroundPosition.None || hold.Move == ParkourClasses.HoldMove.Swing))
+        {
+            if (Current.StartsWith("ground_") && _lock > 0f) return;
+            _lock = 0f;
+            Play(hold.Ground switch
+            {
+                ParkourClasses.GroundPosition.FullMount => "mount_full", ParkourClasses.GroundPosition.SideControl => "mount_side",
+                ParkourClasses.GroundPosition.BackControl => "mount_back", ParkourClasses.GroundPosition.HalfGuard => "mount_half", _ => "swing_round",
+            }, hold.Ground == ParkourClasses.GroundPosition.None ? 1f + 1.5f * hold.MoveProgress : 0.7f, 0.18f);
+            return;
+        }
+        if (Current.StartsWith("mount_") || Current is "swing_round" or "elbow_drop" && onFloor) _lock = 0f;
         if (shoving && onFloor && Current != "two_hand_shove") { OneShot("two_hand_shove", 0f, 0.99f, shover.Duration * (1f - shover.Progress)); return; }
         if (motor.IsLimbClimbing)
         {
@@ -429,6 +446,14 @@ public partial class SoldierAnimator : Node
     private void Turn(float dt, Vector3 velocity, float speed, ParkourMotor motor)
     {
         bool mantling = motor.IsMantling || motor.IsOnLedge;
+        if (Wrestled is { Faces: { } faces })
+        {
+            // On top of someone, or swinging them round: turned to them whatever the camera does
+            Vector3 way = Player.GlobalBasis.Inverse() * faces;
+            _yaw = Mathf.LerpAngle(_yaw, Mathf.Atan2(way.X, way.Z), 1f - Mathf.Exp(-(Wrestled.Move == ParkourClasses.HoldMove.Swing ? 60f : TurnSpeed) * dt));
+            (_backward, _strafe, Upper.Square) = (false, 0f, 0f);
+            return;
+        }
         if (TurnInPlace(dt, speed, Player.Camera.View == CameraView.FirstPerson || Player.Weapons.IsRaised || Player.Classes.FacesView, motor)) return;
         if (motor.IsSkidding)
         {

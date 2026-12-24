@@ -275,9 +275,18 @@ public partial class DemoPlayer : CharacterBody3D
         if (Classes.Kit is not GrapplerKit grappler) return;
         grappler.Hold.MoveStarted += move =>
         {
-            Flash(move == HoldMove.Suplex ? "Suplex" : "Overhead lift");
-            if (move == HoldMove.Suplex) Animator.Suplex(grappler.Hold.SuplexTime);
+            Flash(Hold.NameOf(move));
+            if (move is HoldMove.Suplex or HoldMove.BellyToBack) Animator.Suplex(grappler.Hold.SuplexTime);
+            else if (grappler.Hold.ClipOf(move) is { } clip) Animator.Wrestle(clip, grappler.Hold.TimeOf(move) / 0.55f);
         };
+        grappler.Hold.Shifted += place => Flash(Hold.NameOf(place));
+        grappler.Hold.Broke += () => Flash("They got loose");
+        grappler.Performed += (clip, seconds) =>
+        {
+            Animator.Wrestle(clip, seconds);
+            if (clip is "clothesline" or "dropkick" or "headbutt" or "taunt" or "elbow_drop") Flash(clip == "elbow_drop" ? "Flying elbow" : char.ToUpper(clip[0]) + clip[1..]);
+        };
+        grappler.Struck += (foe, damage) => HitSounds.Play("punch", foe.Body.GlobalPosition + Vector3.Up, damage >= 14f ? 2f : -1f, damage >= 14f ? 0.85f : 1.05f);
         grappler.Hold.Landed += _ => HitSounds.Play("slam", GlobalPosition + Vector3.Up * 0.3f, 2f);
         grappler.Slammed += foe => HitSounds.Play("slam", foe.Body.GlobalPosition, 2f);
         grappler.Disarmed += foe => { Flash("Disarm"); HitSounds.Play("ring", foe.Body.GlobalPosition + Vector3.Up, -3f, 1.2f); };
@@ -338,6 +347,7 @@ public partial class DemoPlayer : CharacterBody3D
         // Knockback is added on top of walking, so take out last frame's before working out this one's
         Vector3 v = Velocity;
         if (_push != Vector3.Zero) v -= _push.Normalized() * Mathf.Clamp(v.Dot(_push.Normalized()), 0f, _push.Length());
+        (Classes.AimPitch, Classes.Running) = (Camera.Pitch, IsSprinting && new Vector2(v.X, v.Z).Length() > BaseRunSpeed * 0.8f);
         Classes.Tick(dt, wishDir);
         KeepHold();
         _sinceHurt += dt;
