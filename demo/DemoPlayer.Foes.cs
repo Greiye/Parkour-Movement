@@ -8,7 +8,7 @@ public partial class DemoPlayer
 {
     public static readonly Vector3 FoeArena = new(50f, 0.1f, 43f);
     public const string AnyClass = "Mixed";
-    public static readonly string[] Mix = ["Fighter", "Monk", "Ranger", "Boxer", "Sorcerer", "Rogue", "Taekwondo", "Wizard"];
+    public static readonly string[] Mix = ["Fighter", "Monk", "Ranger", "Boxer", "Sorcerer", "Rogue", "Taekwondo", "Wizard", "Capoeirista"];
 
     public EnemyTuning FoeTuning { get; } = new();
     public IReadOnlyList<ClassEnemy> Foes => _foes;

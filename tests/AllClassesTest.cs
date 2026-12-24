@@ -33,7 +33,7 @@ public partial class AllClassesTest : Node
         _player.Enemies = false;
         Wounds.Roll = () => 0.95f; // nothing bleeds, so damage is to the point
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--class="))?[8..] ?? "";
-        (string Name, Func<Task> Test)[] all = [("Ranger", Ranger), ("Monk", Monk), ("Boxer", Boxer), ("Taekwondo", Taekwondo), ("Brawler", Brawler), ("Gymnast", Gymnast),
+        (string Name, Func<Task> Test)[] all = [("Ranger", Ranger), ("Monk", Monk), ("Boxer", Boxer), ("Taekwondo", Taekwondo), ("Capoeirista", Capoeirista), ("Brawler", Brawler), ("Gymnast", Gymnast),
             ("Sorcerer", Sorcerer), ("Trapper", Trapper), ("Tinkerer", Tinkerer), ("Bard", Bard), ("Wizard", Wizard), ("Cartomancer", Cartomancer), ("Generalist", Generalist), ("Gunslinger", Gunslinger), ("Shieldbearer", Shieldbearer)];
         try
         {
@@ -325,6 +325,90 @@ public partial class AllClassesTest : Node
             Free();
             await Frames(60);
         }
+    }
+
+    private async Task Capoeirista()
+    {
+        var kit = Kit<CapoeiristaKit>();
+        var ginga = kit.Ginga;
+        Task<bool> Beat(bool on) => Until(() => ginga.OnBeat == on && ginga.Phase % 0.5f is > 0.2f and < 0.3f == on, 120);
+        async Task<float> Thrown(string action, bool on, float away = 1.6f) { await Face(Vector3.Forward * away); await Beat(on); await Press(action, 45); return Dealt; }
+
+        await Face(Vector3.Forward * 1.6f);
+        bool right = await Until(() => ginga.RightBack, 90), left = await Until(() => !ginga.RightBack, 90);
+        Check("Sways from foot to foot", right && left && kit.StandsIn?.Clip == "ginga", $"{kit.StandsIn}");
+        float off = await Thrown("monk_left", false), on = await Thrown("monk_left", true);
+        Check("Harder on the beat", off > 5f && on > off * 1.25f, $"{on} against {off}");
+        Check("Compass kick", await Thrown("monk_right", false) > 14f, $"{Dealt}");
+        await Thrown("monk_kick", false);
+        float stood = Foe.Floored;
+        await Thrown("monk_kick", true);
+        Check("A sweep trips on the beat, and only then", stood <= 0f && Foe.Floored > 0f, $"{stood:0.0} and {Foe.Floored:0.0} s down");
+        await Face(Vector3.Forward * 3.2f);
+        await Press("monk_power", 60);
+        Check("Scissor takedown from 3 m", Foe.Floored > 0f && Dealt > 8f, $"{Dealt}, down {Foe.Floored:0.0} s");
+
+        await Face(Vector3.Forward * 1.6f);
+        await Press("monk_left", 16);
+        await Press("monk_kick", 5);
+        bool flowed = Classes.Striker.Current?.Clip?.StartsWith("low_sweep") == true;
+        await Frames(60);
+        await Press("monk_left", 16);
+        var same = Classes.Striker.Current;
+        await Press("monk_left", 2);
+        Check("Runs into another kick, not into the same", flowed && Classes.Striker.Current == same, $"{flowed}, {same?.Clip}");
+
+        await Face(Vector3.Forward * 1.5f, DummyMode.Attack);
+        Hold("monk_parry");
+        bool under = await Until(() => Classes.Notice == "Under it", 300);
+        Free();
+        Check("Blows pass over a duck", under && Self.Health == Self.MaxHealth, $"{under}, {Self.Health}");
+        await Press("monk_kick", 40);
+        Check("And a sweep out of it trips", Foe.Floored > 0f, $"{Foe.Floored:0.0} s");
+
+        await Face(Vector3.Forward * 2.4f);
+        Hold("forward");
+        await Press("monk_stance", 6);
+        bool wheel = Motor.IsCartwheel;
+        await Press("monk_left", 60);
+        Free();
+        Check("Kick out of a cartwheel", wheel && Dealt > 8f, $"{wheel}, {Dealt}");
+        await Face(Vector3.Forward * 2.8f);
+        Hold("forward");
+        await Press("monk_stance", 6);
+        await Until(() => Motor.FlipProgress > 0.75f, 60);
+        Free();
+        await Tap("monk_kick");
+        await Until(() => Classes.Striker.Current?.Clip?.StartsWith("low_sweep") == true, 40);
+        bool swept = Classes.Striker.IsBusy;
+        await Frames(45);
+        Check("A sweep out of the end of one trips", swept && Foe.Floored > 0f, $"{swept}, {Foe.Floored:0.0} s");
+
+        async Task Up(float away) { await Face(Vector3.Forward * away); await Press("monk_stance", 50); }
+        await Up(1.5f);
+        bool up = Motor.IsHandstanding;
+        await Press("monk_left", 45);
+        Check("Heel drop from a handstand, and still up", up && Motor.IsHandstanding && Dealt > 10f, $"{up}, {Motor.IsHandstanding}, {Dealt}");
+        await Up(-1.5f);
+        await Press("monk_right", 50);
+        Check("The leg spin gets whoever is behind too", Motor.IsHandstanding && Dealt > 8f, $"{Dealt}");
+        await Press("monk_power", 16);
+        Check("Says what the hands cannot do", Classes.Notice == "Not on your hands", Classes.Notice);
+        await Press("monk_stance", 60);
+        Check("Comes down again", !Motor.IsHandstanding && Classes.CanAct, "");
+        await Up(1.6f);
+        await Press("monk_kick", 90);
+        Check("Down out of it into a sweep", !Motor.IsHandstanding && Dealt > 4f, $"{Dealt}");
+
+        Ginga.Rules.Sways = false;
+        Ginga.Rules.Ducks = false;
+        await Face(Vector3.Forward * 1.5f, DummyMode.Attack);
+        bool still = kit.StandsIn == null && ginga.OnBeat;
+        Hold("monk_parry");
+        bool hurt = await Until(() => Self.Health < Self.MaxHealth, 300);
+        Free();
+        (Ginga.Rules.Sways, Ginga.Rules.Ducks) = (true, true);
+        Check("The menu's toggles", still && hurt, $"no sway {still}, hit while ducking {hurt}");
     }
 
     private async Task Gymnast()

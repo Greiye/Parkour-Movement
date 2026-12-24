@@ -193,6 +193,19 @@ public partial class PauseMenu : CanvasLayer
         Rule("Time a joint lock or choke takes", 0.25f, 3f, 0.25f, r => r.LockTime, (r, v) => r.LockTime = v);
         Press(body, "Back to the usual numbers", () => { Wounds.Rules = new(); Refresh(); });
 
+        var capoeira = Group(left, "Capoeirista");
+        var ginga = Ginga.Rules;
+        Toggle(capoeira, "Ginga: sways, and kicks on the beat", () => ginga.Sways, on => ginga.Sways = on);     // off, every kick is on the beat
+        Slide(capoeira, () => $"One sway there and back: {ginga.Sway:0.0} s", 0.6f, 2.4f, 0.1f, () => ginga.Sway, v => ginga.Sway = (float)v);
+        Slide(capoeira, () => $"Time to be on the beat: {ginga.Window:0.00} s", 0.06f, 0.6f, 0.02f, () => ginga.Window, v => ginga.Window = (float)v);
+        Slide(capoeira, () => $"Harder on the beat: {ginga.Bonus * 100f:0}%", 0, 100, 5, () => Mathf.Round(ginga.Bonus * 100f), v => ginga.Bonus = (float)v / 100f);
+        Slide(capoeira, () => $"Quicker for each kick in rhythm: {ginga.PerRhythm * 100f:0}%", 0, 12, 1, () => Mathf.Round(ginga.PerRhythm * 100f), v => ginga.PerRhythm = (float)v / 100f);
+        Toggle(capoeira, "Drum on the beat", () => ginga.Drum, on => ginga.Drum = on);
+        Toggle(capoeira, "Kicks run into each other", () => ginga.Flows, on => ginga.Flows = on);
+        Toggle(capoeira, "High blows pass over low moves", () => ginga.Ducks, on => ginga.Ducks = on);
+        Toggle(capoeira, "Sweeps always trip", () => ginga.AlwaysTrips, on => ginga.AlwaysTrips = on);
+        Slide(capoeira, () => $"Tripped for {ginga.Trip:0.0} s", 0.5f, 4f, 0.1f, () => ginga.Trip, v => ginga.Trip = (float)v);
+
         var impact = Group(left, "Hit impact");
         Toggle(impact, "Hits have impact", () => HitImpact.Enabled, on => HitImpact.Enabled = on);
         Toggle(impact, "When you are hit too", () => HitImpact.WhenHit, on => HitImpact.WhenHit = on);
