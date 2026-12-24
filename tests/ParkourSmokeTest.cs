@@ -2115,11 +2115,24 @@ public partial class ParkourSmokeTest : Node
         Check("Escape pauses", menu.Visible && GetTree().Paused && _player.GlobalPosition == at, "frozen in the air");
         string keys = menu.MovesText;
         Check("Moves list shows keys and unlocks", keys.Contains("Hold C, or Z") && keys.Contains("Agility 14") && !keys.Contains("{") && !keys.Contains("not bound"), $"{MoveList.All.Length} moves");
-        for (int i = 0; i < 3; i++) await Button(JoyButton.DpadDown); // past the station picker
+        async Task Down(int times) { for (int i = 0; i < times; i++) await Button(JoyButton.DpadDown); }
+        await Down(3); // past the class and the moves list, to Movement
+        await Button(JoyButton.DpadRight);
+        await Down(3);
         await Button(JoyButton.A);
         string pad = menu.MovesText;
         Check("Gamepad toggles magic in the menu", !_player.Motor.AllowMagic && pad.Contains("Hold A. A rises") && !pad.Contains("not bound"), "off, gamepad buttons shown");
         await Button(JoyButton.A);
+        string Lit() => (GetViewport().GuiGetFocusOwner() as Button)?.Text;
+        await Button(JoyButton.B);
+        string back = Lit();
+        await Button(JoyButton.RightShoulder);
+        string next = Lit();
+        await Button(JoyButton.A);
+        string first = Lit();
+        await Button(JoyButton.LeftShoulder);
+        Check("B goes back to the groups, LB and RB turn them", menu.Visible && back == "Movement" && next == "Combat" && first == "Infinite knives" && Lit() == "Stamina", $"{back}, {next}, {first}, {Lit()}");
+        await Button(JoyButton.B);
         await Button(JoyButton.B);
         await Frames(2);
         Check("B closes the menu", !menu.Visible && !GetTree().Paused && _player.Motor.AllowMagic && !_player.Motor.IsCrouching, "running again");
@@ -2132,16 +2145,18 @@ public partial class ParkourSmokeTest : Node
         // Pick a station and the slow motion speed, by gamepad
         GetNode<TestStations>("ParkourTest/Stations").Go(0);
         await Button(JoyButton.Start);
-        await Button(JoyButton.DpadDown);
-        for (int i = 0; i < 3; i++) await Button(JoyButton.DpadRight);
+        await Down(9); // Practice
+        for (int i = 0; i < 4; i++) await Button(JoyButton.DpadRight);
         await Button(JoyButton.A); // straight from the slider
         await Frames(3);
         var third = TestStations.All[3];
         Check("Picks a test station in the menu", !menu.Visible && _player.Motor.Row.Rating == third.Rating && _player.GlobalPosition.DistanceTo(third.Position) < 0.3f, third.Title);
         await Button(JoyButton.Start);
-        for (int i = 0; i < 9; i++) await Button(JoyButton.DpadDown);
+        await Down(9);
+        await Button(JoyButton.A);
+        await Down(4);
         for (int i = 0; i < 3; i++) await Button(JoyButton.DpadRight);
-        await Button(JoyButton.B);
+        await Button(JoyButton.Start);
         await Tap("slowmo");
         await Frames(40);
         double slow = Engine.TimeScale;
@@ -2149,6 +2164,22 @@ public partial class ParkourSmokeTest : Node
         await Frames(40);
         Check("Slow motion speed can be set", Mathf.Abs(slow - 0.5) < 0.01 && Engine.TimeScale == 1.0, $"{slow:0.00}");
         _player.SlowMotion.Scale = 0.35f;
+
+        // Every switch: flipped, it stays so the next time the menu opens
+        var stuck = new List<string>();
+        var switches = menu.FindChildren("*", "CheckButton", true, false).Cast<CheckButton>().ToArray();
+        foreach (var one in switches)
+        {
+            menu.Open();
+            bool was = one.ButtonPressed;
+            one.ButtonPressed = !was;
+            menu.Close();
+            menu.Open();
+            if (one.ButtonPressed == was) stuck.Add(one.Text);
+            one.ButtonPressed = was;
+            menu.Close();
+        }
+        Check("Every switch in the menu works", stuck.Count == 0, stuck.Count == 0 ? $"{switches.Length} switches" : string.Join(", ", stuck));
     }
 
     private async Task AutoVault()

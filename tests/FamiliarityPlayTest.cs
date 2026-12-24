@@ -343,7 +343,8 @@ public partial class FamiliarityPlayTest : Node
         var picks = menu.FindChildren("*", "OptionButton", true, false).Cast<OptionButton>().ToArray();
         var rate = picks.Single(p => p.ItemCount == 5 && p.GetItemText(4) == "Max");
         var weapon = picks.Single(p => p.ItemCount == 5 && p != rate && p.GetItemText(0) == "Pistol");
-        var sliders = rate.GetParent().GetChildren().OfType<HSlider>().Where(s => s.GetIndex() > rate.GetIndex()).ToArray();
+        var combat = rate.GetParent().GetParent();
+        var sliders = combat.FindChildren("*", "HSlider", true, false).Cast<HSlider>().ToArray();
         void Pick(int i) { rate.Select(i); rate.EmitSignal(OptionButton.SignalName.ItemSelected, i); }
         Check("The menu opens on the weapon in hand", weapon.GetItemText(weapon.Selected) == "Knife" && rate.Selected == (int)GainRate.Normal, weapon.GetItemText(weapon.Selected));
         sliders[0].Value = 80;
@@ -356,7 +357,7 @@ public partial class FamiliarityPlayTest : Node
         bool max = Known.Level(Knife) == 1f && !sliders[0].Editable;
         Pick((int)GainRate.X100);
         Check("Gain rates can be picked", max && Known.Rate == GainRate.X100 && sliders[0].Editable, "Max, then x100");
-        var reset = rate.GetParent().GetChildren().OfType<Button>().Single(b => b.Text == "Reset familiarity");
+        var reset = combat.GetChildren().OfType<Button>().Single(b => b.Text == "Reset familiarity");
         reset.EmitSignal(BaseButton.SignalName.Pressed);
         Check("Reset starts over", Known.Level(Knife) == 0f && sliders[0].Value == 0, _player.FamiliarityText(Knife));
         menu.Close();
