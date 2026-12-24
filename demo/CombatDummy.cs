@@ -311,6 +311,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         float held = Combatant.HeldPoseWeight;
         _legs.Floor = held > 0f || !IsOnFloor() ? 0f : 0.07f;
         _legs.Left.Shift = _legs.Right.Shift = held > 0f ? Vector3.Zero : Vector3.Up * _reel.HipDrop;
+        own = Combatant.Leaning(own);
         if (held > 0f) own = own.InterpolateWith(Combatant.HeldPose.Orthonormalized(), Mathf.SmoothStep(0f, 1f, held));
         _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f)), own.Origin);
 
