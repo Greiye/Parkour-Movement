@@ -20,7 +20,7 @@ public partial class ParkourMotor
     public float Grip { get; private set; } = 1f;                   // 1 = fresh, 0 = slips off
     [Export] public float OneHandedDrain { get; set; } = 1.6f;     // how much faster one hand tires
     public bool OneHanded { get; set; }                             // set while the other hand is busy, e.g. aiming
-    public bool IsGripping => IsHanging || IsLedgeJumping || IsHolding;
+    public bool IsGripping => IsHanging || IsLedgeJumping || IsHolding || IsLimbClimbing;
 
     private bool _stumbleOnLanding;
     private AgilityRow _attemptRow, _attemptRowOf;
@@ -71,10 +71,19 @@ public partial class ParkourMotor
         if (!IsRagdolling) FallOver(spin.Dot(Vector3.Up.Cross(-Body.GlobalBasis.Z)) >= 0f);
     }
 
+    // For hands that hold on in a ragdoll. False once there is nothing left.
+    internal bool TireGrip(float seconds)
+    {
+        if (!LimitedGrip) return true;
+        Grip = Mathf.Max(0f, Grip - seconds / Row.GripTime);
+        return Grip > 0f;
+    }
+
     // Returns true when the hands have just given out.
     private bool UpdateGrip(float dt, ref StepResult result)
     {
         if (!LimitedGrip) { Grip = 1f; return false; }
+        if (IsLimbClimbing) return false; // sees to its own
         if (!IsGripping)
         {
             if (!IsLedgeClimbing && Body.IsOnFloor()) Grip = Mathf.Min(1f, Grip + dt / GripRecovery);

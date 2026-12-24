@@ -10,6 +10,8 @@ public partial class LooseLegs : SkeletonModifier3D
     public ParkourMotor Motor { get; set; }
     public float Stiffness { get; set; } = 40f;         // at agility 8; fitter legs are held steadier
     public float Damping { get; set; } = 2.4f;
+    public float RestBend { get; set; } = 20f;          // the most the knees are bent hanging still, degrees; the clips tuck them up more
+    public float MaxBend { get; set; } = 70f;           // however hard they swing
     public float WallGap { get; set; } = 0.09f;         // how close a knee or ankle gets to a wall
 
     // How far the feet are from where the animation would have them, metres
@@ -59,14 +61,18 @@ public partial class LooseLegs : SkeletonModifier3D
                 leg.KneeSpeed = jumped ? Vector3.Zero : ((knee - leg.KneeGoal) / dt).LimitLength(6f);
                 leg.AnkleSpeed = jumped ? Vector3.Zero : ((ankle - leg.AnkleGoal) / dt).LimitLength(6f);
                 (leg.Knee, leg.Ankle) = (knee, ankle);
+                (leg.Hip, leg.KneeGoal, leg.AnkleGoal) = (hip, knee, ankle);
             }
             else
             {
-                Simulate(leg, hip, knee, ankle, dt, world.Basis.Z.Normalized());
+                Vector3 ahead = world.Basis.Z.Normalized();
+                Vector3 loosely = ankle;
+                ankle = knee + Unbent(knee - hip, ankle - knee, ahead, RestBend);
+                Simulate(leg, hip, knee, ankle, dt, ahead);
                 Swing = Mathf.Max(Swing, leg.Ankle.DistanceTo(ankle) * _weight);
-                Pose(sk, leg, local * knee.Lerp(leg.Knee, _weight), local * ankle.Lerp(leg.Ankle, _weight));
+                Pose(sk, leg, local * knee.Lerp(leg.Knee, _weight), local * loosely.Lerp(leg.Ankle, _weight));
+                (leg.Hip, leg.KneeGoal, leg.AnkleGoal) = (hip, knee, ankle);
             }
-            (leg.Hip, leg.KneeGoal, leg.AnkleGoal) = (hip, knee, ankle);
         }
         _ready = true;
     }
@@ -96,10 +102,25 @@ public partial class LooseLegs : SkeletonModifier3D
                 front = front.Normalized();
                 lower -= front * Mathf.Max(lower.Dot(front), 0f);
             }
-            leg.Ankle = leg.Knee + lower.Normalized() * shin;
-            leg.KneeSpeed = (leg.Knee - wasKnee) / h;
-            leg.AnkleSpeed = (leg.Ankle - wasAnkle) / h;
+            leg.Ankle = leg.Knee + Unbent(along, lower, ahead, MaxBend).Normalized() * shin;
+            Vector3 kneeSpeed = (leg.Knee - wasKnee) / h, ankleSpeed = (leg.Ankle - wasAnkle) / h;
+            leg.KneeSpeed = wall ? Still(kneeSpeed, leg.KneeSpeed, kneeOut) : kneeSpeed;
+            leg.AnkleSpeed = footWall ? Still(ankleSpeed, leg.AnkleSpeed, ankleOut) : ankleSpeed;
         }
+    }
+
+    // Being moved out of a wall doesn't throw the leg back off it
+    private static Vector3 Still(Vector3 speed, Vector3 before, Vector3 normal)
+        => speed - normal * Mathf.Max(0f, speed.Dot(normal) - Mathf.Max(before.Dot(normal), 0.3f));
+
+    // The shin turned back toward the line of the thigh until the knee is bent no more than this
+    private static Vector3 Unbent(Vector3 thigh, Vector3 shin, Vector3 ahead, float degrees)
+    {
+        float bend = thigh.AngleTo(shin), most = Mathf.DegToRad(degrees);
+        if (bend <= most) return shin;
+        Vector3 along = thigh.Normalized(), back = shin - along * shin.Dot(along);
+        if (back.LengthSquared() < 1e-6f) back = -(ahead - along * ahead.Dot(along));
+        return (along * Mathf.Cos(most) + back.Normalized() * Mathf.Sin(most)) * shin.Length();
     }
 
     private Vector3 Outside(Vector3 at, Vector3 wall, Vector3 normal) => at + normal * Mathf.Max(0f, WallGap - (at - wall).Dot(normal));

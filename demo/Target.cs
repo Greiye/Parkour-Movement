@@ -18,6 +18,7 @@ public partial class Target : StaticBody3D, IDamageable
     public override void _Ready()
     {
         _left = Health;
+        SetMeta("surface", "metal");
         _middle = Position;
         _side = Basis.X.Normalized();
         if (Travel > 0f)

@@ -4,7 +4,7 @@ using ParkourMovement;
 
 namespace ParkourClasses;
 
-// Strong, simple melee. Tap X to chain, hold RT for three skills, hold LT to guard.
+// Strong, simple melee with a knife in hand. Tap X to chain, hold RT for skills, one of which throws the knife; hold LT to guard.
 public class FighterKit : ClassKit
 {
     public override ClassDefinition Definition { get; } = new("Fighter", 9, 1f, MoveSet.Climbing | MoveSet.Parkour, [], 130f, 1.2f);
@@ -12,17 +12,17 @@ public class FighterKit : ClassKit
     public override KitAction[] Actions { get; } =
     [
         new("fighter_light", PadSlot.X), new("fighter_heavy", PadSlot.Y), new("fighter_grab", PadSlot.B), new("fighter_palette1", PadSlot.RT),
-        new("fighter_palette2", PadSlot.LT), new("fighter_dodge", PadSlot.RB), new("fighter_shout", PadSlot.LB),
+        new("fighter_palette2", PadSlot.LT), new("fighter_dodge", PadSlot.RB), new("fighter_shout", PadSlot.LB), new("fighter_throw", PadSlot.LB),
     ];
 
     private static readonly Strike
-        Light = new(1.45f, 1.6f, 8f, 0.07f, 0.16f),
-        LastLight = new(1.45f, 1.6f, 12f, 0.07f, 0.3f) { Knockback = 5.5f },
+        Light = new(1.45f, 1.6f, 8f, 0.07f, 0.16f) { Blade = true },
+        LastLight = new(1.45f, 1.6f, 12f, 0.07f, 0.3f) { Knockback = 5.5f, Blade = true },
         Heavy = new(1.65f, 1.8f, 20f, 0.26f, 0.34f) { Knockback = 8.25f },
-        Shove = new(1.05f, 1.2f, 10f, 0.1f, 0.35f) { Knockback = 13f, Stun = 0.4f, Unblockable = true, Left = true },
+        Shove = new(1.05f, 1.2f, 10f, 0.1f, 0.35f) { Knockback = 13f, Stun = 0.4f, Unblockable = true, Both = true },
         Spin = new(2f, 7f, 14f, 0.12f, 0.35f) { Knockback = 7f },
         Leap = new(1.55f, 1.8f, 20f, 0.2f, 0.3f) { Knockback = 5f, Stun = 0.35f },
-        Bash = new(1.25f, 1.4f, 8f, 0.1f, 0.3f) { Knockback = 8f, Stun = 0.9f, Unblockable = true, Left = true },
+        Bash = new(1.25f, 1.4f, 8f, 0.1f, 0.3f) { Knockback = 8f, Stun = 0.9f, Unblockable = true, Both = true },
         WarCry = new(3f, 7f, 0f, 0f, 0.1f) { Knockback = 9.5f, Stun = 0.25f };
 
     private const float ChainTime = 0.7f;
@@ -36,6 +36,7 @@ public class FighterKit : ClassKit
         (PadSlot.X, true) => "Spin",
         (PadSlot.Y, true) => "Leap",
         (PadSlot.B, true) => "Bash",
+        (PadSlot.LB, true) => Weapons is { Knives: > 0 } ? "Throw knife" : "",
         (PadSlot.X, _) => _chain == 2 ? "Finisher" : "Light attack",
         (PadSlot.Y, _) => "Heavy attack",
         (PadSlot.B, _) => "Shove",
@@ -46,20 +47,51 @@ public class FighterKit : ClassKit
         _ => "",
     };
 
-    public override string Status => $"Chain {_chain + 1}/3   {Cooling("spin", "leap", "bash", "cry")}";
+    public override string Status => $"Chain {_chain + 1}/3   {Cooling("spin", "leap", "bash", "cry")}{(Weapons == null ? "" : $"   Knives {Weapons.Knives}")}";
 
-    public override void Enter() => _chain = 0;
+    private ParkourWeapons.ParkourWeapons Weapons => Host.Weapons;
+    private (int Carried, float Damage) _was;
+
+    public override void Equip()
+    {
+        if (Weapons == null) return;
+        _was = (Weapons.KnivesCarried, Weapons.ThrowDamage);
+        (Weapons.KnivesCarried, Weapons.ThrowDamage) = (2, 14f);
+        Weapons.Restock();
+    }
+
+    public override void Unequip()
+    {
+        if (Weapons == null) return;
+        (Weapons.KnivesCarried, Weapons.ThrowDamage) = _was;
+        Weapons.Restock();
+    }
+
+    public override void Enter() { _chain = 0; Weapons?.Draw(ParkourWeapons.Weapon.Knife); }
+
+    public override void Exit()
+    {
+        if (Weapons == null) return;
+        Weapons.Draw(ParkourWeapons.Weapon.None);
+        Weapons.AimOverride = null;
+    }
 
     public override void Tick(float dt, Vector3 wishDir)
     {
         if (_chainLeft > 0f && (_chainLeft -= dt) <= 0f) _chain = 0;
         if (Dodge("fighter_dodge", wishDir, d => Host.Motor.TryDodgeRoll(d, 3.5f), 0.24f)) return;
         Self.Guarding = Held("fighter_palette2") && !Palette && Host.CanAct;
+        if (Weapons != null)
+        {
+            Weapons.AimOverride = Host.Target != null ? Host.Target.Body.GlobalPosition + Vector3.Up * 1.2f : null;
+            if (!Weapons.IsRaised) Weapons.Draw(ParkourWeapons.Weapon.Knife); // a fresh one, or one picked up
+        }
         if (!Host.CanAct) return;
 
         if (Palette)
         {
-            if (Pressed("fighter_light")) Skill("spin", 3f, 20f, Spin);
+            if (Weapons is { IsRaised: false } && Pressed("fighter_throw")) { if (Weapons.TryThrow()) { Host.StayInCombat(); Host.Recover(0.5f); } }
+            else if (Pressed("fighter_light")) Skill("spin", 3f, 20f, Spin);
             else if (Self.Body.IsOnFloor() && Pressed("fighter_heavy")) { if (Skill("leap", 4f, 20f, Leap)) Host.Motor.TryDodgeStep(Host.Aim, 4.25f, 0.2f); }
             else if (Pressed("fighter_grab")) Skill("bash", 5f, 0f, Bash);
         }
@@ -67,14 +99,14 @@ public class FighterKit : ClassKit
         {
             if (Pressed("fighter_light"))
             {
-                Striker.Begin(_chain == 2 ? LastLight : Light with { Left = _chain == 1 });
+                Striker.Begin(_chain == 2 ? LastLight : _chain == 1 ? Light with { Left = true, Blade = false } : Light);
                 _chain = (_chain + 1) % 3;
                 _chainLeft = ChainTime;
             }
             else if (Pressed("fighter_heavy")) { if (Self.Spend(15f)) Striker.Begin(Heavy); }
             else if (Pressed("fighter_grab")) Striker.Begin(Shove);
         }
-        if (Host.CanAct && Pressed("fighter_shout") && Skill("cry", 8f, 0f, WarCry)) Self.Buffed = 3f;
+        if (!Palette && Host.CanAct && Pressed("fighter_shout") && Skill("cry", 8f, 0f, WarCry)) Self.Buffed = 3f;
     }
 
     private bool Skill(string key, float cooldown, float stamina, Strike strike)

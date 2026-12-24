@@ -18,5 +18,12 @@ The clips in `soldier.glb` come from [Mesh2Motion](https://github.com/Mesh2Motio
 | crouch_idle, crouch_walk, crawl | crouch-idle, crouch-walk, crawl |
 | beam_walk, pole_climb | tightrope-walk, climb-pipe |
 | drunk_walk, fall_front, fall_back, get_up | drunk-walk, death-a, hit-knockback, laytoidle |
+| walk_back, jump_hop | walk-backwards, jump-2 |
+| dodge_left, dodge_right, dodge_back | dodge-left, dodge-right, dodge-back |
+| prone_aim, supine | pistol-prone, sleeping |
+| knife_throw, slash, stab | knife-throw, one-hand-slash-combo, dagger-stab |
+| guard, punch_cross, punch_jab, overhead_slam | fighting-idle, punch-cross, punch-jab, two-handed-overhead-slam |
+| push, shove | push, two-hand-blast |
+| hit_chest, hit_head | hit-chest, hit-head |
 
 The CC0 licence covers the animations only, not the soldier model or its textures.

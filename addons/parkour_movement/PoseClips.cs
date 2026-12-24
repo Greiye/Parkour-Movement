@@ -28,7 +28,9 @@ public static class PoseClips
     private static Arm A(float ux, float uy, float uz, float fx, float fy, float fz) => new(new Vector3(ux, uy, uz), new Vector3(fx, fy, fz));
 
     private static readonly Arm Down = A(0.25f, -1f, 0f, 0.1f, -0.8f, 0.5f), Back = A(0.35f, -0.7f, -0.6f, 0.2f, -0.6f, 0.4f), Fore = A(0.2f, -0.6f, 0.7f, -0.1f, 0.3f, 0.9f),
-        Reach = A(0.15f, -0.1f, 1f, 0f, -0.2f, 1f), Wide = A(1f, 0.15f, 0.1f, 0.9f, 0.5f, 0.3f), Up = A(0.2f, 1f, 0.2f, 0f, 1f, 0.15f), Tucked = A(0.3f, -0.8f, 0.4f, -0.5f, 0.3f, 0.7f);
+        Reach = A(0.15f, -0.1f, 1f, 0f, -0.2f, 1f), Wide = A(1f, 0.15f, 0.1f, 0.9f, 0.5f, 0.3f), Up = A(0.2f, 1f, 0.2f, 0f, 1f, 0.15f), Tucked = A(0.3f, -0.8f, 0.4f, -0.5f, 0.3f, 0.7f),
+        Shins = A(0.3f, -0.6f, 0.8f, -0.1f, -0.7f, 0.7f), Loose = A(0.6f, -0.6f, 0.25f, 0.35f, 0f, 0.9f), Guard = A(0.25f, -0.75f, 0.5f, -0.25f, 0.45f, 0.85f),
+        Ready = A(0.35f, -0.8f, 0.3f, -0.45f, 0.1f, 0.8f);
 
     // The right hand goes down and both legs swing past on the left, hips low over the top
     private static readonly Pose[] SpeedVault =
@@ -92,6 +94,88 @@ public static class PoseClips
         new(1f, new(35, 9, 60), new(22, 9, 38), Wide, Wide) { Bend = 18, Hips = new(0f, -0.06f, 0f) },
     };
 
+    // The same turn rolled up small: knees to the chest, shins held
+    private static readonly Pose[] SideAerialTuck =
+    {
+        new(0f, new(20, 8, 35), new(35, 10, 60), Wide, Wide) { Bend = 10 },
+        new(0.16f, new(35, 26, 50, 20), new(45, 12, 70), Up, Down) { Side = -24, Bend = 14 },
+        new(0.36f, new(112, 10, 125, 15), new(115, 10, 128, 15), Shins, Shins) { Side = -8, Bend = 42, Nod = 28 },
+        new(0.64f, new(114, 10, 126, 15), new(110, 10, 124, 15), Shins, Shins) { Bend = 42, Nod = 28 },
+        new(0.84f, new(48, 14, 55, 10), new(38, 18, 45, 15), Wide, Wide) { Side = 6, Bend = 18 },
+        new(1f, new(35, 9, 60), new(22, 9, 38), Wide, Wide) { Bend = 18, Hips = new(0f, -0.06f, 0f) },
+    };
+
+    // A running jump: off one leg, the other knee driving through, then both reaching for the ground
+    private static readonly Pose[] JumpStride =
+    {
+        new(0f, new(-22, 4, 10, 35), new(68, 4, 85), Fore, Back) { Bend = 8 },
+        new(0.22f, new(-26, 5, 34, 30), new(74, 5, 72, 10), Fore, Back) { Bend = 10 },
+        new(0.5f, new(-8, 6, 62, 20), new(58, 6, 52, 10), Loose, Loose) { Bend = 13 },
+        new(0.78f, new(28, 6, 58, 5), new(38, 6, 34), Loose, Loose) { Bend = 12 },
+        new(1f, new(20, 6, 46), new(30, 6, 22, -5), Back, Fore) { Bend = 10 },
+    };
+
+    // Off the far foot, wide in the middle, caught on the near one. The chest stays square and the hands stay up.
+    private static readonly Pose[] SideStep =
+    {
+        new(0f, new(24, 8, 45), new(24, 10, 45), Guard, Guard) { Bend = 12, Side = -6, Hips = new(0f, -0.09f, 0f) },
+        new(0.2f, new(8, 34, 14, 25), new(34, 30, 48, 10), Guard, Guard) { Bend = 12, Side = -9, Hips = new(-0.05f, -0.1f, 0f) },
+        new(0.45f, new(10, 36, 26, 25), new(16, 36, 16, 5), Guard, Guard) { Bend = 12, Side = 2, Hips = new(-0.02f, -0.08f, 0f) },
+        new(0.72f, new(28, 12, 58, 15), new(34, 20, 58), Guard, Guard) { Bend = 16, Side = 9, Hips = new(0f, -0.17f, 0f) },
+        new(1f, new(22, 8, 40), new(20, 10, 38), Guard, Guard) { Bend = 9, Hips = new(0f, -0.07f, 0f) },
+    };
+
+    // On the back with the feet flat and the head up, ready to aim past the knees. Written face down: the host turns the
+    // whole model over, so going between this and lying on the front is one roll.
+    private static readonly Pose[] Supine =
+    {
+        new(0f, new(42, 9, 95, 10), new(35, 9, 85, 10), Ready, Ready) { Pitch = 90, Bend = 10, Nod = 42, Hips = new(0f, -0.8f, 0f) },
+        new(0.5f, new(43, 9, 96, 10), new(35, 10, 85, 10), Ready, Ready) { Pitch = 90, Bend = 12, Nod = 43, Hips = new(0f, -0.8f, 0f) },
+        new(1f, new(42, 9, 95, 10), new(35, 9, 85, 10), Ready, Ready) { Pitch = 90, Bend = 10, Nod = 42, Hips = new(0f, -0.8f, 0f) },
+    };
+
+    // Down onto the seat, over the shoulders with the hands beside the head, and onto the feet
+    private static readonly Arm Balled = A(0.25f, -0.5f, 0.7f, -0.3f, 0.4f, 0.8f), Beside = A(0.3f, 0.45f, 0.75f, 0.1f, 0.85f, -0.45f);
+    private static readonly Pose[] BackRoll =
+    {
+        new(0f, new(72, 9, 100, 10), new(66, 9, 96, 10), Balled, Balled) { Pitch = 14, Bend = 26, Nod = 10, Hips = new(0f, -0.42f, 0f) },
+        new(0.18f, new(112, 9, 122), new(108, 9, 120), Balled, Balled) { Pitch = -24, Bend = 42, Nod = 25, Hips = new(0f, -0.76f, -0.05f) },
+        new(0.38f, new(128, 9, 125), new(124, 9, 122), Beside, Beside) { Pitch = -98, Bend = 48, Nod = 38, Hips = new(0f, -0.74f, 0f) },
+        new(0.58f, new(128, 8, 118), new(124, 8, 116), Beside, Beside) { Pitch = -188, Bend = 50, Nod = 40, Hips = new(0f, -0.45f, 0f) },
+        new(0.76f, new(122, 8, 105), new(116, 8, 108), Beside, Beside) { Pitch = -282, Bend = 40, Nod = 15, Hips = new(0f, -0.38f, 0f) },
+        new(1f, new(74, 8, 92, 8), new(62, 8, 88, 8), Fore, Fore) { Pitch = -346, Bend = 20, Hips = new(0f, -0.34f, 0f) },
+    };
+
+    // A step into someone with both palms out, the back leg driving
+    private static readonly Pose[] TwoHandShove =
+    {
+        new(0f, new(16, 7, 22), new(4, 8, 14), Fore, Fore) { Bend = 6, Hips = new(0f, -0.02f, 0f) },
+        new(0.3f, new(46, 7, 44), new(-26, 8, 14, 18), A(0f, 0.1f, 0.95f, 0f, 0.1f, 1f), A(0f, 0.1f, 0.95f, 0f, 0.1f, 1f)) { Pitch = 9, Bend = 12, Nod = -8, Hips = new(0f, -0.12f, 0.1f) },
+        new(0.6f, new(42, 7, 40), new(-22, 8, 14, 16), A(0f, 0.05f, 0.95f, 0f, 0.05f, 1f), A(0f, 0.05f, 0.95f, 0f, 0.05f, 1f)) { Pitch = 7, Bend = 9, Nod = -6, Hips = new(0f, -0.1f, 0.08f) },
+        new(1f, new(14, 7, 20), new(6, 8, 14), Down, Down) { Bend = 4, Hips = new(0f, -0.02f, 0f) },
+    };
+
+    // Pushing along on the back, a leg at a time
+    private static readonly Pose[] SupineCrawl =
+    {
+        new(0f, new(52, 9, 118, 10), new(18, 9, 45, 10), Ready, Ready) { Pitch = 90, Bend = 12, Side = 5, Nod = 40, Hips = new(0f, -0.8f, 0f) },
+        new(0.5f, new(18, 9, 45, 10), new(52, 9, 118, 10), Ready, Ready) { Pitch = 90, Bend = 12, Side = -5, Nod = 40, Hips = new(0f, -0.8f, 0f) },
+        new(1f, new(52, 9, 118, 10), new(18, 9, 45, 10), Ready, Ready) { Pitch = 90, Bend = 12, Side = 5, Nod = 40, Hips = new(0f, -0.8f, 0f) },
+    };
+
+    // Arms locked round someone's back, up on the toes with them, and over backward into a bridge; then rolling up off the floor
+    private static readonly Arm Hug = A(0.35f, -0.25f, 0.9f, -0.55f, -0.05f, 0.75f);
+    private static readonly Pose[] Suplex =
+    {
+        new(0f, new(48, 14, 75), new(48, 14, 75), Hug, Hug) { Bend = 20, Hips = new(0f, -0.17f, 0f) },
+        new(0.16f, new(4, 12, 10, 10), new(4, 12, 10, 10), Hug, Hug) { Bend = -14, Nod = -10 },
+        new(0.37f, new(-12, 14, 88), new(-12, 14, 88), Hug, Hug) { Pitch = -78, Bend = -42, Nod = -28, Hips = new(0f, -0.36f, -0.2f) },
+        new(0.48f, new(12, 15, 95), new(12, 15, 95), Hug, Hug) { Pitch = -86, Bend = -8, Nod = 0, Hips = new(0f, -0.76f, -0.25f) },
+        new(0.66f, new(95, 14, 105), new(60, 16, 100), Down, Down) { Pitch = -38, Bend = 40, Nod = 20, Hips = new(0f, -0.74f, -0.15f) },
+        new(0.84f, new(98, 12, 118), new(60, 12, 95), Fore, Down) { Pitch = 8, Bend = 32, Hips = new(0f, -0.42f, 0f) },
+        new(1f, new(18, 8, 30), new(14, 8, 26), Down, Down) { Bend = 10, Hips = new(0f, -0.04f, 0f) },
+    };
+
     // A cartwheel over the hands whose legs snap together on the way down
     private static readonly Pose[] RoundOff =
     {
@@ -133,6 +217,14 @@ public static class PoseClips
         Add("vault_step", StepVault, false);
         Add("wall_climb", WallClimb, false, true);
         Add("side_aerial", SideAerial, true);
+        Add("side_aerial_tuck", SideAerialTuck, true);
+        Add("jump_stride", JumpStride, true);
+        Add("side_step", SideStep, true);
+        Add("supine_aim", Supine, false, true);
+        Add("supine_crawl", SupineCrawl, false, true);
+        Add("suplex", Suplex, false);
+        Add("back_roll", BackRoll, false);
+        Add("two_hand_shove", TwoHandShove, false);
         Add("round_off", RoundOff, false);
         Add("wall_spin", WallSpin, false);
     }
@@ -203,7 +295,8 @@ public static class PoseClips
 
     // The ground speed a walk or run clip was made for, in skeleton units per second at normal rate: how fast its feet go
     // back while they are down. Play it at speed / (this * the skeleton's scale) and the feet don't skate.
-    public static float GaitSpeed(AnimationPlayer player, Skeleton3D sk, string name)
+    // way: +1 for a clip that goes forward, -1 for one that goes backward.
+    public static float GaitSpeed(AnimationPlayer player, Skeleton3D sk, string name, float way = 1f)
     {
         const int samples = 48;
         float length = (float)player.GetAnimation(name).Length, step = length / samples;
@@ -225,7 +318,7 @@ public static class PoseClips
             for (int i = 0; i < samples; i++)
             {
                 Vector3 next = at[(i + 1) % samples];
-                float back = (at[i].Z - next.Z) / step;
+                float back = (at[i].Z - next.Z) / step * way;
                 if (at[i].Y < low + 0.05f && next.Y < low + 0.05f && back > 0f) speeds.Add(back);
             }
         }

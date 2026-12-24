@@ -26,6 +26,20 @@ public partial class ParkourMotor
 
     public bool IsProne { get; private set; }                   // lying down by choice; IsCrawling is true too
 
+    public event Action RolledOver;                             // onto the back, or onto the front again
+
+    public bool IsSupine { get; private set; }                  // prone, but lying on the back; dash turns over
+    [Export] public float SupineSpeed { get; set; } = 0.45f;    // pushing along on the back, as a share of crawling
+
+    // Turns over between front and back, for a host with its own button for it
+    public bool TryTurnOver()
+    {
+        if (!IsProne) return false;
+        IsSupine = !IsSupine;
+        RolledOver?.Invoke();
+        return true;
+    }
+
     private float _crouchAir;
     private float _proneHold;       // seconds slide has been held since crouching, below 0 once let go
     private float _crouchLimit;     // speed, easing down after dropping from a run
@@ -70,6 +84,7 @@ public partial class ParkourMotor
         bool stand = JumpPressed || _crouchAir > 0.15f || (IsProne ? prone : slide);
         Vector3 feet = Body.GlobalPosition;
         if (stand && Fits(feet)) { EndCrouch(); return; }
+        if (IsProne && Input.IsActionJustPressed(DashAction)) TryTurnOver();
         if (IsProne) IsProne = !stand && !slide; // rises as far as there is room for
         else if (prone) GoProne();
         else if (_proneHold >= 0f)
@@ -78,12 +93,14 @@ public partial class ParkourMotor
             if (_proneHold >= ProneHoldTime) GoProne();
         }
 
+        if (!IsProne) IsSupine = false;
+
         Vector3 ahead = feet + Flat(wishDir).LimitLength(1f) * 0.45f;
         bool crouchFits = Fits(feet, CrouchHeight) && Fits(ahead, CrouchHeight);
         if (!IsCrawling && !crouchFits && Fits(ahead, CrawlHeight)) SetCrawl(true);
         else if (IsCrawling && !IsProne && crouchFits) SetCrawl(false);
 
-        float pace = ScaleGroundSpeed(IsCrawling ? CrawlSpeed : CrouchSpeed);
+        float pace = ScaleGroundSpeed(IsSupine ? CrawlSpeed * SupineSpeed : IsCrawling ? CrawlSpeed : CrouchSpeed);
         _crouchLimit = _crouchLimit > pace ? Mathf.MoveToward(_crouchLimit, pace, 12f * dt) : pace;
         Vector3 v = Flat(result.Velocity).LimitLength(_crouchLimit);
         result.Velocity = new Vector3(v.X, result.Velocity.Y, v.Z);
@@ -98,7 +115,7 @@ public partial class ParkourMotor
     private void EndCrouch()
     {
         if (!IsCrouching) return;
-        IsCrouching = IsCrawling = IsProne = false;
+        IsCrouching = IsCrawling = IsProne = IsSupine = false;
         RestoreCollider();
         CrouchEnded?.Invoke();
     }

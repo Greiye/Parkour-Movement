@@ -28,7 +28,7 @@ public static class CombatRules
         return weight > 1f && stun < ShrugOff ? 0f : stun;
     }
 
-    public const float BlockedDamage = 0.2f, BlockStamina = 0.9f, MarkedMult = 1.15f, BuffedMult = 1.25f;
+    public const float BlockedDamage = 0.2f, BlockStamina = 0.9f, MarkedMult = 1.15f, BuffedMult = 1.25f, ExposedMult = 1.5f;
 
     private static Vector3 Flat(Vector3 v) => new(v.X, 0f, v.Z);
 

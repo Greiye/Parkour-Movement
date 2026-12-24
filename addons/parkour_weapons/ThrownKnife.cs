@@ -51,6 +51,7 @@ public partial class ThrownKnife : Node3D
             if (what is IDamageable target)
             {
                 target.TakeHit(Owner_.ThrowDamage, point, way);
+                Owner_.KnifeHit(what, point);
                 if (what is Node3D body) Reparent(body);
                 _loosens = 3f; // targets move and fall over, so it doesn't stay out of reach
                 _out = normal;

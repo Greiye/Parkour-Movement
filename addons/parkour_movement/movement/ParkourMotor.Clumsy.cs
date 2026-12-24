@@ -22,6 +22,7 @@ public partial class ParkourMotor
     public event Action LedgeSlipped;
 
     public bool IsStumbling => _stumbleTimer > 0f;
+    public Vector3 StumbleDirection => _stumbleDir;
     public bool IsFallen { get; private set; }
     public float Clumsiness => ClumsyMovement ? Row.Clumsiness : 0f;
     public float Sway { get; private set; }                         // -1..1, for leaning the model
@@ -35,6 +36,7 @@ public partial class ParkourMotor
     private bool _fallOnLanding;
     private float _mantleCooldown;
     private Vector3 _stumbleDir;
+    private float _stumbleSpeed;
 
     // Pass the player's direction through this before using it, so a clumsy character drifts off course.
     public Vector3 Stagger(Vector3 wishDir) => IsBalancing ? wishDir : wishDir.Rotated(Vector3.Up, Mathf.DegToRad(SwayAngle) * Sway);
@@ -74,6 +76,8 @@ public partial class ParkourMotor
     {
         _stumbleTimer = 0.55f;
         _steady = 1.6f;
+        Pain(StumbleHurts, "stumble");
+        _stumbleSpeed = Mathf.Min(Flat(Body.Velocity).Length(), ScaleGroundSpeed(4.5f));
         _stumbleDir = heading.LengthSquared() > 0.01f ? Flat(heading).Normalized() : Vector3.Zero;
         Stumbled?.Invoke();
     }
@@ -81,7 +85,9 @@ public partial class ParkourMotor
     private void StepStumble(float dt, ref StepResult result)
     {
         _stumbleTimer -= dt;
-        Vector3 v = _stumbleDir * ScaleGroundSpeed(2f);
+        // Catching steps: the speed they had runs out as they find their feet
+        _stumbleSpeed = Mathf.Lerp(_stumbleSpeed, ScaleGroundSpeed(1.5f), 1f - Mathf.Exp(-6f * dt));
+        Vector3 v = _stumbleDir * _stumbleSpeed;
         result.Velocity = new Vector3(v.X, result.Velocity.Y, v.Z);
         result.JumpConsumed = true;
     }
@@ -104,6 +110,7 @@ public partial class ParkourMotor
         _gettingUp = false;
         _fallTimer = 0f;
         Fell?.Invoke(forward);
+        Pain(FallHurts, "fall");
     }
 
     private void StepFallen(float dt, bool onFloor, ref StepResult result)
@@ -113,15 +120,23 @@ public partial class ParkourMotor
         Vector3 v = Body.Velocity;
         result.Velocity = new Vector3(v.X * keep, result.Velocity.Y, v.Z * keep);
         result.JumpConsumed = true;
+        if (IsPronedOut && !_gettingUp && onFloor && (Input.IsActionPressed(SlideAction) || PronePressed()))
+        {
+            // Stays down: ordinary prone from here
+            IsFallen = IsPronedOut = false;
+            GotUp?.Invoke();
+            StartCrouch(true, ref result);
+            return;
+        }
         const float drop = 0.6f; // time taken to hit the ground
-        if (!_gettingUp && _fallTimer >= drop + DownTime) { _gettingUp = true; GettingUp?.Invoke(); }
+        if (!_gettingUp && _fallTimer >= drop + DownTime) { _gettingUp = true; IsPronedOut = false; GettingUp?.Invoke(); }
         if (_fallTimer >= drop + DownTime + GetUpTime) StandUp();
     }
 
     private void StandUp()
     {
         if (!IsFallen) return;
-        IsFallen = _gettingUp = false;
+        IsFallen = _gettingUp = IsPronedOut = false;
         _steady = 2f;
         GotUp?.Invoke();
     }

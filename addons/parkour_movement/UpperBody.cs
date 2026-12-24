@@ -11,12 +11,14 @@ public partial class UpperBody : SkeletonModifier3D
     public float Attention { get; set; } = 1f;      // set by the host, 0..1: 0 while aiming or in first person
     public bool WatchObstacles { get; set; } = true;    // glances up at the wall or ledge ahead
 
+    public float Square { get; set; }               // set by the host: turns the chest this far round over the hips, radians
+
     public float Yaw { get; private set; }          // how far the head is turned now, radians
     public float Pitch { get; private set; }        // up is positive
     public float Breath { get; private set; }       // -1..1
 
     private readonly int[] _bones = new int[4];     // lower chest, upper chest, neck, head
-    private float _weight, _breathTime, _look, _puff;
+    private float _weight, _breathTime, _look, _puff, _square;
     private Vector3? _interest;
     private PhysicsRayQueryParameters3D _ray;
 
@@ -93,6 +95,13 @@ public partial class UpperBody : SkeletonModifier3D
 
         Vector3 right = Vector3.Up.Cross(facing).Normalized(); // turning about it by a positive angle nods down
         if (right == Vector3.Zero) return;
+        _square = Mathf.Lerp(_square, Free ? Square : 0f, 1f - Mathf.Exp(-12f * dt));
+        for (int n = 0; n < 2 && Mathf.Abs(_square) > 0.001f; n++)
+        {
+            Transform3D pose = sk.GetBoneGlobalPose(_bones[n]);
+            pose.Basis = new Basis(world.Inverse() * new Quaternion(Vector3.Up, _square * 0.5f) * world) * pose.Basis;
+            sk.SetBoneGlobalPose(_bones[n], pose);
+        }
         float[] share = { 0.08f, 0.14f, 0.3f, 0.48f };
         for (int n = 0; n < 4; n++)
         {

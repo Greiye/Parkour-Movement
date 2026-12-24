@@ -13,6 +13,7 @@ public class GrapplerKit : ClassKit
     [
         new("grap_grab", PadSlot.B), new("grap_command_grab", PadSlot.RT), new("grap_palm", PadSlot.X), new("grap_charge", PadSlot.Y), new("grap_guard_pin", PadSlot.LT),
         new("grap_dodge", PadSlot.RB), new("grap_throw", PadSlot.X), new("grap_slam", PadSlot.Y), new("grap_drop", PadSlot.B),
+        new("grap_suplex", PadSlot.RB), new("grap_lift", PadSlot.RT), new("grap_disarm", PadSlot.LB),
     ];
 
     public Hold Hold { get; } = new();
@@ -20,21 +21,28 @@ public class GrapplerKit : ClassKit
     private static readonly Strike
         Grab = new(1.15f, 1.3f, 2f, 0.12f, 0.45f) { Knockback = 0f, Unblockable = true, Left = true },
         CommandGrab = new(1.45f, 1.1f, 4f, 0.35f, 0.6f) { Knockback = 0f, Unblockable = true },
+        Disarm = new(1.5f, 1.6f, 0f, 0.12f, 0.4f) { Knockback = 2f, Stun = 0.9f, Unblockable = true, Both = true },
         Palm = new(1.3f, 1.4f, 7f, 0.08f, 0.2f),
         Charge = new(1.4f, 1.6f, 10f, 0.16f, 0.35f) { Knockback = 8f };
+
+    public event Action<Combatant> Slammed;
+    public event Action<Combatant> Disarmed;    // their weapon is gone
 
     private float _slamIn;      // counts down to the slam of a command grab
     private bool Holding => Hold.Victim != null;
 
-    public override float MoveScale => !Holding ? 1f : Hold.Pinning ? 0f : 0.55f;
+    public override float MoveScale => !Holding ? 1f : Hold.Pinning || Hold.Move == HoldMove.Suplex ? 0f : Hold.Move == HoldMove.Overhead ? 0.4f : 0.55f;
     public override bool BlocksJump => Holding;
 
     public override string Label(PadSlot slot) => (slot, Holding) switch
     {
-        (PadSlot.X, true) => "Throw",
-        (PadSlot.Y, true) => "Slam",
+        (_, true) when Hold.Move == HoldMove.Suplex => "",
+        (PadSlot.X, true) => Hold.Move == HoldMove.Overhead ? "Hurl" : "Throw",
+        (PadSlot.Y, true) => Hold.Move == HoldMove.Overhead ? "Slam down" : "Slam",
         (PadSlot.B, true) => "Drop",
-        (PadSlot.LT, true) => "Pin (hold)",
+        (PadSlot.LT, true) when Hold.Move == HoldMove.Front => "Pin (hold)",
+        (PadSlot.RB, true) when Hold.Move == HoldMove.Front => "Suplex",
+        (PadSlot.RT, true) when Hold.Move == HoldMove.Front => "Lift overhead",
         (_, true) => "",
         (PadSlot.X, _) => "Palm strike",
         (PadSlot.Y, _) => "Shoulder charge",
@@ -42,6 +50,7 @@ public class GrapplerKit : ClassKit
         (PadSlot.RT, _) => "Command grab",
         (PadSlot.LT, _) => "Guard (hold)",
         (PadSlot.RB, _) => "Dodge roll",
+        (PadSlot.LB, _) => Blade() != null ? "Disarm" : "",
         _ => "",
     };
 
@@ -85,7 +94,13 @@ public class GrapplerKit : ClassKit
         Self.Guarding = Held("grap_guard_pin") && Host.CanAct;
         if (!Host.CanAct || Self.Guarding) return;
 
-        if (Pressed("grap_grab")) Striker.Begin(Grab with { OnHit = v => Seize(v) });
+        if (Blade() is { } armed && Pressed("grap_disarm"))
+        {
+            if (!Self.Spend(12f)) return;
+            Self.Invulnerable = Mathf.Max(Self.Invulnerable, 0.3f); // inside the swing
+            Striker.Begin(Disarm with { Only = armed, OnHit = v => { v.Armed = false; Disarmed?.Invoke(v); } });
+        }
+        else if (Pressed("grap_grab")) Striker.Begin(Grab with { OnHit = v => Seize(v) });
         else if (Pressed("grap_command_grab"))
         {
             if (!Ready("command grab") || !Self.Spend(20f)) return;
@@ -100,6 +115,14 @@ public class GrapplerKit : ClassKit
         }
     }
 
+    // Someone in reach, ahead, with a weapon to take
+    private Combatant Blade()
+    {
+        foreach (var foe in Host.Foes(2.1f))
+            if (foe.Armed && CombatRules.InReach(Self.Body.GlobalPosition, Self.Facing, Disarm.Range, Disarm.Arc, foe.Body.GlobalPosition, foe.Radius)) return foe;
+        return null;
+    }
+
     private void WhileHolding(float dt, Vector3 wishDir)
     {
         Host.StayInCombat();
@@ -110,13 +133,21 @@ public class GrapplerKit : ClassKit
             if ((_slamIn -= dt) <= 0f) Slam(22f, 0.9f);
             return;
         }
-        Hold.Pinning = Held("grap_guard_pin");
+        if (Hold.Move == HoldMove.Suplex) { Host.Recover(0.95f); return; } // on the way over, then up off the floor
+        bool high = Hold.Move == HoldMove.Overhead;
+        if (high && !Hold.IsLifted) return;
+        Hold.Pinning = !high && Held("grap_guard_pin");
+        if (!high && Hold.HeldFor > 0.2f)
+        {
+            if (Pressed("grap_suplex")) { if (Self.Spend(25f)) Hold.Suplex(); return; }
+            if (Pressed("grap_lift")) { if (Self.Spend(20f)) Hold.Lift(); return; }
+        }
         if (Pressed("grap_throw"))
         {
             Hold.Throw(wishDir.LengthSquared() > 0.01f ? wishDir : Self.Facing);
             Host.Recover(0.35f);
         }
-        else if (Pressed("grap_slam")) Slam(16f, 0.6f);
+        else if (Pressed("grap_slam")) { if (high) Slam(26f, 1.1f); else Slam(16f, 0.6f); }
         else if (Hold.HeldFor > 0.2f && Pressed("grap_drop")) Hold.Release();
     }
 
@@ -125,6 +156,8 @@ public class GrapplerKit : ClassKit
         var victim = Hold.Victim;
         Hold.Release();
         victim.Take(new HitInfo { Source = Self, Direction = Self.Facing, Damage = damage, Stun = stun, Unblockable = true });
+        victim.Floored = 1.6f;
+        Slammed?.Invoke(victim);
         Host.Recover(0.45f);
     }
 }

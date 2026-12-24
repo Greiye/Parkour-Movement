@@ -10,17 +10,19 @@ While hanging, vaulting, wall-running or climbing, the buttons are always parkou
 
 ## Gamepad layout
 
+Buttons below have their Xbox names. On a Nintendo-style pad, read them by position: A is the bottom one (`PadButtons.NintendoStyle` relabels the panel).
+
 The same in every class: left stick moves, **A** jumps, vaults and climbs, **R3** locks on, **flicking the right stick** changes target.
 
 | Button | Traversal | Fighter | Fighter, RT held | Rogue | Rogue, LT held | Grappler | Grappler, holding someone |
 |---|---|---|---|---|---|---|---|
 | X | Dash | Light attack, 3-hit chain | Spin | Off hand | | Palm strike | Throw (toward the stick) |
 | Y | Free-running | Heavy attack | Leap | Main hand | | Shoulder charge | Slam |
-| B | Slide, crouch, drop | Shove | Bash | Takedown from behind, else shove | | Grab | Drop |
-| RB | Flip | Dodge roll | Dodge roll | Sidestep | Sidestep | Dodge roll | |
-| LB | Ragdoll | War cry | War cry | | | | |
+| B | Slide, crouch, drop | Two-handed shove | Bash | Takedown from behind, else shove | | Grab | Drop |
+| RB | Flip | Dodge roll | Dodge roll | Sidestep | Sidestep | Dodge roll | Suplex |
+| LB | Ragdoll | War cry | Throw knife | | | Disarm, when they have a weapon | |
 | LT | | Guard | | Aim knives | | Guard | Pin |
-| RT | | Skills (hold) | | | Throw knife | Command grab | |
+| RT | | Skills (hold) | | | Throw knife | Command grab | Lift overhead: X then hurls, Y slams down |
 | L3 | Sprint | Sprint | Sprint | Stealth | Stealth | Sprint | Sprint |
 
 On a keyboard: X left mouse, Y `F`, B `E`, RB `C`, LB `G`, LT right mouse, RT `Q`, L3 `Z`, R3 `Tab`.
@@ -33,6 +35,18 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Fighter | 9 | 130 | Climbs, vaults, rolls, runs up walls | Guards, three skills with cooldowns |
 | Rogue | 12 | 85 | Wall-runs, cat leaps, air dash | Alternate X and Y for up to +40%; double damage from behind; knives stick in walls and can be climbed |
 | Grappler | 8 | 120 | Climbs, vaults, slides, no wall tricks | Grabs go through guard; walls and other people do the damage |
+
+The Fighter fights with a knife, and carries two to throw.
+
+## Pushing
+
+Without a class or with weapons away, running into someone shoves them with both hands (`Shover`). It costs stamina, and for 1.2 s
+after it a hit on the one who shoved does half as much again (`Combatant.Exposed`, `CombatRules.ExposedMult`).
+
+## Being held and thrown
+
+`Combatant.HeldPose` and `HeldPoseWeight` say where the model of someone being held goes, and `Floored` how long they stay on their back.
+`demo/CombatDummy.cs` shows how to follow them.
 
 ## Weight
 

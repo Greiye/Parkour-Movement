@@ -22,6 +22,8 @@ public partial class PauseMenu : CanvasLayer
     private HSlider _agility, _station, _slowSpeed;
     private Label _agilityLabel, _stationLabel, _slowLabel;
     private Button _go;
+    private readonly List<(CheckButton Button, System.Func<bool> Now)> _more = new();
+    private bool _stationPressed;
     private readonly List<(CheckButton Button, MoveSet Set)> _sets = new();
     private bool _usingPad;
     private bool _hudWasVisible;
@@ -71,8 +73,15 @@ public partial class PauseMenu : CanvasLayer
         _station = new HSlider { MinValue = 0, MaxValue = TestStations.All.Length - 1, Step = 1 };
         _station.ValueChanged += _ => ShowStation();
         left.AddChild(_station);
+        // Straight from the slider too. On letting go, so the press doesn't also jump
+        _station.GuiInput += e =>
+        {
+            if (e.IsActionPressed("ui_accept")) _stationPressed = true;
+            else if (e.IsActionReleased("ui_accept") && _stationPressed) { _stationPressed = false; _station.AcceptEvent(); GoToStation(); }
+        };
+        _station.FocusExited += () => _stationPressed = false;
         _go = new Button { Text = "Go to this station" };
-        _go.Pressed += () => { Close(); Stations.Go((int)_station.Value); };
+        _go.Pressed += GoToStation;
         left.AddChild(_go);
         _magic = new CheckButton { Text = "Magic moves" };
         _magic.Toggled += on => { Player.Motor.AllowMagic = on; Refresh(); };
@@ -97,6 +106,26 @@ public partial class PauseMenu : CanvasLayer
         _slowSpeed = new HSlider { MinValue = 10, MaxValue = 90, Step = 5 };
         _slowSpeed.ValueChanged += value => { Player.SlowMotion.Scale = (float)value / 100f; ShowSlowSpeed(); };
         left.AddChild(_slowSpeed);
+        void Add(string text, System.Func<bool> now, System.Action<bool> set)
+        {
+            var button = new CheckButton { Text = text };
+            button.Toggled += on => { set(on); Refresh(); };
+            left.AddChild(button);
+            _more.Add((button, now));
+        }
+        var motor = Player.Motor;
+        Add("Limb climbing", () => motor.LimbClimbing, on => motor.LimbClimbing = on);
+        Add("Tucked side aerials", () => Player.Animator.TuckedAerials, on => Player.Animator.TuckedAerials = on);
+        Add("Move limbs in ragdoll", () => motor.Ragdoll.LimbControl, on => motor.Ragdoll.LimbControl = on);
+        Add("Grab things in ragdoll", () => motor.Ragdoll.CanGrab, on => motor.Ragdoll.CanGrab = on);
+        Add("Falls and mistakes hurt", () => motor.FallDamage, on => motor.FallDamage = on);
+        Add("Hand on nearby walls", () => Player.Animator.Hands.TouchWalls, on => Player.Animator.Hands.TouchWalls = on);
+        Add("Push enemies by running", () => Player.Classes.Shover.Enabled, on => Player.Classes.Shover.Enabled = on);
+        Add("Aim sway", () => Player.Camera.AimSway, on => Player.Camera.AimSway = on);
+        Add("Practice enemies", () => Player.Enemies, on => Player.Enemies = on);
+        Add("Hit sounds", () => Player.HitSounds.Enabled, on => Player.HitSounds.Enabled = on);
+        Add("Moves panel without a class", () => Player.Pad.AlwaysShown, on => Player.Pad.AlwaysShown = on);
+        Add("Pad labels: B at the bottom", () => PadButtons.NintendoStyle, on => PadButtons.NintendoStyle = on);
         _vault = new CheckButton { Text = $"Auto vault (agility {Player.Motor.AutoVaultRating}+)" };
         _vault.Toggled += on => Player.Motor.AutoVault = on;
         left.AddChild(_vault);
@@ -146,7 +175,7 @@ public partial class PauseMenu : CanvasLayer
             if (_usingPad != pad && Visible) { _usingPad = pad; Refresh(); }
             _usingPad = pad;
         }
-        // B closes when let go, so the press doesn't also crouch the player
+        // The right button closes when let go, so the press doesn't also crouch the player
         bool back = Visible && e is InputEventJoypadButton && e.IsActionReleased("ui_cancel");
         if (!back && !e.IsActionPressed("pause")) return;
         if (Visible) Close(); else Open();
@@ -180,6 +209,7 @@ public partial class PauseMenu : CanvasLayer
         _attempt.SetPressedNoSignal(Player.Motor.AttemptBeyondSkill);
         _smooth.SetPressedNoSignal(Player.Smoother.Enabled);
         _tilt.SetPressedNoSignal(Player.Camera.FirstPersonTilt);
+        foreach (var (button, now) in _more) button.SetPressedNoSignal(now());
         _slowSpeed.SetValueNoSignal(Mathf.Round(Player.SlowMotion.Scale * 100f));
         ShowSlowSpeed();
         _station.SetValueNoSignal(Stations.Current);
@@ -207,10 +237,12 @@ public partial class PauseMenu : CanvasLayer
         Refresh();
     }
 
+    private void GoToStation() { Close(); Stations.Go((int)_station.Value); }
+
     private void ShowStation()
     {
         var station = TestStations.All[(int)_station.Value];
-        _stationLabel.Text = $"Station {(int)_station.Value + 1} of {TestStations.All.Length}: {station.Title}";
+        _stationLabel.Text = $"Station {(int)_station.Value + 1} of {TestStations.All.Length}: {station.Title}{(_usingPad ? $"  ({PadButtons.Name(JoyButton.A)} goes there)" : "  (Enter goes there)")}";
     }
 
     private void ShowSlowSpeed() => _slowLabel.Text = $"Slow motion speed: {_slowSpeed.Value:0}%";
@@ -220,6 +252,7 @@ public partial class PauseMenu : CanvasLayer
         var motor = Player.Motor;
         var row = motor.Row;
         _agilityLabel.Text = $"Agility {row.Rating} ({row.Label})";
+        ShowStation();
 
         var text = new StringBuilder("[table=3]");
         string group = "";
@@ -243,8 +276,9 @@ public partial class PauseMenu : CanvasLayer
 
     private static readonly MoveInfo SlowMove = new("Weapons", "Slow motion", null, "{slowmo} on and off");
 
-    private static string Limit(MoveInfo move, AgilityRow row) => move.Name switch
+    private string Limit(MoveInfo move, AgilityRow row) => move.Name switch
     {
+        "Sprint" when Player.Motor.UseStamina => $"tires in {Player.Motor.SprintLasts:0} s",
         "Wall kick" => $"{row.WallKicks} in a row",
         "Wall run" => $"{row.WallRuns} x {row.WallRunTime:0.0} s",
         "Second air dash" => $"{row.AirDashes} in the air",

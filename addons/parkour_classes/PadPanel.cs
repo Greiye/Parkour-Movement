@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using ParkourMovement;
 
 namespace ParkourClasses;
 
@@ -10,14 +11,20 @@ public partial class PadPanel : Control
     public ClassController Classes { get; set; }
     public Camera3D Camera { get; set; }
     public bool UsingPad { get; set; } = true;                              // false names keys instead
+    public Dictionary<PadSlot, string> KeyNames { get; set; } = new();      // the keyboard's names for the slots outside combat, where they differ
     public Dictionary<PadSlot, string> ParkourText { get; set; } = new();   // what the slots do outside combat
 
     private static readonly Color Faint = new(1f, 1f, 1f, 0.3f), Back = new(0.05f, 0.07f, 0.1f, 0.72f), Lit = new(0.56f, 0.82f, 0.86f);
     private const float Wide = 500f, High = 236f;
     private Font _font;
 
+    public System.Func<PadSlot, string> TextNow { get; set; }              // the same, but asked for every frame; wins when it isn't null
+    public System.Func<string> JumpText { get; set; }                       // what the bottom button does outside combat
+    public System.Func<string> Note { get; set; }                           // one line under the bars, without a class
+    public bool AlwaysShown { get; set; } = true;                           // also without a class
+
     // L3 stays the host's sprint unless the class takes it
-    public string TextFor(PadSlot slot) => Classes.KitHasButtons && (slot != PadSlot.L3 || Classes.Kit.ClaimsSprintToggle) ? Classes.Kit.Label(slot) : ParkourText.GetValueOrDefault(slot, "");
+    public string TextFor(PadSlot slot) => Classes.KitHasButtons && (slot != PadSlot.L3 || Classes.Kit.ClaimsSprintToggle) ? Classes.Kit.Label(slot) : TextNow?.Invoke(slot) ?? ParkourText.GetValueOrDefault(slot, "");
 
     public override void _Ready()
     {
@@ -29,19 +36,18 @@ public partial class PadPanel : Control
 
     public override void _Process(double delta)
     {
-        Visible = Classes.Kit != null;
+        Visible = Classes.Kit != null || AlwaysShown;
         if (Visible) QueueRedraw();
     }
 
     public override void _Draw()
     {
-        if (Classes.Kit == null) return;
         Vector2 o = Size - new Vector2(Wide + 16f, High + 16f);
         DrawRect(new Rect2(o, Wide, High), Back);
         var self = Classes.Self;
         Bar(o + new Vector2(12f, 26f), 230f, self.Health / self.MaxHealth, new Color(0.85f, 0.35f, 0.3f), $"Health {self.Health:0}");
         Bar(o + new Vector2(258f, 26f), 230f, self.Stamina / 100f, new Color(0.45f, 0.75f, 0.4f), $"Stamina {self.Stamina:0}");
-        Write(o + new Vector2(12f, 54f), $"{Classes.Kit.Definition.Name}: {(Classes.InCombat ? Classes.Kit.Status : "weapons away")}", 13, Lit);
+        Write(o + new Vector2(12f, 54f), Classes.Kit == null ? $"No class   {Note?.Invoke()}" : $"{Classes.Kit.Definition.Name}: {(Classes.InCombat ? Classes.Kit.Status : "weapons away")}", 13, Lit);
 
         // Left column reads left to right, right column mirrors it, as on the pad
         Row(o, 0, false, PadSlot.LT); Row(o, 0, true, PadSlot.RT);
@@ -49,8 +55,9 @@ public partial class PadPanel : Control
         Row(o, 2, false, PadSlot.L3); Row(o, 2, true, PadSlot.Y);
         Row(o, 3, true, PadSlot.X);
         Row(o, 4, true, PadSlot.B);
-        Row(o, 3, false, UsingPad ? "R3" : "Tab", Classes.InCombat && Classes.Target != null ? "Weapons away" : "Lock on", false);
-        Row(o, 4, false, UsingPad ? "A" : "Space", Classes.BlocksJump ? "" : "Jump, vault, climb", false);
+        Row(o, 3, false, Classes.Kit == null ? (UsingPad ? "R3" : "T") : UsingPad ? "R3" : "Tab", Classes.Kit == null ? "Camera" : Classes.InCombat && Classes.Target != null ? "Weapons away" : "Lock on", false);
+        bool jump = UsingPad ? Input.IsJoyButtonPressed(0, JoyButton.A) : Input.IsPhysicalKeyPressed(Key.Space);
+        Row(o, 4, false, UsingPad ? PadButtons.Name(JoyButton.A) : "Space", Classes.BlocksJump ? "" : Classes.KitHasButtons ? "Jump, vault, climb" : JumpText?.Invoke() ?? "Jump, vault, climb", jump);
 
         if (IsInstanceValid(Classes.Target) && Classes.Target.IsInsideTree() && Camera != null) Marker(Classes.Target);
     }
@@ -60,7 +67,7 @@ public partial class PadPanel : Control
         var (button, axis, key, mouse) = PadLayout.For(slot);
         bool down = (button != JoyButton.Invalid && Input.IsJoyButtonPressed(0, button)) || (axis != JoyAxis.Invalid && Input.GetJoyAxis(0, axis) > 0.5f)
             || (key != Key.None && Input.IsPhysicalKeyPressed(key)) || (mouse != MouseButton.None && Input.IsMouseButtonPressed(mouse));
-        Row(o, row, right, PadLayout.Name(slot, UsingPad), TextFor(slot), down);
+        Row(o, row, right, !UsingPad && !Classes.KitHasButtons && KeyNames.TryGetValue(slot, out string own) ? own : PadLayout.Name(slot, UsingPad), TextFor(slot), down);
     }
 
     private static Color ButtonColor(string name) => name switch
