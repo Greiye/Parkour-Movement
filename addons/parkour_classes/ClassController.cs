@@ -228,7 +228,7 @@ public partial class ClassController : Node
     // At a sprint the dodge button slides instead, and the motor hears it as its own
     private string SlideButton()
     {
-        if (!CanDodge || !Sprinting || !Self.Body.IsOnFloor() || !Motor.Row.Has(Maneuver.Slide)) return null;
+        if (!CanDodge || Kit.Performing || !Sprinting || !Self.Body.IsOnFloor() || !Motor.Row.Has(Maneuver.Slide)) return null;
         return Kit.ActionOn(PadSlot.RB) is { } dodge && Input.IsActionJustPressed(dodge) && (Self.Body.Velocity with { Y = 0f }).Length() >= Motor.SlideMinSpeed ? dodge : null;
     }
 
