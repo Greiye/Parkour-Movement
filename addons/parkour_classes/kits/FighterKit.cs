@@ -9,6 +9,7 @@ public class FighterKit : ClassKit
 {
     public override ClassDefinition Definition { get; } = new("Fighter", 9, 1f, MoveSet.Climbing | MoveSet.Parkour, [], 130f, 1.2f)
     {
+        Shirt = new(0.1f, 0.32f, 0.8f),
         Learns = new() { [ParkourWeapons.WeaponFamily.Blades] = 1.25f, [ParkourWeapons.WeaponFamily.Unarmed] = 1.25f },
     };
 

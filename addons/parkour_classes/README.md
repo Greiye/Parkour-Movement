@@ -155,4 +155,4 @@ Give the player a `Combatant` and a `Striker` (its `Fighter` is that combatant),
 and your ground acceleration by `Grip`, add `Self.Push` to the velocity, and jump on `step.Jump` only when `BlocksJump` is false. Put the player on `Combatant.FighterLayer`, and opponents on that layer only,
 because the motor climbs whatever is on layer 1. `demo/DemoPlayer.cs` is a full example. `Classes.Use(new RogueKit())` picks a class; `Use(null)` is plain parkour.
 
-A new class is one file that extends `ClassKit`: its `Definition`, its `Actions`, a `Label` for each button, the same for its `Sheet`, and `Tick`. `FighterKit` is the simplest to copy.
+A new class is one file that extends `ClassKit`: its `Definition` (with a `Shirt` color, so it can be told apart), its `Actions`, a `Label` for each button, the same for its `Sheet`, and `Tick`. `FighterKit` is the simplest to copy.

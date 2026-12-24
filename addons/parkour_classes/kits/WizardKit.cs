@@ -9,7 +9,7 @@ namespace ParkourClasses;
 // Writes spells a glyph at a time. The first says what it is made of, the second how it goes, the last what shape it takes. Good ones are written ahead of time.
 public class WizardKit : ClassKit
 {
-    public override ClassDefinition Definition { get; } = new("Wizard", 6, 0.95f, MoveSet.All, [Maneuver.Slide], 85f, 0.95f);
+    public override ClassDefinition Definition { get; } = new("Wizard", 6, 0.95f, MoveSet.All, [Maneuver.Slide], 85f, 0.95f) { Shirt = new(0.05f, 0.11f, 0.38f) };
 
     public override KitAction[] Actions { get; } =
     [

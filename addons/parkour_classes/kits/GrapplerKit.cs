@@ -7,7 +7,7 @@ namespace ParkourClasses;
 // Takes hold of people and decides where they land. The buttons mean something else while someone is held.
 public partial class GrapplerKit : ClassKit
 {
-    public override ClassDefinition Definition { get; } = new("Grappler", 8, 0.95f, MoveSet.Climbing, [Maneuver.Vault, Maneuver.Slide], 120f, 1.5f) { Learns = new() { [ParkourWeapons.WeaponFamily.Unarmed] = 1.5f } };
+    public override ClassDefinition Definition { get; } = new("Grappler", 8, 0.95f, MoveSet.Climbing, [Maneuver.Vault, Maneuver.Slide], 120f, 1.5f) { Shirt = new(0.36f, 0.02f, 0.17f), Learns = new() { [ParkourWeapons.WeaponFamily.Unarmed] = 1.5f } };
 
     public override KitAction[] Actions { get; } =
     [

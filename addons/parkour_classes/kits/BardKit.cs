@@ -9,7 +9,7 @@ namespace ParkourClasses;
 // and the finale lets it all go.
 public class BardKit : ClassKit
 {
-    public override ClassDefinition Definition { get; } = new("Bard", 9, 1f, MoveSet.All, [], 100f);
+    public override ClassDefinition Definition { get; } = new("Bard", 9, 1f, MoveSet.All, [], 100f) { Shirt = new(0.95f, 0.42f, 0.68f) };
 
     public override KitAction[] Actions { get; } =
     [
