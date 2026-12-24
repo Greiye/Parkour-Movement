@@ -75,7 +75,7 @@ public partial class StepFeet : Node
     private Vector3 _pushFrom;
     private PhysicsRayQueryParameters3D _ray;
 
-    private bool CanFit => FitGround && Motor.Body.IsOnFloor() && !(Motor.IsCrawling || Motor.IsSliding || Motor.IsRolling || Motor.IsFlipping || Motor.IsVaulting || Motor.IsRagdolling
+    private bool CanFit => FitGround && Motor.Body.IsOnFloor() && !(Motor.IsCrawling || Motor.IsSliding || Motor.IsRolling || Motor.IsFlipping || Motor.IsHandstanding || Motor.IsVaulting || Motor.IsRagdolling
         || Motor.IsFallen || Motor.IsBalancing || Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing || Motor.IsMantling || Motor.IsLunging || Motor.IsWallClimbing || Motor.IsWallRunning);
 
     // Height of the ground under a foot compared with the body's, and its slope
@@ -113,7 +113,7 @@ public partial class StepFeet : Node
         }
         float quick = 1f - Mathf.Exp(-(on ? 18f : 30f) * dt);
         (_fitLeft, _fitRight) = (Mathf.Lerp(_fitLeft, left, quick), Mathf.Lerp(_fitRight, right, quick));
-        (_tiltLeft, _tiltRight) = (_tiltLeft.Slerp(tiltLeft, quick), _tiltRight.Slerp(tiltRight, quick));
+        (_tiltLeft, _tiltRight) = (_tiltLeft.Slerp(tiltLeft, quick).Normalized(), _tiltRight.Slerp(tiltRight, quick).Normalized()); // rounding adds up, and Slerp then throws
         HipDrop = Mathf.Lerp(HipDrop, Mathf.Clamp(-Mathf.Min(left, right), 0f, FitRange), 1f - Mathf.Exp(-12f * dt));
         if (!on && HipDrop < 0.001f) HipDrop = 0f;
     }
@@ -189,7 +189,7 @@ public partial class StepFeet : Node
     public override void _Process(double delta)
     {
         Ik.Floor = Motor.Body.IsOnFloor() && !(Motor.IsRagdolling || Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing || Motor.IsMantling || Motor.IsVaulting
-            || Motor.IsFlipping || Motor.IsWallClimbing || Motor.IsWallRunning) ? 0.07f : 0f;
+            || Motor.IsFlipping || Motor.IsHandstanding || Motor.IsWallClimbing || Motor.IsWallRunning) ? 0.07f : 0f;
         Fit((float)delta);
         Lock((float)delta);
         _climb = Mathf.MoveToward(_climb, Motor.IsLimbClimbing ? 1f : 0f, (float)delta * 6f);

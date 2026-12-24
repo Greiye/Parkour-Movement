@@ -27,6 +27,7 @@ public partial class Hold
         [HoldMove.Snapdown] = new(0.35f, 18f, 1f, 1.9f, new(1.35f, 0f), new(-1f, 0f), 0f) { FaceDown = true, Then = GroundPosition.BackControl, Clip = "snapdown" },
         [HoldMove.Tackle] = new(0.4f, 16f, 0.8f, 2f, new(1.5f, 0f), new(1f, 0f), 0.1f) { Then = GroundPosition.FullMount, Clip = "tackle" },
         [HoldMove.Powerbomb] = new(0.95f, 32f, 1.5f, 2.4f, new(1.3f, 0f), new(1f, 0f), 0f) { Then = GroundPosition.FullMount, Clip = "powerbomb" },
+        [HoldMove.Hurricanrana] = new(0.55f, 22f, 1.2f, 2f, new(-1.1f, 0f), new(1f, 0f), 0f) { Over = true, Clip = "hurricanrana" },
         [HoldMove.AnklePick] = new(0.4f, 6f, 0.3f, 0f, new(1.35f, 0f), new(1f, 0f), 0f) { Clip = "ankle_pick" },
     };
 
@@ -142,6 +143,7 @@ public partial class Hold
             victim.Floored = 1.7f;
             Slump(victim, ahead);
             if (other != null) Hurt(other, 10f, 0.6f, ahead, 7f);
+            else Prop.Rammed(hit.GetCollider(), 45f, hit.GetPosition(), ahead);
             Landed?.Invoke(other == null ? Landing.Splat : Landing.Crash);
         }
         else if (MoveProgress >= 1f) Move = HoldMove.Front;
@@ -166,7 +168,8 @@ public partial class Hold
 
         Vector3 from = Fighter.Body.GlobalPosition + Vector3.Up * 0.9f, along = Vector3.Up.Cross(_out);
         var ray = PhysicsRayQueryParameters3D.Create(from, from + _out * 1.9f, 1, new Godot.Collections.Array<Rid> { Fighter.Body.GetRid(), Victim.Body.GetRid() });
-        if (_moveTime > 0.3f && Fighter.Body.GetWorld3D().DirectSpaceState.IntersectRay(ray).Count > 0)
+        using var met = _moveTime > 0.3f ? Fighter.Body.GetWorld3D().DirectSpaceState.IntersectRay(ray) : null;
+        if (met is { Count: > 0 } && !Prop.Rammed(met["collider"].AsGodotObject(), 60f, met["position"].AsVector3(), along))
         {
             var victim = Victim;
             Release();

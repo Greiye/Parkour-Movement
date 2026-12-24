@@ -977,8 +977,13 @@ public partial class ParkourSmokeTest : Node
         Check("No backflip at agility 12", !(await DoFlip(12, "")).flipped, "stays");
         var (right, _, _) = await DoFlip(14, "right");
         var (left, _, _) = await DoFlip(14, "left");
+        var kind = FlipKind.Back;
+        void Note(FlipKind k) => kind = k;
         Check("Side aerials at agility 14", right.X > 3f && left.X < -3f && Mathf.Abs(right.Z) < 0.3f, $"{right.X:0.0} m, {left.X:0.0} m");
-        Check("No side aerial at agility 13", !(await DoFlip(13, "right")).flipped, "stays");
+        _player.Motor.FlipStarted += Note;
+        await DoFlip(13, "right");
+        _player.Motor.FlipStarted -= Note;
+        Check("A cartwheel instead at agility 13", kind == FlipKind.CartRight, $"{kind}");
         await Frames(10);
         Check("Stands level after flips", Mathf.Abs(_player.Visual.Rotation.Z) < 0.05f, $"{_player.Visual.Rotation.Z:0.00} rad");
     }
@@ -1539,7 +1544,7 @@ public partial class ParkourSmokeTest : Node
         // Every sound has a recording
         var recorded = MoveRecordings.Load(sounds.Recordings);
         int takes = recorded.Values.Select(r => r.Stream).OfType<AudioStreamRandomizer>().Sum(r => r.StreamsCount);
-        Check("Recordings are found", recorded.Count == 55 && takes > recorded.Count, $"{recorded.Count} sounds, {takes} takes");
+        Check("Recordings are found", recorded.Count == 78 && takes > recorded.Count, $"{recorded.Count} sounds, {takes} takes");
         Check("Without the folder nothing is recorded", MoveRecordings.Load("res://nowhere").Count == 0, "falls back to synthesised");
 
         // The slide goes on for as long as the character slides
@@ -1667,17 +1672,29 @@ public partial class ParkourSmokeTest : Node
         }
         await Place(new Vector3(-16f, 0.05f, -24f), 8);
         var flat = await Heights(_ => 0f);
-        string bad = "";
+        string bad = "", broke = "";
+        var feet = _player.Animator.GetChildren().OfType<StepFeet>().First();
         foreach (float yaw in new[] { 0f, 1.57f, 3.14f })
         {
             var slope = Slab(new Vector3(8f, 1f, 8f), new Vector3(0f, 30f, 0f), 0.45f);
             await Place(new Vector3(0f, 30.8f, 0f), 8, yaw);
             var on = await Heights(p => slope.GlobalPosition.Y + 0.5f / Mathf.Cos(0.45f) - Mathf.Tan(0.45f) * p.Z);
             if (Mathf.Abs(on.Left - flat.Left) > 0.04f || Mathf.Abs(on.Right - flat.Right) > 0.04f) bad += $" {yaw:0.0}: {on.Left - flat.Left:0.00}, {on.Right - flat.Right:0.00};";
+            // On and off it in the smallest steps: rounding errors must not add up
+            try
+            {
+                for (int i = 0; i < 10000; i++)
+                {
+                    if (i % 200 == 0) _player.GlobalPosition += Vector3.Right * (i % 400 == 0 ? 20f : -20f);
+                    feet._Process(0.001);
+                }
+            }
+            catch (InvalidOperationException e) { broke = e.Message; }
             slope.QueueFree();
             await Frames(1);
         }
         Check("Feet stand on a slope, whichever way it faces", bad == "", bad == "" ? $"ankles {flat.Left:0.00} m up, as on the flat" : bad);
+        Check("Feet go on and off a slope for long at a high frame rate", broke == "", broke == "" ? "steady" : broke);
         // One foot on a kerb
         Slab(new Vector3(8f, 1f, 8f), new Vector3(0f, 29.5f, 0f));
         Slab(new Vector3(2f, 0.2f, 4f), new Vector3(1.02f, 30.1f, 0f));
@@ -2116,6 +2133,7 @@ public partial class ParkourSmokeTest : Node
         string keys = menu.MovesText;
         Check("Moves list shows keys and unlocks", keys.Contains("Hold C, or Z") && keys.Contains("Agility 14") && !keys.Contains("{") && !keys.Contains("not bound"), $"{MoveList.All.Length} moves");
         async Task Down(int times) { for (int i = 0; i < times; i++) await Button(JoyButton.DpadDown); }
+        async Task ToGroup(string name) { for (int i = 0; i < 20 && Lit() != name; i++) await Button(JoyButton.DpadDown); }     // however many come before it
         await Down(3); // past the class and the moves list, to Movement
         await Button(JoyButton.DpadRight);
         await Down(3);
@@ -2145,14 +2163,14 @@ public partial class ParkourSmokeTest : Node
         // Pick a station and the slow motion speed, by gamepad
         GetNode<TestStations>("ParkourTest/Stations").Go(0);
         await Button(JoyButton.Start);
-        await Down(11); // Practice
+        await ToGroup("Practice");
         for (int i = 0; i < 4; i++) await Button(JoyButton.DpadRight);
         await Button(JoyButton.A); // straight from the slider
         await Frames(3);
         var third = TestStations.All[3];
         Check("Picks a test station in the menu", !menu.Visible && _player.Motor.Row.Rating == third.Rating && _player.GlobalPosition.DistanceTo(third.Position) < 0.3f, third.Title);
         await Button(JoyButton.Start);
-        await Down(11);
+        await ToGroup("Practice");
         await Button(JoyButton.A);
         await Down(4);
         for (int i = 0; i < 3; i++) await Button(JoyButton.DpadRight);
@@ -2457,7 +2475,7 @@ public partial class ParkourSmokeTest : Node
         async Task Flip(int rating, string hold) { await DoFlip(rating, hold); await Frames(20); }
         await Try("Backflip attempt", 8, "Backflip", true, () => Flip(8, ""));
         await Try("Backflip attempt", 12, "Backflip", true, () => Flip(12, ""));
-        await Try("Side aerial attempt", 1, "SideAerial", true, () => Flip(1, "right"));
+        await Try("Cartwheel attempt", 1, "Cartwheel", true, () => Flip(1, "right"));
         await Try("Round-off attempt", 8, "RoundOff", true, () => Chain(8, 0f, 0));
         await Try("Wall run attempt", 9, "WallRun", false, async () => { await WallRun(9, false); await Frames(60); });
         await Try("Wall run attempt", 4, "WallRun", true, async () => { await WallRun(4, false); await Frames(60); });

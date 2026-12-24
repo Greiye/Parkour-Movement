@@ -11,7 +11,7 @@ public class FighterKit : ClassKit
     {
         Shirt = new(0.1f, 0.32f, 0.8f),
         Learns = new() { [ParkourWeapons.WeaponFamily.Blades] = 1.25f, [ParkourWeapons.WeaponFamily.Unarmed] = 1.25f },
-        LearnsKind = new() { [ParkourWeapons.WeaponFamiliarity.Sword] = 1.6f },       // nobody learns the sword faster
+        LearnsKind = new() { [ParkourWeapons.WeaponFamiliarity.Sword] = 1.6f },
     };
 
     public override KitAction[] Actions { get; } =

@@ -16,10 +16,13 @@ public sealed record HitInfo
 
     public float Poise { get; init; }               // how much balance it knocks out of them. Out of balance, they stagger
     public bool Ranged { get; init; }               // an arrow or a bolt: parrying it does nothing to whoever sent it
+    public bool Returns { get; init; }              // flies home by itself, so it can't be sent back
     public bool NeverKills { get; init; }           // leaves at least 1 health
     public float Recover { get; init; }             // seconds the attacker needs afterward, longer when parried
     public bool Swept { get; init; }                // a steered sword's: it has already got past any blade in its way
     public bool OnBlade { get; init; }              // and this one didn't: a steered blade stopped it
+
+    public float Drain { get; init; }               // breath knocked out of them, half as much through a guard. Goes under one that a feint drew
 
     // Where on the body. A point that was touched counts for more or less by the part it is on; parts named by the move share its
     // damage as written. With neither it is the torso.
@@ -71,6 +74,6 @@ public static class CombatRules
         return Flat(facing).AngleTo(to) <= arc * 0.5f + Mathf.Atan2(targetRadius, distance);
     }
 
-    public static float Damage(HitInfo hit, bool behind, bool blocked, bool sourceBuffed, bool targetMarked)
-        => Mathf.Round(hit.Damage * (behind ? hit.BackstabMult : 1f) * (targetMarked ? MarkedMult : 1f) * (sourceBuffed ? BuffedMult : 1f) * (blocked ? BlockedDamage : 1f));
+    public static float Damage(HitInfo hit, bool behind, bool blocked, bool sourceBuffed, bool targetMarked, float leak = BlockedDamage)
+        => Mathf.Round(hit.Damage * (behind ? hit.BackstabMult : 1f) * (targetMarked ? MarkedMult : 1f) * (sourceBuffed ? BuffedMult : 1f) * (blocked ? leak : 1f));
 }

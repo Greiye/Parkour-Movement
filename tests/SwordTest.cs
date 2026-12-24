@@ -336,7 +336,7 @@ public partial class SwordTest : Node
             _player.Familiarity.Earn(WeaponFamiliarity.Sword, 10f, true);
             learned[name] = _player.Familiarity.Xp.GetValueOrDefault(WeaponFamiliarity.Sword);
         }
-        Check("Every class learns the sword, the Fighter fastest", learned.Values.All(v => v > 0f) && learned.Where(l => l.Key != "Fighter").All(l => l.Value < learned["Fighter"]), string.Join(", ", learned.Select(l => $"{l.Key} {l.Value:0.0}")));
+        Check("Every class learns the sword, the Duelist fastest", learned.Values.All(v => v > 0f) && learned.Where(l => l.Key != "Duelist").All(l => l.Value < learned["Duelist"]), string.Join(", ", learned.Select(l => $"{l.Key} {l.Value:0.0}")));
         _player.UseClass("Fighter");
         _player.Familiarity.Xp.Clear();
         await Face(1.35f);

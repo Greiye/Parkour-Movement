@@ -58,13 +58,12 @@ public partial class FeelSmokeTest : Node
     {
         var foes = _scene.GetChildren().OfType<CombatDummy>().ToArray();
         Check("Enemies are there without a class", foes.Length == 5 && Classes.Kit == null, $"{foes.Length}");
-        // The player's own mesh is split for first person, so the two are compared by where the cloth is and how it is dyed
-        static MeshInstance3D Kori(Node of) => (MeshInstance3D)of.FindChildren("KORI", "MeshInstance3D", true, false)[0];
-        MeshInstance3D mine = Kori(_player.Visual), theirs = Kori(foes[0]);
-        static Texture2D Texture(MeshInstance3D of) => (of.Mesh.SurfaceGetMaterial(0) as StandardMaterial3D)?.AlbedoTexture;
+        static MeshInstance3D Piece(Node of, string name) => of.FindChildren(name, "MeshInstance3D", true, false).OfType<MeshInstance3D>().FirstOrDefault();
+        MeshInstance3D mine = Piece(_player.Visual, "KORI"), theirs = Piece(foes[0], "body_Cube");
         static Color? Coat(MeshInstance3D of) => of.GetSurfaceOverrideMaterial(0) is StandardMaterial3D { DetailEnabled: true } paint ? paint.DetailAlbedo.GetImage().GetPixel(0, 0) : null;
-        var red = Coat(theirs) ?? Colors.Black;
-        Check("They are the player's model in a red coat", Texture(mine) != null && Texture(theirs) == Texture(mine) && Coat(mine) == null && red.R > 3f * red.G && red.R > 3f * red.B, $"{red}");
+        var red = (theirs?.GetSurfaceOverrideMaterial(0) as StandardMaterial3D)?.AlbedoColor ?? Colors.Black;
+        Check("The player is KORI, and they are soldiers in red shirts", mine != null && Coat(mine) == null && foes.All(f => Piece(f, "KORI") == null && Piece(f, "body_Cube") != null) && red.R > 3f * red.G && red.R > 3f * red.B, $"{red}");
+        Check("A soldier's own pants, face and boots", new[] { "leg_hi_l*", "head_*", "foot_l*" }.All(n => Piece(foes[0], n).GetSurfaceOverrideMaterial(0) == null), "undyed");
         var worn = new List<(string Name, Color Shirt)> { ("Enemy", red) };
         foreach (string name in DemoPlayer.ClassNames.Skip(1)) { _player.UseClass(name); worn.Add((name, Coat(mine) ?? red)); }
         static float Apart(Color a, Color b) => new Vector3(a.R - b.R, a.G - b.G, a.B - b.B).Length();
@@ -547,6 +546,7 @@ public partial class FeelSmokeTest : Node
         string lean = _player.Animator.Current;
         float over = Mathf.RadToDeg(_player.Visual.GlobalBasis.Y.AngleTo(Vector3.Up));
         Check("Armed, a wall is leaned on", Motor.IsTakingCover && !Motor.IsLowCover && lean.StartsWith("lean_side") && over is > 5f and < 16f, $"{lean}, {over:0} degrees over");
+        string broke = LongPlay(_player.Animator);
         _player.Rotation = new Vector3(0f, 0.6f, 0f);
         await Frames(40);
         Check("Looking away from it, the back is on it", _player.Animator.Current == "lean_back", _player.Animator.Current);
@@ -558,6 +558,10 @@ public partial class FeelSmokeTest : Node
         await Frames(30);
         Input.ActionRelease("forward");
         Check("Walking off leaves it", !Motor.IsTakingCover, "away");
+        await Frames(30);
+        broke ??= LongPlay(_player.Animator);
+        over = Mathf.RadToDeg(_player.Visual.GlobalBasis.Y.AngleTo(Vector3.Up));
+        Check("A long lean at a high frame rate still lets go", broke == null && over < 2f, broke ?? $"{over:0.0} degrees over");
 
         var low = new Vector3(-14.6f, 0.1f, 26f);
         await Walk(low, -Mathf.Pi / 2f, 45);
@@ -819,6 +823,14 @@ public partial class FeelSmokeTest : Node
     {
         GD.Print($"{(ok ? "PASS" : "FAIL")}  {name} ({detail})");
         if (!ok) _failures++;
+    }
+
+    // Twenty seconds at 240 frames a second in one go. Null, or what a rounding error that adds up broke.
+    private static string LongPlay(Node node)
+    {
+        try { for (int i = 0; i < 4800; i++) node._Process(1 / 240.0); }
+        catch (InvalidOperationException e) { return e.Message; }
+        return null;
     }
 
     private async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }

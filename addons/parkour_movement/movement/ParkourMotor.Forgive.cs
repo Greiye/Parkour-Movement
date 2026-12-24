@@ -17,7 +17,7 @@ public partial class ParkourMotor
     private bool JumpPressed => _peeking || _heldJump || Input.IsActionJustPressed(JumpAction);
     private bool SlidePressed => _heldSlide || Input.IsActionJustPressed(SlideAction);
 
-    private bool InMove => IsRagdolling || IsFallen || IsStumbling || IsHolding || IsLimbClimbing || IsOnLedge || IsMantling || IsVaulting || IsSteppingUp || IsSliding || IsRolling || IsFlipping
+    private bool InMove => IsRagdolling || IsFallen || IsStumbling || IsHolding || IsLimbClimbing || IsOnLedge || IsMantling || IsVaulting || IsSteppingUp || IsSliding || IsRolling || IsFlipping || IsHandstanding
         || IsWallRunning || IsWallClimbing || IsWallJumping || IsCrouching || IsCatLeaping || IsTicTac || IsCornerSwinging || IsSqueezing || IsPrecisionJumping || IsPrecisionLanding || IsLunging;
 
     private bool ReadPresses(float dt, Vector3 velocity)

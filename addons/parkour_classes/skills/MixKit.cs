@@ -68,8 +68,9 @@ public sealed class MixKit : ClassKit
     public override string Title => $"{Definition.Name} mix";
     public IEnumerable<ClassKit> Kits => _parts.Select(p => p.Kit);
     public ClassKit Front { get; private set; }             // whoever acted last. Its weapon is in the hands
+    public override ClassKit InHand => Front;
 
-    public override T As<T>() => _parts.Select(p => p.Kit.As<T>()).FirstOrDefault(k => k != null);
+    public override T As<T>() where T : class => _parts.Select(p => p.Kit.As<T>()).FirstOrDefault(k => k != null);
     public override bool Includes(ClassKit kit) => kit == this || _parts.Exists(p => p.Kit == kit);
 
     // --- buttons
@@ -87,7 +88,7 @@ public sealed class MixKit : ClassKit
     private void Deal()
     {
         bool Busy(Part part) => Array.Exists(part.Homes, part.Kit.TakesOver);
-        if (Host != null && (_lead == null || !Busy(_lead))) _lead = _parts.Find(Busy);
+        if (Host != null && (_lead == null || !Busy(_lead))) _lead = _parts.Where(Busy).OrderBy(p => p.Kit != Front).FirstOrDefault();
         if (_lead != null) Bring(_lead.Kit);
         var now = new Dictionary<PadSlot, (Part, PadSlot)>();
         foreach (var part in _parts) foreach (var (home, slot) in part.Picked) now[slot] = (part, home);
@@ -105,8 +106,10 @@ public sealed class MixKit : ClassKit
     private void Bring(ClassKit kit)
     {
         if (Front == kit) return;
+        var was = Front;
         Front = kit;
         if (Host.Weapons is { IsRaised: false } weapons) weapons.Draw(ParkourWeapons.Weapon.None);
+        if (kit.Fences) Host.WearSword(true); else if (was.Fences) Host.WearSword(false);
     }
 
     internal override void Forget(PadSlot slot) { if (_now.TryGetValue(slot, out var owner)) owner.Part.Kit.Forget(owner.Home); }
@@ -120,12 +123,12 @@ public sealed class MixKit : ClassKit
     }
 
     private static readonly PadSlot[] Triggers = [PadSlot.LT, PadSlot.RT];
-    private bool Works(ClassKit kit, PadSlot home) => Host.KitHasButtons || Host.Motor.FreeToAct || (kit.TriggersInMotion && home is PadSlot.LT or PadSlot.RT);
+    private bool Works(ClassKit kit, PadSlot home) => Host.KitHasButtons || kit.KeepsButtons || Host.Motor.FreeToAct || (kit.TriggersInMotion && home is PadSlot.LT or PadSlot.RT);
     public override bool TriggersInMotion => _now.Any(n => n.Key is PadSlot.LT or PadSlot.RT && n.Value.Part.Kit.TriggersInMotion && n.Value.Home is PadSlot.LT or PadSlot.RT);
 
     public override string Label(PadSlot slot) => TextFor(slot);
     public override string TextFor(PadSlot slot) => _now.TryGetValue(slot, out var owner) && Works(owner.Part.Kit, owner.Home) ? owner.Part.Kit.TextFor(owner.Home) : "";
-    public override PadLayer[] Sheet => [PadLayer.Of("", "In combat", [.. _parts.SelectMany(p => p.Picked.Select(o => (o.Value, p.Kit.Sheet.Take(1).SelectMany(l => l.Lines).FirstOrDefault(l => l.Part == PadSheet.PartOf(o.Key)).Text ?? ""))).OrderBy(l => l.Value)])];
+    public override PadLayer[] Sheet => [PadLayer.Of("", "In combat", [.. _parts.SelectMany(p => p.Picked.Select(o => (o.Value, p.Kit.Sheet.FirstOrDefault()?.TextOf(o.Key) ?? ""))).OrderBy(l => l.Value)])];
     public override bool ClaimsSprintToggle => ActionOn(PadSlot.L3) != null;
 
     // --- several bodies in one
@@ -143,6 +146,22 @@ public sealed class MixKit : ClassKit
     public override bool ClaimsFlick => Kits.Any(k => k.ClaimsFlick);
     public override bool Performing => Kits.Any(k => k.Performing);
     public override Godot.Control Overlay => Kits.Select(k => k.Overlay).FirstOrDefault(o => o != null);
+    public override Hold Hold => Kits.Select(k => k.Hold).Where(h => h != null).OrderBy(h => h.Victim == null).FirstOrDefault();
+    public override KitStance? StandsIn => Front.StandsIn;
+    public override string StepClip => Front.StepClip;
+    public override bool KeepsButtons => Kits.Any(k => k.KeepsButtons);
+    public override bool UsesProps => Kits.Any(k => k.UsesProps);
+    public override bool MakesMusic => Kits.Any(k => k.MakesMusic);
+    public override PadSlot? Counter => _parts.Select(p => p.Kit.Counter is { } home ? ButtonOf(p.Kit, home) : null).FirstOrDefault(s => s != null);
+
+    // The sword is out for as long as a class that fights with it acted last. Then it has the buttons that class's skills are on, and with the blades locked those it always has
+    public override bool Fences => Front.Fences;
+    internal protected override PadSlot? SwordOn(PadSlot verb)
+    {
+        if (_parts.Find(p => p.Kit.Fences) is not { } part) return verb;
+        return part.Picked.TryGetValue(verb, out var slot) ? slot : Host.Sword.Other != null ? verb : null;
+    }
+
     public override bool TakesLook => Kits.Any(k => k.TakesLook);
     public override void Swept(Vector2 by) { foreach (var kit in Kits) if (kit.TakesLook) kit.Swept(by); }
 

@@ -11,7 +11,7 @@ public partial class ParkourMotor
 
     // On their own two feet, or simply in the air: no move here has hold of the body. Crouching upright counts as free.
     public bool FreeToAct => !(IsMantling || IsOnLedge || IsVaulting || IsSteppingUp || IsHolding || IsLimbClimbing || IsRolling || IsDashing || IsLunging
-        || IsFlipping || IsSliding || IsWallRunning || IsWallClimbing || IsWallJumping || IsCatLeaping || IsTicTac || IsCornerSwinging
+        || IsFlipping || IsHandstanding || IsSliding || IsWallRunning || IsWallClimbing || IsWallJumping || IsCatLeaping || IsTicTac || IsCornerSwinging
         || IsSqueezing || IsPrecisionJumping || IsPrecisionLanding || IsBalancing || IsCrawling || IsRising || IsStumbling || IsFallen || IsRagdolling);
 
     // Gets up from a crouch if there is headroom. True when standing; from lying down that takes a moment.

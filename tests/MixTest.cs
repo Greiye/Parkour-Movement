@@ -34,7 +34,7 @@ public partial class MixTest : Node
         try
         {
             if (Arg("--part=") == "fuzz") await Fuzz(int.Parse(Arg("--seed=") ?? "1"));
-            else { Catalogue(); Loadouts(); await Strikes(); await Lending(); await Hands(); await Grabs(); await Magic(); await Needs(); await Menu(); await Bare(); }
+            else { Catalogue(); Loadouts(); await Strikes(); await Lending(); await Hands(); await Grabs(); await Magic(); await Blades(); await Pistols(); await Holds(); await Upside(); await Carried(); await Remapped(); await Needs(); await Menu(); await Bare(); }
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
@@ -231,6 +231,158 @@ public partial class MixTest : Node
         await Face(2f);
         foreach (var slot in Enum.GetValues<PadSlot>()) await Tap(slot, 5);
         Check("An empty pad does nothing", Dealt == 0f && Text(PadSlot.X) == "", Mix.Status);
+    }
+
+    // A Boxer with half of a Duelist: the sword is out only while it is used
+    private async Task Blades()
+    {
+        Use("Boxer", (PadSlot.LT, "Duelist.LT"), (PadSlot.Y, "Duelist.X"));
+        var blade = Classes.Sword;
+        await Face(1.4f);
+        bool before = blade.Drawn;
+        await Tap(PadSlot.Y, 20);
+        bool drawn = blade.Drawn;
+        Hold(PadSlot.LT);
+        Input.ActionPress(ClassController.SteerAction);     // both are LT
+        await Frames(10);
+        bool steers = blade.Steering;
+        Free();
+        await Frames(10);
+        Check("The first press draws, then LT steers", !before && drawn && steers && !blade.Steering, $"{before}, {drawn}, {steers}, {Text(PadSlot.LT)}");
+        await Tap(PadSlot.Y, 60);
+        float cut = Dealt;
+        Check("The swing is on another button", cut > 0f, $"{cut}, {Text(PadSlot.Y)}");
+        await Tap(PadSlot.X, 40);
+        Check("A jab puts the sword away", !blade.Drawn && _player.WeaponInHand == WeaponFamiliarity.Unarmed && Mix.InHand is BoxerKit, _player.WeaponInHand);
+        Use("Duelist", (PadSlot.B, "Taekwondo.B"));
+        await Face(1.4f);
+        if (!blade.Drawn) await Tap(PadSlot.X, 20);
+        bool out_ = blade.Drawn;
+        await Tap(PadSlot.B, 60);
+        Check("A Duelist kicks", out_ && Dealt > 0f, $"{Dealt}, {Text(PadSlot.B)}");
+        _player.UseClass("Monk");
+        await Frames(3);
+        Check("No sword is left over", !blade.Drawn, "");
+    }
+
+    // A Monk with a Gunslinger's aim and shot, and a Boxer's jab
+    private async Task Pistols()
+    {
+        Use("Monk", (PadSlot.LT, "Gunslinger.LT"), (PadSlot.B, "Gunslinger.RT"), (PadSlot.X, "Boxer.X"));
+        await Face(5f);
+        Hold(PadSlot.LT);
+        await Frames(25);
+        string gun = _player.WeaponInHand;
+        await Tap(PadSlot.B, 30);
+        Check("Aims and shoots", Dealt > 0f && gun != WeaponFamiliarity.Unarmed, $"{gun}, {Dealt}");
+        Free();
+        await Face(1.2f);
+        await Tap(PadSlot.X, 40);
+        Check("Then boxes", Dealt > 0f && _player.WeaponInHand == WeaponFamiliarity.Unarmed, $"{Dealt}, {_player.WeaponInHand}");
+    }
+
+    // A Boxer who picks up chairs, and one who does jiu-jitsu
+    private async Task Holds()
+    {
+        Use("Boxer", (PadSlot.LT, "Brawler.LB"));
+        await Face(1.6f);
+        string jab = Text(PadSlot.X);
+        var chair = Prop.Spawn(_scene, PropKind.Chair, _player.Position + Vector3.Forward * 0.9f);
+        await Frames(12);
+        await Tap(PadSlot.LT, 25);
+        bool held = _player.PropHands.Held == chair;
+        string swing = Text(PadSlot.X);
+        await Tap(PadSlot.X, 45);
+        Check("Picks up a chair and swings it", held && swing != jab && Dealt > 10f, $"{held}, {swing}, {Dealt}");
+        await Tap(PadSlot.LT, 25);
+        Check("Puts it down and boxes", _player.PropHands.Held == null && Text(PadSlot.X) == jab, Text(PadSlot.X));
+        if (IsInstanceValid(chair)) chair.QueueFree();
+
+        Use("Boxer", (PadSlot.LT, "Jiu-Jitsu Fighter.B"));
+        await Face(1f);
+        await Tap(PadSlot.LT, 40);
+        bool caught = Mix.HandsFull && Mix.Hold?.Victim != null;
+        string hip = Text(PadSlot.X);
+        await Tap(PadSlot.X, 60);
+        Check("Grabs, and throws over the hip", caught && hip != jab && Dealt > 0f, $"{hip}, {Dealt}");
+        Classes.StandDown();
+        await Face(1.2f);
+        Check("Let go, it is a jab", Text(PadSlot.X) == jab, Text(PadSlot.X));
+    }
+
+    // A Boxer on their hands
+    private async Task Upside()
+    {
+        foreach (string id in new[] { "Gymnast.LB", "Capoeirista.LB" })
+        {
+            Use("Boxer", (PadSlot.LT, id));
+            await Face(4f);
+            var body = _player.Motor;
+            string jab = Text(PadSlot.X);
+            Hold(PadSlot.LT);
+            bool up = false;
+            string there = jab;
+            for (int i = 0; i < 90; i++) { await Frames(1); if (!body.IsHandstanding) continue; up = true; there = Text(PadSlot.X); }
+            Free();
+            for (int i = 0; i < 240 && (body.IsHandstanding || body.IsCartwheel); i++) { if (i == 60) await Tap(PadSlot.LT, 1); await Frames(1); }
+            await Frames(20);
+            string after = Text(PadSlot.X);
+            Check($"{id}: its own moves while it lasts", after == jab && (id[0] == 'C' || up && there != jab), $"handstand {up}, X: {there}, then {after}");
+        }
+    }
+
+    // A Monk with a shield, a Boxer with a staff
+    private async Task Carried()
+    {
+        Use("Monk", (PadSlot.LT, "Shieldbearer.LT"), (PadSlot.B, "Shieldbearer.RT"));
+        await Face(5f);
+        Hold(PadSlot.LT);
+        await Frames(15);
+        bool up = Mix.Prop == KitProp.Shield && Mix.As<ShieldbearerKit>().IsRaised;
+        Free();
+        await Frames(10);
+        await Tap(PadSlot.B, 8);
+        bool gone = !Mix.As<ShieldbearerKit>().HasShield;
+        string call = Text(PadSlot.B);
+        await Tap(PadSlot.X, 60);
+        Check("Shield up, thrown, and a kick meanwhile", up && gone, $"{up}, {gone}, {call}");
+        for (int i = 0; i < 300 && !Mix.As<ShieldbearerKit>().HasShield; i++) await Frames(1);
+        Check("It comes back", Mix.As<ShieldbearerKit>().HasShield && Dealt > 0f, $"{Dealt}");
+
+        Use("Boxer", (PadSlot.Y, "Staff Fighter.X"));
+        await Face(1.6f);
+        await Tap(PadSlot.X, 40);
+        string fists = _player.WeaponInHand;
+        float jab = Dealt;
+        await Tap(PadSlot.Y, 60);
+        Check("The staff comes out for its sweep", Mix.InHand is StaffFighterKit && _player.WeaponInHand != fists && Dealt > jab, $"{fists}, {_player.WeaponInHand}, {jab} to {Dealt}");
+    }
+
+    // What the player changed in the menu holds for a mix as well
+    private async Task Remapped()
+    {
+        async Task Pad(JoyButton button)
+        {
+            Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = true });
+            await Frames(2);
+            Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = false });
+            await Frames(40);
+        }
+        ButtonMap.Reset();
+        Use("Monk", (PadSlot.X, "Boxer.X"), (PadSlot.B, "Staff Fighter.X"));
+        ButtonMap.Set(PadLayout.ActionOf(PadSlot.X), new InputEventJoypadButton { ButtonIndex = JoyButton.Paddle1 });
+        await Face(1.2f);
+        await Pad(JoyButton.X);
+        float old = Dealt;
+        await Pad(JoyButton.Paddle1);
+        Check("A mixed skill goes where its button went", old == 0f && Dealt > 0f, $"{old}, {Dealt}");
+        Use("Monk", (PadSlot.X, "Taekwondo.X"));
+        await Face(1.4f);
+        await Pad(JoyButton.Paddle1);
+        Check("So does one picked afterwards", Dealt > 0f && Mix.InHand is TaekwondoKit, $"{Dealt}");
+        var stray = Classes.Kit.Actions.Where(a => ButtonMap.Name(a.Name, true) != ButtonMap.Name(PadLayout.ActionOf(a.Slot), true)).Select(a => a.Name).ToList();
+        Check("All of the mix follows", stray.Count == 0, string.Join(", ", stray));
+        ButtonMap.Reset();
     }
 
     // Any skills on any buttons, pressed at random with and without somebody there

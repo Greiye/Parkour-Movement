@@ -23,6 +23,8 @@ public static class Mixed
     private static string Key(string action)
     {
         if (_player?.Classes.Kit is not MixKit mix) return action;
+        PadSlot? verb = action switch { ClassController.SteerAction => PadSlot.LT, ClassController.SwingAction => PadSlot.X, ClassController.BreakAction => PadSlot.B, _ => null };
+        if (verb is { } own) return mix.SwordOn(own) is { } on && on != own ? mix.ActionOn(on) : action;
         foreach (var kit in mix.Kits)
             if (kit.Actions.Where(a => a.Name == action).Select(a => (PadSlot?)a.Slot).FirstOrDefault() is { } home)
                 return _player.Loadout.Skills.Where(s => s.Value.Class == kit.Definition.Name && s.Value.Home == home).Select(s => mix.ActionOn(s.Key)).FirstOrDefault() ?? action;

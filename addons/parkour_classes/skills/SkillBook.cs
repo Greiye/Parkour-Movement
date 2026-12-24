@@ -40,6 +40,7 @@ public static class SkillBook
     private static readonly Dictionary<string, PadSlot[]> Partners = new()
     {
         ["Monk.LB"] = [PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.RT], ["Boxer.LB"] = [PadSlot.RB, PadSlot.LT], ["Taekwondo.LB"] = [PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.RT],
+        ["Duelist.LB"] = [PadSlot.X, PadSlot.Y, PadSlot.RT], ["Gunslinger.LB"] = [PadSlot.Y, PadSlot.RT],
         ["Ranger.LB"] = [PadSlot.LT, PadSlot.RT],
         ["Trapper.LB"] = [PadSlot.Y, PadSlot.RT], ["Trapper.B"] = [PadSlot.Y, PadSlot.RT], ["Trapper.LT"] = [PadSlot.Y, PadSlot.RT],
         ["Tinkerer.LB"] = [PadSlot.B], ["Tinkerer.B"] = [PadSlot.Y, PadSlot.RT],
@@ -61,9 +62,7 @@ public static class SkillBook
         var slots = kit.Actions.Select(a => a.Slot).Distinct().OrderBy(s => s);
         return [.. slots.Select(slot =>
         {
-            var part = PadSheet.PartOf(slot);
-            string[] texts = [.. kit.Sheet.Take(1).SelectMany(l => l.Lines).Where(l => l.Part == part).Select(l => l.Text)];
-            string text = texts.FirstOrDefault() ?? kit.ActionOn(slot).Split('_').Last(), id = $"{name}.{slot}";
+            string text = kit.Sheet.FirstOrDefault()?.TextOf(slot) ?? kit.ActionOn(slot).Split('_').Last(), id = $"{name}.{slot}";
             int end = text.IndexOfAny(['.', ':', ',']);
             return new Skill(name, slot, Names.GetValueOrDefault(id) ?? (end < 0 ? text : text[..end]), end < 0 ? "" : Sentence(text[(end + 1)..].Trim()), Partners.GetValueOrDefault(id, []), Prerequisites.GetValueOrDefault(id, []))
                 { WorksInMotion = kit.TriggersInMotion && slot is PadSlot.LT or PadSlot.RT };

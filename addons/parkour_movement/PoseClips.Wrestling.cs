@@ -67,6 +67,17 @@ public static partial class PoseClips
         Stood,
     };
 
+    // Head down, right shoulder in front, three hard steps
+    private static readonly Pose[] ShoulderRush =
+    {
+        new(0f, new(40, 8, 50), new(-16, 8, 26, 25), Tucked, Tucked) { Pitch = 8, Bend = 22, Twist = 30, Hips = new(0f, -0.1f, 0f) },
+        new(0.2f, new(-22, 8, 24, 30), new(66, 8, 86), Tucked, Tucked) { Pitch = 20, Bend = 30, Twist = 44, Nod = -18, Hips = new(0f, -0.16f, 0.05f) },
+        new(0.42f, new(66, 8, 86), new(-22, 8, 24, 30), Tucked, Tucked) { Pitch = 20, Bend = 30, Twist = 44, Nod = -18, Hips = new(0f, -0.16f, 0.05f) },
+        new(0.64f, new(-22, 8, 24, 30), new(66, 8, 86), Tucked, Tucked) { Pitch = 20, Bend = 28, Twist = 48, Nod = -18, Hips = new(0f, -0.15f, 0.05f) },
+        new(0.8f, new(46, 10, 58), new(-14, 8, 26, 20), Fore, Back) { Pitch = 8, Bend = 16, Twist = 10, Hips = new(0f, -0.12f, 0f) },
+        Stood,
+    };
+
     private static readonly Pose[] AnklePick =
     {
         new(0f, new(34, 10, 48), new(10, 10, 34), Fore, Fore) { Bend = 20, Hips = new(0f, -0.12f, 0f) },
@@ -218,7 +229,7 @@ public static partial class PoseClips
     private static readonly (string Name, Pose[] Poses, bool Sides, bool Loop)[] Wrestling =
     [
         ("headbutt", Headbutt, false, false), ("spinebuster", Spinebuster, false, false), ("rock_bottom", RockBottom, false, false), ("takeover", Takeover, false, false),
-        ("snapdown", Snapdown, false, false), ("tackle", Tackle, false, false), ("ankle_pick", AnklePick, false, false), ("swing_round", SwingRound, false, true),
+        ("snapdown", Snapdown, false, false), ("tackle", Tackle, false, false), ("shoulder_rush", ShoulderRush, false, false), ("ankle_pick", AnklePick, false, false), ("swing_round", SwingRound, false, true),
         ("clothesline", Clothesline, false, false), ("dropkick", Dropkick, false, false), ("elbow_drop", ElbowDrop, false, false), ("elbow_land", ElbowLand, false, false), ("taunt", Taunt, false, false),
         ("mount_full", Still(OnChest), false, true), ("mount_side", Still(AtSide), false, true), ("mount_half", Still(InLegs), false, true), ("mount_back", Still(OnBack), false, true),
         ("ground_punch", GroundPunch, true, false), ("ground_elbow", GroundElbow, false, false),
