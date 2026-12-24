@@ -168,7 +168,8 @@ public partial class SoldierAnimator : Node
     {
         Vector3 way = Player.GlobalBasis.Inverse() * motor.DashDirection;
         float time = Mathf.Max(motor.ScaleDuration(0.4f), 0.32f);
-        if (!FacesView || way.Z < -0.75f) OneShot("dash", 0.35f, 1.1f, motor.ScaleDuration(0.4f));
+        if (Player.Classes is { KitHasButtons: true, Kit.StepClip: { } own }) OneShot(own + (way.X < 0f ? "_left" : "_right"), 0f, 0.99f, time * 1.2f);
+        else if (!FacesView || way.Z < -0.75f) OneShot("dash", 0.35f, 1.1f, motor.ScaleDuration(0.4f));
         else if (way.Z > 0.75f) OneShot("dodge_back", 0.08f, 0.72f, time);
         else OneShot(way.X < 0f ? "side_step_left" : "side_step_right", 0f, 0.99f, time);
     }
@@ -378,6 +379,13 @@ public partial class SoldierAnimator : Node
         }
         if (speed > 0.4f) _together = false;
         if (speed < 0.15f && (_together || motor.IsBalancing)) { Play(_together || motor.BeamDirection == Vector3.Zero ? "feet_together" : "beam_idle", 1f, 0.25f); return; }
+
+        if (Player.Classes is { KitHasButtons: true, Kit.Stance: { } stance } && (speed <= 0.15f || stance.Walks) && !motor.IsBalancing)
+        {
+            Play(stance.Clip, stance.Rate, 0.15f);
+            if (stance.At > 0f && Mathf.Abs(stance.At - (float)_anim.CurrentAnimationPosition) is > 0.08f and < 0.92f) _anim.Seek(stance.At, true);
+            return;
+        }
 
         // Facing the view, stepping back and to the side have their own steps; faster than that, the hips turn and the chest stays square
         if (_backward && speed > 0.15f && !motor.IsBalancing) { Play("walk_back", Mathf.Max(Pace("walk_back", speed), 0.4f), 0.2f); return; }

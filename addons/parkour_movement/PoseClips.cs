@@ -20,9 +20,10 @@ public static partial class PoseClips
         public float Twist { get; init; }   // chest to the left
         public float Nod { get; init; }     // head down
         public float Pitch { get; init; }   // hips forward
+        public float Yaw { get; init; }     // hips to the left, before they pitch
         public Vector3 Hips { get; init; }  // metres, for a 1.8 m person
 
-        public Pose Mirrored() => this with { Left = Right, Right = Left, LeftArm = RightArm, RightArm = LeftArm, Side = -Side, Twist = -Twist, Hips = Hips with { X = -Hips.X } };
+        public Pose Mirrored() => this with { Left = Right, Right = Left, LeftArm = RightArm, RightArm = LeftArm, Side = -Side, Twist = -Twist, Yaw = -Yaw, Hips = Hips with { X = -Hips.X } };
     }
 
     private static Arm A(float ux, float uy, float uz, float fx, float fy, float fz) => new(new Vector3(ux, uy, uz), new Vector3(fx, fy, fz));
@@ -427,6 +428,7 @@ public static partial class PoseClips
         Add("flying_kick", FlyingKick, false);
         Add("elbow_strike", ElbowStrike, false);
         foreach (var (name, poses, sides, loop) in Wrestling) Add(name, poses, sides, loop);
+        foreach (var (name, poses, sides, loop) in Capoeira) Add(name, poses, sides, loop);
     }
 
     // Loops a clip, spreading any gap between its last pose and its first over the whole of it, so it doesn't jolt each time round
@@ -473,7 +475,7 @@ public static partial class PoseClips
             Quaternion About(Vector3 axis, float degrees) => new(axis, Mathf.DegToRad(degrees));
             Vector3 Along(string from, string to) => (sk.GetBoneGlobalRest(bones[to]).Origin - sk.GetBoneGlobalRest(bones[from]).Origin).Normalized();
 
-            Quaternion pelvis = About(Vector3.Right, pose.Pitch);
+            Quaternion pelvis = About(Vector3.Up, pose.Yaw) * About(Vector3.Right, pose.Pitch);
             Set("Hips", pelvis);
             Quaternion spine = pelvis;
             foreach (string n in new[] { "Spine", "Spine1", "Spine2" })

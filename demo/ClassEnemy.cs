@@ -106,7 +106,8 @@ public partial class ClassEnemy : CombatDummy
     {
         Vector3 way = GlobalBasis.Inverse() * Motor.DashDirection;
         float time = Mathf.Max(Motor.ScaleDuration(0.4f), 0.32f);
-        if (way.Z > 0.75f) OneShot("dodge_back", 0.08f, 0.72f, time);
+        if (Classes.Kit.StepClip is { } own) OneShot(own + (way.X < 0f ? "_left" : "_right"), 0f, 0.99f, time * 1.2f);
+        else if (way.Z > 0.75f) OneShot("dodge_back", 0.08f, 0.72f, time);
         else OneShot(way.X < 0f ? "side_step_left" : "side_step_right", 0f, 0.99f, time);
     }
 
@@ -115,6 +116,7 @@ public partial class ClassEnemy : CombatDummy
         velocity.Y = 0f;
         float speed = velocity.Length();
         if (!IsOnFloor()) Play("jump_air");
+        else if (Classes.KitHasButtons && Classes.Kit.Stance is { } stance && (speed < 0.25f || stance.Walks)) { Play(stance.Clip, stance.Rate); if (!_anim.IsPlaying() || stance.At > 0f && Mathf.Abs(stance.At - (float)_anim.CurrentAnimationPosition) is > 0.08f and < 0.92f) _anim.Seek(stance.At); }
         else if (speed < 0.25f) Play(Classes.InCombat ? "guard" : "idle");
         else
         {

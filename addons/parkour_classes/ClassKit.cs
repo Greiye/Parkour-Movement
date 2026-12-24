@@ -14,6 +14,8 @@ public sealed record ClassDefinition(string Name, int Agility, float SpeedScale,
 
 // What the arms are held in. Amount is how far along, 0..1
 public enum KitPoseKind { None, Bow, Cast, CastBoth, Guard, Play }
+public readonly record struct KitStance(string Clip, float At, float Rate, bool Walks = false);
+
 public readonly record struct KitPose(KitPoseKind Kind, float Amount = 1f);
 public enum KitProp { None, Bow, Hatchet, Staff, Lute, Cards }
 
@@ -42,6 +44,10 @@ public abstract class ClassKit
     public virtual void Swept(Vector2 by) { }
     public virtual bool HandsFull => false;             // holding someone, so there is no hand for a sword
 
+    // How it stands with its weapons out, where that isn't as anyone does: a clip a second long that loops, how far through it is, and whether it walks in it too
+    public virtual KitStance? Stance => null;
+    // Dodges to the _left or _right with a clip of its own
+    public virtual string StepClip => null;
     public virtual bool TriggersInMotion => false;      // LT and RT stay the class's during every parkour move
     public virtual KitPose Pose => default;             // what the arms are doing, beyond striking
     public virtual bool Aims => Pose.Kind is KitPoseKind.Bow or KitPoseKind.Cast or KitPoseKind.CastBoth;     // shows where a shot would go

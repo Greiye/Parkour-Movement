@@ -858,7 +858,7 @@ public partial class ClassSmokeTest : Node
             names.Add($"{Classes.Kit?.Definition.Name} {Motor.Agility.Rating}");
             menu.Close();
         }
-        Check("Menu picks each class", string.Join(", ", names) == "Fighter 9, Rogue 12, Ranger 11, Monk 13, Boxer 10, Taekwondo 13, Sorcerer 12, Trapper 10, Tinkerer 10, Bard 9, Wizard 6, Cartomancer 10, Generalist 9, Grappler 8", string.Join(", ", names));
+        Check("Menu picks each class", string.Join(", ", names) == "Fighter 9, Rogue 12, Ranger 11, Monk 13, Boxer 10, Taekwondo 13, Capoeirista 15, Sorcerer 12, Trapper 10, Tinkerer 10, Bard 9, Wizard 6, Cartomancer 10, Generalist 9, Grappler 8", string.Join(", ", names));
         await Frames(2);
         _player.UseClass("Fighter");
         await Frames(3);
