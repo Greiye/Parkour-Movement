@@ -193,6 +193,7 @@ public partial class DemoPlayer : CharacterBody3D
         foreach (var weapon in WeaponNames.Keys) Familiarity.SetWeight(weapon, 1f);
         UseFamiliarity = true;
         AddChild(new StrikeArms { Classes = Classes, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton });
+        AddChild(new GrabGlow { Classes = Classes });
         AddChild(new KitProps { Classes = Classes, Skeleton = Weapons.Skeleton });
         Hud.GetParent().AddChild(Pad = new PadPanel
         {
@@ -336,6 +337,7 @@ public partial class DemoPlayer : CharacterBody3D
             if (clip is "clothesline" or "dropkick" or "headbutt" or "taunt" or "elbow_drop") Flash(clip == "elbow_drop" ? "Flying elbow" : char.ToUpper(clip[0]) + clip[1..]);
         };
         grappler.Struck += (foe, damage) => HitSounds.Play("punch", foe.Body.GlobalPosition + Vector3.Up, damage >= 14f ? 2f : -1f, damage >= 14f ? 0.85f : 1.05f);
+        grappler.Hold.Yanked += _ => { Flash("Yank"); HitSounds.Play("seize", GlobalPosition + Vector3.Up * 1.2f, 0f, 1.15f); Animator.Sounds.Say("effort"); };
         grappler.Hold.Landed += _ => { HitSounds.Play("slam", GlobalPosition + Vector3.Up * 0.3f, 2f); HitSounds.Play("body_fall", GlobalPosition + Vector3.Up * 0.3f, -2f); };
         grappler.Slammed += foe => { HitSounds.Play("slam", foe.Body.GlobalPosition, 2f); HitSounds.Play("body_fall", foe.Body.GlobalPosition, -2f); };
         grappler.Disarmed += foe => { Flash("Disarm"); HitSounds.Play("ring", foe.Body.GlobalPosition + Vector3.Up, -3f, 1.2f); };
@@ -370,6 +372,7 @@ public partial class DemoPlayer : CharacterBody3D
     {
         if (e is InputEventMouseMotion m && Input.MouseMode == Input.MouseModeEnum.Captured)
         {
+            if (Classes.TakesLook) { Classes.Kit.Swept(m.Relative); return; }
             if (!Motor.IsWallJumping && !Classes.FacesTarget) RotateY(-m.Relative.X * MouseSensitivity);
             Camera.AddPitch(-m.Relative.Y * MouseSensitivity);
         }
@@ -451,7 +454,7 @@ public partial class DemoPlayer : CharacterBody3D
 
     private void Look(float dt)
     {
-        Vector2 stick = Input.GetVector("look_left", "look_right", "look_up", "look_down");
+        Vector2 stick = Classes.TakesLook ? Vector2.Zero : Classes.LookStick;
         stick *= stick.Length(); // finer control near the centre
         if (Classes.FacesTarget)
         {

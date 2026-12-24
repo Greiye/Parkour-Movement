@@ -62,9 +62,11 @@ public partial class Hold : Node
 
     private void OnStruck(HitInfo hit, HitResult result, float damage) { if (Victim != null && damage >= GripBreakDamage) Release(); }
 
+    public bool CanTake(Combatant victim) => Victim == null && victim.IsAlive && victim.HeldBy == null && !victim.Carried && Fighter.Stunned <= 0f;
+
     public bool Take(Combatant victim, BodyPart part = BodyPart.Torso)
     {
-        if (Victim != null || !victim.IsAlive || victim.HeldBy != null || victim.Carried || Fighter.Stunned > 0f) return false;
+        if (!CanTake(victim)) return false;
         Victim = victim;
         (Part, Ground) = (part, GroundPosition.None);
         Behind = CombatRules.IsBehind(Fighter.Body.GlobalPosition, victim.Body.GlobalPosition, victim.Facing);
@@ -73,7 +75,8 @@ public partial class Hold : Node
         victim.Guarding = false;
         (victim.Floored, victim.FaceDown, victim.Yielded) = (0f, false, 0f);
         Pinning = Follow = false;
-        Escape = HeldFor = _moveTime = 0f;
+        Escape = HeldFor = _moveTime = _yanked = _live = _stumbling = 0f;
+        (_where, _pull, _tip, _tipping) = (Flat(victim.Body.GlobalPosition), Vector3.Zero, Vector3.Zero, Vector3.Zero);
         Move = HoldMove.Front;
         Ignore(victim, true);
         Taken?.Invoke();
@@ -165,19 +168,18 @@ public partial class Hold : Node
 
         _moveTime += dt;
         Victim.HeldClip = ClipHeld;
+        if (!IsBusy && Struggle(dt)) return;
+        Vector3 ahead = Fighter.Facing;
+        if (Move == HoldMove.Front && Ground == GroundPosition.None) { Drag(ahead, dt); return; }
+        (_where, _pull, _tip, _tipping, Victim.Lean) = (null, Vector3.Zero, Vector3.Zero, Vector3.Zero, Victim.Lean * Mathf.Exp(-12f * dt));
         if (Falls.TryGetValue(Move, out var fall)) { Falling(fall); return; }
         if (Move == HoldMove.Swing) { Swinging(dt); return; }
-        if (!IsBusy && Struggle(dt)) return;
         if (Ground != GroundPosition.None) { OnGround(dt); return; }
 
-        // Moved out from where the owner stands, which is always clear, so they never end up inside a wall
-        Vector3 ahead = Fighter.Facing;
         Stand(ahead, Behind);
         var hit = Victim.Body.MoveAndCollide(ahead * (Fighter.Radius + Victim.Radius - 0.15f + Reach));
         if (Move == HoldMove.Ram) { Ramming(ahead, hit); return; }
         if (Move == HoldMove.ArmDrag) { Dragged(ahead); return; }
-        if (Part == BodyPart.Ankles) { Show(ByTheAnkles(ahead, AnkleTilt), dt); return; }
-        if (Move != HoldMove.Overhead) { Victim.HeldPoseWeight = Mathf.MoveToward(Victim.HeldPoseWeight, 0f, dt * 6f); return; }
         // Across the shoulders' line, face up, as high as the arms go
         float up = Mathf.SmoothStep(0f, 1f, MoveProgress);
         Vector3 right = ahead.Cross(Vector3.Up);
@@ -197,7 +199,7 @@ public partial class Hold : Node
         {
             HoldMove.Suplex or HoldMove.BellyToBack or HoldMove.Overhead => "",
             HoldMove.Swing or HoldMove.AnklePick => "held_ankles",
-            HoldMove.Front or HoldMove.Ram => Part switch { BodyPart.Head => "held_head", BodyPart.Wrists => "held_wrists", BodyPart.Ankles => "held_ankles", _ => "" },
+            HoldMove.Front or HoldMove.Ram => Part switch { BodyPart.Head => "held_head", BodyPart.Wrists => "held_wrists", BodyPart.Ankles => "held_ankles", _ => _stumbling > 0f ? "held_stumble" : "" },
             _ => "held_loose",
         },
     };

@@ -46,7 +46,7 @@ public partial class StrikeArms : Node
         bool posed = PoseArms(dt);
         if (!Classes.KitHasButtons || Classes.Motor.IsRolling || hold is { Ground: not GroundPosition.None } || (hold != null && hold.ClipOf(hold.Move) != null) || hold?.Move is HoldMove.Suplex or HoldMove.BellyToBack) return;
 
-        Vector3 ahead = hold?.Faces ?? self.Facing, right = ahead.Cross(Vector3.Up);
+        Vector3 ahead = hold?.Toward ?? self.Facing, right = ahead.Cross(Vector3.Up);
         for (int side = 0; side < 2; side++)
         {
             Vector3 outward = right * (side == 0 ? -1f : 1f), from = Shoulder(side);
@@ -63,6 +63,7 @@ public partial class StrikeArms : Node
                         _ => body + ahead * 0.52f + outward * 0.13f + Vector3.Up * 0.85f,
                     };
                 }
+                if (hold is { Move: HoldMove.Front, Victim: { } held }) round += ahead * hold.Stretch + held.Lean * 0.3f;     // after them as they swing
                 Set(side, round.Lerp(up, Mathf.SmoothStep(0f, 1f, _high)), _hold);
             }
             else if (_guard > 0f) Set(side, from + ahead * _arm * 0.5f - outward * 0.1f + Vector3.Up * 0.02f, _guard);

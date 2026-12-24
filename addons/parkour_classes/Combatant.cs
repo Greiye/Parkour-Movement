@@ -70,6 +70,17 @@ public partial class Combatant : Node3D
     // While someone else moves this body about: where its model should be (feet at the origin, facing +Z), and how far it is there
     public Transform3D HeldPose { get; set; }
     public float HeldPoseWeight { get; set; }
+    public Vector3 Lean { get; set; }               // the way someone being dragged is tipped, in radians
+
+    // A model standing here, tipped about its chest with the feet still on the floor
+    public Transform3D Leaning(Transform3D model)
+    {
+        float tip = Lean.Length();
+        if (tip < 0.01f) return model;
+        var turn = new Basis(Vector3.Up.Cross(Lean / tip), tip);
+        Vector3 chest = model.Origin + Vector3.Up;
+        return new(turn * model.Basis, chest - turn * Vector3.Up - Vector3.Up * (1f - Mathf.Cos(tip)));
+    }
     public string HeldClip { get; set; } = "";      // what its limbs do in the meantime. Empty is up to the host
 
     public bool IsAlive => Health > 0f;
@@ -152,12 +163,13 @@ public partial class Combatant : Node3D
         if (!IsAlive) { Guarding = false; Died?.Invoke(); }
     }
 
+    public bool CanSpend(float stamina) => Stamina >= stamina * Stats.StaminaCost * 0.5f;
+
     // The last move can cost more than is left, but not twice what is left.
     public bool Spend(float stamina)
     {
-        stamina *= Stats.StaminaCost;
-        if (Stamina < stamina * 0.5f) return false;
-        Stamina = Mathf.Max(0f, Stamina - stamina);
+        if (!CanSpend(stamina)) return false;
+        Stamina = Mathf.Max(0f, Stamina - stamina * Stats.StaminaCost);
         return true;
     }
 
@@ -184,7 +196,7 @@ public partial class Combatant : Node3D
             if ((_burn += dt) >= CombatRules.BurnEvery) { _burn = 0f; Suffer(CombatRules.BurnDamage); }
         }
         Yielded = Mathf.Max(0f, Yielded - dt);
-        if (HeldBy == null) HeldPoseWeight = Mathf.MoveToward(HeldPoseWeight, 0f, dt * 3.5f);
+        if (HeldBy == null) (HeldPoseWeight, Lean) = (Mathf.MoveToward(HeldPoseWeight, 0f, dt * 3.5f), Lean * Mathf.Exp(-8f * dt));
         if (Resting && IsAlive) Stamina = Mathf.Min(100f, Stamina + (Guarding ? GuardRegrowth : StaminaRegrowth) * Stats.Regrowth * dt);
     }
 

@@ -161,6 +161,16 @@ public static partial class PoseClips
         OnFront = new(0f, new(16, 16, 40, 30), new(6, 12, 12, 40), Cover, Cover) { Bend = 4, Nod = -8 },
         Beaten = new(0f, new(4, 10, 92, 35), new(4, 10, 92, 35), A(0.6f, 0.5f, 0.4f, 0f, 1f, 0.05f), A(0.6f, 0.5f, 0.4f, 0f, 1f, 0.05f)) { Bend = 14, Nod = 18, Hips = new(0f, -0.46f, 0f) };
 
+    // Pulled along by the shirt, feet hurrying to stay under
+    private static readonly Pose[] Stumble =
+    {
+        new(0f, new(46, 12, 40), new(-14, 10, 34, 20), Offered, Clinch) { Bend = 14, Twist = 10, Nod = -10, Hips = new(0f, -0.09f, 0f) },
+        new(0.25f, new(12, 14, 20), new(24, 14, 74, 10), Clinch, Offered) { Bend = 20, Twist = 2, Side = 6, Hips = new(0f, -0.04f, 0f) },
+        new(0.5f, new(-14, 10, 34, 20), new(46, 12, 40), Clinch, Offered) { Bend = 14, Twist = -10, Nod = -10, Hips = new(0f, -0.09f, 0f) },
+        new(0.75f, new(24, 14, 74, 10), new(12, 14, 20), Offered, Clinch) { Bend = 20, Twist = -2, Side = -6, Hips = new(0f, -0.04f, 0f) },
+        new(1f, new(46, 12, 40), new(-14, 10, 34, 20), Offered, Clinch) { Bend = 14, Twist = 10, Nod = -10, Hips = new(0f, -0.09f, 0f) },
+    };
+
     // Kicking and turning under someone
     private static Pose[] Struggle(Pose pose, float by) =>
     [
@@ -176,6 +186,6 @@ public static partial class PoseClips
         ("mount_full", Still(OnChest), false, true), ("mount_side", Still(AtSide), false, true), ("mount_half", Still(InLegs), false, true), ("mount_back", Still(OnBack), false, true),
         ("ground_punch", GroundPunch, true, false), ("ground_elbow", GroundElbow, false, false),
         ("held_head", Struggle(HeadHeld, 8f), false, true), ("held_wrists", Struggle(WristsHeld, 8f), false, true), ("held_ankles", Struggle(AnklesHeld, 10f), false, true),
-        ("held_loose", Struggle(LimpHeld, 6f), false, true), ("held_guard", Struggle(OnGuard, 14f), false, true), ("held_front", Struggle(OnFront, 12f), false, true), ("yield", Still(Beaten), false, true),
+        ("held_stumble", Stumble, false, true), ("held_loose", Struggle(LimpHeld, 6f), false, true), ("held_guard", Struggle(OnGuard, 14f), false, true), ("held_front", Struggle(OnFront, 12f), false, true), ("yield", Still(Beaten), false, true),
     ];
 }

@@ -577,7 +577,7 @@ public partial class ClassSmokeTest : Node
         Check("Grab goes through guard", kit.Hold.Victim == _foe.Combatant, "held");
         Check("Buttons change while holding", x == "Palm strike" && kit.Label(PadSlot.X) == "Throw" && kit.Label(PadSlot.B) == "Drop" && kit.Label(PadSlot.RB) == "Suplex" && kit.Label(PadSlot.RT) == "Lift overhead", "X throws, B drops, RB suplexes");
         float yaw = _player.Rotation.Y;
-        Input.ActionPress("look_right");
+        Input.ActionPress("look_right", 0.8f);
         await Frames(20);
         Input.ActionRelease("look_right");
         Check("Camera is free while holding", Mathf.Abs(_player.Rotation.Y - yaw) > 0.5f, $"{Mathf.Abs(_player.Rotation.Y - yaw):0.0} rad");

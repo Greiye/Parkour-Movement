@@ -104,7 +104,7 @@ after it a hit on the one who shoved does half as much again (`Combatant.Exposed
 
 ## Wrestling
 
-Where you aim is what you grab: level for the torso, up for the head, down for the wrists, further down for the ankles.
+Where you aim is what you grab: level for the torso, up for the head, down for the wrists, further down for the ankles. In the demo that part of them lights up (`demo/GrabGlow.cs`) while the grab would connect, from `GrapplerKit.Grabbable`.
 
 | | X | Y | RB | LB | RT |
 |---|---|---|---|---|---|
@@ -113,6 +113,9 @@ Where you aim is what you grab: level for the torso, up for the head, down for t
 | Wrists | Whip into walls and people | Arm drag, to their back | | Take the weapon | |
 | Ankles | Giant swing, X again lets go | | | | |
 | On the ground | Punch | Elbow | Next position | Pull them up | Take the back |
+
+Whoever you hold on their feet, or by the ankles, trails behind you as you walk. Flick the right stick to yank them that way; pushed slowly it still turns the camera. With a mouse, hold the middle button or Ctrl and flick.
+Your Strength against their `Weight` sets how far and fast (`Hold.Haul`). A wall, a prop or another person in the way hurts and staggers them.
 
 B lets go or stands up, and LT pins. Grabbing the ankles takes them off their feet and drags them.
 Keep the button of a takedown held to go down with them: half guard, then side control, then full mount. When they buck you off you drop to half guard, and from there they get out.
@@ -123,6 +126,7 @@ No chokes and no joint locks.
 ## Being held and thrown
 
 `Combatant.HeldPose` and `HeldPoseWeight` say where the model of someone being held goes, `HeldClip` how it lies, `Floored` how long they stay down and `FaceDown` which way up.
+`Lean` tips the model as they are dragged and yanked: put its transform through `Leaning`.
 `demo/CombatDummy.cs` shows how to follow them.
 
 ## Weight

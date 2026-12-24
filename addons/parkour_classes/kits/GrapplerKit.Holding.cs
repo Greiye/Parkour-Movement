@@ -85,6 +85,7 @@ public partial class GrapplerKit
         if (high && !Hold.IsLifted) return;
         Hold.Pinning = !high && Hold.Part == BodyPart.Torso && Held("grap_guard_pin");
         bool settled = Hold.HeldFor > 0.2f;
+        if (!high) Flicks(dt);
         if (settled && Pressed("grap_drop")) { Hold.Release(); return; }
         switch (high ? BodyPart.Torso : Hold.Part)
         {
