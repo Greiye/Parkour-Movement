@@ -111,6 +111,7 @@ public partial class ParkourMotor
     private void StepCrouch(float dt, bool onFloor, Vector3 wishDir, ref StepResult result)
     {
         result.JumpConsumed = true;
+        if (IsDiving && StepDive(dt, onFloor, ref result)) return;
         _crouchAir = onFloor ? 0f : _crouchAir + dt;
         bool slide = Input.IsActionJustPressed(SlideAction), prone = PronePressed();
         bool stand = !MustCrawl && (JumpPressed || _crouchAir > 0.15f || (IsProne ? prone : slide));

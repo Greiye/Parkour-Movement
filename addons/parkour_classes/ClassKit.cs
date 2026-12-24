@@ -15,7 +15,7 @@ public sealed record ClassDefinition(string Name, int Agility, float SpeedScale,
 // What the arms are held in. Amount is how far along, 0..1
 public enum KitPoseKind { None, Bow, Cast, CastBoth, Guard, Play }
 public readonly record struct KitPose(KitPoseKind Kind, float Amount = 1f);
-public enum KitProp { None, Bow, Hatchet, Staff, Lute, Cards, Flute, Violin, Harp, Drum }
+public enum KitProp { None, Bow, Hatchet, Staff, Lute, Cards, Flute, Violin, Harp, Drum, Pistol }
 
 // How one class fights: its buttons, and what they do. Make one per player.
 public abstract class ClassKit
@@ -41,6 +41,9 @@ public abstract class ClassKit
     public virtual bool TakesLook => false;             // the camera leaves the right stick and mouse alone, and Swept hears the mouse
     public virtual void Swept(Vector2 by) { }
     public virtual bool HandsFull => false;             // holding someone, so there is no hand for a sword
+
+    public virtual bool Fences => false;                // the sword is this class's own weapon, so it is out whenever the class is ready to fight
+    public virtual PadSlot? Counter => null;            // the button that answers a blow just stopped, for an enemy of this class
 
     public virtual bool TriggersInMotion => false;      // LT and RT stay the class's during every parkour move
     public virtual KitPose Pose => default;             // what the arms are doing, beyond striking

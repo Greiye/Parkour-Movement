@@ -260,6 +260,13 @@ public static partial class PoseClips
     // Up off the back: sits up onto a hand behind, a foot drawn in, and over it onto the feet
     private static readonly Arm Behind = A(0.45f, -0.7f, -0.8f, 0.1f, -1f, -0.45f);
     private static readonly Arm Braced = A(0.4f, -0.95f, -0.45f, 0.1f, -1f, -0.02f);
+    // Thrown backward, aiming past the knees: where sitting up starts from, so it goes on into lying there
+    private static readonly Pose[] BackDive =
+    {
+        new(0f, new(42, 9, 95, 10), new(35, 9, 85, 10), Ready, Ready) { Pitch = -90, Bend = 10, Nod = 42, Hips = new(0f, -0.8f, 0f) },
+        new(1f, new(42, 9, 95, 10), new(35, 9, 85, 10), Ready, Ready) { Pitch = -90, Bend = 10, Nod = 42, Hips = new(0f, -0.8f, 0f) },
+    };
+
     private static readonly Pose[] SitUp =
     {
         new(0f, new(42, 9, 95, 10), new(35, 9, 85, 10), Ready, Ready) { Pitch = -90, Bend = 10, Nod = 42, Hips = new(0f, -0.8f, 0f) },
@@ -414,6 +421,7 @@ public static partial class PoseClips
         Add("round_off", RoundOff, false);
         Add("forward_roll", ForwardRoll, false);
         Add("push_up", PushUp, false);
+        Add("back_dive", BackDive, false, true);
         Add("sit_up", SitUp, false);
         Add("slide_prone", SlideProne, false);
         Add("beam_idle", BeamIdle, false, true);

@@ -247,6 +247,14 @@ public partial class JiuJitsuTest : Node
         Wounds.Rules.PlayerToo = true;
         await Frames(60);
         Check("Or crawls too, when that is on", Self.Crawling && Self.Limp(BodyZone.LeftLeg) && _player.Motor.IsProne, $"prone {_player.Motor.IsProne}");
+        Self.Restore();
+        await Frames(60);
+        Classes.ToggleSword();
+        await Frames(20);
+        bool drawn = Classes.Sword.Drawn;
+        Self.Wounds.Break(BodyZone.RightArm);
+        await Frames(5);
+        Check("A broken sword arm puts the sword away", drawn && !Classes.Sword.Drawn, $"drawn {drawn}, then {Classes.Sword.Drawn}");
         Wounds.Rules = new();
         Self.Restore();
         await Frames(60);

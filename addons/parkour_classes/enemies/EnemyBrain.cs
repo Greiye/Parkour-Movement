@@ -6,7 +6,7 @@ namespace ParkourClasses;
 
 // Decides what an enemy with a class does, and does it with that class's own buttons. Its body calls Tick every physics frame, before
 // ClassController.Tick, and then goes the way of Wish and turns to Face.
-public sealed class EnemyBrain
+public sealed partial class EnemyBrain
 {
     public Vector3 Wish { get; private set; }           // which way to walk, along the ground. Its length is the share of full speed
     public bool Run { get; private set; }
@@ -71,6 +71,7 @@ public sealed class EnemyBrain
         if ((_look -= dt) <= 0f) { _look = 0.1f; Perceive(0.1f); }
         if (Foe != null) Watch(dt);
         _tree.Tick(dt);
+        if (_host.Sword.Drawn) Fence(dt);
         _hands.Tick(dt);
         if (Wish != Vector3.Zero) Go(dt); else _stuck = 0f;
         _was = Here;
@@ -167,7 +168,8 @@ public sealed class EnemyBrain
         Doing = _hands.Playing && _host.Pad.IsHeld(PadSlot.LT) || Self.Guarding ? "blocking" : "dodging";
         Face = ToFoe;
         if (Doing == "dodging") Wish = (_book.KeepsAway ? -ToFoe.Normalized() : ToFoe.Normalized().Rotated(Vector3.Up, Mathf.DegToRad(100f) * _turn)) * 0.9f;
-        if (_guard <= 0f) { _hands.Stop(); _rest = Mathf.Min(_rest, 0.1f); }     // and hits back
+        if (_host.Kit.Counter is { } answer) { _hands.Play(answer.ToString()); _guard = 0f; }
+        else if (_guard <= 0f) { _hands.Stop(); _rest = Mathf.Min(_rest, 0.1f); }     // and hits back
     }
 
     // No class moves are left, but there are still ankles to grab. Everyone who crawls may try, whoever's turn it is
