@@ -29,6 +29,7 @@ public sealed record EnemyPlaybook(float Stand, EnemyMove[] Moves, string Guard 
         ["Grappler"] = new(2.4f, [new("X X", 0f, 1.4f, 3f), new("X Y", 0f, 1.4f, 2f), new("Y", 1.2f, 2.6f, 2f, 3f)], "LT*0.8"),
         ["Jiu-Jitsu Fighter"] = new(2.4f, [new("X", 0f, 1.7f, 3f), new("LB", 0f, 1.6f, 2f, 3f), new("X LB", 0f, 1.6f, 2f)], "LT*0.8"),
         ["Shieldbearer"] = new(2.6f, [new("X X X", 0f, 1.5f, 3f), new("Y", 0f, 1.6f, 2f), new("B", 2f, 4.8f, 2f, 4f), new("RT", 3f, 14f, 3f, 3f), new("LB", 0f, 2.2f, 1f, 7f)], "LT*0.8"),
+        ["Luchador"] = new(2.8f, [new("X X X", 0f, 1.5f, 3f), new("B", 1.2f, 2.6f, 2f, 2f), new("Y", 0f, 3f, 2f, 4f), new("RT", 2.5f, 4.5f, 3f, 2f), new("LT", 1.8f, 4f, 1f, 4f), new("X LB ~0.25 RT", 0f, 1.6f, 1f, 5f)]),
         ["Rogue"] = new(2.8f, [new("X Y X Y", 0f, 1.3f, 3f), new("Y X", 0f, 1.3f, 2f), new("B X Y", 0f, 1.2f, 1f, 5f)]),
         ["Ranger"] = new(10f, [new("LT*0.9 LT+RT", 4f, 22f, 4f), new("RT", 3f, 14f, 1f), new("X", 0f, 1.6f, 4f), new("Y", 0f, 1.6f, 4f, 3f)]),
         ["Gunslinger"] = new(8f, [new("RT ~0.15 RT ~0.15 RT", 3f, 20f, 4f), new("Y", 2f, 9f, 2f, 5f), new("B ~0.12 RT ~0.12 RT ~0.12 RT", 3f, 14f, 2f, 6f), new("X", 0f, 1.6f, 5f)]),

@@ -1,6 +1,6 @@
 # Parkour classes
 
-Twenty-three classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Karate, Taekwondo, Capoeirista, Brawler, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Grappler, Jiu-Jitsu Fighter, Gunslinger, Shieldbearer and Staff Fighter. Each plays differently on the same pad.
+Twenty-four classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Karate, Taekwondo, Capoeirista, Brawler, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Grappler, Jiu-Jitsu Fighter, Gunslinger, Shieldbearer, Staff Fighter and Luchador. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -96,6 +96,19 @@ A class that fights with props says so with `ClassKit.UsesProps` and gives `Host
 
 Hanging from a ledge, LT or RT pulls whoever stands above off it.
 
+| Button | Luchador | High up, or out of a parkour move |
+|---|---|---|
+| X | Chop, chop, big chop | |
+| Y | Hurricanrana: over they go, legs round the neck | |
+| B | Dropkick. At a run or in the air it flies further | |
+| RB | Tumble | |
+| LB | Leap. By a wall, a table or somebody: springboard off them | |
+| LT | Shooting star | Moonsault off the wall or the ledge |
+| RT | Plancha: a flying body press | Over 1.5 m up: frog splash |
+
+A dive turns toward whoever is ahead and hits 15% harder for each metre it comes down. The ones who dive don't get hurt by the fall. `LuchaRules.Now` has the numbers, and the demo has them under **Flying moves**.
+A table is anything 0.7 to 1.35 m high.
+
 RB while sprinting slides in combat, for every class.
 
 These tables are in the demo's pause menu and in [a sheet to print](../../docs/gamepad-sheet.pdf), both made from each kit's `Sheet`. `PadSheetView` shows a page in your own menu.
@@ -130,6 +143,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Gunslinger | 11 | 90 | Everything | Shoots in every move; dives; slows time in the middle of one |
 | Shieldbearer | 8 | 125 | Everything | A raised shield stops blows and shots where it is held. Thrown, it glances from foe to foe and flies home |
 | Staff Fighter | 12 | 105 | Everything | A long staff in both hands: wide sweeps, and pole vaults out of any parkour move |
+| Luchador | 13 | 95 | Everything | Flies at people off walls, tables and ledges. The longer the fall the harder it lands, a table under them breaks, and a miss leaves them on the floor |
 
 The Boxer and Taekwondo, past what the Monk has:
 
@@ -185,6 +199,7 @@ Shoves, bashes, cries, grabs and throws teach nothing.
 | Rogue | Blades x1.5 (daggers, thrown knives) |
 | Fighter | Blades x1.25 (knife), unarmed x1.25 (heavy, spin, leap, left hand) |
 | Grappler, Brawler | Unarmed x1.5 |
+| Luchador | Unarmed x1.3 |
 | Gunslinger | Handguns x1.5 |
 | Staff Fighter | Staffs x1.5 |
 

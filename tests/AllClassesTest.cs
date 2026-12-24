@@ -34,7 +34,7 @@ public partial class AllClassesTest : Node
         Wounds.Roll = () => 0.95f; // nothing bleeds, so damage is to the point
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--class="))?[8..] ?? "";
         (string Name, Func<Task> Test)[] all = [("Ranger", Ranger), ("Monk", Monk), ("Boxer", Boxer), ("Karate", Karate), ("Taekwondo", Taekwondo), ("Capoeirista", Capoeirista), ("Brawler", Brawler), ("Gymnast", Gymnast),
-            ("Sorcerer", Sorcerer), ("Trapper", Trapper), ("Tinkerer", Tinkerer), ("Bard", Bard), ("Wizard", Wizard), ("Cartomancer", Cartomancer), ("Generalist", Generalist), ("Gunslinger", Gunslinger), ("Shieldbearer", Shieldbearer), ("Staff Fighter", StaffFighter)];
+            ("Sorcerer", Sorcerer), ("Trapper", Trapper), ("Tinkerer", Tinkerer), ("Bard", Bard), ("Wizard", Wizard), ("Cartomancer", Cartomancer), ("Generalist", Generalist), ("Gunslinger", Gunslinger), ("Shieldbearer", Shieldbearer), ("Staff Fighter", StaffFighter), ("Luchador", Luchador)];
         try
         {
             foreach (var (name, test) in all)
@@ -1003,6 +1003,139 @@ public partial class AllClassesTest : Node
         Free();
         Check("And over the top from it", ledge == "" && top, $"{ledge} at {_player.GlobalPosition}");
         tall.QueueFree();
+    }
+
+    private async Task Luchador()
+    {
+        await Face(Vector3.Forward * 1.2f);
+        for (int i = 0; i < 3; i++) await Press("lucha_chop", 16);
+        Check("Chop, chop, big chop", Dealt is >= 24f and <= 32f, $"{Dealt}");
+
+        await Face(Vector3.Forward * 2.8f);
+        await Press("lucha_rana", 100);
+        Vector3 after = _foe.GlobalPosition - _player.GlobalPosition;
+        Check("Hurricanrana throws them behind", Dealt > 15f && Foe.Floored > 0f && after.Z > 0.8f && Self.HeldBy == null && !Foe.Carried, $"{Dealt}, floored {Foe.Floored:0.0}, {after}");
+
+        await Face(Vector3.Forward * 2.2f);
+        Vector3 stood = _foe.GlobalPosition;
+        await Press("lucha_dropkick", 60);
+        Check("Dropkick sends them back", Dealt > 12f && _foe.GlobalPosition.DistanceTo(stood) > 1.5f, $"{Dealt}, {_foe.GlobalPosition.DistanceTo(stood):0.0} m");
+
+        await Face(Vector3.Forward * 4f);
+        await Press("lucha_dive", 60);
+        Check("Plancha", Dealt > 12f && Foe.Floored > 0f, $"{Dealt}");
+        await Face(Vector3.Forward * 3.5f);
+        await Press("lucha_moonsault", 75);
+        Check("Shooting star", Dealt > 18f && Foe.Floored > 0f, $"{Dealt}");
+
+        // Back off the big wall, over whoever is behind
+        await NewFoe(new Vector3(27f, 0.05f, 8f));
+        await Place(new Vector3(30.8f, 0.05f, 8f), -Mathf.Pi / 2f);
+        await Frames(10);
+        await Press("shared_lock", 10);
+        Check("Moonsault by a wall", Kit<LuchadorKit>().Label(PadSlot.LT) == "Moonsault", Kit<LuchadorKit>().Label(PadSlot.LT));
+        await Press("lucha_moonsault", 80);
+        Check("Moonsault off the wall", Dealt > 18f, $"{Dealt}, at {_player.GlobalPosition}");
+
+        // Up off the wall, and down on them from there
+        await NewFoe(new Vector3(27.5f, 0.05f, 8f));
+        await Place(new Vector3(30.8f, 0.05f, 8f), -Mathf.Pi / 2f);
+        await Frames(10);
+        await Press("shared_lock", 10);
+        await Tap("lucha_spring");
+        await Until(() => _player.Velocity.Y > 1f, 10);
+        await Until(() => _player.Velocity.Y < 1f, 60);
+        float height = _player.GlobalPosition.Y;
+        Check("Springs off the wall", height > 1.6f, $"{height:0.0} m up");
+        Check("High up, the dive is a frog splash", Kit<LuchadorKit>().Label(PadSlot.RT) == "Frog splash", Kit<LuchadorKit>().Label(PadSlot.RT));
+        await Press("lucha_dive", 70);
+        Check("Frog splash from the spring", Dealt > 24f && Foe.Floored > 0f, $"{Dealt}");
+
+        // Off a table, over to them
+        var table = new CsgBox3D { Size = new Vector3(1.8f, 0.85f, 0.8f), UseCollision = true };
+        AddChild(table);
+        await Face(Vector3.Forward * 5.5f);
+        table.GlobalPosition = Open + new Vector3(0f, 0.4f, -1f);
+        await Frames(3);
+        string board = Kit<LuchadorKit>().Label(PadSlot.LB);
+        await Tap("lucha_spring");
+        await Until(() => _player.Velocity.Y > 1f, 10);
+        await Until(() => _player.Velocity.Y < 1f, 60);
+        await Press("lucha_dive", 70);
+        Check("Springs off a table and comes down on them", board == "Springboard" && Dealt > 15f, $"{board}, {Dealt}");
+        await Face(Vector3.Forward * 4f);
+        await Place(Open + new Vector3(0f, 0.85f, -1f));
+        await Frames(5);
+        await Press("lucha_moonsault", 90);
+        Check("Shooting star off a table", Dealt > 18f, $"{Dealt}");
+        table.QueueFree();
+
+        // Down on them through a real one
+        foreach (var (action, name) in new[] { ("lucha_dive", "Plancha"), ("lucha_moonsault", "Shooting star") })
+        {
+            await Face(Vector3.Forward * 3.5f, DummyMode.Idle);
+            var oak = Prop.Spawn(_scene, PropKind.Table, Open + Vector3.Forward * 3.5f);
+            await Frames(12);
+            await Place(Open);
+            _foe.GlobalPosition = Open + new Vector3(0f, 0.95f, -3.5f);
+            await Frames(5);
+            await Press(action, 90);
+            Check($"{name} through a table", (!IsInstanceValid(oak) || oak.IsBroken) && Dealt > 15f, $"{Dealt}, {(IsInstanceValid(oak) ? oak.Health : 0f)} left of it");
+        }
+
+        // The further down, the harder
+        float low = Dealt;
+        await NewFoe(new Vector3(-13f, 0.05f, -14f));
+        await Place(new Vector3(-15.6f, 4.1f, -14f), -Mathf.Pi / 2f);
+        await Frames(10);
+        await Press("shared_lock", 5);
+        await Tap("lucha_dive");
+        await Until(() => Dealt > 0f, 120);
+        await Frames(20);
+        Check("Harder off a platform, and it doesn't hurt the diver", Dealt > 20f && Self.Health >= Self.MaxHealth, $"{Dealt} after {low}, own health {Self.Health}/{Self.MaxHealth}");
+
+        await WallRunAt("lucha_dive", 4f);
+        Check("Plancha out of a wall run", Dealt > 12f && _wasRunning, $"{Dealt}, running {_wasRunning}");
+        await SlideAt("lucha_dive", 3f);
+        await Frames(30);
+        Check("Plancha out of a slide", Dealt > 12f && _wasRunning, $"{Dealt}, sliding {_wasRunning}");
+
+        // Off a ledge, onto whoever waits below
+        foreach (var (action, name) in new[] { ("lucha_dive", "Plancha off a ledge"), ("lucha_moonsault", "Moonsault off a ledge") })
+        {
+            await NewFoe(new Vector3(-2f, 0.05f, -17f));
+            await Place(new Vector3(-2f, 0.1f, -20f));
+            await Frames(10);
+            Hold("forward");
+            await Frames(2);
+            await Tap("jump");
+            bool hung = await Until(() => Motor.IsHanging, 90);
+            Free();
+            await Frames(10);
+            await Press(action, 90);
+            Check(name, hung && Dealt > 12f, $"{Dealt}, hung {hung}, at {_player.GlobalPosition}");
+        }
+
+        // Nobody there: down on the front, no hurt, and longer about it
+        await Away();
+        await Place(Open);
+        Self.Restore();
+        await Tap("lucha_dive");
+        bool landed = await Until(() => Classes.Striker.Current?.Clip == "body_land", 90);
+        await Frames(5);
+        Check("A dive at nobody lands on the floor", landed && !Motor.IsRolling && Self.Health >= Self.MaxHealth && Classes.Striker.IsBusy, $"landed {landed}, health {Self.Health}");
+
+        LuchaRules.Now.Damage = 2f;
+        await Face(Vector3.Forward * 4f);
+        await Press("lucha_dive", 60);
+        float twice = Dealt;
+        LuchaRules.Now = new() { FindTarget = false };
+        await Face(new Vector3(2.5f, 0f, -3f));
+        Classes.StandDown();
+        await Place(Open);
+        await Press("lucha_dive", 60);
+        Check("The damage slider, and dives that don't look for anyone", twice > 28f && Dealt == 0f, $"{twice}, {Dealt}");
+        LuchaRules.Now = new();
     }
 
     // --- helpers
