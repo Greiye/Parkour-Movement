@@ -101,7 +101,7 @@ public class GeneralistKit : ClassKit
             case Tool.Bow:
                 Host.Recover(heavy ? 0.6f : 0.35f);
                 Host.Sound("swing", Host.Chest, -2f, 1.5f);
-                Shoot(new HitInfo { Damage = (heavy ? 17f : 8f) * mult, Poise = heavy ? 12f : 5f, Knockback = heavy ? 3f : 1f }, 42f, CombatFx.Steel, 0.07f, 4f, look: RangerKit.Look(CombatFx.Steel));
+                Shoot(new HitInfo { Cuts = true, Damage = (heavy ? 17f : 8f) * mult, Poise = heavy ? 12f : 5f, Knockback = heavy ? 3f : 1f }, 42f, CombatFx.Steel, 0.07f, 4f, look: RangerKit.Look(CombatFx.Steel));
                 break;
             case Tool.Blade:
                 var strike = heavy ? HeavyCut : Cut;
@@ -133,7 +133,7 @@ public class GeneralistKit : ClassKit
         Placed.Put(new Placed
         {
             Source = Self, Kind = "snare", Radius = 0.7f, Color = CombatFx.Stone,
-            Sprung = (_, who) => { who.Take(new HitInfo { Source = Self, Damage = 7f * mult, Poise = 10f, Root = 1.5f, Direction = Vector3.Up }); Host.Sound("clang", Area.Middle(who)); },
+            Sprung = (_, who) => { who.Take(new HitInfo { Source = Self, Damage = 7f * mult, Poise = 10f, Root = 1.5f, Direction = Vector3.Up, On = Wounds.Legs }); Host.Sound("clang", Area.Middle(who)); },
         }, at, look, up);
         Placed.Limit(Self, MostSnares, "snare");
     }

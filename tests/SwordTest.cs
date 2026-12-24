@@ -33,6 +33,7 @@ public partial class SwordTest : Node
         await Frames(2);
         _player.UseFamiliarity = false;
         Motor.ClumsyMovement = false;
+        _player.BodyParts = false; // BodyPartTest has the parts, the damage here is to the point
         _player.Enemies = false;
         Mine.Met += (kind, _, _) => _met.Add(kind);
         try

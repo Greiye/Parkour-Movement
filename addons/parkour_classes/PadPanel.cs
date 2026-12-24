@@ -50,6 +50,19 @@ public partial class PadPanel : Control
         var self = Classes.Self;
         Bar(o + new Vector2(12f, 26f), 230f, self.Health / self.MaxHealth, new Color(0.85f, 0.35f, 0.3f), $"Health {self.Health:0}");
         Bar(o + new Vector2(258f, 26f), 230f, self.Stamina / 100f, new Color(0.45f, 0.75f, 0.4f), $"Stamina {self.Stamina:0}");
+        if (Wounds.Enabled)
+        {
+            Vector2 box = o + new Vector2(Wide - 78f, -152f);      // over the panel's right end, out of the player's way
+            DrawRect(new Rect2(box, 78f, 146f), Back);
+            Figure(box + new Vector2(39f, 8f), 0.7f, self.Wounds, false);
+            string[] lines = self.Wounds.Summary().Split(", ", System.StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                Vector2 at = box + new Vector2(-196f, 138f - 18f * (lines.Length - 1 - i));
+                DrawStringOutline(_font, at, lines[i], HorizontalAlignment.Right, 188f, 14, 5, Colors.Black);
+                DrawString(_font, at, lines[i], HorizontalAlignment.Right, 188f, 14, Bad);
+            }
+        }
         Write(o + new Vector2(12f, 54f), Classes.Kit == null ? $"No class   {Note?.Invoke()}" : $"{Classes.Kit.Definition.Name}: {(Classes.Notice != "" ? Classes.Notice : Classes.InCombat ? Classes.SwordStatus ?? Classes.Kit.Status : "weapons away")}", 13, Classes.Notice != "" ? Colors.White : Lit);
 
         // Left column reads left to right, right column mirrors it, as on the pad
@@ -102,6 +115,32 @@ public partial class PadPanel : Control
         Vector2 top = Camera.UnprojectPosition(target.Body.GlobalPosition + Vector3.Up * 2.15f);
         DrawRect(new Rect2(top.X - 40f, top.Y, 80f, 7f), Back);
         DrawRect(new Rect2(top.X - 40f, top.Y, 80f * target.Health / target.MaxHealth, 7f), new Color(0.85f, 0.35f, 0.3f));
+        // Seen from the front, their left is on the right
+        if (Wounds.Enabled) Figure(top + new Vector2(62f, -32f), 0.36f, target.Wounds, target.Facing.Dot(Camera.GlobalBasis.Z) > 0f);
+    }
+
+    private static readonly Color Well = new(0.45f, 0.75f, 0.4f), Hurt = new(0.95f, 0.8f, 0.3f), Bad = new(0.95f, 0.5f, 0.25f), Gone = new(0.8f, 0.15f, 0.12f), Blood = new(1f, 0.2f, 0.2f);
+
+    // A body with each part in the colour of its health. Red round it bleeds, a white bar across it is broken, white all over was just hit.
+    private void Figure(Vector2 at, float size, Wounds wounds, bool mirrored)
+    {
+        float beat = Mathf.Sin(Time.GetTicksMsec() * 0.008f) * 0.5f + 0.5f;
+        foreach (var zone in Wounds.All)
+        {
+            Rect2 r = zone switch
+            {
+                BodyZone.Head => new(-13f, 0f, 26f, 28f), BodyZone.Torso => new(-20f, 32f, 40f, 66f),
+                BodyZone.LeftArm => new(-38f, 34f, 14f, 68f), BodyZone.RightArm => new(24f, 34f, 14f, 68f),
+                BodyZone.LeftLeg => new(-20f, 102f, 18f, 84f), _ => new(2f, 102f, 18f, 84f),
+            };
+            if (mirrored) r.Position = new Vector2(-r.Position.X - r.Size.X, r.Position.Y);
+            r = new Rect2(at + r.Position * size, r.Size * size);
+            float full = wounds.Health(zone);
+            Color color = full <= 0f ? Gone.Lerp(Colors.Black, beat * 0.5f) : full < 0.35f ? Bad : full < 0.7f ? Hurt : Well;
+            DrawRect(r, wounds.JustHit(zone) ? Colors.White : color);
+            if (wounds.Bleed(zone) is > 0 and var bleed) DrawRect(r.Grow(2f * size + 1f), Blood with { A = bleed == 2 ? 0.4f + 0.6f * beat : 0.8f }, false, bleed == 2 ? 3f : 2f);
+            if (wounds.Broken(zone)) DrawLine(r.Position + new Vector2(-3f, r.Size.Y * 0.6f), r.Position + new Vector2(r.Size.X + 3f, r.Size.Y * 0.4f), Colors.White, Mathf.Max(2f, 4f * size));
+        }
     }
 
     private void Write(Vector2 at, string text, int size, Color color) => DrawString(_font, at, text, HorizontalAlignment.Left, -1f, size, color);

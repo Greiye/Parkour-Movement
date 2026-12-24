@@ -104,6 +104,17 @@ after it a hit on the one who shoved does half as much again (`Combatant.Exposed
 | Wisdom | No warning | 1.9 s | How early an escape or a blow is announced |
 | Charisma | 2% health | 40% | The health under which a taunted enemy gives up |
 
+## Health for each body part
+Every fighter's `Combatant.Wounds` keeps the health of the head, torso, arms and legs beside the overall health. The rules come from Iron Sparrow's `wounds.js`.
+
+- **Where a hit lands:** a `HitInfo` can say it two ways. `At` is the point it touched: the part there is looked up, standing, crouched, floored or held, and the head takes double and a limb 60%. `On` names the parts, and the damage stays as written, shared among them. `Strike.On` does the same for a move. With neither it is the torso. A guard costs the arms.
+- **Aiming:** `Striker.Aim` picks the part a blow with the hands goes for. `ClassController` goes by the camera, as grabs do: up is the head, level the torso, down an arm and then a leg.
+- **Wounds:** blades, bullets and arrows (`Cuts`) can leave a part bleeding, which drains health until it clots. Hard blows and falls break limbs. A part at 0 is crippled.
+- **What they do:** one hurt leg means no sprinting and 70% speed, two mean 50% and no jumping. Each hurt arm weakens blows and makes aim and reloading worse, and two stop climbing. Rest mends them once the bleeding stops. `Restore` makes everything whole.
+- **On the body:** `WoundMarks.On(fighter, skeleton)` leaves a gash, a hole or a bruise where each hit landed. Bleeding ones run, and all fade as the part heals. `HitInfo.Along` is the way a blade went, without it a cut is a hole. Decals need the Forward+ or Mobile renderer.
+- **Off:** `Wounds.Enabled = false` leaves the single health bar. It is a switch in the demo's pause menu.
+- **Harsher or milder:** `Wounds.Rules` has the damage to heads and limbs, toughness, bleeding, breaks, how much wounds hold you back, and healing. The demo has a slider for each under **Body parts**.
+
 ## Sword
 
 Any class can draw it: **D-pad right** (4), again for the class's own weapons. The blade is really where it looks to be, and only what it touches counts.
