@@ -8,6 +8,7 @@ namespace ParkourClasses;
 public sealed record ClassDefinition(string Name, int Agility, float SpeedScale, MoveSet Moves, Maneuver[] AlsoAllow, float Health, float Weight = 1f)
 {
     public Dictionary<ParkourWeapons.WeaponFamily, float> Learns { get; init; } = new();    // how much faster than others it gets used to weapons
+    public Dictionary<string, float> LearnsKind { get; init; } = new();                     // and to one kind among them, on top
 }
 
 // What the arms are held in. Amount is how far along, 0..1
@@ -57,7 +58,7 @@ public abstract class ClassKit
     protected void Cool(string key, float seconds) => _cooldowns[key] = seconds;
 
     protected bool Held(string action) => Live(SlotOf(action)) && Input.IsActionPressed(action);
-    protected bool Live(PadSlot slot) => Host.KitHasButtons || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT);
+    protected bool Live(PadSlot slot) => !Host.SwordTakes(slot) && (Host.KitHasButtons || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
     private PadSlot SlotOf(string action) => Array.Find(Actions, a => a.Name == action).Slot;
     internal string ActionOn(PadSlot slot) => Array.Find(Actions, a => a.Slot == slot)?.Name;
 
@@ -112,6 +113,7 @@ public abstract class ClassKit
         if (!Host.CanDodge || !Ready("dodge") || Self.Stamina < DodgeCost * 0.5f || !Pressed(action)) return false;
         if (!move(wishDir.LengthSquared() > 0.01f ? wishDir : -Self.Facing)) return false;
         Striker.Cancel();
+        Host.Sword?.Cancel();
         Self.Spend(DodgeCost);
         Self.Guarding = false;
         Self.Invulnerable = Mathf.Max(Self.Invulnerable, untouchable);
