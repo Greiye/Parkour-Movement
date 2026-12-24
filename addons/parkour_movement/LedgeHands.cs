@@ -49,7 +49,31 @@ public partial class LedgeHands : Node
 
     public override void _Process(double delta)
     {
-        float dt = (float)delta;
+        Place((float)delta);
+        Ik.Left = Eased(0, Ik.Left, (float)delta);
+        Ik.Right = Eased(1, Ik.Right, (float)delta);
+    }
+
+    private readonly HandIK.Hand[] _last = new HandIK.Hand[2];
+
+    // A hand never lets go all at once, whatever ended the hold: it comes away with the body over a tenth of a second
+    private HandIK.Hand Eased(int hand, HandIK.Hand now, float dt)
+    {
+        Vector3 body = Motor.Body.GlobalPosition;
+        var was = _last[hand];
+        float least = was.Weight - 9f * dt;
+        if (now.Weight < least && !Motor.IsRagdolling)
+        {
+            (Vector3 target, float share) = (now.Target, now.Weight / least);
+            now = was with { Target = body + was.Target, Weight = least, AimWeight = Mathf.Min(was.AimWeight, least) };
+            if (share > 0f) now.Target = now.Target.Lerp(target, share);
+        }
+        _last[hand] = now with { Target = now.Target - body };
+        return now;
+    }
+
+    private void Place(float dt)
+    {
         float goal = Motor.IsMantling ? 1f - Mathf.SmoothStep(0.45f, 0.7f, Motor.MantleProgress) : Motor.IsLedgeClimbing ? Mathf.Clamp(1f - Motor.LedgeProgress / 0.3f, 0f, 1f) : Motor.IsLowering ? Mathf.SmoothStep(0.4f, 0.65f, Motor.LedgeProgress) : Motor.IsOnLedge ? 1f : 0f;
         _weight = Mathf.MoveToward(_weight, goal, dt * (Motor.IsMantling ? 16f : 9f));
 
@@ -208,6 +232,7 @@ public partial class LedgeHands : Node
         if (free) free = WallBy(hand, facing.Normalized(), out point, out normal);
         _touch[hand] = Mathf.MoveToward(_touch[hand], free ? 1f : 0f, dt * (free ? 4.5f : 6f));
         if (_touch[hand] <= 0f) { _slide[hand] = 1f; return; }
+        if (!free) _palm[hand] += Motor.Body.Velocity * dt; // let go: comes along with the body, however fast that leaves
         if (free)
         {
             Vector3 lead = v * 0.12f;
@@ -224,6 +249,12 @@ public partial class LedgeHands : Node
         float weight = Mathf.SmoothStep(0f, 1f, _touch[hand]);
         var pose = HandIK.Palm(_palm[hand] + wall * 0.045f, weight, (Vector3.Up + along * 0.7f).Normalized(), -wall, hand == 1);
         pose.Joint = Vector3.Down + wall * 0.3f - facing.Normalized() * 0.3f;
+        if (_weight > 0f)
+        {
+            // Off the wall and onto the edge in one reach
+            Vector3 edge = (hand == 0 ? Ik.Left : Ik.Right).Target;
+            (pose.Target, pose.Weight, pose.AimWeight) = (pose.Target.Lerp(edge, _weight), Mathf.Lerp(weight, 1f, _weight), weight * (1f - _weight));
+        }
         if (hand == 0) Ik.Left = pose; else Ik.Right = pose;
     }
 

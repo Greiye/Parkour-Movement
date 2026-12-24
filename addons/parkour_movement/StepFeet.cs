@@ -8,6 +8,7 @@ public partial class StepFeet : Node
 {
     public ParkourMotor Motor { get; set; }
     public HandIK Ik { get; set; }
+    public PoseInertia Inertia { get; set; }                    // feet aren't planted while it is still joining two clips
     public float AnkleHeight { get; set; } = 0.1f;
 
     public static HandIK LegIk() => new() { Knees = true, LeftBones = new[] { "LeftUpLeg", "LeftLeg", "LeftFoot" }, RightBones = new[] { "RightUpLeg", "RightLeg", "RightFoot" } };
@@ -22,7 +23,7 @@ public partial class StepFeet : Node
     [Export] public float LockSlack { get; set; } = 0.3f;      // how far the body may leave it behind, metres
     public float ClimbPhase { get; set; } = -1f;                // set by the host while running up a wall: 0..1 through two steps
 
-    private readonly Vector3[] _down = new Vector3[2], _was = new Vector3[2];
+    private readonly Vector3[] _down = new Vector3[2], _behind = new Vector3[2], _was = new Vector3[2];
     private readonly float[] _hold = new float[2];
     private readonly bool[] _planted = new bool[2];
 
@@ -35,7 +36,7 @@ public partial class StepFeet : Node
     private void Lock(float dt)
     {
         Vector3 v = Motor.Body.Velocity with { Y = 0f };
-        bool on = LockFeet && CanFit && v.Length() > 0.6f && dt > 0f;
+        bool on = LockFeet && CanFit && Inertia is not { IsSettled: false } && v.Length() > 0.6f && dt > 0f;
         for (int i = 0; i < 2; i++)
         {
             Vector3 ankle = Ankle(i == 0 ? "LeftFoot" : "RightFoot"), local = ankle - Motor.Body.GlobalPosition;
@@ -44,12 +45,18 @@ public partial class StepFeet : Node
             // Easier to stay down than to come down, so a stride is one contact
             bool low = on && ankle.Y - Ik.GetSkeleton().GlobalPosition.Y < AnkleHeight + (_planted[i] ? 0.1f : 0.08f) && drift < (_planted[i] ? 0f : -0.15f * v.Length());
             if (low && !_planted[i] && _hold[i] < 0.3f) (_planted[i], _down[i]) = (true, ankle);
-            else if (!low || (ankle - _down[i] with { Y = ankle.Y }).Length() > LockSlack) _planted[i] = false;
-            _hold[i] = Mathf.MoveToward(_hold[i], _planted[i] ? 1f : 0f, dt * (_planted[i] ? 40f : 12f));
+            else if (_planted[i] && (!low || (ankle - _down[i] with { Y = ankle.Y }).Length() > LockSlack)) (_planted[i], _behind[i]) = (false, (_down[i] - Ik.GetSkeleton().GlobalTransform * (i == 0 ? Ik.LeftWas : Ik.RightWas)) with { Y = 0f });
+            _hold[i] = Mathf.MoveToward(_hold[i], _planted[i] ? 1f : 0f, dt * (_planted[i] ? 40f : 7f));
         }
     }
 
-    private HandIK.Hand Held(int i) => _hold[i] <= 0f ? default : new HandIK.Hand { Target = _down[i] with { Y = Ankle(i == 0 ? "LeftFoot" : "RightFoot").Y }, Weight = _hold[i] };
+    // Once let go, a foot catches up with the animation from where it was beside the body, not from the spot on the ground, which is soon far behind
+    private HandIK.Hand Held(int i)
+    {
+        if (_hold[i] <= 0f) return default;
+        if (!_planted[i]) return new HandIK.Hand { Shift = _behind[i] * _hold[i] };
+        return new HandIK.Hand { Target = _down[i] with { Y = Ankle(i == 0 ? "LeftFoot" : "RightFoot").Y }, Weight = _hold[i] };
+    }
 
     // The pushing foot is flat on the wall, the other comes up clear of it
     private HandIK.Hand OnWall(string name, float phase)
@@ -115,7 +122,7 @@ public partial class StepFeet : Node
     private HandIK.Hand Fitted(HandIK.Hand foot, float fit, Quaternion tilt)
     {
         if (!Motor.Body.IsOnFloor()) return foot;
-        foot.Shift = Vector3.Up * (fit + Dropped);
+        foot.Shift += Vector3.Up * (fit + Dropped);
         foot.Tilt = tilt.IsEqualApprox(Quaternion.Identity) ? null : tilt;
         return foot;
     }
@@ -181,6 +188,8 @@ public partial class StepFeet : Node
 
     public override void _Process(double delta)
     {
+        Ik.Floor = Motor.Body.IsOnFloor() && !(Motor.IsRagdolling || Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing || Motor.IsMantling || Motor.IsVaulting
+            || Motor.IsFlipping || Motor.IsWallClimbing || Motor.IsWallRunning) ? 0.07f : 0f;
         Fit((float)delta);
         Lock((float)delta);
         _climb = Mathf.MoveToward(_climb, Motor.IsLimbClimbing ? 1f : 0f, (float)delta * 6f);

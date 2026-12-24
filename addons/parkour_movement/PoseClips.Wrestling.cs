@@ -97,7 +97,7 @@ public static partial class PoseClips
     {
         new(0f, new(50, 6, 84), new(20, 6, 60, 20), Fore, Fore) { Bend = 18, Hips = new(0f, -0.12f, 0f) },
         new(0.12f, new(110, 6, 118), new(110, 6, 118), Wide, Wide) { Pitch = -40, Bend = 26, Hips = new(0f, 0.12f, 0f) },
-        new(0.25f, new(8, 5, 4, -10), new(8, 5, 4, -10), Wide, Wide) { Pitch = -84, Bend = 14, Nod = 24, Hips = new(0f, 0.12f, 0.2f) },
+        new(0.25f, new(14, 5, 18, -10), new(14, 5, 18, -10), Wide, Wide) { Pitch = -84, Bend = 14, Nod = 24, Hips = new(0f, 0.12f, 0.2f) },
         new(0.45f, new(30, 10, 40), new(24, 10, 36), Wide, Wide) { Pitch = -86, Bend = 16, Nod = 30, Hips = new(0f, -0.78f, 0f) },
         new(0.7f, new(98, 14, 110), new(60, 14, 100), Plant, Plant) { Pitch = -30, Bend = 40, Hips = new(0f, -0.7f, 0f) },
         new(0.88f, new(90, 12, 108), new(50, 12, 92), Fore, Down) { Pitch = 6, Bend = 30, Hips = new(0f, -0.38f, 0f) },

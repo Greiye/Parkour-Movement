@@ -115,6 +115,38 @@ public static partial class PoseClips
         new(1f, new(20, 6, 46), new(30, 6, 22, -5), Back, Fore) { Bend = 10 },
     };
 
+    // Hips at the height that puts the lower foot on the floor
+    private static Pose[] Standing(params Pose[] poses) => System.Array.ConvertAll(poses, p =>
+    {
+        float Length(Leg l) => (0.44f * Mathf.Cos(Mathf.DegToRad(l.Flex)) + 0.42f * Mathf.Cos(Mathf.DegToRad(l.Flex - l.Knee))) * Mathf.Cos(Mathf.DegToRad(l.Out));
+        return p with { Hips = p.Hips with { Y = Mathf.Max(Length(p.Left), Length(p.Right)) - 0.86f } };
+    });
+
+    // Hit from in front, high: the head snaps back, a foot goes back to catch it, a hand to the face
+    private static readonly Arm ToFace = A(0.45f, -0.25f, 0.75f, -0.45f, 0.95f, 0.1f), Flung = A(0.85f, -0.3f, 0.35f, 0.7f, 0.25f, 0.6f), Clutch = A(0.35f, -0.85f, 0.25f, -0.8f, -0.05f, 0.6f);
+    private static readonly Pose[] FlinchHead = Standing(
+        new(0f, new(16, 8, 24), new(4, 8, 18), Loose, Loose) { Bend = 4 },
+        new(0.14f, new(14, 9, 14), new(2, 8, 20), Flung, Flung) { Bend = -20, Nod = -34, Twist = 20, Hips = new(0f, 0f, -0.05f) },
+        new(0.36f, new(30, 9, 34), new(-24, 10, 24, 16), Flung, ToFace) { Bend = -8, Nod = -6, Twist = 14, Hips = new(0f, 0f, -0.13f) },
+        new(0.66f, new(34, 9, 44), new(-16, 10, 34, 14), Guard, ToFace) { Bend = 20, Nod = 20, Twist = 6, Hips = new(0f, 0f, -0.1f) },
+        new(1f, new(16, 8, 24), new(4, 8, 18), Loose, Loose) { Bend = 4 });
+
+    // Hit in the body: folds up round it, both arms to the belly, knees going
+    private static readonly Pose[] FlinchBody = Standing(
+        new(0f, new(16, 8, 24), new(4, 8, 18), Loose, Loose) { Bend = 4 },
+        new(0.16f, new(38, 9, 40), new(22, 9, 30), Clutch, Fore) { Bend = 40, Nod = -8, Hips = new(0f, 0f, -0.14f) },
+        new(0.4f, new(52, 10, 66), new(8, 11, 46, 14), Clutch, Clutch) { Bend = 52, Nod = 14, Hips = new(0f, 0f, -0.18f) },
+        new(0.7f, new(38, 9, 52), new(4, 10, 36, 8), Clutch, Clutch) { Bend = 32, Nod = 4, Hips = new(0f, 0f, -0.1f) },
+        new(1f, new(16, 8, 24), new(4, 8, 18), Loose, Loose) { Bend = 4 });
+
+    // Hit from behind: the chest is driven out ahead of the hips, then a foot comes through to stop the fall
+    private static readonly Pose[] FlinchBack = Standing(
+        new(0f, new(16, 8, 24), new(4, 8, 18), Loose, Loose) { Bend = 4 },
+        new(0.16f, new(10, 8, 20), new(-14, 8, 14, 12), Back, Back) { Bend = -24, Nod = -26, Hips = new(0f, 0f, 0.1f) },
+        new(0.42f, new(48, 9, 56), new(-22, 9, 26, 22), Flung, Fore) { Bend = 30, Nod = -12, Hips = new(0f, 0f, 0.16f) },
+        new(0.7f, new(38, 9, 50), new(-10, 9, 28, 12), Fore, Loose) { Bend = 24, Nod = -8, Hips = new(0f, 0f, 0.08f) },
+        new(1f, new(16, 8, 24), new(4, 8, 18), Loose, Loose) { Bend = 4 });
+
     // A jump on the spot: off the toes with the arms swung up, legs hanging easily at the top, then feet out for the ground
     private static readonly Arm Afloat = A(0.55f, -0.8f, 0.15f, 0.3f, -0.4f, 0.8f);
     private static readonly Pose[] JumpUp =
@@ -369,6 +401,9 @@ public static partial class PoseClips
         Add("side_aerial_tuck", SideAerialTuck, true);
         Add("jump_stride", JumpStride, true);
         Add("jump_up", JumpUp, false);
+        Add("flinch_head", FlinchHead, false);
+        Add("flinch_body", FlinchBody, false);
+        Add("flinch_back", FlinchBack, false);
         Add("side_step", SideStep, true);
         Add("supine_aim", Supine, false, true);
         Add("supine_crawl", SupineCrawl, false, true);
