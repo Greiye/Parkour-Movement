@@ -46,6 +46,7 @@ public partial class BardKit
     public double Position => _beats + _beat / Beat;
     public int Octave => _octave;
     public ChordKind Chord => _kind;
+    public override bool MakesMusic => true;
     public override bool Performing => Playing;
     public override bool ClaimsSprintToggle => true;
     public override Control Overlay => _stage?.Staff;

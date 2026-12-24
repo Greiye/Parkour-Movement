@@ -17,6 +17,14 @@ public sealed class WoundRules
     public float BreakChance { get; set; } = 1f;
     public float Handicap { get; set; } = 1f;           // how much hurt arms, legs and heads hold their owner back
     public float Healing { get; set; } = 1f;
+
+    public bool LimpLimbs { get; set; } = true;         // a broken arm or leg hangs loose, whatever its owner is doing
+    public float Floppiness { get; set; } = 1f;         // how loosely
+    public bool Crawl { get; set; } = true;             // no one stands on a broken leg
+    public int CrawlLegs { get; set; } = 1;             // how many broken it takes
+    public float CrawlSpeed { get; set; } = 1f;
+    public bool PlayerToo { get; set; }                 // the last few are for the player as well
+    public float LockTime { get; set; } = 1f;           // how long a joint lock or a choke takes
 }
 
 // What one hit did to one part. Bled is a new bleed, 1 light, 2 heavy
@@ -116,6 +124,20 @@ public sealed class Wounds
             Hurt?.Invoke(new Injury(z, share, cuts, _bleed[i] > bled ? _bleed[i] : 0, whole_ && _broken[i]));
         }
     }
+
+    // A lock forced past what the joint can take. This breaks it even with body parts switched off
+    public bool Break(BodyZone zone)
+    {
+        int i = (int)zone;
+        if (!IsLimb(zone) || _broken[i]) return false;
+        float left = _health[i];
+        (_health[i], _hitAgo[i], _broken[i]) = (0f, 0f, true);
+        Worsened?.Invoke($"Broken {Name(zone)}");
+        Hurt?.Invoke(new Injury(zone, left, false, 0, true));
+        return true;
+    }
+
+    public int BrokenOf(BodyZone[] zones) { int n = 0; foreach (var z in zones) if (Broken(z)) n++; return n; }
 
     private void Cut(BodyZone zone, float damage)
     {

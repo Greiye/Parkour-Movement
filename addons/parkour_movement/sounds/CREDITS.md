@@ -36,6 +36,15 @@ No attribution is required. The sounds here are edited and layered from them.
 | jump_grunt_02 by arther1974 | https://freesound.org/s/808215/ | voice/jump_grunt |
 | jump_grunt_03 by arther1974 | https://freesound.org/s/808216/ | voice/jump_grunt |
 | Tirolina by crooner | https://freesound.org/s/196403/ | zip line |
+| Metal pole, rubbing, creaking.wav by SpliceSound | https://freesound.org/s/188202/ | bar creak, pole slide |
+| Male Gasp 1, 2 and 4 by jawbutch | https://freesound.org/s/344407/ https://freesound.org/s/344417/ https://freesound.org/s/344415/ | gasp |
+| Man gasp of breath by ckvoiceover | https://freesound.org/s/401333/ | gasp |
+| Phews.wav by esperar | https://freesound.org/s/171943/ | sigh |
+| 40 CC0 water / splash / slime SFX | https://opengameart.org/content/40-cc0-water-splash-slime-sfx | wet landings and slides |
+| Different steps on wood, stone, leaves, gravel and mud | https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud | grass and gravel landings, grass slides |
+| 68 workshop sounds | https://opengameart.org/content/68-workshop-sounds | wood landings |
+| 31 pings and metal filing sounds | https://opengameart.org/content/31-pings-and-metal-filing-sounds | hands on pipes |
+| Fantasy weapons and apparel SFX library | https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library | sneaking |
 
 Synthesized for this pack: wind loops, whoosh air, and low body thumps.
 

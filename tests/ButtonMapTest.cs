@@ -29,6 +29,7 @@ public partial class ButtonMapTest : Node
         await Classes();
         await Back();
         await WhileTheBardPlays();
+        await Props();
         await PauseStays();
         await NewActions();
         await Everything();
@@ -187,6 +188,27 @@ public partial class ButtonMapTest : Node
         await Frames(2);
         Check("They are there when it stops", ButtonMap.Name("slowmo", true) == "D-pad up" && ButtonMap.Name("slowmo", false) == "X", ButtonMap.Name("slowmo", true));
         Reset();
+    }
+
+    // Props are picked up and put down with the buttons for attack and aim, whichever those are
+    private async Task Props()
+    {
+        await Pick("attack", true);
+        await Pad(JoyButton.RightShoulder);
+        await Close();
+        await Place();
+        _player.Rotation = Vector3.Zero;
+        _player.Motor.CancelAll();
+        var bottle = Prop.Spawn((Node3D)_player.GetParent(), PropKind.All.First(k => k.Name == "bottle"), Spot + new Vector3(0f, 0f, -0.9f));
+        await Frames(10);
+        string near = _player.PropHands.AttackText;
+        await Pad(JoyButton.RightShoulder);
+        await Frames(25);
+        Check("Props follow too", near == "Pick up bottle" && _player.PropHands.Held == bottle, $"'{near}', holding {_player.PropHands.Held?.Kind.Name}, {_player.Weapons.Current} in hand, {_player.PropHands.Listening}");
+        _player.PropHands.PutDown();
+        bottle.QueueFree();
+        Reset();
+        await Frames(2);
     }
 
     private async Task PauseStays()
