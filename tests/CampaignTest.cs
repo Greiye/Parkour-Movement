@@ -98,8 +98,13 @@ public partial class CampaignTest : Node
 
     private static int Head(Skeleton3D s) => Enumerable.Range(0, s.GetBoneCount()).First(i => s.GetBoneName(i).ToString().ToLower().Contains("head"));
 
-    // Close enough to fight, which is some way off for those who throw things
-    private bool Here(ClassEnemy foe) => foe.Brain.Fighting && foe.GlobalPosition.DistanceTo(_player.GlobalPosition) < (foe.Kind is "Wizard" or "Sorcerer" or "Ranger" ? 15f : 7f);
+    // Where it can hit the player: right there or, for those who shoot and cast, as far off as their moves reach with nothing in between
+    private bool Here(ClassEnemy foe)
+    {
+        var book = EnemyPlaybook.For(foe.Kind);
+        float far = foe.GlobalPosition.DistanceTo(_player.GlobalPosition);
+        return foe.Brain.Fighting && (far < 7f || book.KeepsAway && far < book.Moves.Max(m => m.To) && foe.Classes.Striker.CanSee(Self));
+    }
 
     private string Where() => string.Join(", ", _game.Foes.Select(f => $"{f.Kind} {f.GlobalPosition.X - TavernCampaign.Site.X:0.0} {f.GlobalPosition.Z:0.0} {f.Brain.Doing}")) + $"; player {At.X:0.0} {At.Z:0.0}";
 
@@ -277,10 +282,11 @@ public partial class CampaignTest : Node
         }
     }
 
+    // Low, or a Capoeirista ducks it
     private void Finish(ClassEnemy foe, float share = 1f)
     {
         if (share < 1f) { foe.Combatant.Health = foe.Combatant.MaxHealth * (1f - share); return; }
-        for (int i = 0; i < 10 && foe.Combatant.IsAlive; i++) { foe.Combatant.Invulnerable = 0f; foe.Combatant.Take(new HitInfo { Source = Self, Damage = 100000f, Direction = Vector3.Back, Unblockable = true }); }
+        for (int i = 0; i < 10 && foe.Combatant.IsAlive; i++) { foe.Combatant.Invulnerable = 0f; foe.Combatant.Take(new HitInfo { Source = Self, Damage = 100000f, Direction = Vector3.Back, Unblockable = true, Swept = true }); }
     }
 
     private async Task Walk(Func<bool> there, int most)
