@@ -38,6 +38,7 @@ public abstract class ClassKit
 
     public virtual bool TriggersInMotion => false;      // LT and RT stay the class's during every parkour move
     public virtual KitPose Pose => default;             // what the arms are doing, beyond striking
+    public virtual bool Aims => Pose.Kind is KitPoseKind.Bow or KitPoseKind.Cast or KitPoseKind.CastBoth;     // shows where a shot would go
     public virtual KitProp Prop => KitProp.None;        // what is in the hand
 
     public virtual void Equip() { }                     // this class is chosen
@@ -116,6 +117,37 @@ public abstract class ClassKit
         Self.Invulnerable = Mathf.Max(Self.Invulnerable, untouchable);
         Cool("dodge", DodgeCooldown);
         return true;
+    }
+
+    // On foot or in the middle of a parkour move
+    protected bool CanActAnywhere => Host.CanAct || Host.CanActMoving;
+    protected float Speed => (Self.Body.Velocity with { Y = 0f }).Length();
+    protected bool Still => Self.Body.Velocity.LengthSquared() < 0.3f;
+
+    // The locked target if it is near enough, or whoever is most nearly ahead
+    protected Combatant Ahead(float range, float degrees)
+    {
+        Vector3 here = Self.Body.GlobalPosition, way = Host.LookFlat;
+        if (Host.Target is { } locked && Area.Middle(locked).DistanceTo(Area.Middle(Self)) <= range + locked.Radius) return locked;
+        Combatant best = null;
+        float least = Mathf.DegToRad(degrees);
+        foreach (var foe in Host.Foes(range))
+        {
+            float off = way.AngleTo((foe.Body.GlobalPosition - here) with { Y = 0f });
+            if (off < least) (best, least) = (foe, off);
+        }
+        return best;
+    }
+
+    // Leaves whatever parkour move it is in and flies at someone, or straight ahead. Seconds until it is there.
+    protected float FlyAt(Combatant foe, float speed, float range)
+    {
+        Vector3 here = Self.Body.GlobalPosition, to = foe != null ? foe.Body.GlobalPosition - here : Host.LookFlat * range;
+        float flat = (to with { Y = 0f }).Length(), time = Mathf.Clamp((flat - 0.9f) / speed, 0.08f, 0.6f);
+        float gravity = ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle();
+        Vector3 velocity = flat > 0.05f ? (to with { Y = 0f }).Normalized() * Mathf.Min(speed, Mathf.Max(flat - 0.9f, 0.3f) / time) : Self.Facing;
+        Host.Motor.Launch(velocity with { Y = Mathf.Clamp(((foe != null ? to.Y + 0.35f : 0.1f) + 0.5f * gravity * time * time) / time, -8f, 7f) }, time);
+        return time;
     }
 
     protected string Cooling(params string[] keys)

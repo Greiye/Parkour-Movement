@@ -10,9 +10,19 @@ public partial class KitProps : Node
 
     private KitProp _shown;
     private Node3D _held;
+    private ParkourWeapons.AimCircle _circle;
+
+    public override void _Ready()
+    {
+        var layer = new CanvasLayer();
+        AddChild(layer);
+        layer.AddChild(_circle = new ParkourWeapons.AimCircle { Visible = false });
+    }
 
     public override void _Process(double delta)
     {
+        _circle.Visible = Classes.InCombat && Classes.Kit is { Aims: true } && GetViewport().GetCamera3D() is { } camera && !camera.IsPositionBehind(Classes.AimPoint(Classes.Chest));
+        if (_circle.Visible) _circle.Set(GetViewport().GetCamera3D().UnprojectPosition(Classes.AimPoint(Classes.Chest)), 0f);
         var want = Classes.InCombat && Classes.Kit != null && Classes.Self.IsAlive ? Classes.Kit.Prop : KitProp.None;
         if (want == _shown) return;
         _shown = want;

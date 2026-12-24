@@ -140,7 +140,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         }
         Vector3 way = to.Normalized();
         Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-way.X, -way.Z), 4f * dt), 0f);
-        return Combatant.Facing * RoamSpeed;
+        return Combatant.Facing * RoamSpeed * Combatant.Pace;
     }
 
     private void Attack(float dt)
@@ -154,7 +154,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-to.X, -to.Z), 2f * dt), 0f);
         if ((_attackIn -= dt) > 0f) return;
         _attackIn = AttackEvery;
-        Striker.Begin(Combatant.Armed ? new Strike(1.55f, 1.6f, 16f, 0.5f, 0.45f) { Blade = true } : new Strike(1.45f, 1.6f, 10f, 0.5f, 0.3f));
+        Striker.Begin(Combatant.Armed ? new Strike(1.55f, 1.6f, 16f, 0.5f, 0.45f) { Blade = true, Poise = 10f } : new Strike(1.45f, 1.6f, 10f, 0.5f, 0.3f) { Poise = 10f });
     }
 
     // From however they were being held to the clip of lying on the back, without the body moving: the clip lies down by
@@ -220,6 +220,6 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (held > 0f) own = own.InterpolateWith(Combatant.HeldPose.Orthonormalized(), Mathf.SmoothStep(0f, 1f, held));
         _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f)), own.Origin);
 
-        _mark.Text = !Combatant.IsAlive ? "" : Combatant.Stunned > 0.3f ? "stunned" : Striker is { IsBusy: true, HasLanded: false } ? "!" : "";
+        _mark.Text = !Combatant.IsAlive ? "" : Combatant.Staggered > 0f ? "staggered" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : "";
     }
 }

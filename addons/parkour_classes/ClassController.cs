@@ -35,10 +35,13 @@ public partial class ClassController : Node
     private const float SoftLanding = 6f;   // m/s: a jump on the level lands at 5
 
     public event Action StanceChanged;
+    public event Action<string, Vector3, float, float> Heard;       // a sound the kit makes: which, where, decibels, pitch
+    public void Sound(string name, Vector3 at, float volume = 0f, float pitch = 1f) => Heard?.Invoke(name, at, volume, pitch);
 
     private readonly record struct ButtonNames(StringName Jump, StringName Dash, StringName Slide, StringName Flip, StringName Freerun, StringName Prone, StringName Ragdoll,
         StringName Attack, StringName Aim, StringName Pistol, StringName Knife, StringName Hammer, StringName Next);
     private ButtonNames _names;
+    public StringName JumpAction => _names.Jump;                    // the player's own, whoever has it just now
     private MoveSet _moves;
     private Godot.Collections.Array<Maneuver> _alsoAllow;
     private int _rating;
@@ -235,6 +238,9 @@ public partial class ClassController : Node
         if (foe != null) at += (foe.Body.Velocity with { Y = 0f }) * time;
         return at + Vector3.Up * 0.5f * gravity * time * time;
     }
+
+    // Where the camera looks, along the ground
+    public Vector3 LookFlat => View.Look is var look && (look with { Y = 0f }).LengthSquared() > 0.001f ? (look with { Y = 0f }).Normalized() : Self.Facing;
 
     private (Vector3 Eye, Vector3 Look) View
         => GetViewport().GetCamera3D() is { } camera ? (camera.GlobalPosition, -camera.GlobalBasis.Z) : (Chest, Self.Facing);

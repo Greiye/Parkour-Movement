@@ -159,7 +159,12 @@ public partial class DemoPlayer : CharacterBody3D
         AddChild(HitSounds = new HitSounds());
         Weapons.HitAt += (what, at, damage) => { if (what is CombatDummy) HitSounds.Play("cut", at); else HitSounds.Struck(what, at, damage); };
         Hear(striker, self);
-        striker.Started += strike => { if (strike.Both) Animator.ShoveOff(strike.WindUp + strike.Recover); };
+        striker.Started += strike =>
+        {
+            if (strike.Clip != null) Animator.PlayMove(strike.Clip, strike.WindUp + strike.Recover);
+            else if (strike.Both) Animator.ShoveOff(strike.WindUp + strike.Recover);
+        };
+        Classes.Heard += (name, at, volume, pitch) => HitSounds.Play(name, at, volume, pitch);
         Motor.Ragdoll.Grabbed += (what, _) => { Flash("Grab"); if (what is CombatDummy foe) _grabbed.Add(foe.Combatant); };
         Motor.Ragdoll.LetGo += _ => { if (!Motor.Ragdoll.IsHolding(0) && !Motor.Ragdoll.IsHolding(1)) _grabbed.Clear(); };
         self.Struck += (hit, result, damage) =>
@@ -182,6 +187,7 @@ public partial class DemoPlayer : CharacterBody3D
         foreach (var weapon in WeaponNames.Keys) Familiarity.SetWeight(weapon, 1f);
         UseFamiliarity = true;
         AddChild(new StrikeArms { Classes = Classes, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton });
+        AddChild(new KitProps { Classes = Classes, Skeleton = Weapons.Skeleton });
         Hud.GetParent().AddChild(Pad = new PadPanel
         {
             Classes = Classes, Camera = Camera.Camera,
@@ -269,9 +275,10 @@ public partial class DemoPlayer : CharacterBody3D
         };
     }
 
-    public static readonly string[] ClassNames = { "None", "Fighter", "Rogue", "Grappler" };
+    public static readonly string[] ClassNames = { "None", "Fighter", "Rogue", "Ranger", "Monk", "Boxer", "Taekwondo", "Grappler" };
 
-    public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(), _ => null };
+    public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(),
+        "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Taekwondo" => new TaekwondoKit(), _ => null };
 
     public void UseClass(string name)
     {
@@ -342,6 +349,7 @@ public partial class DemoPlayer : CharacterBody3D
         // Knockback is added on top of walking, so take out last frame's before working out this one's
         Vector3 v = Velocity;
         if (_push != Vector3.Zero) v -= _push.Normalized() * Mathf.Clamp(v.Dot(_push.Normalized()), 0f, _push.Length());
+        Classes.Sprinting = IsSprinting;
         Classes.Tick(dt, wishDir);
         KeepHold();
         _sinceHurt += dt;
