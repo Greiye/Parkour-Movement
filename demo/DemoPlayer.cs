@@ -82,7 +82,7 @@ public partial class DemoPlayer : CharacterBody3D
 
         Motor.Dashed += () => Flash("Dash");
         Motor.Lunged += () => Flash("Lunge");
-        Weapons.Fired += () => Camera.AddPitch(0.012f * (Weapons.Familiarity?.Sway(WeaponFamiliarity.Pistol) ?? 1f));
+        Weapons.Fired += () => Camera.AddPitch(0.012f * (Weapons.Familiarity?.Kick(Weapons.IdInHand) ?? 1f));
         Weapons.Slashed += kind => Flash(kind == 3 ? "Stab" : "Slash");
         Weapons.KnifeThrown += () => Flash("Knife throw");
         Weapons.KnifeTaken += () => Flash("Knife back");
@@ -176,7 +176,9 @@ public partial class DemoPlayer : CharacterBody3D
             Motor.StayDown = true;
             Motor.StartRagdoll(-GlobalBasis.X * 2f);
         };
-        // The demo has no weapon mods yet: the pause menu changes these weights instead
+        Weapons.Items.Add(WeaponItem.Own(Weapon.Hammer));
+        Familiarity.SkillSpeed = Classes.SkillSpeed;
+        // The demo has no weapon mods yet: the pause menu changes these weights, and how many parts are new
         foreach (var weapon in WeaponNames.Keys) Familiarity.SetWeight(weapon, 1f);
         UseFamiliarity = true;
         AddChild(new StrikeArms { Classes = Classes, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton });
@@ -195,8 +197,10 @@ public partial class DemoPlayer : CharacterBody3D
     public WeaponFamiliarity Familiarity { get; } = new();
     public static readonly Dictionary<string, string> WeaponNames = new()
     {
-        [WeaponFamiliarity.Pistol] = "Pistol", [WeaponFamiliarity.Knife] = "Knife", [WeaponFamiliarity.Daggers] = "Daggers", [WeaponFamiliarity.Unarmed] = "Unarmed",
+        [WeaponFamiliarity.Pistol] = "Pistol", [WeaponFamiliarity.Knife] = "Knife", [WeaponFamiliarity.Daggers] = "Daggers", [WeaponFamiliarity.Unarmed] = "Unarmed", [WeaponFamiliarity.Hammer] = "Hammer",
     };
+
+    public string NameOf(string weapon) => (Weapons.Items.Find(i => i.Id == weapon) is { Taken: true } ? "Taken " : "") + WeaponNames[WeaponFamiliarity.KindOf(weapon)];
 
     // Off leaves every weapon as it was made
     public bool UseFamiliarity
@@ -206,13 +210,13 @@ public partial class DemoPlayer : CharacterBody3D
     }
 
     // Null with empty hands and no class
-    public string WeaponInHand => Classes.Kit?.WeaponInHand ?? ParkourWeapons.ParkourWeapons.IdOf(Weapons.Current);
+    public string WeaponInHand => Classes.Kit?.WeaponInHand ?? Weapons.IdInHand;
 
     public string FamiliarityText(string weapon)
     {
         if (!UseFamiliarity || weapon == null) return "";
-        float lost = Familiarity.Rate == GainRate.Max ? 0f : Familiarity.LostToWeight(weapon);
-        return $"{Familiarity.LevelName(weapon)} {Mathf.FloorToInt(Familiarity.Level(weapon) * 100f + 0.01f)}%{(lost >= 0.005f ? $" (new weight -{lost * 100f:0})" : "")}";
+        float lost = Familiarity.Rate == GainRate.Max ? 0f : Familiarity.LostToWeight(weapon), parts = Familiarity.Rate == GainRate.Max ? 0f : Familiarity.LostToParts(weapon);
+        return $"{Familiarity.LevelName(weapon)} {Mathf.FloorToInt(Familiarity.Level(weapon) * 100f + 0.01f)}%{(lost >= 0.005f ? $" (new weight -{lost * 100f:0})" : "")}{(parts >= 0.005f ? $" (new parts -{parts * 100f:0})" : "")}";
     }
 
     // What the buttons do outside combat, as things stand
@@ -231,8 +235,8 @@ public partial class DemoPlayer : CharacterBody3D
         PadSlot.B => Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing ? "Let go" : Motor.IsProne ? "Rise to a crouch" : Motor.IsCrouching ? "Stand, prone (hold)" : IsSprinting || Velocity.Length() > 3.5f ? "Slide" : "Crouch, prone",
         PadSlot.RB => Motor.IsCrouching ? "" : Input.IsActionPressed("left") || Input.IsActionPressed("right") ? "Side aerial" : new Vector2(Velocity.X, Velocity.Z).Length() > 2.5f ? "Round-off" : "Backflip",
         PadSlot.L3 => Motor.UseStamina ? $"Sprint ({Motor.SprintLasts:0} s)" : "Sprint",
-        PadSlot.LT => Weapons.Current != Weapon.None ? "Aim" : _usingPad ? "Weapon: D-pad right" : "Weapon: 1, 2",
-        PadSlot.RT => Weapons.Current switch { Weapon.Pistol => "Shoot", Weapon.Knife => Weapons.IsAiming ? "Throw" : "Slash", _ => "" },
+        PadSlot.LT => Weapons.Current == Weapon.Hammer ? "" : Weapons.Current != Weapon.None ? "Aim" : _usingPad ? "Weapon: D-pad right" : "Weapon: 1, 2, 3",
+        PadSlot.RT => Weapons.Current switch { Weapon.Pistol => "Shoot", Weapon.Knife => Weapons.IsAiming ? "Throw" : "Slash", Weapon.Hammer => "Swing", _ => "" },
         _ => "",
     };
 
@@ -249,7 +253,7 @@ public partial class DemoPlayer : CharacterBody3D
 
     private string StateNow() => Motor.IsRagdolling ? "limp" : Motor.IsLimbClimbing ? "limb climbing" : Motor.IsSupine ? "prone, face up" : Motor.IsProne ? "prone" : Motor.IsCrouching ? "crouched" : Weapons.Current switch
     {
-        Weapon.Pistol => $"pistol {Weapons.Ammo}/{Weapons.MagazineSize}", Weapon.Knife => Weapons.InfiniteKnives ? "knives" : $"knives {Weapons.Knives}", _ => "unarmed",
+        Weapon.Pistol => $"pistol {Weapons.Ammo}/{Weapons.MagazineSize}", Weapon.Knife => Weapons.InfiniteKnives ? "knives" : $"knives {Weapons.Knives}", Weapon.Hammer => "hammer", _ => "unarmed",
     };
 
     // A fighter's blows, whoever throws them
@@ -361,7 +365,6 @@ public partial class DemoPlayer : CharacterBody3D
         float speed = GaitSpeed(input) * Classes.MoveScale;
         Camera.Aiming = Weapons.IsAiming;
         Camera.Steady = Weapons.IsRaised;
-        Camera.SwayScale = Weapons.Familiarity?.Sway(ParkourWeapons.ParkourWeapons.IdOf(Weapons.Current)) ?? 1f;
         Weapons.Sway = Camera.Sway;
         Weapons.FirstPerson = Camera.Inside;
         Camera.Sprinting = IsSprinting && new Vector2(v.X, v.Z).Length() > Motor.ScaleGroundSpeed(BaseRunSpeed) * 1.05f;
@@ -488,8 +491,8 @@ public partial class DemoPlayer : CharacterBody3D
             (Motor.IsOnPipe ? Say("On pipe: forward and back move, {jump} climbs on top, or leaps while moving, {slide} drops") : "") +
             (Motor.IsBalancing ? $"Balance [{Meter(Motor.Lean)}]\n" : "") +
             (Motor.IsRagdolling ? Say("Limp: {slide} tuck, {jump} spread, hold {ragdoll} to stay limp, let go to recover. {limb_left_hand}, {limb_right_hand}, {limb_left_leg}, {limb_right_leg} move one limb; a hand grabs what it reaches") : "") +
-            (Weapons.Current == Weapon.Pistol ? $"Pistol {(Weapons.IsReloading ? "reloading" : $"{Weapons.Ammo} / {Weapons.MagazineSize}")}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Knife ? $"Knives {(Weapons.InfiniteKnives ? "unlimited" : Weapons.Knives)}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : "") +
-            (Classes.Kit != null && UseFamiliarity ? $"{WeaponNames[WeaponInHand]}   {FamiliarityText(WeaponInHand)}\n" : "") +
+            (Weapons.Current == Weapon.Pistol ? $"Pistol {(Weapons.IsReloading ? "reloading" : $"{Weapons.Ammo} / {Weapons.MagazineSize}")}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Knife ? $"{(Weapons.Item.Taken ? "Taken knife" : "Knives")} {(Weapons.InfiniteKnives ? "unlimited" : Weapons.Knives)}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Hammer ? $"Hammer   {FamiliarityText(WeaponInHand)}\n" : "") +
+            (Classes.Kit != null && UseFamiliarity ? $"{NameOf(WeaponInHand)}   {FamiliarityText(WeaponInHand)}\n" : "") +
             (SlowMotion.IsSlow ? "SLOW MOTION\n" : "") +
             $"Momentum {new string('|', Mathf.RoundToInt(Motor.Momentum * 20f))}\n" +
             $"Last: {(_eventTimer > 0f ? _lastEvent : "-")}\n" +
@@ -497,7 +500,7 @@ public partial class DemoPlayer : CharacterBody3D
         Pad.UsingPad = _usingPad;
         _help.Text = _usingPad
             ? "D-pad right weapon, left slow motion, up photo, down record\nBack reset, Start pause, moves and test stations"
-            : (Classes.Kit == null ? "WASD move, Alt walk, Z prone, 1 pistol, 2 knife, X slow motion, [ / ] agility\n" : "") + "R reset, Esc pause, moves and test stations\nT camera, P photo, V record, H hide this";
+            : (Classes.Kit == null ? "WASD move, Alt walk, Z prone, 1 pistol, 2 knife, 3 hammer, X slow motion, [ / ] agility\n" : "") + "R reset, Esc pause, moves and test stations\nT camera, P photo, V record, H hide this";
     }
 
     private string Say(string text) => MoveList.Fill(text, _usingPad) + "\n";

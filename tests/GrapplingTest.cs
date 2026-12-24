@@ -122,6 +122,8 @@ public partial class GrapplingTest : Node
         string label = _kit.Label(PadSlot.LB);
         await Press("grap_shoulder", 5);
         Check("Takes the weapon and holds on", armed && label == "Take the weapon" && !_foe.Combatant.Armed && Hold.Victim != null, label);
+        Check("And it is the player's now", _player.Weapons.Items.Exists(w => w.Taken) && _foe.Combatant.Holding == null, $"{_player.Weapons.Items.Count} carried");
+        _player.Weapons.DropTaken();
 
         await Grab(Wrists);
         await Press("grap_slam", 25);

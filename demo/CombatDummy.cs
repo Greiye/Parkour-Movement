@@ -58,7 +58,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         _pace = PoseClips.GaitSpeed(_anim, skeleton, "walk") * _model.Scale.X;
         skeleton.AddChild(_reel = new Reel());
         _knife = WeaponModels.InHand(skeleton, WeaponModels.Knife());
-        Combatant.Armed = Mode == DummyMode.Knife;
+        Arm();
         AddChild(_mark = new Label3D { Position = Vector3.Up * 2.05f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, PixelSize = 0.004f, FontSize = 48, OutlineSize = 14, Modulate = new Color(1f, 0.45f, 0.3f) });
         Play("idle");
         _anim.Advance(GD.Randf() * 2f);
@@ -101,14 +101,22 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         OneShot(damage >= 14f ? "hit_head" : "hit_chest", 0f, 0.95f, 0.45f);
     }
 
+    // A knife of their own, unlike any other
+    private void Arm()
+    {
+        _unarmed = 0f;
+        Combatant.Armed = Mode == DummyMode.Knife;
+        Combatant.Holding = Combatant.Armed ? WeaponItem.New(Weapon.Knife) : null;
+    }
+
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
-        if (_down > 0f && (_down -= dt) <= 0f) { Combatant.Restore(); Combatant.Armed = Mode == DummyMode.Knife; CollisionLayer = Combatant.FighterLayer; }
+        if (_down > 0f && (_down -= dt) <= 0f) { Combatant.Restore(); Arm(); CollisionLayer = Combatant.FighterLayer; }
         bool able = Combatant.IsAlive && Combatant.Stunned <= 0f && Combatant.HeldBy == null && !_floored && Combatant.Yielded <= 0f;
         if (Mode == DummyMode.Guard) Combatant.Guarding = able;
         if (Mode is DummyMode.Attack or DummyMode.Knife && able) Attack(dt);
-        if (Mode == DummyMode.Knife && !Combatant.Armed && Combatant.IsAlive && (_unarmed += dt) > RearmTime) (Combatant.Armed, _unarmed) = (true, 0f);
+        if (Mode == DummyMode.Knife && !Combatant.Armed && Combatant.IsAlive && (_unarmed += dt) > RearmTime) Arm();
         Vector3 walk = Mode == DummyMode.Roam && able ? Roam(dt) : Vector3.Zero;
         Combatant.Tick(dt);
         Striker.Tick(dt);

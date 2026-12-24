@@ -109,7 +109,7 @@ public partial class GrapplerKit : ClassKit
         {
             if (!Self.Spend(12f)) return;
             Self.Invulnerable = Mathf.Max(Self.Invulnerable, 0.3f); // inside the swing
-            Striker.Begin(Disarm with { Only = armed, OnHit = v => { v.Armed = false; Disarmed?.Invoke(v); } });
+            Striker.Begin(Disarm with { Only = armed, OnHit = v => { Host.TakeWeapon(v); Disarmed?.Invoke(v); } });
         }
         else if (Special()) { }
         else if (Pressed("grap_grab")) { var part = AimedPart; Striker.Begin(Grab with { OnHit = v => { if (Seize(v, part) && part == BodyPart.Ankles) Hold.Begin(HoldMove.AnklePick); } }); }

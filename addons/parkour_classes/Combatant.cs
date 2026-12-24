@@ -36,6 +36,7 @@ public partial class Combatant : Node3D
     public bool FaceDown { get; set; }              // on their front instead
     public float Yielded { get; set; }              // has given up for now
     public bool Armed { get; set; }                 // has a blade that can be taken away
+    public ParkourWeapons.WeaponItem Holding { get; set; }     // which one. Null is a knife of no note
     public float BlowIn { get; set; }               // seconds until the attack it is winding up lands. 0 when it isn't
 
     // Little enough left that this one could talk them out of fighting

@@ -129,7 +129,7 @@ public partial class GrapplerKit
     }
 
     // They lose it, and it is the Grappler's
-    private void TakeWeapon(Combatant foe) { foe.Armed = false; Disarmed?.Invoke(foe); }
+    private void TakeWeapon(Combatant foe) { Host.TakeWeapon(foe); Disarmed?.Invoke(foe); }
 
     private void Blow(float damage)
     {
