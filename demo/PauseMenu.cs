@@ -188,6 +188,10 @@ public partial class PauseMenu : CanvasLayer
         Toggle(sound, "Movement sounds", () => animator.Sounds.Enabled, on => animator.Sounds.Enabled = on);
         Toggle(sound, "Grunts and effort", () => animator.Sounds.Voice, on => animator.Sounds.Voice = on);
         Toggle(sound, "Weapon and fight sounds", () => Player.HitSounds.Enabled, on => Player.HitSounds.Enabled = on);
+        Choice(sound, () => "Bard's key", BardKit.KeyNames, () => BardKit.KeyIndex, i => BardKit.KeyIndex = i);
+        Choice(sound, () => "Bard's scale", ["Major", "Minor"], () => BardKit.Minor ? 1 : 0, i => BardKit.Minor = i == 1);
+        Choice(sound, () => "Bard's band", ["Off", "In fights", "Always"], () => (int)BardKit.Band, i => BardKit.Band = (BardBand)i);
+        Toggle(sound, "Bard's staff", () => BardKit.ShowStaff, on => BardKit.ShowStaff = on);
         Toggle(sound, "Hall ambience", () => Player.Ambience.VolumeDb > -60f, on => Player.Ambience.VolumeDb = on ? -4f : -80f);
 
         var practice = Group(left, "Practice");
