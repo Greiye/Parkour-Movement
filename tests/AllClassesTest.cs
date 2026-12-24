@@ -34,7 +34,7 @@ public partial class AllClassesTest : Node
         Wounds.Roll = () => 0.95f; // nothing bleeds, so damage is to the point
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--class="))?[8..] ?? "";
         (string Name, Func<Task> Test)[] all = [("Ranger", Ranger), ("Monk", Monk), ("Boxer", Boxer), ("Karate", Karate), ("Taekwondo", Taekwondo), ("Capoeirista", Capoeirista), ("Brawler", Brawler), ("Gymnast", Gymnast),
-            ("Sorcerer", Sorcerer), ("Trapper", Trapper), ("Tinkerer", Tinkerer), ("Bard", Bard), ("Wizard", Wizard), ("Cartomancer", Cartomancer), ("Generalist", Generalist), ("Gunslinger", Gunslinger)];
+            ("Sorcerer", Sorcerer), ("Trapper", Trapper), ("Tinkerer", Tinkerer), ("Bard", Bard), ("Wizard", Wizard), ("Cartomancer", Cartomancer), ("Generalist", Generalist), ("Gunslinger", Gunslinger), ("Shieldbearer", Shieldbearer)];
         try
         {
             foreach (var (name, test) in all)

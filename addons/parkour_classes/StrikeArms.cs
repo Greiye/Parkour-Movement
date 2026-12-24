@@ -68,7 +68,7 @@ public partial class StrikeArms : Node
                 if (hold?.Grip is { } collar) round = collar + outward * 0.1f;
                 Set(side, round.Lerp(up, Mathf.SmoothStep(0f, 1f, _high)), _hold);
             }
-            else if (_guard > 0f) Set(side, from + ahead * _arm * 0.5f - outward * 0.1f + Vector3.Up * 0.02f, _guard);
+            else if (_guard > 0f && Classes.Kit.Prop != KitProp.Shield) Set(side, from + ahead * _arm * 0.5f - outward * 0.1f + Vector3.Up * 0.02f, _guard);
         }
         if (posed || Classes.Striker.Current is not { Whole: false } strike) return;
 
@@ -93,7 +93,7 @@ public partial class StrikeArms : Node
         // A slow wind-up comes down from overhead, a quick one straight across
         Vector3 start = strike.WindUp / strike.Pace > 0.19f ? Vector3.Up * 0.8f - ahead * 0.1f : right * across * 0.5f + ahead * 0.2f;
         Vector3 way = start.Lerp(ahead * 0.93f - Vector3.Up * 0.12f, s);
-        if (strike.Blade)
+        if (strike.Blade || strike.Across)
         {
             // A cut carries on across the body once it has landed
             way = (way - right * across * 0.7f * Mathf.SmoothStep(0f, 0.6f, back)).LimitLength(0.95f);
@@ -136,6 +136,10 @@ public partial class StrikeArms : Node
             case KitPoseKind.Guard:
                 for (int side = both ? 0 : 1; side < 2; side++) Set(side, Shoulder(side) + (ahead * 0.5f + Vector3.Up * Mathf.Lerp(-0.45f, 0.28f, a) - right * (side == 0 ? -0.25f : 0.25f)) * _arm, _posing);
                 break;
+            case KitPoseKind.Shield:
+                // In front of the chest, or of the knees when the amount is 0
+                Set(0, Shoulder(0) + (Classes.Self.Facing * 0.66f + Vector3.Up * Mathf.Lerp(-0.62f, 0.04f, a) + right * 0.3f) * _arm, _posing);
+                return false;       // a bash goes out from there
             case KitPoseKind.Play:
                 float strum = Mathf.Sin(Time.GetTicksMsec() * 0.018f) * 0.1f * a;
                 Set(1, Shoulder(1) + (ahead * 0.42f - Vector3.Up * (0.45f + strum) - right * 0.35f) * _arm, _posing);

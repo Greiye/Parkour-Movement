@@ -13,6 +13,7 @@ public sealed record Strike(float Range, float Arc, float Damage, float WindUp, 
     public float BackstabMult { get; init; } = 1f;
     public bool Unblockable { get; init; }
     public bool Left { get; init; }                     // which hand swings
+    public bool Across { get; init; }                   // swung round from the side, rim or edge first, rather than straight
     public bool Both { get; init; }                     // both hands together
     public bool Whole { get; init; }                    // done with the whole body, so the arms are left to its animation
     public bool Cry { get; init; }                      // shouted, so nothing is swung

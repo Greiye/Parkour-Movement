@@ -95,7 +95,7 @@ public partial class PadSheetTest : Node
         PadButtons.NintendoStyle = false;
         await Press(JoyButton.LeftShoulder);
         await Press(JoyButton.LeftShoulder);
-        Check("LB goes round to the last class", _menu.Sheet.Page.Title == "Gunslinger" && _menu.Sheet.Text.Contains("X: Pistol-whip"), "and follows the Xbox labels");
+        Check("LB goes round to the last class", _menu.Sheet.Page.Title == "Shieldbearer" && _menu.Sheet.Text.Contains("X: Shield bash"), "and follows the Xbox labels");
         PadButtons.NintendoStyle = true;
         await Press(JoyButton.RightShoulder);
         Check("Back on the moves", !_menu.Sheet.Visible && _menu.Visible, "after the last page");
