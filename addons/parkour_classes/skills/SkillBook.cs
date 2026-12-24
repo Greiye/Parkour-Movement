@@ -29,6 +29,13 @@ public static class SkillBook
         ("Movement", ["Gymnast", "Generalist"]),
     ];
 
+    // Where the sheet's own words need the rest of the class beside them
+    private static readonly Dictionary<string, string> Names = new()
+    {
+        ["Taekwondo.LB"] = "Kick height", ["Trapper.Y"] = "Set a trap", ["Trapper.RT"] = "Throw a trap", ["Tinkerer.B"] = "Fit a part", ["Cartomancer.RT"] = "Play a card",
+        ["Generalist.X"] = "Light attack with the tool", ["Generalist.Y"] = "Heavy attack with the tool", ["Generalist.RT"] = "Use the tool",
+    };
+
     // Skills that only change or feed others of their class
     private static readonly Dictionary<string, PadSlot[]> Partners = new()
     {
@@ -39,7 +46,7 @@ public static class SkillBook
         ["Wizard.LT"] = [PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.LB], ["Wizard.RT"] = [PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.LB],
         ["Sorcerer.LB"] = [PadSlot.RT], ["Sorcerer.Y"] = [PadSlot.X, PadSlot.RT],
         ["Cartomancer.LB"] = [PadSlot.RT], ["Cartomancer.Y"] = [PadSlot.RT, PadSlot.B],
-        ["Bard.LB"] = [PadSlot.LT], ["Bard.LT"] = [PadSlot.X, PadSlot.Y, PadSlot.B], ["Bard.RT"] = [PadSlot.X, PadSlot.Y, PadSlot.B],
+        ["Bard.LB"] = [PadSlot.LT, PadSlot.L3], ["Bard.LT"] = [PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.L3], ["Bard.RT"] = [PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.L3],
         ["Generalist.LB"] = [PadSlot.X, PadSlot.Y, PadSlot.RT], ["Generalist.LT"] = [PadSlot.X, PadSlot.Y, PadSlot.RT],
     };
 
@@ -57,8 +64,8 @@ public static class SkillBook
             var part = PadSheet.PartOf(slot);
             string[] texts = [.. kit.Sheet.Take(1).SelectMany(l => l.Lines).Where(l => l.Part == part).Select(l => l.Text)];
             string text = texts.FirstOrDefault() ?? kit.ActionOn(slot).Split('_').Last(), id = $"{name}.{slot}";
-            int end = text.IndexOfAny(['.', ':']);
-            return new Skill(name, slot, end < 0 ? text : text[..end], end < 0 ? "" : Sentence(text[(end + 1)..].Trim()), Partners.GetValueOrDefault(id, []), Prerequisites.GetValueOrDefault(id, []))
+            int end = text.IndexOfAny(['.', ':', ',']);
+            return new Skill(name, slot, Names.GetValueOrDefault(id) ?? (end < 0 ? text : text[..end]), end < 0 ? "" : Sentence(text[(end + 1)..].Trim()), Partners.GetValueOrDefault(id, []), Prerequisites.GetValueOrDefault(id, []))
                 { WorksInMotion = kit.TriggersInMotion && slot is PadSlot.LT or PadSlot.RT };
         })];
     }

@@ -40,6 +40,7 @@ public sealed class MixKit : ClassKit
             }
             part.Picked[skill.Home] = slot;
         }
+        if (_parts.Count == 0) { body.Mix = this; _parts.Add(new Part { Kit = body }); }      // an empty pad
         foreach (var part in _parts)
         {
             part.Homes = part.Kit.Actions.Select(a => a.Slot).Distinct().ToArray();
@@ -48,7 +49,7 @@ public sealed class MixKit : ClassKit
             foreach (var home in rest.Where(free.Contains).ToList()) { part.Spot[home] = home; free.Remove(home); rest.Remove(home); }
             foreach (var home in rest) { part.Spot[home] = free[0]; free.RemoveAt(0); }
         }
-        Front = (_parts.Find(p => p.Kit == body) ?? _parts.FirstOrDefault())?.Kit ?? body;
+        Front = (_parts.Find(p => p.Kit == body) ?? _parts[0]).Kit;
         // All of them, as one without a skill can still be lent to whoever takes over. L3 is the host's sprint until it has one
         Actions = [.. All.Where(k => k != PadSlot.L3 || on.ContainsKey(k)).Select(k => new KitAction($"mix_{k.ToString().ToLower()}", k))];
         var learns = new Dictionary<ParkourWeapons.WeaponFamily, float>();
@@ -136,10 +137,12 @@ public sealed class MixKit : ClassKit
     private ClassKit Posing => Front.Pose.Kind != KitPoseKind.None ? Front : Kits.FirstOrDefault(k => k.Pose.Kind is not (KitPoseKind.None or KitPoseKind.Play)) ?? Front;
     public override KitPose Pose => Posing.Pose;
     public override bool Aims => Posing.Aims;
-    public override float MoveScale => _parts.Count == 0 ? 1f : Kits.Min(k => k.MoveScale);
+    public override float MoveScale => Kits.Min(k => k.MoveScale);
     public override bool BlocksJump => Kits.Any(k => k.BlocksJump);
     public override bool HandsFull => Kits.Any(k => k.HandsFull);
     public override bool ClaimsFlick => Kits.Any(k => k.ClaimsFlick);
+    public override bool Performing => Kits.Any(k => k.Performing);
+    public override Godot.Control Overlay => Kits.Select(k => k.Overlay).FirstOrDefault(o => o != null);
     public override bool TakesLook => Kits.Any(k => k.TakesLook);
     public override void Swept(Vector2 by) { foreach (var kit in Kits) if (kit.TakesLook) kit.Swept(by); }
 
@@ -168,6 +171,6 @@ public sealed class MixKit : ClassKit
             part.Kit.Tick(dt, wishDir);
             part.Own = (Self.Guarding, Self.Hidden, Self.Armour);
         }
-        (Self.Guarding, Self.Hidden, Self.Armour) = (_parts.Exists(p => p.Own.Guarding), _parts.Exists(p => p.Own.Hidden), _parts.Count == 0 ? 0f : _parts.Max(p => p.Own.Armour));
+        (Self.Guarding, Self.Hidden, Self.Armour) = (_parts.Exists(p => p.Own.Guarding), _parts.Exists(p => p.Own.Hidden), _parts.Max(p => p.Own.Armour));
     }
 }

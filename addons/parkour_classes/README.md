@@ -218,6 +218,20 @@ because the motor climbs whatever is on layer 1. `demo/DemoPlayer.cs` is a full 
 
 A new class is one file that extends `ClassKit`: its `Definition` (with a `Shirt` color, so it can be told apart), its `Actions`, a `Label` for each button, the same for its `Sheet`, and `Tick`. `FighterKit` is the simplest to copy.
 
+## Skills to mix
+
+Every button of every class is a skill of its own, and any of them can go on any button: pause menu > Skills. `skills/` holds it.
+
+- A `Skill` is one button of one class. `SkillBook.Of(kit)` reads them from the kit's `Sheet`, so a new class is mixable once it is a kit. It needs only its name in `SkillBook.Types`, the class types the page (and later the skill tree) is grouped by.
+- `Skill.Requires` is for a skill tree to fill in, from `SkillBook.Prerequisites`. Nothing reads it yet.
+- A `Loadout` says which skill is on which button. It begins as a class, which gives the body: speed, health, weight, parkour moves. `loadout.Kit(make)` is that class's own kit while nothing is changed, and otherwise a `MixKit`.
+- A `MixKit` runs each class that has a skill on the pad as a whole, with its own mana, arrows, stance and weapon, and lets it hear only its own buttons. The weapon in hand is that of whoever acted last.
+- When a skill opens up more buttons (a drawn bow's arrow, a hold's throws, a palette, a list to pick from), its class has those buttons until it ends. It says which in `TakesOver`.
+
+To keep a kit mixable, ask `Pressed`, `Held` and `JustPressed` with its own action names and never `Input`, hand the weapons module `InputOf(action)`, look for a kit with `Kit.As<T>()` rather than `Kit is T`, and override `TakesOver` for buttons that mean something else for a while.
+
+`tests/mix_test.tscn` plays mixes (`-- --part=fuzz --seed=N` mashes random ones), and `-- --mixed` runs `class_test`, `all_classes_test`, `grappling_test` and `no_enemy_test` on classes whose skills have changed buttons.
+
 ## Enemies with classes
 
 `enemies/` lets a class run without a player. Give a `ClassController` a `Pad = new VirtualPad()` and it reads that instead of `Input`, so
