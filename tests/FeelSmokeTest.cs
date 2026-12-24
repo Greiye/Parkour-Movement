@@ -58,18 +58,24 @@ public partial class FeelSmokeTest : Node
     {
         var foes = _scene.GetChildren().OfType<CombatDummy>().ToArray();
         Check("Enemies are there without a class", foes.Length == 5 && Classes.Kit == null, $"{foes.Length}");
-        var mine = (MeshInstance3D)_player.Visual.FindChildren("body_Cube", "MeshInstance3D", true, false)[0];
-        var shirt = (MeshInstance3D)foes[0].FindChildren("body_Cube", "MeshInstance3D", true, false)[0];
-        var red = (shirt.GetSurfaceOverrideMaterial(0) as StandardMaterial3D)?.AlbedoColor ?? Colors.Black;
-        Check("They are the player's model in a red shirt", shirt.Mesh == mine.Mesh && red.R > 3f * red.G && red.R > 3f * red.B, $"{red}");
-        Color? Worn() => (mine.GetSurfaceOverrideMaterial(0) as StandardMaterial3D)?.AlbedoColor;
+        // The player's own mesh is split for first person, so the two are compared by where the cloth is and how it is dyed
+        static MeshInstance3D Kori(Node of) => (MeshInstance3D)of.FindChildren("KORI", "MeshInstance3D", true, false)[0];
+        MeshInstance3D mine = Kori(_player.Visual), theirs = Kori(foes[0]);
+        static Texture2D Texture(MeshInstance3D of) => (of.Mesh.SurfaceGetMaterial(0) as StandardMaterial3D)?.AlbedoTexture;
+        static Color? Coat(MeshInstance3D of) => of.GetSurfaceOverrideMaterial(0) is StandardMaterial3D { DetailEnabled: true } paint ? paint.DetailAlbedo.GetImage().GetPixel(0, 0) : null;
+        var red = Coat(theirs) ?? Colors.Black;
+        Check("They are the player's model in a red coat", Texture(mine) != null && Texture(theirs) == Texture(mine) && Coat(mine) == null && red.R > 3f * red.G && red.R > 3f * red.B, $"{red}");
         var worn = new List<(string Name, Color Shirt)> { ("Enemy", red) };
-        foreach (string name in DemoPlayer.ClassNames.Skip(1)) { _player.UseClass(name); worn.Add((name, Worn() ?? red)); }
+        foreach (string name in DemoPlayer.ClassNames.Skip(1)) { _player.UseClass(name); worn.Add((name, Coat(mine) ?? red)); }
         static float Apart(Color a, Color b) => new Vector3(a.R - b.R, a.G - b.G, a.B - b.B).Length();
         var alike = (from a in worn from b in worn where a.Name != b.Name orderby Apart(a.Shirt, b.Shirt) select (a.Name, b.Name, Gap: Apart(a.Shirt, b.Shirt))).First();
-        Check("Every class has a shirt of its own", alike.Gap > 0.2f, $"closest: {alike}");
+        Check("Every class has a coat of its own", alike.Gap > 0.2f, $"closest: {alike}");
+        var cloth = ((StandardMaterial3D)mine.GetSurfaceOverrideMaterial(0)).AlbedoTexture.GetImage().GetPixel(230, 440);
+        Check("The dye goes on bleached cloth", cloth.S < 0.02f && cloth.V > 0.75f, $"{cloth}");
+        var dyed = _player.Visual.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().Where(m => m.GetSurfaceOverrideMaterialCount() > 0 && m.GetSurfaceOverrideMaterial(0) == mine.GetSurfaceOverrideMaterial(0));
+        Check("What KORI holds keeps its own look", dyed.All(m => m.Name.ToString().StartsWith("KORI")), string.Join(", ", dyed.Select(m => m.Name)));
         _player.UseClass("None");
-        Check("Without a class it is the old shirt again", Worn() == null, "");
+        Check("Without a class it is KORI's own coat again", Coat(mine) == null && mine.GetActiveMaterial(0) is StandardMaterial3D { DetailEnabled: false }, "");
         var roamer = foes.Single(f => f.Mode == DummyMode.Roam);
         Vector3 home = roamer.GlobalPosition;
         float far = 0f, still = 0f;

@@ -1,10 +1,12 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
+using ParkourMovement;
 
 namespace ParkourClasses;
 
-// Lights up the part of the body the next attack goes for. The parts are told by the names of the opponent's meshes, one or more to
-// each part, as on the demo's soldier; whoever has none of those names isn't lit. Add it anywhere.
+// Lights up the part of the body the next attack goes for: a copy of that part of the opponent's skinned meshes, cut out by the bones
+// that move it. Whoever has no Mixamo-style skeleton isn't lit. Add it anywhere.
 public partial class PartGlow : Node
 {
     public ClassController Classes { get; set; }
@@ -13,13 +15,14 @@ public partial class PartGlow : Node
 
     private readonly ShaderMaterial _light = new() { Shader = new Shader { Code = """
         shader_type spatial;
-        render_mode unshaded, blend_add, shadows_disabled, depth_test_disabled;     // seen past the player, who stands in front of them
+        render_mode unshaded, shadows_disabled, depth_test_disabled;     // seen past the player, who stands in front of them
         uniform vec3 color : source_color;
         uniform float strength;
         // Along the edges, so what is under it can still be seen
         void fragment() { ALBEDO = color; ALPHA = strength * mix(0.22, 1.0, pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.6)); }
         """ } };
-    private readonly List<GeometryInstance3D> _lit = [];
+    private static readonly Dictionary<(Mesh, BodyZone), ArrayMesh> Parts = [];      // each is cut once
+    private readonly List<MeshInstance3D> _lit = [];
     private Combatant _on;
     private BodyZone _zone;
     private float _new;
@@ -37,8 +40,7 @@ public partial class PartGlow : Node
         {
             Clear();
             (_on, _zone, _new) = (at.Foe, at.Zone, 1f);
-            foreach (var node in _on.Body.FindChildren("*", "MeshInstance3D", true, false))
-                if (node is MeshInstance3D mesh && ZoneOf(mesh.Name) == _zone) { mesh.MaterialOverlay = _light; _lit.Add(mesh); }
+            foreach (var node in _on.Body.FindChildren("*", "MeshInstance3D", true, false)) if (node is MeshInstance3D { Skin: not null } mesh) Light(mesh);
         }
         _new = Mathf.MoveToward(_new, 0f, (float)delta * 3f);
         _light.SetShaderParameter("strength", Mathf.Lerp(Steady, 1f, _new * _new));
@@ -48,18 +50,31 @@ public partial class PartGlow : Node
 
     private void Clear()
     {
-        foreach (var mesh in _lit) if (IsInstanceValid(mesh) && mesh.MaterialOverlay == _light) mesh.MaterialOverlay = null;
+        foreach (var mesh in _lit) if (IsInstanceValid(mesh)) mesh.QueueFree();
         _lit.Clear();
         _on = null;
     }
 
-    private static BodyZone? ZoneOf(string mesh)
+    private void Light(MeshInstance3D mesh)
     {
-        if (mesh.StartsWith("head")) return BodyZone.Head;
-        if (mesh.StartsWith("body") || mesh.StartsWith("hips")) return BodyZone.Torso;
-        bool left = mesh.Contains(".l_") || mesh.Contains("_l_");       // the importer swaps the dots
-        if (mesh.StartsWith("arm") || mesh.StartsWith("hand")) return left ? BodyZone.LeftArm : BodyZone.RightArm;
-        if (mesh.StartsWith("leg") || mesh.StartsWith("foot")) return left ? BodyZone.LeftLeg : BodyZone.RightLeg;
-        return null;
+        if (mesh.GetNodeOrNull(mesh.Skeleton) is not Skeleton3D skeleton) return;
+        if (!Parts.TryGetValue((mesh.Mesh, _zone), out var part))
+        {
+            var bones = Enumerable.Range(0, skeleton.GetBoneCount()).Where(i => ZoneOf(skeleton, i) == _zone).ToHashSet();
+            Parts[(mesh.Mesh, _zone)] = part = FirstPersonBody.Cut(mesh, skeleton, bones)?.Part;
+        }
+        if (part == null || part.GetSurfaceCount() == 0) return;
+        var lit = FirstPersonBody.Beside(mesh, skeleton, part, "Called");
+        (lit.MaterialOverride, lit.CastShadow) = (_light, GeometryInstance3D.ShadowCastingSetting.Off);
+        _lit.Add(lit);
     }
+
+    // An arm goes on to the fingers, a leg to the toes, and the head has the hair. What is left is the torso
+    private static BodyZone ZoneOf(Skeleton3D skeleton, int bone)
+    {
+        for (; bone >= 0; bone = skeleton.GetBoneParent(bone))
+            foreach (var (ending, zone) in Starts) if (skeleton.GetBoneName(bone).EndsWith(ending)) return zone;
+        return BodyZone.Torso;
+    }
+    private static readonly (string, BodyZone)[] Starts = [("Head", BodyZone.Head), ("LeftArm", BodyZone.LeftArm), ("RightArm", BodyZone.RightArm), ("LeftUpLeg", BodyZone.LeftLeg), ("RightUpLeg", BodyZone.RightLeg)];
 }
