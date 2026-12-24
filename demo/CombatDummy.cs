@@ -38,6 +38,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     private bool _floored, _onFront;
     private Vector3 _home, _goal;
     private Label3D _mark;
+    private bool _covering;
 
     // One coat of paint for all of them
     private static readonly Dictionary<Color, StandardMaterial3D> Cloth = new();
@@ -135,8 +136,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         bool able = Combatant.IsAlive && Combatant.Stunned <= 0f && Combatant.HeldBy == null && !_floored && Combatant.Yielded <= 0f;
         if (Mode == DummyMode.Guard) Combatant.Guarding = able;
         // Covers up against a feint, and forgets what it was about to do
-        if (Combatant.Fooled > 0f && able && Sword == null) { Striker.Cancel(); Combatant.Guarding = true; }
-        else if (Mode != DummyMode.Guard && Sword == null) Combatant.Guarding = false;
+        if (Combatant.Fooled > 0f && able && Sword == null) { Striker.Cancel(); Combatant.Guarding = _covering = true; }
+        else if (_covering) _covering = Combatant.Guarding = Mode == DummyMode.Guard && able;
         if (Mode is DummyMode.Attack or DummyMode.Knife && able && Combatant.Fooled <= 0f) Attack(dt);
         if (Sword != null) Fence(dt, able);
         if (Mode is DummyMode.Knife or DummyMode.Sword && !Combatant.Armed && Combatant.IsAlive && (_unarmed += dt) > RearmTime) Arm();
