@@ -28,6 +28,7 @@ public partial class ClassController : Node
     public Striker Striker { get; set; }
     public ParkourWeapons.ParkourWeapons Weapons { get; set; }      // optional
     public Shover Shover { get; set; }                              // likewise
+    public VirtualPad Pad { get; set; }                             // whose buttons these are when it isn't the player: an enemy's. Null reads the real pad
 
     public ClassKit Kit { get; private set; }
     public bool InCombat { get; private set; }
@@ -207,7 +208,7 @@ public partial class ClassController : Node
         if (Kit == null) return;
         FeelLanding();
 
-        if (Input.IsActionJustPressed(LockAction)) ToggleLock();
+        if (Pad == null && Input.IsActionJustPressed(LockAction)) ToggleLock();
         if (InCombat)
         {
             KeepTarget();
@@ -233,13 +234,28 @@ public partial class ClassController : Node
         if (KitHasButtons) Motor.DashAction = Motor.SlideAction = Motor.FlipAction = Motor.FreerunAction = Motor.ProneAction = Motor.RagdollAction = Unused;
         if (BlocksJump) Motor.JumpAction = Unused;
         if (slide != null) Motor.SlideAction = slide;
+        Pad?.EndFrame();
+    }
+
+    // The buttons, whoever is pressing them
+    public bool IsHeld(string action) => Pad == null ? Input.IsActionPressed(action) : Kit.SlotOf(action) is { } slot && Pad.IsHeld(slot);
+    public bool IsJustPressed(string action) => Pad == null ? Input.IsActionJustPressed(action) : Kit.SlotOf(action) is { } slot && Pad.IsPressed(slot);
+    public bool IsJumpJustPressed => Pad == null ? Input.IsActionJustPressed(JumpAction) : Pad.IsJumpPressed;
+
+    // For whoever has no pad to lock on with: weapons out, and at this one. Null keeps them out with no one in mind
+    public void Engage(Combatant foe)
+    {
+        if (Kit == null || !Self.IsAlive) return;
+        (Target, _hadTarget) = (foe, foe != null);
+        if (!InCombat) Draw();
+        _quiet = 0f;
     }
 
     // At a sprint the dodge button slides instead, and the motor hears it as its own
     private string SlideButton()
     {
         if (!CanDodge || Kit.Performing || !Sprinting || !Self.Body.IsOnFloor() || !Motor.Row.Has(Maneuver.Slide)) return null;
-        return Kit.ActionOn(PadSlot.RB) is { } dodge && Input.IsActionJustPressed(dodge) && (Self.Body.Velocity with { Y = 0f }).Length() >= Motor.SlideMinSpeed ? dodge : null;
+        return Kit.ActionOn(PadSlot.RB) is { } dodge && IsJustPressed(dodge) && (Self.Body.Velocity with { Y = 0f }).Length() >= Motor.SlideMinSpeed ? dodge : null;
     }
 
     public Vector3 Chest => Self.Body.GlobalPosition + Vector3.Up * Mathf.Min(1.35f, Self.Height * 0.75f);
@@ -268,7 +284,8 @@ public partial class ClassController : Node
     public Vector3 LookFlat => View.Look is var look && (look with { Y = 0f }).LengthSquared() > 0.001f ? (look with { Y = 0f }).Normalized() : Self.Facing;
 
     private (Vector3 Eye, Vector3 Look) View
-        => GetViewport().GetCamera3D() is { } camera ? (camera.GlobalPosition, -camera.GlobalBasis.Z) : (Chest, Self.Facing);
+        => Pad != null ? (Chest, IsInstanceValid(Target) ? (Area.Middle(Target) - Chest).Normalized() : Self.Facing)
+            : GetViewport().GetCamera3D() is { } camera ? (camera.GlobalPosition, -camera.GlobalBasis.Z) : (Chest, Self.Facing);
 
     private Combatant UnderCrosshair()
     {
@@ -333,6 +350,7 @@ public partial class ClassController : Node
     private void KeepTarget()
     {
         if (Target == null && !_hadTarget) return;
+        if (Pad != null) { if (!IsInstanceValid(Target) || Target.IsQueuedForDeletion() || !Target.IsAlive) Target = null; return; }     // it has a mind of its own
         bool good = IsInstanceValid(Target) && !Target.IsQueuedForDeletion() && Target.IsAlive && Distance(Target) < LockRange * 1.3f;
         if (!good) Target = Nearest(NextTargetRange);
         _hadTarget = Target != null;
@@ -363,14 +381,14 @@ public partial class ClassController : Node
     }
 
     public bool TakesLook => Kit is { TakesLook: true };
-    public Vector2 LookStick => InputMap.HasAction(LookLeftAction) && InputMap.HasAction(LookRightAction) && InputMap.HasAction(LookUpAction) && InputMap.HasAction(LookDownAction)
+    public Vector2 LookStick => Pad == null && InputMap.HasAction(LookLeftAction) && InputMap.HasAction(LookRightAction) && InputMap.HasAction(LookUpAction) && InputMap.HasAction(LookDownAction)
         ? Input.GetVector(LookLeftAction, LookRightAction, LookUpAction, LookDownAction) : Vector2.Zero;
 
     // The stick has to come back to the middle before it can change target again
     private void Flick()
     {
         if (Steering) { _flicked = true; return; }
-        if (!FlickTargets || !FacesTarget || Kit.ClaimsFlick || !InputMap.HasAction(LookLeftAction) || !InputMap.HasAction(LookRightAction)) return;
+        if (Pad != null || !FlickTargets || !FacesTarget || Kit.ClaimsFlick || !InputMap.HasAction(LookLeftAction) || !InputMap.HasAction(LookRightAction)) return;
         float push = Input.GetAxis(LookLeftAction, LookRightAction);
         if (Mathf.Abs(push) < 0.3f) { _flicked = false; return; }
         if (_flicked || Mathf.Abs(push) < 0.7f) return;
