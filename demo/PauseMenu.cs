@@ -157,6 +157,19 @@ public partial class PauseMenu : CanvasLayer
         Rule("Healing speed", 0f, 5f, 0.25f, r => r.Healing, (r, v) => r.Healing = v);
         Press(body, "Back to the usual numbers", () => { Wounds.Rules = new(); Refresh(); });
 
+        var impact = Group(left, "Hit impact");
+        Toggle(impact, "Hits have impact", () => HitImpact.Enabled, on => HitImpact.Enabled = on);
+        Toggle(impact, "When you are hit too", () => HitImpact.WhenHit, on => HitImpact.WhenHit = on);
+        void Feel(string text, System.Func<ImpactRules, float> now, System.Action<ImpactRules, float> set)
+            => Slide(impact, () => $"{text}: {now(HitImpact.Rules) * 100f:0}%", 0, 300, 10, () => Mathf.Round(now(HitImpact.Rules) * 100f), v => set(HitImpact.Rules, (float)v / 100f));
+        Feel("Freeze", r => r.Freeze, (r, v) => r.Freeze = v);
+        Feel("Camera shake", r => r.Shake, (r, v) => r.Shake = v);
+        Feel("Controller rumble", r => r.Rumble, (r, v) => r.Rumble = v);
+        Feel("Knocked off balance", r => r.Reaction, (r, v) => r.Reaction = v);
+        Feel("Sparks", r => r.Sparks, (r, v) => r.Sparks = v);
+        Feel("Thump of heavy hits", r => r.Thump, (r, v) => r.Thump = v);
+        Press(impact, "Back to the usual feel", () => { HitImpact.Rules = new(); Refresh(); });
+
         var enemies = Group(left, "Enemies");
         Toggle(enemies, "Practice enemies", () => Player.Enemies, on => Player.Enemies = on);
         Toggle(enemies, "Push enemies by running", () => Player.Classes.Shover.Enabled, on => Player.Classes.Shover.Enabled = on);

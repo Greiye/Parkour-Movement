@@ -118,6 +118,17 @@ Every fighter's `Combatant.Wounds` keeps the health of the head, torso, arms and
 - **Off:** `Wounds.Enabled = false` leaves the single health bar. It is a switch in the demo's pause menu.
 - **Harsher or milder:** `Wounds.Rules` has the damage to heads and limbs, toughness, bleeding, breaks, how much wounds hold you back, and healing. The demo has a slider for each under **Body parts**.
 
+## Hit impact
+`HitImpact` makes blows land. Damage, stun and knockback stay as they are; it is only what is seen, heard and felt, and it grows with the blow (`Strength`, 0 to 1).
+
+- **Freeze:** the game all but stops for 30 to 120 ms. The last blow freezes longer, blocks, arrows and quick flurries shorter. `SlowMotion.Freeze` does it.
+- **Whoever is hit** shivers in the freeze and is then thrown by the part it landed on: a head whips round, a leg gives way (`React`).
+- **Camera and controller** shake, through `ImpactFx`. Its own switch still turns both off.
+- **Sparks** fly where it touched: pale for fists, red for blades, steel for a parry or a blade on a guard. Heavy ones add a ring and a low thump.
+
+It is for the blows the player deals and takes, less of it from 4 m off and none from 16 m. Add one node with `Self`, `Time`, `Impacts` and `Sounds`, then `Watch` everyone who can be hit, as `DemoPlayer.Hear` does. For anything that isn't a fighter, call `Feel(where, 0 to 1)`.
+`HitImpact.Enabled` and `WhenHit` are switches and `HitImpact.Rules` has a strength for each part. In the demo they are in the pause menu under **Hit impact**. `tests/hit_impact_test.tscn` covers it.
+
 ## Sword
 
 Any class can draw it: **D-pad right** (4), again for the class's own weapons. The blade is really where it looks to be, and only what it touches counts.

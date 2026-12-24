@@ -63,10 +63,13 @@ public partial class ImpactFx : Node3D
         cloud.CreateTween().TweenCallback(Callable.From(cloud.QueueFree)).SetDelay(1.0);
     }
 
-    private void Knock(float hard)
+    private void Knock(float hard) => Knock(hard, hard);
+
+    public void Knock(float shake, float rumble)
     {
         if (!Shake) return;
-        Camera?.Knock(hard);
-        foreach (int pad in Input.GetConnectedJoypads()) Input.StartJoyVibration(pad, 0.5f * hard, 0.6f * hard, 0.08f + 0.12f * hard);
+        if (shake > 0f) Camera?.Knock(shake);
+        if (rumble <= 0f) return;
+        foreach (int pad in Input.GetConnectedJoypads()) Input.StartJoyVibration(pad, Mathf.Min(0.5f * rumble, 1f), Mathf.Min(0.6f * rumble, 1f), 0.08f + 0.12f * rumble);
     }
 }

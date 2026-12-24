@@ -136,7 +136,7 @@ KORI (`demo/models/kori.glb`) is animated with CC0 clips from Mesh2Motion (see `
 ## Pause menu
 The panel at the bottom right shows what each button does at that moment, with a class or without.
 
-The options are in groups on the left: Movement, Combat, Enemies, Stats, Camera and screen, Sound and Practice. The group you stand on shows on the right. Right or the bottom button goes into it, the right button goes back, and LB and RB (Page Up and Page Down) turn to the next group. To add an option, add a line to its group in `AddOptions` in `demo/PauseMenu.cs`: `Toggle(combat, "Parry", () => x.Parry, on => x.Parry = on);`, or `Slide` or `Choice` for a slider or a list.
+The options are in groups on the left: Movement, Combat, Body parts, Hit impact, Enemies, Stats, Camera and screen, Sound and Practice. The group you stand on shows on the right. Right or the bottom button goes into it, the right button goes back, and LB and RB (Page Up and Page Down) turn to the next group. To add an option, add a line to its group in `AddOptions` in `demo/PauseMenu.cs`: `Toggle(combat, "Parry", () => x.Parry, on => x.Parry = on);`, or `Slide` or `Choice` for a slider or a list.
 
 On the station slider in Practice, the bottom button (or Enter) goes straight to that station.
 
@@ -242,7 +242,7 @@ AddChild(new Building { File = "res://buildings/gatehouse.building.json" });    
 **Sizes:** the BuildingModule works in 0.5 m steps. From agility 8 a 0.5 m block is stepped onto, stairs of them included, and a 1 m wall is vaulted.
 
 ## Slow motion
-Add a `SlowMotion` node. Its action eases the game to 35% speed and back. Set `Allowed` to false to disable it.
+Add a `SlowMotion` node. Its action eases the game to 35% speed and back. Set `Allowed` to false to disable it. `Freeze(0.1f)` all but stops the game for that many real seconds, for a hit that lands.
 
 ## Ledges
 Jump at a ledge while holding toward it to grab it. Then left or right shimmies, jump climbs up (or jumps to the ledge above if there's no room on top), jump with left or right leaps to the next ledge, jump while holding away leaps off, and slide drops.
@@ -296,7 +296,7 @@ Turn it off with **Stamina** in the pause menu, or `UseStamina`. `StaminaUse`, `
 - **`MoveSounds`** plays footsteps when a foot really comes down, landings, slides, cloth, grabs, climbing holds, crawling, zip lines, wind, effort and tired breathing. Set metadata `surface` on a collider or its parent to `stone`, `metal`, `wood`, `grass`, `gravel` or `wet`. `Played` gives each sound's name and place, e.g. for guards to hear. `Voice` and `Wind` turn those two off. The motor doesn't make the jump itself, so call `Play("jump")` when your controller does. `PlayFor(someone, "step_stone")` gives others footsteps too.
   - The recordings are in `addons/parkour_movement/sounds`, all CC0 (see its `CREDITS.md`). Each sound picks from numbered takes (`roll_01.wav`, `roll_02.wav`…), so add or delete takes freely. `MoveRecordings.cs` lists them with their levels.
   - Put a stream in `Replace` to override one sound. Clear `Recordings` or delete the folder to go back to simple synthesised sounds.
-- **`ImpactFx`** adds dust, a small camera knock and controller rumble to landings, skids and crashes. `Dust` and `Shake` turn them off.
+- **`ImpactFx`** adds dust, a small camera knock and controller rumble to landings, skids and crashes. `Dust` and `Shake` turn them off, and `Knock` shakes for something of your own. Blows have [impact of their own](addons/parkour_classes/README.md#hit-impact).
 
 The pause menu has switches for sounds, grunts, the hall's ambience, and for shake and rumble.
 
