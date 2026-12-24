@@ -124,6 +124,7 @@ public partial class PauseMenu : CanvasLayer
         }
         var motor = Player.Motor;
         Add("Limb climbing", () => motor.LimbClimbing, on => motor.LimbClimbing = on);
+        Add("Take cover by itself", () => motor.AutoCover, on => motor.AutoCover = on);
         Add("Tucked side aerials", () => Player.Animator.TuckedAerials, on => Player.Animator.TuckedAerials = on);
         Add("Move limbs in ragdoll", () => motor.Ragdoll.LimbControl, on => motor.Ragdoll.LimbControl = on);
         Add("Grab things in ragdoll", () => motor.Ragdoll.CanGrab, on => motor.Ragdoll.CanGrab = on);

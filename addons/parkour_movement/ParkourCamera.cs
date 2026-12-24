@@ -55,6 +55,8 @@ public partial class ParkourCamera : Node3D
     private enum Hidden { Nothing, Head, Everything }
     private Hidden _hidden;
     private FirstPersonBody _inside;
+    [Export] public float BodySteady { get; set; } = 0.8f;      // first person: how much of the bobbing is taken out of the body in view, 0..1
+    public Vector3 Settle { get; private set; }     // for whatever places the model to add, in the body's space
     private Vector3 _eye, _calm;
     private float _bob = 1f, _still;
     private float _tilt, _tiltYaw;
@@ -155,7 +157,7 @@ public partial class ParkourCamera : Node3D
         Camera.HOffset = _knock * _knock * 0.045f * Mathf.Sin(_knockTime * 47f);
 
         // With the view kept level, a body turning over around it is only in the way
-        bool inverted = inside > 0.5f && _tilt < 0.5f && (_inside.Turn * Vector3.Up).Y < 0.5f && Motor is { IsCrawling: false };
+        bool inverted = inside > 0.5f && _tilt < 0.5f && (_inside.Turn * Vector3.Up).Y < 0.5f && Motor is { IsCrouching: false };  // bent over in a crouch, it stays
         Hide(inside > 0.5f && !inverted ? Hidden.Head : inverted || Arm.GetHitLength() < 0.7f ? Hidden.Everything : Hidden.Nothing);
     }
 
@@ -172,9 +174,11 @@ public partial class ParkourCamera : Node3D
     // In first person the eyes go where the upper body carries them.
     private void RideBody(float dt, float inside)
     {
-        if (inside <= 0f) { _eye = _calm = Vector3.Zero; _bob = 1f; _tilt = 0f; return; }
-        Vector3 eye = KeepOutOfWalls(_inside.Eye);
-        Vector3 local = Body.GlobalTransform.AffineInverse() * eye;
+        if (inside <= 0f) { _eye = _calm = Settle = Vector3.Zero; _bob = 1f; _tilt = 0f; return; }
+        // The model already carries the smoother's offset. It is left out here and put back whole at the end: smoothed along
+        // with the rest it would lag, and the body would shake in the view on any screen that isn't in step with the physics.
+        Vector3 offset = Body.GlobalBasis.Inverse() * (Smoother?.Offset ?? Vector3.Zero);
+        Vector3 local = Body.GlobalTransform.AffineInverse() * KeepOutOfWalls(_inside.Eye) - offset - Settle;
         _eye = _eye == Vector3.Zero ? local : _eye.Lerp(local, 1f - Mathf.Exp(-25f * dt)); // takes the jolts out of each step
         // On foot the eyes follow where the head is on average, as people's do; in a move they go with the body
         bool afoot = Motor is not ({ IsFlipping: true } or { IsRolling: true } or { IsRagdolling: true } or { IsFallen: true } or { IsVaulting: true } or { IsMantling: true }
@@ -183,7 +187,11 @@ public partial class ParkourCamera : Node3D
         _bob = Mathf.MoveToward(_bob, !afoot ? 1f : Steady || Aiming ? 0f : HeadBob, dt * 5f);
         // With a weapon up they stay level and dead centre
         _still = Mathf.MoveToward(_still, afoot && (Steady || Aiming) ? 1f : 0f, dt * 5f);
-        Position = Position.Lerp(_calm.Lerp(_eye, _bob).Lerp(new Vector3(0f, Position.Y, -0.22f), _still * _still * (3f - 2f * _still)), inside);
+        Position = Position.Lerp(_calm.Lerp(_eye, _bob).Lerp(new Vector3(0f, Position.Y - offset.Y, -0.22f), _still * _still * (3f - 2f * _still)) + offset, inside);
+
+        // The steps would still shake the body under steady eyes, so most of that is taken out of it
+        Vector3 drawn = Body.GlobalTransform.AffineInverse() * _inside.DrawnEye - offset - Settle;
+        Settle = (_calm.Lerp(_eye, _bob) - drawn) * (afoot ? BodySteady * inside : 0f);
 
         bool turning = Motor is { IsFlipping: true } or { IsRolling: true } or { IsRagdolling: true } or { IsVaultFlip: true, IsVaulting: true };
         Quaternion turn = _inside.Turn;

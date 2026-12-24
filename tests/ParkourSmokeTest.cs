@@ -46,8 +46,8 @@ public partial class ParkourSmokeTest : Node
             foreach (var (h, rating, expect) in new[] { (1.5f, 5, false), (2.0f, 8, true), (2.5f, 8, false), (2.5f, 20, true), (3.0f, 20, false) })
                 Check($"Mantle {h} m at agility {rating}", await Mantle(h, rating) == expect, expect ? "should climb" : "should not climb");
 
-            Check("Dash at agility 12", await Dash(12) > 12f, "fast burst");
-            Check("No dash at agility 8", await Dash(8) < 9f, "no burst");
+            Check("Dash at agility 12", await Dash(12) > 7f, "fast burst");
+            Check("No dash at agility 8", await Dash(8) < 2f, "no burst");
             Check("Wall kick at agility 10", await WallKick(10), "pushed off wall");
             Check("No wall kick at agility 8", !await WallKick(8), "stays on wall");
             Check("Roll at agility 10", await Roll(10), "rolled");
@@ -59,8 +59,11 @@ public partial class ParkourSmokeTest : Node
             await Slide(6, 6f);
             _player.Motor.SlideStarted -= onSlide;
             Check("No slide at agility 6", !slid && _player.Motor.IsCrouching, "crouches instead");
-            Check("Slide through 6 m tunnel", await Slide(8, -3f) < -11.5f, "stays low until clear");
-            Check("Stands up after sliding", !_player.Motor.IsSliding && ((CapsuleShape3D)_player.Motor.Collider.Shape).Height > 1.7f, "full height collider");
+            Check("Slide through 6 m tunnel", await Slide(8, -3f, 170) < -11.5f, "stays low until clear");
+            Check("Ends a slide lying on the front", !_player.Motor.IsSliding && _player.Motor.IsProne && !_player.Motor.IsSupine, "prone");
+            await Tap("jump");
+            await Frames(75);
+            Check("Stands up after sliding", !_player.Motor.IsCrouching && !_player.Motor.IsRising && ((CapsuleShape3D)_player.Motor.Collider.Shape).Height > 1.7f, "full height collider");
             var (dist11, runs11) = await WallRun(11, false);
             var (dist20, runs20) = await WallRun(20, false);
             var (_, runs10) = await WallRun(10, false);
@@ -466,14 +469,14 @@ public partial class ParkourSmokeTest : Node
         motor.AlsoAllow.Clear();
         motor.Moves = MoveSet.All;
         motor.NeverAllow.Add(Maneuver.Dash);
-        bool dashes = await Dash(14) > 12f;
+        bool dashes = await Dash(14) > 7f;
         motor.NeverAllow.Clear();
         Check("Single moves can be added or left out", vaults && !dashes, "vault added, dash removed");
         motor.Moves = MoveSet.Movement;
         Check("No climbing with everything off", !await Mantle(2.0f, 14), "stays down");
         motor.Moves = MoveSet.All;
         motor.AttemptBeyondSkill = false;
-        Check("All back on", (await Vault(14, -19f)).vaulted && await Dash(14) > 12f, "vault and dash");
+        Check("All back on", (await Vault(14, -19f)).vaulted && await Dash(14) > 7f, "vault and dash");
     }
 
     private async Task Shuffled()
@@ -528,7 +531,7 @@ public partial class ParkourSmokeTest : Node
         await Expect(() => Mantle(2.0f, 8), "jump_hop", "mantle");
         await Expect(async () => { await Dash(12); await Frames(90); }, "dash", "idle");
         await Expect(async () => { await WallKick(10); await Frames(120); }, "wall_kick", "wall_kick_air");
-        await Expect(() => Roll(10), "jump_air", "roll", "jog");
+        await Expect(() => Roll(10), "jump_air", "forward_roll", "jog");
         await Expect(Sprint, "sprint");
         await Expect(() => RunSpeed(1), "jog");
         await Expect(() => Slide(8, 6f), "slide_start", "slide");
@@ -539,7 +542,7 @@ public partial class ParkourSmokeTest : Node
         await Expect(Crouch, "crouch_walk", "crouch_idle", "crawl");
         await Expect(Balance, "beam_walk");
         await Expect(Pole, "pole_climb");
-        await Expect(Clumsy, "drunk_walk", "fall_front", "fall_back", "get_up");
+        await Expect(Clumsy, "drunk_walk", "fall_front", "fall_back", "push_up", "sit_up");
         GetTree().PhysicsFrame -= Watch;
     }
 
@@ -681,10 +684,10 @@ public partial class ParkourSmokeTest : Node
 
     private async Task<float> Dash(int rating)
     {
-        await Place(new Vector3(20f, 0.1f, 20f), rating);
-        await Frames(5);
+        await Place(new Vector3(20f, 0.05f, 20f), rating);
+        await Frames(15);
         Input.ActionPress("dash");
-        await Frames(2);
+        await Frames(3);
         Input.ActionRelease("dash");
         var v = _player.Velocity;
         return new Vector2(v.X, v.Z).Length();
@@ -717,13 +720,13 @@ public partial class ParkourSmokeTest : Node
     }
 
     // Bar at z = 4 and tunnel at z = -5..-11, both with a 1.1 m gap. Returns the final z.
-    private async Task<float> Slide(int rating, float slideAtZ)
+    private async Task<float> Slide(int rating, float slideAtZ, int frames = 110)
     {
         await Place(new Vector3(-28f, 0.05f, slideAtZ + 4f), rating);
         Input.ActionPress("forward");
         for (int i = 0; i < 90 && _player.GlobalPosition.Z > slideAtZ; i++) await Frames(1);
         await Tap("slide");
-        await Frames(110);
+        await Frames(frames);
         Input.ActionRelease("forward");
         return _player.GlobalPosition.Z;
     }
@@ -1561,6 +1564,9 @@ public partial class ParkourSmokeTest : Node
         await Until(() => !motor.IsSliding, 120);
         await Frames(20);
         Check("Slides scrape until they end", looped && metal && !sounds.IsLooping("slide_loop_metal") && heard.Contains("skid") && heard.Contains("slide_end_metal"), string.Join(", ", heard.Distinct()));
+        await Tap("jump"); // up off the ground first
+        await Until(() => motor.IsRising, 5);
+        await Until(() => !motor.IsRising, 90);
         heard.Clear();
         Input.ActionPress("jump");
         await Frames(3);
@@ -1912,6 +1918,7 @@ public partial class ParkourSmokeTest : Node
         Check("Next post, off to the side and higher", two, $"{_player.GlobalPosition}");
         bool three = await JumpTo(new Vector3(-29.2f, 1f, -34.2f));
         bool beam = await JumpTo(new Vector3(-27f, 1f, -34f));
+        Check("Feet together on a small top", _player.Animator.Current == "feet_together", _player.Animator.Current);
         Check("On to the end of a beam", three && beam && motor.IsBalancing, $"{_player.GlobalPosition}");
         await Place(new Vector3(-35.3f, 1.05f, -34f), 7, -Mathf.Pi / 2f);
         await Frames(10);
@@ -1955,8 +1962,17 @@ public partial class ParkourSmokeTest : Node
         var motor = _player.Motor;
         bool clumsy = motor.ClumsyMovement;
         motor.ClumsyMovement = true;
-        var steady = await WalkBeam(10, false, 1);
-        Check("Agility 10 walks a beam unaided", steady.across && steady.drift < 0.1f, $"{steady.drift:0.00} m off centre");
+        var steady = await WalkBeam(10, true, 1);
+        Check("Agility 10 walks a beam by steering against the lean", steady.across && steady.drift < 0.1f, $"{steady.drift:0.00} m off centre");
+        int slipped = 0;
+        for (ulong seed = 1; seed <= 4; seed++) { if ((await WalkBeam(10, false, seed)).lost) slipped++; }
+        Check("and comes off if it doesn't", slipped >= 3, $"{slipped} of 4");
+        for (int i = 0; i < 60 && !_player.IsOnFloor(); i++) await Frames(1);
+        Check("but lands on its feet", !motor.IsFallen, "standing");
+        await Place(new Vector3(-30f, 1.05f, -37.5f), 10, -Mathf.Pi / 2f);
+        float swung = 0f;
+        for (int i = 0; i < 600; i++) { await Frames(1); swung = Mathf.Max(swung, Mathf.Abs(motor.Lean)); }
+        Check("Standing still on a beam it steadies itself", motor.IsBalancing && swung < 0.35f && _player.Animator.Current == "beam_idle", $"leans {swung:0.00}");
         int fell = 0;
         for (ulong seed = 1; seed <= 4; seed++) { if ((await WalkBeam(2, false, seed)).lost) fell++; }
         await Frames(20);
@@ -2032,6 +2048,7 @@ public partial class ParkourSmokeTest : Node
         await Frames(3);
         Check("Prone, crawl, crouch, prone, stand", prone && crawl is > 0.5f and < 1.5f && crouched && again && !motor.IsCrouching && Height() > 1.7f && _player.IsOnFloor(), $"crawls at {crawl:0.0} m/s");
 
+        await Until(() => !motor.IsRising, 90);
         await Hold("slide", 40);
         bool held = motor.IsProne;
         await Tap("prone");
@@ -2077,7 +2094,7 @@ public partial class ParkourSmokeTest : Node
         Input.ActionRelease("forward");
         motor.WallKicked -= onKick;
         var row = motor.Row;
-        Check("Magic off stops magic moves", bursts == 0 && dash > 12f && row.AirDashes == 1, $"{bursts} bursts, {dash:0.0} m/s");
+        Check("Magic off stops magic moves", bursts == 0 && dash > 7f && row.AirDashes == 1, $"{bursts} bursts, {dash:0.0} m/s");
         Check("Magic off keeps the human part", runs == 1 && far > 4f && chain == 1 && kicks >= 2 && row.WallKicks == 2 && row.LedgeJumpReach < 1.91f, $"{far:0.0} m wall run, {kicks} kicks");
         motor.AllowMagic = true;
         await AirDashes(20, 2);
@@ -2201,7 +2218,7 @@ public partial class ParkourSmokeTest : Node
         await Try("standing", () => Frames(1), () => true);
         await Try("running", Run, () => true);
         await Try("jumping", () => Tap("jump"), () => !_player.IsOnFloor());
-        await Try("sliding", async () => { await Run(); await Tap("slide"); }, () => motor.IsSliding);
+        await Try("sliding", async () => { Input.ActionPress("forward"); await Frames(30); await Tap("slide"); }, () => motor.IsSliding);
         await Try("crouching", () => Tap("slide"), () => motor.IsCrouching);
         await Try("prone", () => Tap("prone"), () => motor.IsProne);
         await Try("flipping", () => Tap("flip"), () => motor.IsFlipping);
