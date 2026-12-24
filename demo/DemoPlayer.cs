@@ -351,11 +351,11 @@ public partial class DemoPlayer : CharacterBody3D
         return sound;
     }
 
-    public static readonly string[] ClassNames = { "None", "Fighter", "Rogue", "Ranger", "Monk", "Boxer", "Taekwondo", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Grappler" };
+    public static readonly string[] ClassNames = { "None", "Fighter", "Rogue", "Ranger", "Monk", "Boxer", "Taekwondo", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Grappler", "Shieldbearer" };
 
     public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(),
         "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Taekwondo" => new TaekwondoKit(),
-        "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), _ => null };
+        "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), "Shieldbearer" => new ShieldbearerKit(), _ => null };
 
     public void UseClass(string name)
     {

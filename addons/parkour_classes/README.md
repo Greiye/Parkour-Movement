@@ -1,6 +1,6 @@
 # Parkour classes
 
-Fourteen classes on top of `ParkourMotor`: Fighter, Rogue, Ranger, Monk, Boxer, Taekwondo, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist and Grappler. Each plays differently on the same pad.
+Fifteen classes on top of `ParkourMotor`: Fighter, Rogue, Ranger, Monk, Boxer, Taekwondo, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Grappler and Shieldbearer. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -39,16 +39,16 @@ The newer classes. LT and RT work in every move but limb climbing and going limp
 | LT | Draw (hold) | Parry | Blink | Lure | Lure |
 | RT | Snap shot | Power (hold). In a parkour move: kick | Gather (hold), let go to cast | Throw it. In a parkour move: stick it here, or throw it with nothing in reach | Squire: throw it where it should stand |
 
-| Button | Bard | Wizard | Cartomancer | Generalist |
-|---|---|---|---|---|
-| X | High note: a dart | Fire: burns, bursting, cone | Card cut | Quick shot, cut, bolt or snare |
-| Y | Middle note: a wave ahead | Air: pushes, swift, bolt | Hold a card: keep one aside, or swap it back | Power shot, heavy cut, nova or thrown snare |
-| B | Low note: a ring round you | Water: slows, seeking, ring | Play the hand: pair, run of three, flush of three | Shove |
-| RB | Dodge | Sidestep | Dodge | Dodge roll |
-| LB | Next song: tap. Hold to pick | Earth: stuns, lasting, ward | Next card: tap. Hold to pick | Next tool: tap. Hold to pick |
-| LT | Play again: a song you have played, for 20 | Prepared spells (hold) | Trick: throw and draw | Last tool: swap back |
-| RT | Finale: spends the crescendo | Cast what is written, or the next prepared | Play: the picked card | Use: the tool in hand, in any move |
-| L3 | Play freely, see Music | | | |
+| Button | Bard | Wizard | Cartomancer | Generalist | Shieldbearer |
+|---|---|---|---|---|---|
+| X | High note: a dart | Fire: burns, bursting, cone | Card cut | Quick shot, cut, bolt or snare | Shield bash, backhand, shove. Without the shield: fists |
+| Y | Middle note: a wave ahead | Air: pushes, swift, bolt | Hold a card: keep one aside, or swap it back | Power shot, heavy cut, nova or thrown snare | Rim strike: breaks balance |
+| B | Low note: a ring round you | Water: slows, seeking, ring | Play the hand: pair, run of three, flush of three | Shove | Shield charge. In the air: a dive |
+| RB | Dodge | Sidestep | Dodge | Dodge roll | Dodge roll |
+| LB | Next song: tap. Hold to pick | Earth: stuns, lasting, ward | Next card: tap. Hold to pick | Next tool: tap. Hold to pick | Shield slam: a ring round you |
+| LT | Play again: a song you have played, for 20 | Prepared spells (hold) | Trick: throw and draw | Last tool: swap back | Raise shield (hold). Look down to guard the legs |
+| RT | Finale: spends the crescendo | Cast what is written, or the next prepared | Play: the picked card | Use: the tool in hand, in any move | Throw shield. Again: call it back |
+| L3 | Play freely, see Music | | | | |
 
 RB while sprinting slides in combat, for every class.
 
@@ -75,8 +75,19 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Cartomancer | 10 | 95 | Everything | A real deck of 52: suits, court cards that fight, and hands |
 | Generalist | 9 | 105 | Everything | Bow, blade, bolt and snare. A different tool right after another hits harder |
 | Grappler | 8 | 120 | Climbs, vaults, slides, no wall tricks | Grabs go through guard; walls and other people do the damage |
+| Shieldbearer | 8 | 125 | Everything | A raised shield stops blows and shots where it is held. Thrown, it glances from foe to foe and flies home |
 
 The Fighter fights with a knife, and carries two to throw.
+
+## The shield
+
+Raised, it takes the whole blow for some stamina. Looking level it covers head, torso and arms; looking down, torso, arms and legs. Crouched, sliding or charging it covers all of you. Nothing covers the back.
+Raised within 0.2 s of a blow, it costs nothing, throws the attacker off balance and sends a shot back to whoever fired it.
+
+Thrown, it flies up to 18 m, glances off walls and on to the next foe in sight within 8 m, three times, then flies back to the hand by itself and hits for half on the way. **RT** calls it back early.
+Until it is back there are fists and no block. It goes round walls, then through them, so it can't be lost.
+
+`ShieldRules`, and *Shields* in the demo's pause menu, sets the bounces, the window, what a block costs and lets through, whether it covers only where it is held, and whether it comes back by itself. If not, it lies where it fell until walked over or called.
 
 ## Getting used to weapons
 

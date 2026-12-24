@@ -24,6 +24,9 @@ public partial class Combatant : Node3D
     public float Health { get; set; } = 100f;
     public float Stamina { get; set; } = 100f;
     public bool Guarding { get; set; }
+    public Func<HitInfo, bool> Covers { get; set; }             // which blows from the front a guard stops. Null is all of them
+    public float Leak { get; set; } = CombatRules.BlockedDamage;    // the share of a blocked blow's damage that still hurts
+    public float BlockCost { get; set; } = 1f;      // times the stamina a block takes
     public Sword Sword { get; set; }                // with one drawn, only its blade stops a blow
     public bool Resting { get; set; } = true;       // false stops stamina growing back
 
@@ -120,8 +123,8 @@ public partial class Combatant : Node3D
             Struck?.Invoke(hit, HitResult.Evaded, 0f);
             return HitResult.Evaded;
         }
-        bool blocked = hit.OnBlade || blade || (Guarding && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing));
-        float damage = hit.OnBlade ? 0f : CombatRules.Damage(hit, CombatRules.IsBehind(from, here, Facing), blocked, hit.Source is { Buffed: > 0f }, Marked > 0f);
+        bool blocked = hit.OnBlade || blade || (Guarding && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing) && (Covers?.Invoke(hit) ?? true));
+        float damage = hit.OnBlade ? 0f : CombatRules.Damage(hit, CombatRules.IsBehind(from, here, Facing), blocked, hit.Source is { Buffed: > 0f }, Marked > 0f, blade ? CombatRules.BlockedDamage : Leak);
         if (hit.Source is { Might: not 1f }) damage = Mathf.Round(damage * hit.Source.Might);
         if (Exposed > 0f) damage = Mathf.Round(damage * CombatRules.ExposedMult);
         // A guard is held up with the arms, so they take what gets through
@@ -138,7 +141,7 @@ public partial class Combatant : Node3D
         Push = new Vector3(hit.Direction.X, 0f, hit.Direction.Z).Normalized() * hit.Knockback * (blocked ? 0.4f : 1f) * (hit.Source?.Weight ?? 1f) / Weight;
         if (blocked)
         {
-            Stamina = Mathf.Max(0f, Stamina - hit.Damage * CombatRules.BlockStamina);
+            Stamina = Mathf.Max(0f, Stamina - hit.Damage * CombatRules.BlockStamina * (blade ? 1f : BlockCost));
             if (Stamina <= 0f) { Guarding = false; Stunned = Mathf.Max(Stunned, GuardBreakStun); }
         }
         else
