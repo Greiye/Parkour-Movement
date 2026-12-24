@@ -164,6 +164,15 @@ public partial class PauseMenu : CanvasLayer
         Slide(combat, () => $"Staff vault speed: {StaffFighterKit.VaultDistance * 100f:0}%", 25, 200, 5, () => Mathf.Round(StaffFighterKit.VaultDistance * 100f), v => StaffFighterKit.VaultDistance = (float)v / 100f);
         Toggle(combat, "Staff vaults out of parkour moves", () => StaffFighterKit.VaultFromMoves, on => StaffFighterKit.VaultFromMoves = on);
 
+        var shield = Group(left, "Shields");
+        Toggle(shield, "A thrown shield comes back by itself", () => ShieldRules.ComesBack, on => ShieldRules.ComesBack = on);
+        Toggle(shield, "Covers only what it is held in front of", () => ShieldRules.Aimed, on => ShieldRules.Aimed = on);
+        Slide(shield, () => $"Bounces of a thrown shield: {ShieldRules.Bounces}", 0, 8, 1, () => ShieldRules.Bounces, v => ShieldRules.Bounces = (int)v);
+        Slide(shield, () => $"Perfect block window: {ShieldRules.PerfectWindow * 1000f:0} ms", 0, 500, 50, () => Mathf.Round(ShieldRules.PerfectWindow * 1000f), v => ShieldRules.PerfectWindow = (float)v / 1000f);
+        Slide(shield, () => $"Damage through a shield: {ShieldRules.Through * 100f:0}%", 0, 100, 5, () => Mathf.Round(ShieldRules.Through * 100f), v => ShieldRules.Through = (float)v / 100f);
+        Slide(shield, () => $"Stamina a block costs: {ShieldRules.Cost * 100f:0}%", 0, 200, 10, () => Mathf.Round(ShieldRules.Cost * 100f), v => ShieldRules.Cost = (float)v / 100f);
+        Press(shield, "Back to the usual numbers", () => { ShieldRules.Reset(); Refresh(); });
+
         var body = Group(left, "Body parts");
         Toggle(body, "Health for each body part", () => Player.BodyParts, on => Player.BodyParts = on);    // off is one bar for everyone
         Toggle(body, "Wounds show on the body", () => WoundMarks.Enabled, on => WoundMarks.Enabled = on);

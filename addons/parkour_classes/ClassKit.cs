@@ -16,9 +16,9 @@ public sealed record ClassDefinition(string Name, int Agility, float SpeedScale,
 public readonly record struct KitStance(string Clip, float At, float Rate, bool Walks = false);
 
 // What the arms are held in. Amount is how far along, 0..1
-public enum KitPoseKind { None, Bow, Cast, CastBoth, Guard, Play }
+public enum KitPoseKind { None, Bow, Cast, CastBoth, Guard, Play, Shield }
 public readonly record struct KitPose(KitPoseKind Kind, float Amount = 1f);
-public enum KitProp { None, Bow, Hatchet, Staff, Lute, Cards, Flute, Violin, Harp, Drum, Pistol }
+public enum KitProp { None, Bow, Hatchet, Staff, Lute, Cards, Flute, Violin, Harp, Drum, Pistol, Shield }
 
 // How one class fights: its buttons, and what they do. Make one per player.
 public abstract class ClassKit

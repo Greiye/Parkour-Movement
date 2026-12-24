@@ -1,6 +1,6 @@
 # Parkour classes
 
-Twenty-one classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Taekwondo, Capoeirista, Brawler, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Grappler, Jiu-Jitsu Fighter, Gunslinger and Staff Fighter. Each plays differently on the same pad.
+Twenty-two classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Taekwondo, Capoeirista, Brawler, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Grappler, Jiu-Jitsu Fighter, Gunslinger, Shieldbearer and Staff Fighter. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -84,6 +84,16 @@ Any other button pressed in a cartwheel comes out as it ends, quicker and harder
 
 A class that fights with props says so with `ClassKit.UsesProps` and gives `Host.Props` its orders: `Take`, `Swing`, `Swing(over: true)`, `Throw`, `PutDown`, `Raised`.
 
+| Button | Shieldbearer |
+|---|---|
+| X | Shield bash, backhand, shove. Without the shield: fists |
+| Y | Rim strike: breaks balance |
+| B | Shield charge. In the air: a dive |
+| RB | Dodge roll |
+| LB | Shield slam: a ring round you |
+| LT | Raise shield (hold). Look down to guard the legs |
+| RT | Throw shield. Again: call it back |
+
 Hanging from a ledge, LT or RT pulls whoever stands above off it.
 
 RB while sprinting slides in combat, for every class.
@@ -117,6 +127,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Grappler | 8 | 120 | Climbs, vaults, slides, no wall tricks | Grabs go through guard; walls and other people do the damage |
 | Jiu-Jitsu Fighter | 10 | 105 | Climbs, vaults, slides, no wall tricks | Gets them down, then breaks an arm or a leg, or chokes them out |
 | Gunslinger | 11 | 90 | Everything | Shoots in every move; dives; slows time in the middle of one |
+| Shieldbearer | 8 | 125 | Everything | A raised shield stops blows and shots where it is held. Thrown, it glances from foe to foe and flies home |
 | Staff Fighter | 12 | 105 | Everything | A long staff in both hands: wide sweeps, and pole vaults out of any parkour move |
 
 The Boxer and Taekwondo, past what the Monk has:
@@ -133,6 +144,16 @@ The Boxer and Taekwondo, past what the Monk has:
 | Taekwondo: B at a run, RT in a wall run | 540 kick |
 
 The Fighter fights with a knife, and carries two to throw.
+
+## The shield
+
+Raised, it takes the whole blow for some stamina. Looking level it covers head, torso and arms; looking down, torso, arms and legs. Crouched, sliding or charging it covers all of you. Nothing covers the back.
+Raised within 0.2 s of a blow, it costs nothing, throws the attacker off balance and sends a shot back to whoever fired it.
+
+Thrown, it flies up to 18 m, glances off walls and on to the next foe in sight within 8 m, three times, then flies back to the hand by itself and hits for half on the way. **RT** calls it back early.
+Until it is back there are fists and no block. It goes round walls, then through them, so it can't be lost.
+
+`ShieldRules`, and *Shields* in the demo's pause menu, sets the bounces, the window, what a block costs and lets through, whether it covers only where it is held, and whether it comes back by itself. If not, it lies where it fell until walked over or called.
 
 ## Capoeira
 

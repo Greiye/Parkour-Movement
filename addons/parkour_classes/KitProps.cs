@@ -2,7 +2,7 @@ using Godot;
 
 namespace ParkourClasses;
 
-// What a class carries, in the right hand while the stance lasts: a bow, a hatchet, a staff, an instrument, a fan of cards.
+// What a class carries, in the right hand while the stance lasts: a bow, a hatchet, a staff, an instrument, a fan of cards. A shield goes in the left.
 public partial class KitProps : Node
 {
     public ClassController Classes { get; init; }
@@ -27,7 +27,8 @@ public partial class KitProps : Node
         if (want == _shown) return;
         _shown = want;
         _held?.GetParent().QueueFree();
-        _held = want == KitProp.None ? null : ParkourWeapons.WeaponModels.InHand(Skeleton, Make(want));
+        _held = want == KitProp.None ? null : want == KitProp.Shield ? ParkourWeapons.WeaponModels.InHand(Skeleton, new ShieldOnArm { Classes = Classes }, "Left")
+            : ParkourWeapons.WeaponModels.InHand(Skeleton, Make(want));
     }
 
     // Held at the origin, pointing along -Z, thumb up
