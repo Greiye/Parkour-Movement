@@ -243,6 +243,14 @@ public partial class EnemyTest : Node
         Check("Loses someone too far off", foe.Brain.Foe == null && !foe.Classes.InCombat, foe.Brain.Doing);
         await Until(() => foe.GlobalPosition.DistanceTo(home) < 1f, 900);
         Check("And goes back", foe.GlobalPosition.DistanceTo(home) < 1f, $"{foe.GlobalPosition.DistanceTo(home):0.0} m from home");
+        // A fight that drifts past the leash goes on, for as long as they stay close
+        _player.GlobalPosition = Open + new Vector3(0f, 0f, -1f);
+        await Until(() => foe.Brain.Foe != null, 120);
+        foe.GlobalPosition = new Vector3(50f, 0.05f, -9f);
+        _player.GlobalPosition = new Vector3(50f, 0.05f, -11f);
+        await Frames(60);
+        Check("Does not walk off mid-fight", foe.Brain.Foe == Self && home.DistanceTo(_player.GlobalPosition) > 32f, $"{home.DistanceTo(_player.GlobalPosition):0.0} m from home, {foe.Brain.Doing}");
+        _player.GlobalPosition = Open;
         foe.DownTime = 1f;
         foe.Combatant.Suffer(10000f);
         await Frames(120);

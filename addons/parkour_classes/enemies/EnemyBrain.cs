@@ -104,7 +104,7 @@ public sealed class EnemyBrain
     {
         if (!Self.IsAlive) { if (Foe != null) Forget(); return; }
         if (Foe != null && (!GodotObject.IsInstanceValid(Foe) || Foe.IsQueuedForDeletion() || !Foe.IsAlive)) Forget();
-        if (Foe != null && _home.DistanceTo(Foe.Body.GlobalPosition) > EnemyTuning.Leash) { Forget(); return; }
+        if (Foe != null && _home.DistanceTo(Foe.Body.GlobalPosition) > EnemyTuning.Leash && Far(Foe) > _book.Stand + EnemyTuning.Nearby) { Forget(); return; }     // never in the middle of trading blows
         if (Foe != null)
         {
             if (Sees(Foe, true)) { (_unseen, _lastSeen, _search) = (0f, Foe.Body.GlobalPosition, 0f); _host.Engage(Foe); }
