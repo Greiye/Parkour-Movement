@@ -15,7 +15,7 @@ public sealed record ClassDefinition(string Name, int Agility, float SpeedScale,
 // What the arms are held in. Amount is how far along, 0..1
 public enum KitPoseKind { None, Bow, Cast, CastBoth, Guard, Play }
 public readonly record struct KitPose(KitPoseKind Kind, float Amount = 1f);
-public enum KitProp { None, Bow, Hatchet, Staff, Lute, Cards }
+public enum KitProp { None, Bow, Hatchet, Staff, Lute, Cards, Sticks }
 
 // How one class fights: its buttons, and what they do. Make one per player.
 public abstract class ClassKit
@@ -124,7 +124,7 @@ public abstract class ClassKit
         }
     }
 
-    private string Why(string action) => action != _dodge ? WhyNot(action) : !Ready("dodge") ? Wait("Dodge", "dodge") : Self.Stamina < DodgeCost * 0.5f ? "Too tired" : "";
+    private string Why(string action) => action != _dodge ? Host.Disarmed > 0f ? $"Weapon back in {Host.Disarmed:0.0} s" : WhyNot(action) : !Ready("dodge") ? Wait("Dodge", "dodge") : Self.Stamina < DodgeCost * 0.5f ? "Too tired" : "";
     private string _dodge;
 
     // Toward the stick, or straight back. It can cut an attack short once that has landed.

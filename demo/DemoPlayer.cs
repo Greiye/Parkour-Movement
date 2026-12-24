@@ -221,7 +221,7 @@ public partial class DemoPlayer : CharacterBody3D
     public WeaponFamiliarity Familiarity { get; } = StartMenu.Practice ?? new();
     public static readonly Dictionary<string, string> WeaponNames = new()
     {
-        [WeaponFamiliarity.Pistol] = "Pistol", [WeaponFamiliarity.Knife] = "Knife", [WeaponFamiliarity.Daggers] = "Daggers", [WeaponFamiliarity.Unarmed] = "Unarmed", [WeaponFamiliarity.Hammer] = "Hammer", [WeaponFamiliarity.Sword] = "Sword",
+        [WeaponFamiliarity.Pistol] = "Pistol", [WeaponFamiliarity.Knife] = "Knife", [WeaponFamiliarity.Daggers] = "Daggers", [WeaponFamiliarity.Unarmed] = "Unarmed", [WeaponFamiliarity.Hammer] = "Hammer", [WeaponFamiliarity.Sword] = "Sword", [WeaponFamiliarity.Sticks] = "Sticks",
     };
 
     public string NameOf(string weapon) => Weapons.Items.Find(i => i.Id == weapon) is { Made: not null } made ? made.Name : (Weapons.Items.Find(i => i.Id == weapon) is { Taken: true } ? "Taken " : "") + WeaponNames[WeaponFamiliarity.KindOf(weapon)];
@@ -351,11 +351,11 @@ public partial class DemoPlayer : CharacterBody3D
         return sound;
     }
 
-    public static readonly string[] ClassNames = { "None", "Fighter", "Rogue", "Ranger", "Monk", "Boxer", "Taekwondo", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Grappler" };
+    public static readonly string[] ClassNames = { "None", "Fighter", "Rogue", "Ranger", "Monk", "Boxer", "Taekwondo", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Stick Fighter", "Grappler" };
 
     public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(),
         "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Taekwondo" => new TaekwondoKit(),
-        "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), _ => null };
+        "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), "Stick Fighter" => new StickFighterKit(), _ => null };
 
     public void UseClass(string name)
     {

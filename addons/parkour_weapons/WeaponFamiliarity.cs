@@ -15,7 +15,7 @@ public enum GainRate { Off, Normal, X10, X100, Max }
 // XP kept per weapon on the character is adapted from Weapon Mastery by Sk (MIT, see WeaponMastery-LICENSE.txt).
 public sealed class WeaponFamiliarity
 {
-    public const string Pistol = "pistol", Knife = "knife", Daggers = "daggers", Unarmed = "unarmed", Hammer = "hammer", Sword = "sword";
+    public const string Pistol = "pistol", Knife = "knife", Daggers = "daggers", Unarmed = "unarmed", Hammer = "hammer", Sword = "sword", Sticks = "sticks";
 
     public const float MaxXp = 3000f, Curve = 0.6f;
     public const float CarryOver = 0.5f;                                // of the best weapon in the same family
@@ -30,7 +30,7 @@ public sealed class WeaponFamiliarity
     public static readonly Dictionary<string, WeaponFamily> Families = new()
     {
         [Pistol] = WeaponFamily.Handguns, [Knife] = WeaponFamily.Blades, [Daggers] = WeaponFamily.Blades, [Unarmed] = WeaponFamily.Unarmed,
-        [Hammer] = WeaponFamily.Bludgeons, [Sword] = WeaponFamily.Blades,
+        [Hammer] = WeaponFamily.Bludgeons, [Sword] = WeaponFamily.Blades, [Sticks] = WeaponFamily.Bludgeons,
     };
     public static readonly HashSet<string> Heavy = [Hammer, Sword];
 

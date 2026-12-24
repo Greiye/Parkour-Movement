@@ -44,6 +44,7 @@ public partial class StrikeArms : Node
         var hold = (Classes.Kit as GrapplerKit)?.Hold;
         if (Classes.Striker.Current is { Clip: not null }) return;      // a kick, or anything else with its own animation
         bool posed = PoseArms(dt);
+        if (PoseSticks(dt)) return;
         if (!Classes.KitHasButtons || Classes.Motor.IsRolling || hold is { Ground: not GroundPosition.None } || (hold != null && hold.ClipOf(hold.Move) != null) || hold?.Move is HoldMove.Suplex or HoldMove.BellyToBack) return;
 
         Vector3 ahead = hold?.Toward ?? self.Facing, right = ahead.Cross(Vector3.Up);

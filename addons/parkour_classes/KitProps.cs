@@ -2,14 +2,14 @@ using Godot;
 
 namespace ParkourClasses;
 
-// What a class carries, in the right hand while the stance lasts: a bow, a hatchet, a staff, a lute, a fan of cards.
+// What a class carries, in the right hand while the stance lasts: a bow, a hatchet, a staff, a lute, a fan of cards. Sticks come in pairs, so one is in the left.
 public partial class KitProps : Node
 {
     public ClassController Classes { get; init; }
     public Skeleton3D Skeleton { get; init; }
 
     private KitProp _shown;
-    private Node3D _held;
+    private Node3D _held, _left;
     private ParkourWeapons.AimCircle _circle;
 
     public override void _Ready()
@@ -23,11 +23,30 @@ public partial class KitProps : Node
     {
         _circle.Visible = Classes.Pad == null && Classes.InCombat && Classes.Kit is { Aims: true } && GetViewport().GetCamera3D() is { } camera && !camera.IsPositionBehind(Classes.AimPoint(Classes.Chest));
         if (_circle.Visible) _circle.Set(GetViewport().GetCamera3D().UnprojectPosition(Classes.AimPoint(Classes.Chest)), 0f);
-        var want = Classes.InCombat && Classes.Kit != null && Classes.Self.IsAlive && !Classes.Sword.Drawn ? Classes.Kit.Prop : KitProp.None;
+        var want = Classes.InCombat && Classes.Kit != null && Classes.Self.IsAlive && !Classes.Sword.Drawn && Classes.Disarmed <= 0f ? Classes.Kit.Prop : KitProp.None;
         if (want == _shown) return;
         _shown = want;
         _held?.GetParent().QueueFree();
+        _left?.GetParent().QueueFree();
         _held = want == KitProp.None ? null : ParkourWeapons.WeaponModels.InHand(Skeleton, Make(want));
+        _left = want == KitProp.Sticks ? ParkourWeapons.WeaponModels.InHand(Skeleton, Make(want), true) : null;
+    }
+
+    // Out of the hand and across the floor, for this long
+    public static void Fling(KitProp prop, ClassController from, float seconds)
+    {
+        var self = from.Self;
+        for (int i = prop == KitProp.Sticks ? 0 : 1; i < 2; i++)
+        {
+            float side = i == 0 ? -1f : 1f;
+            Vector3 aside = self.Body.GlobalBasis.X * side;
+            var loose = new RigidBody3D { CollisionLayer = 0, CollisionMask = 1, Mass = 0.6f, AngularVelocity = aside * 9f + Vector3.Up * 5f * side, LinearVelocity = aside * 2.2f + Vector3.Up * 3.5f - self.Facing };
+            loose.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(0.06f, 0.06f, 0.5f) } });
+            loose.AddChild(Make(prop));
+            self.Body.GetParent().AddChild(loose);
+            loose.GlobalPosition = from.Chest + aside * 0.45f;
+            loose.CreateTween().TweenCallback(Callable.From(loose.QueueFree)).SetDelay(seconds);
+        }
     }
 
     // Held at the origin, pointing along -Z, thumb up
@@ -55,6 +74,12 @@ public partial class KitProps : Node
             case KitProp.Staff:
                 Box(new(0.035f, 0.035f, 1.5f), wood, new(0f, 0f, -0.2f));
                 Add(new SphereMesh { Radius = 0.07f, Height = 0.14f, RadialSegments = 10, Rings = 5 }, CombatFx.Glow(CombatFx.Arcane), new(0f, 0f, -1f));
+                break;
+            case KitProp.Sticks:
+                // Up out of the fist, as StrikeArms turns the wrist for
+                Vector3 way = new Vector3(0f, 0f, -1f).Rotated(Vector3.Right, Mathf.DegToRad(StrikeArms.StickTilt));
+                Add(new CylinderMesh { TopRadius = 0.016f, BottomRadius = 0.018f, Height = 0.68f, RadialSegments = 8, Rings = 1 }, pale, way * 0.24f, new(StrikeArms.StickTilt - 90f, 0f, 0f));
+                Add(new CylinderMesh { TopRadius = 0.021f, BottomRadius = 0.021f, Height = 0.15f, RadialSegments = 8, Rings = 1 }, wood, way * -0.02f, new(StrikeArms.StickTilt - 90f, 0f, 0f));
                 break;
             case KitProp.Lute:
                 Add(new SphereMesh { Radius = 0.17f, Height = 0.22f, RadialSegments = 12, Rings = 6 }, pale, new(0f, 0.02f, 0.12f), new(0f, 0f, 90f));
