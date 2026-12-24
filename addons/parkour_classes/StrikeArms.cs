@@ -41,22 +41,33 @@ public partial class StrikeArms : Node
         _guard = Mathf.MoveToward(_guard, self.Guarding ? 1f : 0f, dt * 10f);
         _hold = Mathf.MoveToward(_hold, victim != null ? 1f : 0f, dt * 10f);
         _high = Mathf.MoveToward(_high, high ? 1f : 0f, dt * 3f);
+        var hold = (Classes.Kit as GrapplerKit)?.Hold;
         if (Classes.Striker.Current is { Clip: not null }) return;      // a kick, or anything else with its own animation
         bool posed = PoseArms(dt);
-        if (!Classes.KitHasButtons || Classes.Motor.IsRolling || Classes.Kit is GrapplerKit { Hold.Move: HoldMove.Suplex }) return;
+        if (!Classes.KitHasButtons || Classes.Motor.IsRolling || hold is { Ground: not GroundPosition.None } || (hold != null && hold.ClipOf(hold.Move) != null) || hold?.Move is HoldMove.Suplex or HoldMove.BellyToBack) return;
 
-        Vector3 ahead = self.Facing, right = ahead.Cross(Vector3.Up);
+        Vector3 ahead = hold?.Faces ?? self.Facing, right = ahead.Cross(Vector3.Up);
         for (int side = 0; side < 2; side++)
         {
             Vector3 outward = right * (side == 0 ? -1f : 1f), from = Shoulder(side);
             if (_hold > 0f)
             {
                 Vector3 round = from + ahead * _arm * 0.75f - Vector3.Up * 0.05f, up = from + (Vector3.Up * 0.93f + outward * 0.2f + ahead * 0.05f) * _arm;
+                if (hold is { Victim: not null, Part: not BodyPart.Torso })
+                {
+                    Vector3 body = self.Body.GlobalPosition;
+                    round = hold.Part switch
+                    {
+                        BodyPart.Head => body + ahead * 0.42f + outward * 0.1f + Vector3.Up * 1.05f,
+                        BodyPart.Wrists => body + ahead * 0.5f + outward * 0.2f + Vector3.Up * 1.1f,
+                        _ => body + ahead * 0.52f + outward * 0.13f + Vector3.Up * 0.85f,
+                    };
+                }
                 Set(side, round.Lerp(up, Mathf.SmoothStep(0f, 1f, _high)), _hold);
             }
             else if (_guard > 0f) Set(side, from + ahead * _arm * 0.5f - outward * 0.1f + Vector3.Up * 0.02f, _guard);
         }
-        if (posed || Classes.Striker.Current is not { } strike) return;
+        if (posed || Classes.Striker.Current is not { Whole: false } strike) return;
 
         // Drawn back, out to full reach as it lands, then home again
         float time = Classes.Striker.Progress * (strike.WindUp + strike.Recover);

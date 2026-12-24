@@ -30,6 +30,7 @@ public sealed class FirstPersonBody
         float size = skeleton.GetBoneGlobalRest(top).Origin.Y - neck.Y;
         _eyeInChest = rest.AffineInverse() * (neck + new Vector3(0f, size * 0.5f, size * 0.55f)); // the model faces +Z
         _chestRest = rest.Basis.GetRotationQuaternion();
+        skeleton.SkeletonUpdated += () => _drawn = skeleton.GetBoneGlobalPose(chest) * _eyeInChest;
 
         var headBones = new HashSet<int>();
         for (int i = 0; i < skeleton.GetBoneCount(); i++)
@@ -38,6 +39,10 @@ public sealed class FirstPersonBody
     }
 
     public Vector3 Eye => _skeleton.GlobalTransform * (_skeleton.GetBoneGlobalPose(_chest) * _eyeInChest);
+
+    // The same as last drawn, with whatever leans and steadies the body on top of its clip
+    public Vector3 DrawnEye => _drawn is { } at ? _skeleton.GlobalTransform * at : Eye;
+    private Vector3? _drawn;
 
     // How the upper body is turned in the world, compared with standing straight and facing +Z
     public Quaternion Turn => (_skeleton.GlobalBasis.GetRotationQuaternion() * _skeleton.GetBoneGlobalPose(_chest).Basis.GetRotationQuaternion() * _chestRest.Inverse()).Normalized();

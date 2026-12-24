@@ -37,8 +37,8 @@ public partial class ParkourMotor
         Vector3 flat = Flat(velocity);
         float speed = flat.Length();
         bool blocked = Body.IsOnWall() && flat.Dot(Body.GetWallNormal()) < -0.5f * speed;
-        if (blocked) return;
-        _fastTime = speed > ScaleGroundSpeed(CrashSpeed) && !IsDashing ? _fastTime + dt : 0f;
+        if (blocked || (IsStumbling && speed < CrashSpeed)) return; // tripping on into a wall counts by the speed before it
+        _fastTime = speed > ScaleGroundSpeed(CrashSpeed) && !(IsDashing && _dashEnd >= _dashPace) ? _fastTime + dt : 0f; // a dodge step isn't a run
         if (speed >= BraceMinSpeed && (speed >= _runSpeed * 0.95f || _runAge > 0.3f)) (_runDir, _runSpeed, _runAge) = (flat / speed, speed, 0f);
     }
 
@@ -50,19 +50,41 @@ public partial class ParkourMotor
             && Mathf.Abs(normal.Y) < 0.3f && Hit(feet + Vector3.Up * ChestHeight, dir, reach, out _);
     }
 
-    // Returns true if the character has gone down.
-    private bool MeetWall(float dt, bool wasBracing, Vector3 wishDir, ref StepResult result)
+    // A stunt without the room for it: whatever is carrying the body at this speed ends against the wall, limp.
+    // height: how far up the body the wall has to reach
+    private bool CrashInto(Vector3 velocity, float least, float height, ref StepResult result)
+    {
+        Vector3 flat = Flat(velocity);
+        float speed = flat.Length();
+        if (!CrashIntoWalls || speed < least || !Body.IsOnWall() || flat.Dot(Body.GetWallNormal()) > -0.7f * speed) return false;
+        if (!Hit(Body.GlobalPosition + Vector3.Up * height, flat / speed, 1f, out Vector3 normal) || Mathf.Abs(normal.Y) > 0.3f) return false;
+        Crash(Flat(normal).Normalized(), speed, ref result);
+        return true;
+    }
+
+    private void Crash(Vector3 normal, float speed, ref StepResult result)
+    {
+        _fastTime = 0f;
+        Crashed?.Invoke();
+        Pain(CrashHurts, "crash");
+        Topple(normal * Mathf.Min(speed * 0.25f, 2.5f) + Vector3.Up * 0.8f, Vector3.Up.Cross(normal) * 2.5f, ref result); // thrown back off it
+    }
+
+    // Too fast to stop, and there it was
+    private bool RanIntoWall(ref StepResult result)
     {
         if (CrashIntoWalls && _fastTime > 0.2f && _runAge < 0.1f && Body.IsOnWall() && _runDir.Dot(Body.GetWallNormal()) < -0.7f && TallWall(_runDir, 1f, out _, out Vector3 hard))
         {
-            hard = Flat(hard).Normalized();
-            _fastTime = 0f;
-            Crashed?.Invoke();
-            Pain(CrashHurts, "crash");
-            Topple(hard * Mathf.Min(_runSpeed * 0.25f, 2.5f) + Vector3.Up * 0.8f, Vector3.Up.Cross(hard) * 2.5f, ref result); // thrown back off it
+            Crash(Flat(hard).Normalized(), _runSpeed, ref result);
             return true;
         }
+        return false;
+    }
 
+    // Returns true if the character has gone down.
+    private bool MeetWall(float dt, bool wasBracing, Vector3 wishDir, ref StepResult result)
+    {
+        if (RanIntoWall(ref result)) return true;
         if (!BraceAtWalls) return false;
         if (!wasBracing)
         {

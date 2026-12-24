@@ -641,7 +641,7 @@ public partial class ClassSmokeTest : Node
         await Press("grap_grab", 25);
         _foe.Combatant.Health = 100f;
         await Press("grap_throw", 120);
-        Check("Thrown off a ledge lands before the thud", landing == Landing.Thud && landedAt < 0.2f && Dealt == 10f, $"at {landedAt:0.0} m");
+        Check("Thrown off a ledge lands before the thud", landing == Landing.Thud && landedAt < 0.2f && Dealt is > 20f and < 30f, $"at {landedAt:0.0} m, {Dealt:0} damage with the fall");
         tower.QueueFree();
 
         await Grab();

@@ -19,6 +19,10 @@ public partial class ClassController : Node
     [Export] public StringName LookLeftAction { get; set; } = "look_left";
     [Export] public StringName LookRightAction { get; set; } = "look_right";
 
+    [Export] public EscapeTime EscapeTime { get; set; } = EscapeTime.Normal;    // for whoever the Grappler holds
+    public float AimPitch { get; set; }                             // radians up, where the camera looks. Set by the host
+    public bool Running { get; set; }                               // at a sprint. Likewise
+
     public ParkourMotor Motor { get; set; }
     public Combatant Self { get; set; }
     public Striker Striker { get; set; }

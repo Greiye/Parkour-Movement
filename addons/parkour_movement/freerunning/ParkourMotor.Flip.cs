@@ -64,6 +64,7 @@ public partial class ParkourMotor
     public bool IsLandingWindow { get; private set; }           // a press right now lands it
     public Vector3 LandingPoint { get; private set; }
 
+    [Export] public float FlipCrashSpeed { get; set; } = 2f;            // turning over into a wall this fast ends in a heap
     [Export] public bool BotchedFlipRagdolls { get; set; } = true;     // a mistimed landing press ends in a ragdoll, not a stumble
 
     private bool _flipTimed, _flipBotched;
@@ -257,6 +258,7 @@ public partial class ParkourMotor
     {
         _flipTime += dt;
         if (onFloor && _flipTime > 0.1f) return LandFlip(row, ref result);
+        if (_flipTime > 0.05f && CrashInto(_flipVelocity, FlipCrashSpeed, 0.9f, ref result)) return true;
         TimeLanding(row);
         if (_flipTime > _flipAirTime + 0.15f) { EndFlip(); return false; } // dropping off an edge: hand control back
         result.Velocity = new Vector3(_flipVelocity.X, result.Velocity.Y, _flipVelocity.Z);

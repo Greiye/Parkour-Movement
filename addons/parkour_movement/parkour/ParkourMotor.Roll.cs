@@ -62,6 +62,7 @@ public partial class ParkourMotor
         _rollTimer -= dt;
         _rollAirTime = onFloor ? 0f : _rollAirTime + dt;
         bool blocked = Body.IsOnWall() && _rollVelocity.Normalized().Dot(Body.GetWallNormal()) < -0.7f;
+        if (blocked && onFloor && CrashInto(_rollVelocity, ScaleGroundSpeed(CrashSpeed), 0.45f, ref result)) return true;
         if (_rollTimer <= 0f || _rollAirTime > 0.1f || blocked)
         {
             bool prone = _rollTimer <= 0f && onFloor && Input.IsActionPressed(SlideAction);

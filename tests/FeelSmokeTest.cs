@@ -38,6 +38,8 @@ public partial class FeelSmokeTest : Node
             await Tucked();
             await Wall();
             await LimbClimb();
+            await Cover();
+            await Spacing();
             await Pushing();
             await Wrestling();
             await Knife();
@@ -257,7 +259,7 @@ public partial class FeelSmokeTest : Node
 
     private async Task LimbClimb()
     {
-        var at = new Vector3(71f, 0.1f, 24.7f);
+        var at = new Vector3(70f, 0.1f, 24.7f);
         Motor.Agility.Rating = 12;
         async Task Start()
         {
@@ -287,7 +289,7 @@ public partial class FeelSmokeTest : Node
         await Frames(2);
         Input.ActionRelease("right");
         await Frames(30);
-        Check("One limb is placed by hand", free && Motor.Limbs[1].On && Motor.Limbs[1].Point.X > hand.X + 0.08f, $"{Motor.Limbs[1].Point.X - hand.X:0.00} m to the right");
+        Check("One limb is placed by hand", free && Motor.Limbs[1].On && Motor.Limbs[1].Point.X > hand.X + 0.08f, $"{Motor.Limbs[1].Point.X - hand.X:0.00} m to the right, {(free ? "" : "not free, ")}hold {Motor.Limbs[1].Quality:0.0}, {Motor.Limbs[1].Moved:0.0}");
         float grip = Motor.Grip, worst = 0f;
         Input.ActionPress("forward");
         for (int i = 0; i < 1200 && Motor.IsLimbClimbing; i++)
@@ -303,6 +305,28 @@ public partial class FeelSmokeTest : Node
         await Tap("slide");
         await Frames(5);
         Check("Slide lets go of the wall", !Motor.IsLimbClimbing, "down");
+        async Task<int> Try(Vector3 from, float yaw)
+        {
+            await Place(from, yaw);
+            await Frames(10);
+            await Tap("jump");
+            await Frames(40);
+            return Motor.IsLimbClimbing ? Motor.Limbs.Count(l => l.On) : 0;
+        }
+        Check("A bare wall can't be climbed limb by limb", await Try(new Vector3(-16f, 0.1f, -16.6f), Mathf.Pi) == 0, "nothing to hold");
+        // The same kind of wall with two small unmarked ledges on it: enough for the hands and feet
+        var ledges = new List<StaticBody3D>();
+        foreach (float up in new[] { 0.4f, 1.9f })
+        {
+            var ledge = new StaticBody3D { Position = new Vector3(-16f, up, -15.98f) };
+            ledge.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(1.6f, 0.05f, 0.12f) } });
+            AddChild(ledge);
+            ledges.Add(ledge);
+        }
+        await Frames(2);
+        int small = await Try(new Vector3(-16f, 0.1f, -16.6f), Mathf.Pi);
+        Check("Small ledges are enough to hold", small == 4, $"{small} on");
+        foreach (var ledge in ledges) ledge.QueueFree();
         Motor.LimbClimbing = false;
         await Frames(60);
     }
@@ -312,6 +336,114 @@ public partial class FeelSmokeTest : Node
         var foe = new CombatDummy { Mode = mode, Position = at, Rotation = new Vector3(0f, Mathf.Pi, 0f) };
         _scene.AddChild(foe);
         return foe;
+    }
+
+    private async Task Cover()
+    {
+        Motor.Agility.Rating = 10;
+        async Task Walk(Vector3 from, float yaw, int frames)
+        {
+            await Place(from, yaw);
+            await Frames(10);
+            Input.ActionPress("walk");
+            Input.ActionPress("forward");
+            await Frames(frames);
+            Input.ActionRelease("forward");
+            Input.ActionRelease("walk");
+            await Frames(40);
+        }
+        var wall = new Vector3(-14.5f, 0.1f, -17.4f);
+        await Walk(wall, Mathf.Pi, 60);
+        Check("Empty-handed there is no leaning", !Motor.IsTakingCover, "stands");
+        await Tap("pistol");
+        await Walk(wall, Mathf.Pi, 60);
+        string lean = _player.Animator.Current;
+        float over = Mathf.RadToDeg(_player.Visual.GlobalBasis.Y.AngleTo(Vector3.Up));
+        Check("Armed, a wall is leaned on", Motor.IsTakingCover && !Motor.IsLowCover && lean.StartsWith("lean_side") && over is > 5f and < 16f, $"{lean}, {over:0} degrees over");
+        _player.Rotation = new Vector3(0f, 0.6f, 0f);
+        await Frames(40);
+        Check("Looking away from it, the back is on it", _player.Animator.Current == "lean_back", _player.Animator.Current);
+        Input.ActionPress("aim");
+        await Frames(30);
+        Check("Aiming comes off the wall", !_player.Animator.Current.StartsWith("lean") && _player.Weapons.IsRaised, _player.Animator.Current);
+        Input.ActionRelease("aim");
+        Input.ActionPress("forward");
+        await Frames(30);
+        Input.ActionRelease("forward");
+        Check("Walking off leaves it", !Motor.IsTakingCover, "away");
+
+        var low = new Vector3(-14.6f, 0.1f, 26f);
+        await Walk(low, -Mathf.Pi / 2f, 45);
+        bool hidden = Motor.IsLowCover && Motor.IsCrouching;
+        Input.ActionPress("aim");
+        await Frames(30);
+        bool up = !Motor.IsCrouching && Motor.IsTakingCover;
+        Input.ActionRelease("aim");
+        await Frames(40);
+        Check("Armed, low cover is crouched behind, and aiming stands up", hidden && up && Motor.IsCrouching, $"hidden {hidden}, up to aim {up}, down again {Motor.IsCrouching}");
+        await Tap("slide");
+        await Frames(50);
+        Check("Standing up by hand holds", !Motor.IsCrouching && !Motor.IsTakingCover, "stays up");
+        await Walk(low, -Mathf.Pi / 2f, 45);
+        Input.ActionPress("backward");
+        await Frames(15);
+        Input.ActionRelease("backward");
+        await Frames(30);
+        Check("Backing away stands up", !Motor.IsCrouching && !Motor.IsTakingCover, $"at {_player.GlobalPosition.X:0.0}, crouched {Motor.IsCrouching}, in cover {Motor.IsTakingCover}");
+        Motor.AutoCover = false;
+        await Walk(low, -Mathf.Pi / 2f, 45);
+        Check("Cover can be turned off", !Motor.IsCrouching && !Motor.IsTakingCover, "stands");
+        Motor.AutoCover = true;
+
+        // The weapon has to be seen: in front of the body from outside, in the view from inside
+        await Place(Open);
+        await Tap("slide");
+        await Frames(50);
+        var gun = _player.Weapons.Skeleton.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Where(m => m.IsVisibleInTree()).ToArray();
+        Vector3 hand = _player.GlobalBasis.Inverse() * (_player.Weapons.Ik.Right.Target - _player.GlobalPosition);
+        Check("A crouched character holds the weapon in front", Motor.IsCrouching && gun.Length > 0 && _player.Weapons.IsShown && hand.Z < -0.2f && hand.Y > 0.35f, $"{-hand.Z:0.00} m ahead, {hand.Y:0.00} m up");
+        await Tap("slide");
+        await Tap("pistol");
+        await Frames(20);
+    }
+
+    // Stunts need room, and a dash can't be thrown into a ragdoll for speed
+    private async Task Spacing()
+    {
+        async Task<(bool Down, float Far)> Run(Vector3 from, float yaw, int run, string move, int then, string next = null)
+        {
+            await Place(from, yaw);
+            await Frames(10);
+            Input.ActionPress("sprint");
+            Input.ActionPress("forward");
+            await Frames(run);
+            Vector3 at = _player.GlobalPosition;
+            if (move != null) await Tap(move);
+            await Frames(then);
+            if (next != null) Input.ActionPress(next);
+            bool down = false;
+            for (int i = 0; i < 100; i++) { await Frames(1); down |= Motor.IsRagdolling || Motor.IsFallen; if (i == 3) { Input.ActionRelease("forward"); Input.ActionRelease("sprint"); } }
+            float far = Flat(Motor.Ragdoll.IsActive ? Motor.Ragdoll.Center - at : _player.GlobalPosition - at);
+            if (next != null) Input.ActionRelease(next);
+            return (down, far);
+        }
+        // Wall face at z = -16
+        Motor.Agility.Rating = 14;
+        var close = await Run(new Vector3(-16f, 0.1f, -23.5f), Mathf.Pi, 38, "flip", 26);
+        var roomy = await Run(new Vector3(54f, 0.1f, 34f), 0f, 38, "flip", 26);
+        Check("A round-off into a wall ends in a crash, in the open it doesn't", close.Down && !roomy.Down, $"{close.Down}, {roomy.Down}");
+        var dashed = await Run(new Vector3(-16f, 0.1f, -21f), Mathf.Pi, 28, "dash", 10);
+        Check("Dashing into a wall at a sprint ends in a crash", dashed.Down, $"{dashed.Down}");
+        var plain = await Run(Open, 0f, 45, null, 4, "ragdoll");
+        var cheat = await Run(Open, 0f, 45, "dash", 3, "ragdoll");
+        Check("Going limp in a dash carries no further than from a sprint", cheat.Down && cheat.Far < plain.Far + 1.2f, $"{cheat.Far:0.0} m, {plain.Far:0.0} m from a sprint");
+        for (int i = 0; i < 500 && (Motor.IsRagdolling || Motor.IsFallen); i++) await Frames(1);
+        Check("Limp on the floor ends up prone", Motor.IsProne, _player.Animator.Current);
+        await Tap("jump");
+        await Frames(10);
+        string rising = _player.Animator.Current;
+        for (int i = 0; i < 200 && Motor.IsRising; i++) await Frames(1);
+        Check("Gets up with the hands", rising is "push_up" or "sit_up" && !Motor.IsCrouching, rising);
     }
 
     private async Task Pushing()
@@ -395,7 +527,7 @@ public partial class FeelSmokeTest : Node
         bool armed = foe.Combatant.Armed && kit.Label(PadSlot.LB) == "Disarm";
         await Tap("grap_disarm");
         await Frames(30);
-        Check("Takes a knife away", armed && !foe.Combatant.Armed && kit.Label(PadSlot.LB) == "", "disarmed");
+        Check("Takes a knife away", armed && !foe.Combatant.Armed && kit.Label(PadSlot.LB) == "Taunt", "disarmed");
         Check("And keeps it", _player.Weapons.Items.Exists(i => i.Taken && i.Slot == Weapon.Knife), $"{_player.Weapons.Items.Count} carried");
         _player.Weapons.DropTaken();
         foe.QueueFree();

@@ -14,6 +14,7 @@ public sealed record Strike(float Range, float Arc, float Damage, float WindUp, 
     public bool Unblockable { get; init; }
     public bool Left { get; init; }                     // which hand swings
     public bool Both { get; init; }                     // both hands together
+    public bool Whole { get; init; }                    // done with the whole body, so the arms are left to its animation
     public bool Blade { get; init; }                    // a cut or a stab rather than a blow
     public string Weapon { get; init; }                 // what it is done with, for familiarity. Null teaches nothing
     public float Xp { get; init; } = 10f;               // taught by a hit
@@ -71,13 +72,14 @@ public partial class Striker : Node
         };
     }
 
-    public void Cancel() => Current = null;
+    public void Cancel() { Current = null; Fighter.BlowIn = 0f; }
 
     public void Tick(float dt)
     {
         if (Current == null) return;
         if (!Fighter.IsAlive || (!HasLanded && (Fighter.Stunned > 0f || Fighter.HeldBy != null))) { Cancel(); return; }
         _time += dt;
+        Fighter.BlowIn = Mathf.Max(0f, HasLanded ? 0f : Current.WindUp - _time);
         if (!HasLanded && _time >= Current.WindUp) { HasLanded = true; Land(Current); }
         // Landing may itself have begun something new, or cancelled this one
         if (Current != null && HasLanded && _time >= Current.WindUp + Current.Recover) Cancel();

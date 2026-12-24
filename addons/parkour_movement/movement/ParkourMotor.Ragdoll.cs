@@ -11,7 +11,8 @@ public partial class ParkourMotor
     [Export] public float RagdollFallSpeed { get; set; } = 12.5f;           // about an 8 m drop, at rating 8
     [Export] public float RagdollFallSpeedPerRating { get; set; } = 0.4f;
 
-    [Export] public float ProneRest { get; set; } = 0.45f;                  // seconds lying on the front before getting up. Slide or prone, held, stays down
+    [Export] public float ProneRest { get; set; } = 0.45f;                  // seconds lying on the front before anything else
+    [Export] public bool RagdollEndsProne { get; set; } = true;             // stays down, prone, until told to get up; otherwise gets up unasked unless slide or prone is held
 
     public bool StayDown { get; set; }                                      // set by the host: limp until told otherwise, as when out cold
 
@@ -44,6 +45,7 @@ public partial class ParkourMotor
     {
         if (Ragdoll == null || IsRagdolling || IsFallen || Collider == null) return;
         Vector3 velocity = Body.Velocity;
+        if (IsDashing || IsLunging) velocity = Flat(velocity).LimitLength(Mathf.Max(_dashKeep, DashExitSpeed)) + Vector3.Up * velocity.Y; // the push goes with the legs
         var used = (_wallKicksUsed, _airDashesUsed, _wallRunsUsed, _lastKickNormal, _lastRunNormal);
         float grip = Grip;
         CancelAll();

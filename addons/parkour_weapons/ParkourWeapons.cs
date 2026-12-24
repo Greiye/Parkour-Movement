@@ -377,10 +377,13 @@ public partial class ParkourWeapons : Node3D
         bool tossing = Current == Weapon.Knife && (_swing == 4 || (_swing == 0 && up));
         _cocked = Mathf.MoveToward(_cocked, tossing ? 1f : 0f, dt * 8f);
         _pinch = tossing ? Mathf.MoveToward(_pinch, 1f, dt * 8f) : _swing > 0 ? 0f : Mathf.MoveToward(_pinch, 0f, dt * 8f);
-        Hands.RightHandBusy = shown && IsRaised;
+        // Crouched, lying or leaning on a wall, the weapon is held ready in front rather than hanging down behind the knee
+        bool low = shown && !up && _swing == 0 && (Motor.IsCrouching || Motor.IsTakingCover) && !Motor.IsSliding && !(Motor.IsCrawling && Motor.Body.Velocity.LengthSquared() > 0.1f);
+        _low = Mathf.MoveToward(_low, low ? 1f : 0f, dt * 6f);
+        Hands.RightHandBusy = shown && (IsRaised || _low > 0f);
         Motor.OneHanded = Hands.RightHandBusy && (Motor.IsHanging || Motor.IsOnZip || Motor.IsOnPipe);
         if (Motor.Ragdoll != null) Motor.Ragdoll.AimAt = Motor.IsRagdolling && shown && IsRaised ? AimPoint : null;
-        if (Motor.IsRagdolling || !shown || !IsRaised) return;
+        if (Motor.IsRagdolling || !shown || (!IsRaised && _low <= 0f)) return;
 
         bool upright = Skeleton.GlobalBasis.Y.Normalized().Y > 0.7f && !Motor.IsFlipping && !Motor.IsRolling;
         _view = Mathf.MoveToward(_view, upright ? 1f : 0f, dt * 7f);
@@ -409,6 +412,15 @@ public partial class ParkourWeapons : Node3D
             }
             wrist -= aim * _kick * 0.05f;
             blade = (blade + Vector3.Up * _kick * 0.12f).Normalized();
+            if (_low > 0f)
+            {
+                Vector3 front = Skeleton.GlobalBasis.Z.Normalized().Lerp(-eyes.Basis.Z, held).Normalized(), right = front.Cross(Vector3.Up).Normalized();
+                Vector3 ready = Shoulder + front * _arm * 0.72f - right * 0.06f + Vector3.Down * (Motor.IsSupine ? 0f : Motor.IsProne ? 0.06f : 0.16f);
+                float raised = _raise / Mathf.Max(_raise, _low);
+                wrist = ready.Lerp(eyes * new Vector3(0.12f, -0.13f, -0.4f), held).Lerp(wrist, raised);
+                blade = (front * 0.9f + (Current == Weapon.Knife ? Vector3.Up * 0.6f : Vector3.Down * 0.25f * (1f - held)) - right * 0.15f).Normalized().Lerp(blade, raised).Normalized();
+                weight = Mathf.Max(_raise, _low);
+            }
         }
 
         // Blend from wherever the hand already was (on a ledge, or just swinging along)
@@ -440,7 +452,7 @@ public partial class ParkourWeapons : Node3D
             Ik.Left = new HandIK.Hand { Target = wrist - blade.Cross(Vector3.Up).Normalized() * 0.07f - Vector3.Up * 0.04f + blade * 0.02f, Weight = _steady, Reach = 0.35f * held };
     }
 
-    private float _sights, _steady, _view, _cocked, _pinch;
+    private float _low, _sights, _steady, _view, _cocked, _pinch;
     private Transform3D _knifeGrip;
     private int _leftArm;
 

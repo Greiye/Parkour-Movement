@@ -144,6 +144,7 @@ public partial class ParkourMotor : Node
         }
         TrackRun(dt, onFloor, result.Velocity);
         TrackSteadyRun(dt, onFloor, result.Velocity, wishDir);
+        TrackRunUp(dt, onFloor, result.Velocity);
         KeepDropping(onFloor, ref result);
         if (IsSqueezing && StepSqueeze(dt, wishDir, ref result)) return result;
         if (IsCatLeaping && StepCatLeap(dt, onFloor, ref result)) return result;
@@ -152,13 +153,16 @@ public partial class ParkourMotor : Node
         KeepHop(dt, onFloor, ref result);
         if (IsFlipping && StepFlip(dt, onFloor, row, wishDir, ref result)) return result;
         if ((IsPrecisionJumping || IsPrecisionLanding) && StepPrecision(dt, onFloor, ref result)) return result;
+        UpdateCover(dt, onFloor, wishDir, result.Velocity);
         if (IsCrouching)
         {
             StepCrouch(dt, onFloor, wishDir, ref result);
             return result;
         }
+        if (IsRising && StepRise(dt, onFloor, wishDir, ref result)) return result;
         if (IsStumbling)
         {
+            if (RanIntoWall(ref result)) return result;
             StepStumble(dt, ref result);
             return result;
         }
@@ -270,7 +274,7 @@ public partial class ParkourMotor : Node
         _landGrace = 0f;
         EndVault();
         IsSteppingUp = IsDropping = IsCatLeaping = IsTicTac = IsCornerSwinging = false;
-        _hopSpeed = _slideBuffer = _zipCooldown = _fastTime = 0f;
+        _runUp = _riseTimer = _hopSpeed = _slideBuffer = _zipCooldown = _fastTime = 0f;
         _runAge = 10f;
         IsBracing = IsSkidding = _runningJump = false;
         _steadyRun = _recover = 0f;

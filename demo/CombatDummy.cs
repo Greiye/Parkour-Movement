@@ -29,7 +29,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     private Reel _reel;
     private Skeleton3D _skeleton;
     private float _attackIn, _down, _lock, _unarmed, _rest, _pace;
-    private bool _floored;
+    private bool _floored, _onFront;
     private Vector3 _home, _goal;
     private Label3D _mark;
 
@@ -53,6 +53,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         Dress(_model, Shirt);
         var skeleton = _skeleton = (Skeleton3D)_model.FindChildren("*", "Skeleton3D", true, false)[0];
         _anim = (AnimationPlayer)_model.FindChildren("*", "AnimationPlayer", true, false)[0];
+        PoseClips.AddTo(_anim, skeleton);
         foreach (var name in new[] { "idle", "guard", "walk" }) _anim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
         _pace = PoseClips.GaitSpeed(_anim, skeleton, "walk") * _model.Scale.X;
         skeleton.AddChild(_reel = new Reel());
@@ -62,7 +63,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         Play("idle");
         _anim.Advance(GD.Randf() * 2f);
 
-        Combatant.Died += () => { _down = DownTime; Striker.Cancel(); CollisionLayer = 0; if (!_floored) OneShot("fall_back", 0.06f, 0.56f, 0.6f); _floored = true; };
+        Combatant.Died += () => { _down = DownTime; Striker.Cancel(); CollisionLayer = 0; if (Combatant.HeldPoseWeight > 0.5f) LieAsHeld(); else if (!_floored) OneShot("fall_back", 0.06f, 0.56f, 0.6f); _floored = true; };
         Combatant.Struck += Feel;
         Striker.Started += strike => OneShot(Combatant.Armed ? "slash" : "punch_cross", 0f, Combatant.Armed ? 0.95f : 0.85f, strike.WindUp + strike.Recover);
     }
@@ -112,7 +113,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     {
         float dt = (float)delta;
         if (_down > 0f && (_down -= dt) <= 0f) { Combatant.Restore(); Arm(); CollisionLayer = Combatant.FighterLayer; }
-        bool able = Combatant.IsAlive && Combatant.Stunned <= 0f && Combatant.HeldBy == null && !_floored;
+        bool able = Combatant.IsAlive && Combatant.Stunned <= 0f && Combatant.HeldBy == null && !_floored && Combatant.Yielded <= 0f;
         if (Mode == DummyMode.Guard) Combatant.Guarding = able;
         if (Mode is DummyMode.Attack or DummyMode.Knife && able) Attack(dt);
         if (Mode == DummyMode.Knife && !Combatant.Armed && Combatant.IsAlive && (_unarmed += dt) > RearmTime) Arm();
@@ -165,7 +166,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         Vector3 At(int bone) => _skeleton.GetBoneGlobalPose(bone).Origin * _skeleton.GlobalBasis.Scale.X;
         Basis turned = Combatant.HeldPose.Basis.Orthonormalized();
         Vector3 middle = Combatant.HeldPose.Origin + turned * At(hips), spine = At(neck) - At(hips);
-        OneShot("fall_back", 0.55f, 0.56f, 0.05f, 0f);
+        if (Combatant.FaceDown) OneShot("fall_front", 3.84f, 3.85f, 0.05f, 0f); else OneShot("fall_back", 0.55f, 0.56f, 0.05f, 0f);
         _anim.Advance(0);
         turned *= new Basis(new Quaternion((At(neck) - At(hips)).Normalized(), spine.Normalized()));
         Combatant.HeldPose = new Transform3D(turned, middle - turned * At(hips));
@@ -196,19 +197,33 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         float dt = (float)delta;
         _lock -= dt;
         bool flying = Combatant.Carried && Combatant.HeldBy == null;
-        if ((Combatant.Floored > 0f || flying) && !_floored)
+        if (Combatant is { HeldBy: not null, HeldClip: not "", IsAlive: true })
         {
-            _floored = true;
-            if (Combatant.HeldPoseWeight > 0.5f) LieAsHeld(); else OneShot("fall_back", flying ? 0.25f : 0.4f, 0.56f, flying ? 0.35f : 0.15f);
+            (_floored, _lock) = (false, 0f);
+            Play(Combatant.HeldClip, 0.7f + Combatant.HeldPoseWeight * 0.5f, 0.12f);
+            _lock = 0.02f;
         }
-        if (_floored && !flying && Combatant.IsAlive && Combatant.Floored <= 0f && Combatant.HeldBy == null) { _floored = false; OneShot("get_up", 0.2f, 1.54f, 1.1f); }
+        if ((Combatant.Floored > 0f || flying) && !_floored && Combatant.HeldBy == null)
+        {
+            (_floored, _onFront) = (true, Combatant.FaceDown);
+            if (Combatant.HeldPoseWeight > 0.5f) LieAsHeld();
+            else if (_onFront) OneShot("fall_front", 1.7f, 3.85f, 0.6f);
+            else OneShot("fall_back", flying ? 0.25f : 0.4f, 0.56f, flying ? 0.35f : 0.15f);
+        }
+        if (_floored && Combatant.FaceDown && !_onFront && Combatant.HeldPoseWeight <= 0.5f) { _onFront = true; OneShot("fall_front", 1.7f, 3.85f, 0.6f, 0.15f); }
+        if (_floored && !flying && Combatant.IsAlive && Combatant.Floored <= 0f && Combatant.HeldBy == null) 
+        {
+            _floored = false;
+            if (_onFront) OneShot("fall_front", 3.85f, 1.2f, 1.2f); else OneShot("get_up", 0.2f, 1.54f, 1.1f);
+        }
 
         Vector3 flat = Velocity with { Y = 0f };
         if (_floored) { if (_lock <= 0f) _anim.SpeedScale = 0f; }
         else if (_lock <= 0f)
         {
             float walking = (flat - Combatant.Push).Dot(Combatant.Facing);
-            if (Mode == DummyMode.Roam && walking > 0.2f && _pace > 0f) Play("walk", walking / _pace);
+            if (Combatant.Yielded > 0f && Combatant.IsAlive) Play("yield");
+            else if (Mode == DummyMode.Roam && walking > 0.2f && _pace > 0f) Play("walk", walking / _pace);
             else if (Combatant.Guarding || (Mode is DummyMode.Attack or DummyMode.Knife && Combatant.IsAlive)) Play("guard");
             else Play("idle");
         }

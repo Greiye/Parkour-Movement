@@ -124,6 +124,7 @@ public partial class PauseMenu : CanvasLayer
         }
         var motor = Player.Motor;
         Add("Limb climbing", () => motor.LimbClimbing, on => motor.LimbClimbing = on);
+        Add("Take cover by itself", () => motor.AutoCover, on => motor.AutoCover = on);
         Add("Tucked side aerials", () => Player.Animator.TuckedAerials, on => Player.Animator.TuckedAerials = on);
         Add("Move limbs in ragdoll", () => motor.Ragdoll.LimbControl, on => motor.Ragdoll.LimbControl = on);
         Add("Grab things in ragdoll", () => motor.Ragdoll.CanGrab, on => motor.Ragdoll.CanGrab = on);
@@ -169,6 +170,7 @@ public partial class PauseMenu : CanvasLayer
         _agility.ValueChanged += value => { Player.Motor.Agility.Rating = (int)value; Refresh(); };
         left.AddChild(_agility);
         AddFamiliarity(left);
+        AddGrappling(left);
         var quit = new Button { Text = "Quit" };
         quit.Pressed += () => GetTree().Quit();
         left.AddChild(quit);
@@ -254,6 +256,7 @@ public partial class PauseMenu : CanvasLayer
         ListWeapons();
         _weapon.Select(Mathf.Max(0, WeaponIds.IndexOf(picked)));
         ShowFamiliarity();
+        ShowGrappling();
         ShowMoves();
         _moves.ScrollToLine(0);
         _resume.GrabFocus();
@@ -352,6 +355,39 @@ public partial class PauseMenu : CanvasLayer
         int changed = Enumerable.Range(1, Parts).Count(i => known.PartOf(PickedWeapon, $"part {i}") == "new");
         _parts.SetValueNoSignal(changed);
         _partsLabel.Text = $"Changed parts: {changed}";
+    }
+
+    private OptionButton _escapes;
+    private readonly List<(Label Label, HSlider Slider, string Name, System.Func<int> Now)> _stats = new();
+
+    // How soon a held enemy gets out, and the player's own stats
+    private void AddGrappling(Container left)
+    {
+        left.AddChild(new Label { Text = "Held enemies escape" });
+        _escapes = new OptionButton();
+        foreach (var name in new[] { "Never", "Slowly", "Normally", "Fast" }) _escapes.AddItem(name);
+        _escapes.ItemSelected += i => Player.Classes.EscapeTime = (EscapeTime)(int)i;
+        left.AddChild(_escapes);
+        var stats = Player.Classes.Self.Stats;
+        void Add(string name, System.Func<int> now, System.Action<int> set)
+        {
+            var label = new Label();
+            var slider = new HSlider { MinValue = 1, MaxValue = 20, Step = 1 };
+            slider.ValueChanged += value => { set((int)value); ShowGrappling(); };
+            left.AddChild(label);
+            left.AddChild(slider);
+            _stats.Add((label, slider, name, now));
+        }
+        Add("Strength", () => stats.Strength, v => stats.Strength = v);
+        Add("Endurance", () => stats.Endurance, v => stats.Endurance = v);
+        Add("Wisdom", () => stats.Wisdom, v => stats.Wisdom = v);
+        Add("Charisma", () => stats.Charisma, v => stats.Charisma = v);
+    }
+
+    private void ShowGrappling()
+    {
+        _escapes.Select((int)Player.Classes.EscapeTime);
+        foreach (var (label, slider, name, now) in _stats) { slider.SetValueNoSignal(now()); label.Text = $"{name} {now()}"; }
     }
 
     private void GoToStation() { Close(); Stations.Go((int)_station.Value); }

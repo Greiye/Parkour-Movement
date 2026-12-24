@@ -1,0 +1,396 @@
+using System;
+using System.Threading.Tasks;
+using Godot;
+using ParkourClasses;
+using ParkourMovement;
+
+// Headless test of the Grappler's holds: which part is grabbed, what each one leads to, the fight on the floor, and moves at a run.
+// Run: godot --headless --fixed-fps 60 --path . res://tests/grappling_test.tscn -- --part=1   (1 to 4, or none for all)
+public partial class GrapplingTest : Node
+{
+    private static readonly Vector3 Open = new(20f, 0.05f, 28f), Near = Vector3.Forward * 1.1f;
+    private const float Level = 0f, Head = 15f, Wrists = -20f, Ankles = -36f;
+
+    private DemoPlayer _player;
+    private Node3D _scene;
+    private CombatDummy _foe;
+    private GrapplerKit _kit;
+    private Landing? _landing;
+    private int _failures;
+
+    private ClassController Classes => _player.Classes;
+    private Combatant Self => _player.Classes.Self;
+    private Hold Hold => _kit.Hold;
+    private float Dealt => _foe.Combatant.MaxHealth - _foe.Combatant.Health;
+
+    public override async void _Ready()
+    {
+        _scene = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>();
+        AddChild(_scene);
+        _player = _scene.GetNode<DemoPlayer>("Player");
+        await Frames(2);
+        _player.UseFamiliarity = false;
+        _player.Motor.ClumsyMovement = false;
+        _player.Enemies = false;
+        _player.UseClass("Grappler");
+        _kit = (GrapplerKit)Classes.Kit;
+        Hold.Landed += how => _landing = how;
+        int part = 0;
+        foreach (var arg in OS.GetCmdlineUserArgs()) if (arg.StartsWith("--part=")) part = arg[7..].ToInt();
+        try
+        {
+            if (part is 0 or 1) { await Parts(); await Torso(); await HeadMoves(); }
+            if (part is 0 or 2) { await WristMoves(); await AnkleMoves(); }
+            if (part is 0 or 3) { await OnTheGround(); await Escapes(); }
+            if (part is 0 or 4) { await OnTheMove(); await Minds(); }
+        }
+        catch (Exception e) { Check("No exception", false, e.ToString()); }
+        GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
+        GetTree().Quit(_failures == 0 ? 0 : 1);
+    }
+
+    private async Task Parts()
+    {
+        Check("Aim picks the part", GrapplerKit.PartAt(Mathf.DegToRad(Head)) == BodyPart.Head && GrapplerKit.PartAt(0f) == BodyPart.Torso && GrapplerKit.PartAt(Mathf.DegToRad(Wrists)) == BodyPart.Wrists
+            && GrapplerKit.PartAt(Mathf.DegToRad(Ankles)) == BodyPart.Ankles, "head, torso, wrists, ankles from the top down");
+        foreach (var (pitch, part) in new[] { (Head, BodyPart.Head), (Level, BodyPart.Torso), (Wrists, BodyPart.Wrists), (Ankles, BodyPart.Ankles) })
+        {
+            await Face(Near);
+            Look(pitch);
+            await Frames(2);
+            string label = _kit.Label(PadSlot.B);
+            await Press("grap_grab", 45);
+            Check($"Grabs the {part.ToString().ToLower()}", Hold.Victim == _foe.Combatant && Hold.Part == part && label == $"Grab: {part.ToString().ToLower()}", $"{label}, holds the {(Hold.Victim == null ? "air" : Hold.Part)}");
+        }
+    }
+
+    private async Task Torso()
+    {
+        await Grab(Level);
+        await Press("grap_shoulder", 60);
+        Check("Spinebuster", Dealt == 20f && _landing == Landing.Slam && _foe.Combatant.Floored > 0f && Hold.Victim == null, $"{Dealt:0} damage, {_landing}");
+
+        await Grab(Level, 0f);
+        string label = _kit.Label(PadSlot.RB);
+        bool behind = Hold.Behind;
+        await Press("grap_suplex", 60);
+        Check("Belly-to-back throw from behind", behind && label == "Belly-to-back throw" && Dealt == 28f && _landing == Landing.Suplex, $"{label}, {Dealt:0} damage");
+
+        await Grab(Level);
+        _foe.Combatant.Weight = 2.4f;
+        string heavy = _kit.Label(PadSlot.RT);
+        await Press("grap_lift", 10);
+        bool stuck = Hold.Move == HoldMove.Front;
+        Self.Stats.Strength = 12;
+        await Press("grap_lift", 45);
+        Check("Strength decides who can be lifted", heavy == "Too heavy to lift" && stuck && Hold.IsLifted, "2.4 weight needs more than 8 strength");
+        Self.Stats.Strength = 8;
+    }
+
+    private async Task HeadMoves()
+    {
+        await Grab(Head);
+        await Press("grap_throw", 20);
+        Check("Headbutt keeps the hold", Dealt == 9f && Hold.Part == BodyPart.Head && Hold.Victim != null, $"{Dealt:0} damage");
+
+        await Grab(Head);
+        await Press("grap_slam", 40);
+        Check("Snapdown puts them on their face", Dealt == 18f && _foe.Combatant.FaceDown && _foe.Combatant.Floored > 0f, $"{Dealt:0} damage");
+        await Frames(130);
+        Check("Gets up off the front", _foe.Current is "fall_front" or "idle" && _foe.Combatant.Floored <= 0f, _foe.Current);
+
+        await Grab(Head);
+        await Press("grap_suplex", 55);
+        Check("Headlock takeover", Dealt == 20f && _landing == Landing.Slam, $"{Dealt:0} damage");
+
+        var wall = await Wall(2.4f);
+        await Grab(Head);
+        await Press("grap_lift", 45);
+        Check("Rams them into a wall", Dealt == 20f && _landing == Landing.Splat, $"{Dealt:0} damage, {_landing}");
+        wall.QueueFree();
+
+        await Grab(Head);
+        Vector3 from = _player.GlobalPosition;
+        await Press("grap_lift", 45);
+        Check("Ramming nothing keeps the hold", Dealt == 0f && Hold.Victim != null && from.DistanceTo(_player.GlobalPosition) > 1.5f, $"ran {from.DistanceTo(_player.GlobalPosition):0.0} m");
+    }
+
+    private async Task WristMoves()
+    {
+        await Grab(Wrists, mode: DummyMode.Knife);
+        bool armed = _foe.Combatant.Armed;
+        string label = _kit.Label(PadSlot.LB);
+        await Press("grap_shoulder", 5);
+        Check("Takes the weapon and holds on", armed && label == "Take the weapon" && !_foe.Combatant.Armed && Hold.Victim != null, label);
+        Check("And it is the player's now", _player.Weapons.Items.Exists(w => w.Taken) && _foe.Combatant.Holding == null, $"{_player.Weapons.Items.Count} carried");
+        _player.Weapons.DropTaken();
+
+        await Grab(Wrists);
+        await Press("grap_slam", 25);
+        Check("Arm drag ends at their back", Hold is { Behind: true, Part: BodyPart.Torso, Victim: not null } && _kit.Label(PadSlot.RB) == "Belly-to-back throw", _kit.Label(PadSlot.RB));
+
+        await Grab(Wrists);
+        var other = Fighter(Open + Vector3.Forward * 4f, Mathf.Pi);
+        await Frames(3);
+        await Press("grap_throw", 50);
+        Check("Whips them into someone else", _landing == Landing.Crash && Dealt >= 9f && other.Combatant.Health < 100f, $"{Dealt:0} and {100f - other.Combatant.Health:0} damage");
+        other.QueueFree();
+
+        var wall = await Wall(5f);
+        await Grab(Wrists);
+        await Press("grap_throw", 50);
+        Check("Whips them into a wall", _landing == Landing.Splat && Dealt >= 16f, $"{Dealt:0} damage");
+        wall.QueueFree();
+    }
+
+    private async Task AnkleMoves()
+    {
+        await Grab(Ankles, settle: 50);
+        Check("Ankle pick puts them down", Hold.Part == BodyPart.Ankles && !Hold.IsBusy && Hold.Victim != null && _foe.Combatant.HeldPoseWeight > 0.9f, $"held {Hold.HeldFor:0.0} s");
+        Vector3 from = _foe.GlobalPosition;
+        Input.ActionPress("backward");
+        await Frames(50);
+        Input.ActionRelease("backward");
+        Check("Drags them along the floor", _foe.GlobalPosition.DistanceTo(from) > 0.7f && Hold.Victim != null, $"{_foe.GlobalPosition.DistanceTo(from):0.0} m");
+
+        await Grab(Ankles, settle: 50);
+        var near = Fighter(Open + Vector3.Right * 1.9f, Mathf.Pi);
+        await Frames(3);
+        await Press("grap_throw", 75);
+        bool swinging = Hold.Move == HoldMove.Swing;
+        float hurt = 100f - near.Combatant.Health;
+        Check("Giant swing hits whoever stands near", swinging && hurt >= 8f && Dealt > 0f, $"{hurt:0} damage to them, {Dealt:0} to the one swung");
+        near.QueueFree();
+        await Frames(2);
+        await Press("grap_throw", 80);
+        float flew = _foe.GlobalPosition.DistanceTo(_player.GlobalPosition);
+        Check("Lets go and they fly", Hold.Victim == null && flew > 6f, $"{flew:0.0} m");
+
+        var wall = await Wall(1.6f);
+        await Grab(Ankles, settle: 50);
+        if (Hold.Victim != null) await Press("grap_throw", 90);
+        Check("A wall in the way ends the swing", _landing == Landing.Splat && Hold.Victim == null, $"{Dealt:0} damage");
+        wall.QueueFree();
+    }
+
+    private async Task OnTheGround()
+    {
+        Classes.EscapeTime = EscapeTime.Never;
+        await Grab(Level);
+        Input.ActionPress("grap_shoulder");
+        await Frames(75);
+        Input.ActionRelease("grap_shoulder");
+        Check("Holding the button follows them down", Hold.Ground == GroundPosition.HalfGuard && Hold.Victim != null && Dealt == 20f, $"{Hold.Ground}");
+        await Press("grap_throw", 25);
+        float half = Dealt - 20f;
+        await Press("grap_suplex", 35);
+        var side = Hold.Ground;
+        await Press("grap_suplex", 35);
+        var full = Hold.Ground;
+        float before = Dealt;
+        await Press("grap_throw", 25);
+        float mounted = Dealt - before;
+        Check("Passes to side control and full mount", side == GroundPosition.SideControl && full == GroundPosition.FullMount, $"{side}, {full}");
+        Check("Punches hurt more from full mount", half == 5f && mounted == 10f, $"{half:0} and {mounted:0}");
+        await Press("grap_slam", 55);
+        Check("Elbow hurts most", Dealt - before - mounted == 22f, $"{Dealt - before - mounted:0}");
+        await Press("grap_lift", 40);
+        Check("Takes the back", Hold.Ground == GroundPosition.BackControl, $"{Hold.Ground}");
+        float gap = ((_foe.GlobalPosition - _player.GlobalPosition) with { Y = 0f }).Length();
+        await Press("grap_shoulder", 10);
+        Check("Pulls them up from behind", Hold is { Ground: GroundPosition.None, Behind: true, Victim: not null } && gap < 1.2f, $"{gap:0.0} m from their feet");
+
+        await Face(Near);
+        (_foe.Combatant.Floored, _foe.Combatant.Stunned) = (3f, 3f);
+        await Frames(3);
+        string label = _kit.Label(PadSlot.B);
+        await Press("grap_grab", 40);
+        Check("Mounts someone who is down", label == "Mount" && Hold.Ground != GroundPosition.None, $"{label}, {Hold.Ground}");
+        await Press("grap_drop", 5);
+        Check("Stands up off them", Hold.Victim == null && _foe.Combatant.Floored > 0f && _player.IsOnFloor(), "let go");
+        await Frames(60);
+        Check("Free to go afterwards", Classes.CanAct && !Classes.BlocksJump, "can act");
+        Classes.EscapeTime = EscapeTime.Normal;
+    }
+
+    private async Task Escapes()
+    {
+        async Task<float> Lasts(EscapeTime time, int strength = 8)
+        {
+            Classes.EscapeTime = time;
+            Self.Stats.Strength = strength;
+            await Grab(Level);
+            int frames = 0;
+            while (Hold.Victim != null && frames < 720) { await Frames(1); frames++; }
+            Self.Stats.Strength = 8;
+            Classes.EscapeTime = EscapeTime.Normal;
+            return frames / 60f;
+        }
+        float never = await Lasts(EscapeTime.Never), slow = await Lasts(EscapeTime.Slow), normal = await Lasts(EscapeTime.Normal), fast = await Lasts(EscapeTime.Fast), strong = await Lasts(EscapeTime.Normal, 14);
+        Check("Escape time setting", never >= 12f && slow > normal + 1f && normal > fast + 1f, $"never {never:0.0}+, slow {slow:0.0}, normal {normal:0.0}, fast {fast:0.0} s");
+        Check("Strength holds on for longer", strong > normal + 0.8f, $"{strong:0.0} s against {normal:0.0}");
+
+        await Mounted(GroundPosition.FullMount);
+        var seen = Hold.Ground;
+        bool bucked = await Until(() => Hold.Ground == GroundPosition.HalfGuard, 600);
+        bool lost = await Until(() => Hold.Victim == null, 600);
+        Check("They buck to half guard, then get out", seen == GroundPosition.FullMount && bucked && lost, "in that order");
+
+        Classes.EscapeTime = EscapeTime.Never;
+        await Mounted(GroundPosition.FullMount);
+        Input.ActionPress("grap_guard_pin");
+        await Frames(720);
+        Input.ActionRelease("grap_guard_pin");
+        Check("Never means never on the floor too", Hold.Ground == GroundPosition.FullMount && Self.Stamina > 50f, $"{Hold.Ground} after 12 s, stamina {Self.Stamina:0}");
+        Classes.EscapeTime = EscapeTime.Normal;
+    }
+
+    private async Task OnTheMove()
+    {
+        async Task Run(string action, int then)
+        {
+            await Face(Vector3.Forward * 6.5f);
+            _landing = null;
+            Input.ActionPress("forward");
+            Input.ActionPress("sprint");
+            await Until(() => _player.GlobalPosition.DistanceTo(_foe.GlobalPosition) < 2.3f, 120);
+            Label = _kit.Label(action == "grap_palm" ? PadSlot.X : action == "grap_grab" ? PadSlot.B : PadSlot.Y);
+            await Press(action, 8);
+            Input.ActionRelease("forward");
+            Input.ActionRelease("sprint");
+            await Frames(then);
+        }
+        await Run("grap_palm", 20);
+        Check("Clothesline at a run", Label == "Clothesline" && Dealt == 14f && _foe.Combatant.Floored > 0f, $"{Label}, {Dealt:0} damage");
+        await Run("grap_charge", 30);
+        Check("Dropkick at a run", Label == "Dropkick" && Dealt == 18f && _foe.Combatant.Floored > 0f, $"{Label}, {Dealt:0} damage");
+        await Run("grap_grab", 45);
+        Check("Running tackle ends in full mount", Label == "Running tackle" && Hold.Ground == GroundPosition.FullMount && Dealt == 18f, $"{Label}, {Hold.Ground}, {Dealt:0} damage");
+
+        await Face(Vector3.Forward * 1.3f);
+        Input.ActionPress("right");
+        await Press("grap_dodge", 5);
+        Input.ActionRelease("right");
+        await Until(() => Classes.CanAct, 90);
+        string label = _kit.Label(PadSlot.B);
+        Vector3 to = _foe.GlobalPosition - _player.GlobalPosition;
+        _foe.GlobalPosition = _player.GlobalPosition + to.Normalized() * 1.1f;
+        await Press("grap_grab", 60);
+        Check("Rock Bottom off a dodge", label == "Rock Bottom" && Dealt == 26f && _foe.Combatant.Floored > 0f, $"{label}, {Dealt:0} damage");
+
+        await Face(Vector3.Forward * 2f);
+        _foe.Combatant.Floored = 5f;
+        _player.GlobalPosition = Open + Vector3.Up * 4f;
+        await Frames(4);
+        label = _kit.Label(PadSlot.Y);
+        await Press("grap_charge", 90);
+        Check("Flying elbow from a height", label == "Flying elbow" && Dealt >= 30f, $"{label}, {Dealt:0} damage");
+    }
+
+    private string Label;
+
+    private async Task Minds()
+    {
+        await Face(Vector3.Forward * 3f);
+        await Press("grap_taunt", 5);
+        Check("Taunt throws them off balance", _foe.Combatant.Exposed > 0f && _foe.Combatant.Yielded <= 0f, $"{_foe.Combatant.Exposed:0.0} s");
+        await Face(Vector3.Forward * 3f);
+        _foe.Combatant.Health = 12f;
+        await Frames(400);
+        await Press("grap_taunt", 10);
+        Check("The beaten give up", _foe.Combatant.Yielded > 0f && _foe.Current == "yield", _foe.Current);
+        Self.Stats.Charisma = 1;
+        _foe.Combatant.Yielded = 0f;
+        await Frames(400);
+        await Press("grap_taunt", 10);
+        Check("Not to someone without charisma", _foe.Combatant.Yielded <= 0f, "keeps fighting");
+        Self.Stats.Charisma = 8;
+
+        async Task<bool> Warned(int wisdom, string word)
+        {
+            Self.Stats.Wisdom = wisdom;
+            await Grab(Level);
+            bool said = false;
+            while (Hold.Victim != null) { said |= _kit.Status.Contains(word); await Frames(1); }
+            Self.Stats.Wisdom = 8;
+            return said;
+        }
+        Check("Wisdom feels an escape coming", await Warned(15, "GETTING LOOSE") && !await Warned(1, "GETTING LOOSE"), "at 15, not at 1");
+        await Face(Near, mode: DummyMode.Attack);
+        bool blow = await Until(() => _kit.Status.Contains("BLOW COMING"), 200);
+        Check("Wisdom feels a blow coming", blow, "before it lands");
+    }
+
+    // --- helpers
+
+    private void Look(float degrees) { _player.Camera.ResetPitch(); _player.Camera.AddPitch(Mathf.DegToRad(degrees)); }
+
+    private async Task Mounted(GroundPosition place)
+    {
+        await Grab(Level);
+        Input.ActionPress("grap_shoulder");
+        await Frames(75);
+        Input.ActionRelease("grap_shoulder");
+        while (Hold.Victim != null && Hold.Ground != place) await Press("grap_suplex", 32);
+        _foe.Combatant.Health = 100f;
+    }
+
+    private async Task Grab(float pitch, float yaw = Mathf.Pi, DummyMode mode = DummyMode.Idle, int settle = 25)
+    {
+        await Face(Near, yaw, mode);
+        Look(pitch);
+        await Press("grap_grab", settle);
+        Look(Level);
+        _foe.Combatant.Health = 100f;
+        _landing = null;
+    }
+
+    private async Task Press(string action, int then) { Input.ActionPress(action); await Frames(1); Input.ActionRelease(action); await Frames(then); }
+
+    private async Task Face(Vector3 offset, float yaw = Mathf.Pi, DummyMode mode = DummyMode.Idle)
+    {
+        if (IsInstanceValid(_foe)) { _foe.QueueFree(); await Frames(2); }
+        Classes.StandDown();
+        foreach (var a in InputMap.GetActions()) if (!a.ToString().StartsWith("ui_")) Input.ActionRelease(a);
+        _player.Rotation = Vector3.Zero;
+        _player.GlobalPosition = Open;
+        _player.Velocity = Vector3.Zero;
+        _player.Motor.CancelAll();
+        Look(Level);
+        await Frames(1);
+        Self.Restore();
+        _foe = Fighter(Open + offset, yaw, mode);
+        await Frames(10);
+        await Press("shared_lock", 25);
+    }
+
+    private CombatDummy Fighter(Vector3 at, float yaw, DummyMode mode = DummyMode.Idle)
+    {
+        var dummy = new CombatDummy { Mode = mode, Position = at, Rotation = new Vector3(0f, yaw, 0f) };
+        _scene.AddChild(dummy);
+        return dummy;
+    }
+
+    private async Task<CsgBox3D> Wall(float ahead)
+    {
+        var wall = new CsgBox3D { Size = new Vector3(6f, 3f, 0.4f), UseCollision = true };
+        _scene.AddChild(wall);
+        wall.GlobalPosition = Open + new Vector3(0f, 1.5f, -ahead - 0.2f);
+        await Frames(3);
+        return wall;
+    }
+
+    private void Check(string name, bool ok, string detail)
+    {
+        GD.Print($"{(ok ? "PASS" : "FAIL")}  {name} ({detail})");
+        if (!ok) _failures++;
+    }
+
+    private async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
+
+    private async Task<bool> Until(Func<bool> done, int frames)
+    {
+        for (int i = 0; i < frames && !done(); i++) await Frames(1);
+        return done();
+    }
+}

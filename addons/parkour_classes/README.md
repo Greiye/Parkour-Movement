@@ -16,11 +16,11 @@ The same in every class: left stick moves, **A** jumps, vaults and climbs, **R3*
 
 | Button | Traversal | Fighter | Fighter, RT held | Rogue | Rogue, LT held | Grappler | Grappler, holding someone |
 |---|---|---|---|---|---|---|---|
-| X | Dash | Light attack, 3-hit chain | Spin | Off hand | | Palm strike | Throw (toward the stick) |
-| Y | Free-running | Heavy attack | Leap | Main hand | | Shoulder charge | Slam |
-| B | Slide, crouch, drop | Two-handed shove | Bash | Takedown from behind, else shove | | Grab | Drop |
-| RB | Flip | Dodge roll | Dodge roll | Sidestep | Sidestep | Dodge roll | Suplex |
-| LB | Ragdoll | War cry | Throw knife | | | Disarm, when they have a weapon | |
+| X | Dash | Light attack, 3-hit chain | Spin | Off hand | | Palm strike. Running: clothesline | Throw (toward the stick) |
+| Y | Free-running | Heavy attack | Leap | Main hand | | Shoulder charge. Running: dropkick. Off a height: flying elbow | Slam |
+| B | Slide, crouch, drop | Two-handed shove | Bash | Takedown from behind, else shove | | Grab what you aim at. Running: tackle. Off a dodge: Rock Bottom. At someone down: mount | Drop |
+| RB | Flip | Dodge roll | Dodge roll | Sidestep | Sidestep | Dodge roll | Suplex. From behind: belly-to-back throw |
+| LB | Ragdoll | War cry | Throw knife | | | Taunt. Disarm, when they have a weapon | Spinebuster |
 | LT | | Guard | | Aim knives | | Guard | Pin |
 | RT | | Skills (hold) | | | Throw knife | Command grab | Lift overhead: X then hurls, Y slams down |
 | L3 | Sprint | Sprint | Sprint | Stealth | Stealth | Sprint | Sprint |
@@ -56,9 +56,38 @@ Shoves, bashes, cries, grabs and throws teach nothing.
 Without a class or with weapons away, running into someone shoves them with both hands (`Shover`). It costs stamina, and for 1.2 s
 after it a hit on the one who shoved does half as much again (`Combatant.Exposed`, `CombatRules.ExposedMult`).
 
+## Character stats
+
+`Combatant.Stats` (`CharacterStats`) rates Strength, Endurance, Wisdom and Charisma from 1 to 20 beside the motor's Agility. 8 is normal and changes nothing.
+
+| | At 1 | At 20 | What it does |
+|---|---|---|---|
+| Strength | Throws x0.7, grip x0.6 | x1.6, x1.8 | Throw speed and damage, how slowly they escape, the heaviest `Weight` that goes overhead (a quarter of the rating) |
+| Endurance | Stamina cost x1.4, holds x0.6 | x0.5, x2 | Stamina spent and regained, how long a hold lasts |
+| Wisdom | No warning | 1.9 s | How early an escape or a blow is announced |
+| Charisma | 2% health | 40% | The health under which a taunted enemy gives up |
+
+## Wrestling
+
+Where you aim is what you grab: level for the torso, up for the head, down for the wrists, further down for the ankles.
+
+| | X | Y | RB | LB | RT |
+|---|---|---|---|---|---|
+| Torso | Throw | Slam | Suplex | Spinebuster | Lift overhead |
+| Head | Headbutt | Snapdown | Headlock takeover | | Ram ahead, into a wall |
+| Wrists | Whip into walls and people | Arm drag, to their back | | Take the weapon | |
+| Ankles | Giant swing, X again lets go | | | | |
+| On the ground | Punch | Elbow | Next position | Pull them up | Take the back |
+
+B lets go or stands up, and LT pins. Grabbing the ankles takes them off their feet and drags them.
+Keep the button of a takedown held to go down with them: half guard, then side control, then full mount. When they buck you off you drop to half guard, and from there they get out.
+No chokes and no joint locks.
+
+`ClassController.EscapeTime` sets how fast enemies get out: `Never` (for testing), `Slow`, `Normal` or `Fast`. It and the four stats are in the demo's pause menu.
+
 ## Being held and thrown
 
-`Combatant.HeldPose` and `HeldPoseWeight` say where the model of someone being held goes, and `Floored` how long they stay on their back.
+`Combatant.HeldPose` and `HeldPoseWeight` say where the model of someone being held goes, `HeldClip` how it lies, `Floored` how long they stay down and `FaceDown` which way up.
 `demo/CombatDummy.cs` shows how to follow them.
 
 ## Weight
