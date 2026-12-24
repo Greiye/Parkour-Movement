@@ -165,7 +165,7 @@ Standing or walking close to a wall, the near hand goes to it and walks along. `
 
 - **Pistol:** 12 rounds, reloads itself. Works in every move, limp included: where a move needs a hand, the left one does it. From a ledge you hang by the left hand and turn out to aim, which tires you faster (`OneHandedDrain`, 1.6). Only lying knocked down stops it.
 - **Knife:** attack slashes twice, then stabs. Aiming holds it by the blade beside the ear, and attack then throws it; you carry three, or any number with `InfiniteKnives` (the last `MostKnivesOut`, 20, stay in the world). A knife drops out of a target after 3 seconds.
-- **Weapon and fight sounds:** `HitSounds` plays recordings (CC0, see `sounds/CREDITS.md`). Set `Weapons.Sounds` to one and shots, reloading, drawing, swings, thrown knives, the hammer and whatever they hit are heard by themselves. What is hit goes by metadata `surface` on it or its parents: `metal`, `wood`, `body` (someone), or else stone. Voices, scuffles and falls are for the host to play with `Play` and `Say`, as in `demo/DemoPlayer.cs`. `HitSounds.Names` lists them all.
+- **Weapon and fight sounds:** `HitSounds` plays recordings (CC0, see `sounds/CREDITS.md`). Set `Weapons.Sounds` to one and shots, reloading, drawing, swings, thrown knives, the hammer and whatever they hit are heard by themselves. What is hit goes by metadata `surface` on it or its parents: `metal`, `wood`, `body` (someone), or else stone. Voices, scuffles, falls and what the classes make (`ClassController.Heard`) are for the host to play with `Play` and `Say`, as in `demo/DemoPlayer.cs`. `HitSounds.Names` lists them all.
 - **Hammer:** slow and heavy, 45 damage. It cannot be thrown.
 - **Knife as a handhold:** a knife stuck in a wall can be grabbed like a ledge. Jump again to reach the next knife or ledge, or to spring up. Attack beside it, or while hanging from it, pulls it out. Knives on the ground are picked up by walking over them.
 
@@ -237,7 +237,7 @@ Every room is laid with [props](#props) at random: tables with chairs, stools an
 `res://tests/campaign_test.tscn` tests it (parts 1 to 4).
 
 ## Weapon crafting
-`addons/weapon_crafting/` needs only `WeaponFamiliarity.cs` from `parkour_weapons`: pull a handle to length, whittle it or a club head, knap a flint blade or groove a hammerstone, and bind them. Or pull and string a bow. The **Weapon crafting** module opens its workshop (`demo/Workshop.cs`).
+`addons/weapon_crafting/` needs only `WeaponFamiliarity.cs` from `parkour_weapons`: pull a handle to length, whittle it or a club head, knap a flint blade or groove a hammerstone, and bind them. Or pull and string a bow. The **Weapon crafting** module opens its workshop (`demo/Workshop.cs`). `WeaponBench.Heard` names the sound of each thing done at it.
 
 | Place | Mouse and keys |
 |---|---|
@@ -266,6 +266,8 @@ To give another weapon its own shape and numbers, set `WeaponItem.Made`. `core/`
 Enemies can have the same classes. Turn on *Fighting enemies* in the pause menu, or go to the station *Enemies that fight*: they wear the class's shirt over red pants, chase, take turns attacking, block and dodge. The menu sets their class, number, health, damage, speed, aggression and more. Nothing is kept after quitting.
 
 Allies with classes can fight beside you. Turn on *Allies* in the pause menu, or go to the station *Allies beside you*. A green ring at the feet and a green arrow overhead mark them. They follow you, fight whoever you fight, keep out of your way and get up 8 seconds after they are beaten. You can't hurt each other. The menu sets their class, number, targets, how close they follow and how far off they fight, and has the enemies' sliders for them too.
+
+**Fight music:** `FightMusic` plays war drums for as long as a fight lasts. Give it `Classes`, and tell it of each blow with `Stir(damage)`: the first brings in a low layer, and the full drums come on top as it gets hard or health runs low. Set `Threatened` while someone is after the player. Put your own two loops of equal length in `Low` and `High`.
 
 ## Buildings from the BuildingModule
 `addons/building_module/` loads what the [BuildingModule](https://github.com/Greiye/BuildingModule) sandbox exports (`.building.json`, the same files Iron Sparrow uses) or a bare save from it. It stands alone and needs neither this module nor the other addons.
@@ -337,12 +339,12 @@ Turn it off with **Stamina** in the pause menu, or `UseStamina`. `StaminaUse`, `
 
 ## Looking, breathing, sound and impact
 - **`UpperBody`** turns the head, neck and chest toward `ViewDirection`, glances up at a wall ahead, and breathes harder the more tired they are. Add it to the skeleton before any `HandIK`. Set `Attention` to 0 while aiming or in first person.
-- **`MoveSounds`** plays footsteps when a foot really comes down, landings, slides, cloth, grabs, climbing holds, crawling, zip lines, wind, effort and tired breathing. Set metadata `surface` on a collider or its parent to `stone`, `metal`, `wood`, `grass`, `gravel` or `wet`. `Played` gives each sound's name and place, e.g. for guards to hear. `Voice` and `Wind` turn those two off. The motor doesn't make the jump itself, so call `Play("jump")` when your controller does. `PlayFor(someone, "step_stone")` gives others footsteps too.
+- **`MoveSounds`** plays footsteps when a foot really comes down, landings, slides, cloth, grabs, hands along ledges, bars and pipes, stumbles, crawling, zip lines, wind, effort and tired breathing. Set metadata `surface` on a collider or its parent to `stone`, `metal`, `wood`, `grass`, `gravel` or `wet`. `Played` gives each sound's name and place, e.g. for guards to hear. `Voice` and `Wind` turn those two off. The motor doesn't make the jump itself, so call `Play("jump")` when your controller does. `PlayFor(someone, "step_stone")` gives others footsteps too.
   - The recordings are in `addons/parkour_movement/sounds`, all CC0 (see its `CREDITS.md`). Each sound picks from numbered takes (`roll_01.wav`, `roll_02.wav`…), so add or delete takes freely. `MoveRecordings.cs` lists them with their levels.
   - Put a stream in `Replace` to override one sound. Clear `Recordings` or delete the folder to go back to simple synthesised sounds.
 - **`ImpactFx`** adds dust, a small camera knock and controller rumble to landings, skids and crashes. `Dust` and `Shake` turn them off, and `Knock` shakes for something of your own. Blows have [impact of their own](addons/parkour_classes/README.md#hit-impact).
 
-The pause menu has switches for sounds, grunts, the hall's ambience, and for shake and rumble.
+The pause menu has switches for sounds, grunts, menu clicks, the hall's ambience and the level of the fight music, and for shake and rumble.
 
 ## Input forgiveness
 A jump pressed up to 0.12 s after running off an edge still counts (`LateJumpTime`), and a jump or slide pressed up to 0.15 s before landing happens on landing (`EarlyPressTime`). This covers every move that starts with the button on the ground. Your controller should do its plain jump when `Step()` returns `Jump`.

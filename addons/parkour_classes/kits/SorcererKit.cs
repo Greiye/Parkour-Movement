@@ -108,7 +108,7 @@ public class SorcererKit : ClassKit
         {
             Mana -= 4f;
             Host.Recover(0.24f);
-            Host.Sound("swing", Host.Chest, -4f, 1.7f);
+            Host.Sound("spell_bolt", Host.Chest, -3f);
             Shoot(new HitInfo { Damage = 4f, Poise = 3f, Burn = _burning > 0f ? 1.5f : 0f }, BoltSpeed, _burning > 0f ? CombatFx.Fire : CombatFx.Arcane, 0.06f);
             if (_gathering) Ring = Mathf.Min(1f, Ring + 0.1f);
         }
@@ -136,7 +136,7 @@ public class SorcererKit : ClassKit
         if (Ring >= Burst)
         {
             CombatFx.Burst(Self.Body.GetParent(), Host.Chest, CombatFx.Arcane, 60, 7f);
-            Host.Sound("slam", Host.Chest);
+            Host.Sound("spell_burst", Host.Chest, 2f, 0.85f);
             Mana = Mathf.Max(0f, Mana - 40f);
             Drop();
             Self.Suffer(Mathf.Min(15f, Self.Health - 1f));
@@ -157,8 +157,8 @@ public class SorcererKit : ClassKit
         Host.Recover(0.25f);
         var color = _burning > 0f ? CombatFx.Fire : over ? CombatFx.Blood : sweet ? CombatFx.Gold : CombatFx.Arcane;
         var hit = new HitInfo { Damage = power, Poise = power * 0.7f, Knockback = 2f + 4f * ring, Burn = _burning > 0f ? 3f : 0f };
+        Host.Sound(_burning > 0f ? "spell_fire" : "spell_cast", Host.Chest, sweet ? 1f : -1f, sweet ? 1.12f : 0.95f);
         _burning = 0f;
-        Host.Sound("ring", Host.Chest, -4f, sweet ? 1.3f : 0.9f);
         switch (Now)
         {
             case Form.Bolt: Shoot(hit, BoltSpeed, color, 0.08f + 0.12f * ring, pierces: over ? 3 : 0); break;
@@ -195,6 +195,6 @@ public class SorcererKit : ClassKit
         CombatFx.Beam(body.GetParent(), from + Vector3.Up, body.GlobalPosition + Vector3.Up, CombatFx.Arcane, 0.4f, 0.12f);
         CombatFx.Burst(body.GetParent(), from + Vector3.Up, CombatFx.Arcane, 30, 3f);
         CombatFx.Burst(body.GetParent(), body.GlobalPosition + Vector3.Up, CombatFx.Arcane, 30, 3f);
-        Host.Sound("swing", body.GlobalPosition, 0f, 0.6f);
+        Host.Sound("spell_blink", body.GlobalPosition + Vector3.Up);
     }
 }

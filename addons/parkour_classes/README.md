@@ -183,6 +183,8 @@ A move of a class can go through the same blade: `Sword.Do(from, work)` is a cut
 
 ## Music
 
+The other classes fight to `FightMusic`: war drums that build as the fight gets hard. It makes way for a Bard in combat stance.
+
 The Bard's notes are real ones, written on a staff in the top right corner. Fighting notes are the root, third and fifth of the bar's chord (C, Am, F, G), and each song is a tune.
 **L3** (Z) turns the buttons into an instrument, with or without an enemy near, and back. The first four notes of a song cast it: March 1 3 4 5, Anthem 3 3 4 5, Lullaby 3 3 5 3, Drums 1 5 1 5, from any note.
 

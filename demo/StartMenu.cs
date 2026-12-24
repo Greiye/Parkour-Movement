@@ -76,6 +76,7 @@ public partial class StartMenu : Control
     {
         PauseMenu.UsePad();
         Lay();
+        MenuSounds.Hear(this);
         if (_started) return;
         _started = true;
         PadButtons.NintendoStyle = true;    // as the map has it
