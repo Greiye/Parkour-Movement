@@ -202,6 +202,7 @@ public partial class DemoPlayer : CharacterBody3D
         WoundMarks.On(Classes.Self, Weapons.Skeleton);
         AddChild(new StrikeArms { Classes = Classes, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton });
         AddChild(new GrabGlow { Classes = Classes });
+        LimpLimbs.On(Classes.Self, Weapons.Skeleton);
         AddChild(SwordArms = new SwordArms { Sword = Classes.Sword, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
         AddChild(new KitProps { Classes = Classes, Skeleton = Weapons.Skeleton });
         Hud.GetParent().AddChild(Pad = new PadPanel
@@ -351,9 +352,9 @@ public partial class DemoPlayer : CharacterBody3D
         return sound;
     }
 
-    public static readonly string[] ClassNames = { "None", "Fighter", "Rogue", "Ranger", "Monk", "Boxer", "Taekwondo", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Grappler" };
+    public static readonly string[] ClassNames = { "None", "Fighter", "Rogue", "Ranger", "Monk", "Boxer", "Taekwondo", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Grappler", "Jiu-Jitsu" };
 
-    public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(),
+    public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(), "Jiu-Jitsu" => new JiuJitsuKit(),
         "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Taekwondo" => new TaekwondoKit(),
         "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), _ => null };
 
@@ -361,13 +362,13 @@ public partial class DemoPlayer : CharacterBody3D
     {
         Classes.Use(KitNamed(name));
         CombatDummy.Dress(Visual, Classes.Kit?.Definition.Shirt);
-        if (Classes.Kit is not GrapplerKit grappler) return;
+        if (Classes.Kit is not IHolds grappler) return;
         grappler.Hold.Taken += () => HitSounds.Play("seize", GlobalPosition + Vector3.Up * 1.2f);
         grappler.Hold.MoveStarted += move =>
         {
             HitSounds.Play("scuffle", GlobalPosition + Vector3.Up);
             Animator.Sounds.Say("effort");
-            Flash(Hold.NameOf(move));
+            Flash(grappler.NameOf(move));
             if (move is HoldMove.Suplex or HoldMove.BellyToBack) Animator.Suplex(grappler.Hold.SuplexTime);
             else if (grappler.Hold.ClipOf(move) is { } clip) Animator.Wrestle(clip, grappler.Hold.TimeOf(move) / 0.55f);
         };
@@ -384,9 +385,15 @@ public partial class DemoPlayer : CharacterBody3D
         grappler.Hold.Pinned += against => { Flash(against == Against.Wall ? "Wall pin" : "Over the edge"); HitSounds.Play(against == Against.Wall ? "body_fall" : "seize", GlobalPosition + Vector3.Up * 1.2f); };
         grappler.Hold.Cracked += foe => { if (foe.Yielded > 0f) Flash("They give up"); };
         grappler.Hold.Landed += _ => { HitSounds.Play("slam", GlobalPosition + Vector3.Up * 0.3f, 2f); HitSounds.Play("body_fall", GlobalPosition + Vector3.Up * 0.3f, -2f); };
-        grappler.Slammed += foe => { HitSounds.Play("slam", foe.Body.GlobalPosition, 2f); HitSounds.Play("body_fall", foe.Body.GlobalPosition, -2f); };
-        grappler.Disarmed += foe => { Flash("Disarm"); HitSounds.Play("ring", foe.Body.GlobalPosition + Vector3.Up, -3f, 1.2f); };
+        grappler.Hold.LockedOn += what => { Flash(what.Name); HitSounds.Play("seize", GlobalPosition + Vector3.Up * 0.6f, 0f, 0.85f); Animator.Sounds.Say("effort"); };
+        grappler.Hold.Snapped += (_, foe, zone) => { Flash(zone switch { BodyZone.LeftArm => "Left arm", BodyZone.RightArm => "Right arm", BodyZone.LeftLeg => "Left leg", _ => "Right leg" } + " broken"); Crack(foe); };
+        grappler.Hold.Finished += (what, foe) => { Flash(what.Ends == LockEnd.Choke ? "Out cold" : "Neck broken"); if (what.Ends == LockEnd.Twist) Crack(foe); };
+        if (grappler is not GrapplerKit wrestler) return;
+        wrestler.Slammed += foe => { HitSounds.Play("slam", foe.Body.GlobalPosition, 2f); HitSounds.Play("body_fall", foe.Body.GlobalPosition, -2f); };
+        wrestler.Disarmed += foe => { Flash("Disarm"); HitSounds.Play("ring", foe.Body.GlobalPosition + Vector3.Up, -3f, 1.2f); };
     }
+
+    private void Crack(Combatant foe) => HitSounds.Play("punch", foe.Body.GlobalPosition + Vector3.Up * 0.5f, 3f, 1.9f);
 
     // The practice enemies, there with a class or without
     [Export] public bool Enemies
@@ -480,7 +487,7 @@ public partial class DemoPlayer : CharacterBody3D
         Classes.Sprinting = IsSprinting;
         (Classes.AimPitch, Classes.Running) = (Camera.Pitch, IsSprinting && new Vector2(v.X, v.Z).Length() > BaseRunSpeed * 0.8f);
         Classes.Tick(dt, wishDir);
-        Motor.StayDown = Classes.Self.Crawling;
+        Motor.MustCrawl = Classes.Self.Crawling;
         KeepHold();
         _sinceHurt += dt;
         if (!Classes.Self.IsAlive)

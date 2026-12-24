@@ -24,7 +24,7 @@ public partial class GrabGlow : Node
 
     public override void _PhysicsProcess(double delta)
     {
-        var now = (Classes.Kit as GrapplerKit)?.Grabbable;
+        var now = (Classes.Kit as IHolds)?.Grabbable;
         if (now == Lit) return;
         foreach (var mesh in _lit) if (IsInstanceValid(mesh)) mesh.MaterialOverlay = null;
         _lit.Clear();

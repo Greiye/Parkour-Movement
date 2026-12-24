@@ -127,13 +127,13 @@ public partial class Hold : Node
     private void LetGo(bool flying)
     {
         if (Victim is not { } victim) return;
-        Victim = null;
+        (Victim, Locked) = (null, null);
         Unpress();
         (Pinning, Ground) = (false, GroundPosition.None);
         Fighter.Resting = true;
         if (IsInstanceValid(victim))
         {
-            (victim.HeldBy, victim.HeldClip) = (null, "");
+            (victim.HeldBy, victim.HeldClip, victim.HeldPace) = (null, "", 0f);
             victim.Carried = flying;
             Move = HoldMove.Front;
             if (!flying) Ignore(victim, false);
@@ -167,12 +167,14 @@ public partial class Hold : Node
             Victim.Marked = Mathf.Max(Victim.Marked, 0.2f);
             if (Fighter.Stamina <= 0f) { if (Ground == GroundPosition.None) { Release(); return; } Pinning = false; }
         }
-        else if (tires && !IsBusy && Ground == GroundPosition.None && HeldFor > LongestHold * Fighter.Stats.HoldTime) { Release(); return; }
+        else if (tires && !IsBusy && Ground == GroundPosition.None && Locked == null && HeldFor > LongestHold * Fighter.Stats.HoldTime) { Release(); return; }
 
         _moveTime += dt;
-        Victim.HeldClip = ClipHeld;
+        (Victim.HeldClip, Victim.HeldPace) = (ClipHeld, Locked != null ? 1f / LockTime : 0f);
         if (!IsBusy && Struggle(dt)) return;
+        if (Locked != null && Squeeze(dt)) return;
         Vector3 ahead = Fighter.Facing;
+        if (Locked != null && Ground == GroundPosition.None) { StandLocked(ahead, dt); return; }
         if (Move == HoldMove.Front && Ground == GroundPosition.None) { if (!Pressing(ahead, dt)) Drag(ahead, dt); return; }
         (_where, _pull, _tip, _tipping, Victim.Lean) = (null, Vector3.Zero, Vector3.Zero, Vector3.Zero, Victim.Lean * Mathf.Exp(-12f * dt));
         if (Falls.TryGetValue(Move, out var fall)) { Falling(fall); return; }
@@ -195,7 +197,7 @@ public partial class Hold : Node
     private float Reach => Part switch { BodyPart.Head => 0.25f, BodyPart.Wrists => 0.3f, BodyPart.Ankles => 0.65f, _ => 0f };
 
     // How they look meanwhile. Empty is their own business
-    private string ClipHeld => Ground switch
+    private string ClipHeld => Locked != null ? LockedClip : Ground switch
     {
         GroundPosition.BackControl => "held_front",
         not GroundPosition.None => "held_guard",
@@ -224,7 +226,7 @@ public partial class Hold : Node
                 GroundPosition.HalfGuard => 1.2f, GroundPosition.FullMount => 0.8f, GroundPosition.BackControl => 0.75f, GroundPosition.SideControl => 1f,
                 _ => Move == HoldMove.Overhead ? 0.6f : Part switch { BodyPart.Head => 0.9f, BodyPart.Wrists => 1.3f, BodyPart.Ankles => 0.8f, _ => Behind ? 0.7f : 1f },
             };
-            return EscapeRate * time * place * (Pinning ? 0.5f : 1f) * (0.6f + 0.4f * Victim.Stamina / 100f) * Victim.Stats.Grip / Fighter.Stats.Grip * (Fighter.Cows(Victim) ? 0.35f : 1f);
+            return EscapeRate * time * place * (Pinning ? 0.5f : 1f) * (Locked != null ? LockedEscape : 1f) * (0.6f + 0.4f * Victim.Stamina / 100f) * Victim.Stats.Grip / Fighter.Stats.Grip * (Fighter.Cows(Victim) ? 0.35f : 1f);
         }
     }
 

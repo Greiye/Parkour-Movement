@@ -261,7 +261,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         Vector3 At(int bone) => _skeleton.GetBoneGlobalPose(bone).Origin * _skeleton.GlobalBasis.Scale.X;
         Basis turned = Combatant.HeldPose.Basis.Orthonormalized();
         Vector3 middle = Combatant.HeldPose.Origin + turned * At(hips), spine = At(neck) - At(hips);
-        if (Combatant.FaceDown) OneShot("fall_front", 3.84f, 3.85f, 0.05f, 0f); else OneShot("fall_back", 0.55f, 0.56f, 0.05f, 0f);
+        _onFront = Combatant.FaceDown;
+        if (_onFront) OneShot("fall_front", 3.84f, 3.85f, 0.05f, 0f); else OneShot("fall_back", 0.55f, 0.56f, 0.05f, 0f);
         _anim.Advance(0);
         turned *= new Basis(new Quaternion((At(neck) - At(hips)).Normalized(), spine.Normalized()));
         Combatant.HeldPose = new Transform3D(turned, middle - turned * At(hips));
@@ -295,7 +296,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (Combatant is { HeldBy: not null, HeldClip: not "", IsAlive: true })
         {
             (_floored, _lock) = (false, 0f);
-            Play(Combatant.HeldClip, 0.7f + Combatant.HeldPoseWeight * 0.5f, 0.12f);
+            Play(Combatant.HeldClip, Combatant.HeldPace > 0f ? Combatant.HeldPace : 0.7f + Combatant.HeldPoseWeight * 0.5f, 0.12f);
             _lock = 0.02f;
         }
         if ((Combatant.Floored > 0f || flying) && !_floored && !IsCrawling && Combatant.HeldBy == null)

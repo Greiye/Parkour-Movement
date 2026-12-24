@@ -47,7 +47,7 @@ public partial class ParkourMotor
     public bool IsRising => _riseTimer > 0f;
     public float RiseProgress => IsRising ? Mathf.Clamp(1f - _riseTimer / ScaleDuration(RiseTime), 0f, 1f) : 0f;
 
-    public bool StayDown { get; set; }                          // can't stand: goes prone and stays there
+    public bool MustCrawl { get; set; }                          // can't stand: goes prone and stays there
 
     private float _riseTimer;
 
@@ -78,8 +78,8 @@ public partial class ParkourMotor
     private bool TryStartCrouch(ref StepResult result)
     {
         bool prone = PronePressed();
-        if (!prone && !StayDown && !Input.IsActionJustPressed(SlideAction)) return false;
-        prone |= StayDown;
+        if (!prone && !MustCrawl && !Input.IsActionJustPressed(SlideAction)) return false;
+        prone |= MustCrawl;
         StartCrouch(prone, ref result);
         return true;
     }
@@ -113,12 +113,12 @@ public partial class ParkourMotor
         result.JumpConsumed = true;
         _crouchAir = onFloor ? 0f : _crouchAir + dt;
         bool slide = Input.IsActionJustPressed(SlideAction), prone = PronePressed();
-        bool stand = !StayDown && (JumpPressed || _crouchAir > 0.15f || (IsProne ? prone : slide));
+        bool stand = !MustCrawl && (JumpPressed || _crouchAir > 0.15f || (IsProne ? prone : slide));
         Vector3 feet = Body.GlobalPosition;
         if (stand && Fits(feet)) { if (IsProne && onFloor) Rise(); else EndCrouch(); return; }
         if (IsProne && Input.IsActionJustPressed(DashAction)) TryTurnOver();
-        if (IsProne) IsProne = StayDown || (!stand && !slide); // rises as far as there is room for
-        else if (prone || StayDown) GoProne();
+        if (IsProne) IsProne = MustCrawl || (!stand && !slide); // rises as far as there is room for
+        else if (prone || MustCrawl) GoProne();
         else if (_proneHold >= 0f)
         {
             _proneHold = Input.IsActionPressed(SlideAction) ? _proneHold + dt : -1f;

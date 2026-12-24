@@ -11,7 +11,7 @@ public partial class LimpLimbs : SkeletonModifier3D
     public Combatant Whose { get; init; }
     public bool Any { get; private set; }
 
-    private const float Gravity = 9.8f, Damping = 2.2f, Thickness = 0.05f, Fastest = 9f;
+    private const float Gravity = 9.8f, Damping = 2.2f, Thickness = 0.05f, Fastest = 9f, HipBend = 1.2f, JointBend = 2.2f;
     private static readonly (BodyZone Zone, string Upper, string Lower, string End)[] Parts =
     [
         (BodyZone.LeftArm, "LeftArm", "LeftForeArm", "LeftHand"), (BodyZone.RightArm, "RightArm", "RightForeArm", "RightHand"),
@@ -91,6 +91,7 @@ public partial class LimpLimbs : SkeletonModifier3D
             {
                 limb.Joint = top + Along(limb.Joint - top, joint - root) * upper;
                 if (arm) { limb.Joint = Outside(limb.Joint, hips, spine, 0.17f); limb.Tip = Outside(limb.Tip, hips, spine, 0.19f); }
+                else limb.Joint = top + Within(limb.Joint - top, -spine, HipBend);      // a leg trails, and doesn't fold up under the belly
                 // The two ends of the lower half share the difference, so that a dragged shin pulls on the knee
                 Vector3 between = limb.Tip - limb.Joint;
                 float off = between.Length() - lower;
@@ -101,7 +102,7 @@ public partial class LimpLimbs : SkeletonModifier3D
                 limb.Tip.Y = Mathf.Max(limb.Tip.Y, floor + Thickness);
             }
             limb.Joint = top + Along(limb.Joint - top, joint - root) * upper;
-            limb.Tip = limb.Joint + Along(limb.Tip - limb.Joint, tip - joint) * lower;
+            limb.Tip = limb.Joint + Within(Along(limb.Tip - limb.Joint, tip - joint) * lower, limb.Joint - top, JointBend);
             limb.JointSpeed = ((limb.Joint - wasJoint) / h).LimitLength(Fastest);
             limb.TipSpeed = ((limb.Tip - wasTip) / h).LimitLength(Fastest);
             // Rubbing on the floor
@@ -113,6 +114,14 @@ public partial class LimpLimbs : SkeletonModifier3D
     }
 
     private static Vector3 Along(Vector3 v, Vector3 otherwise) => v.LengthSquared() > 1e-8f ? v.Normalized() : otherwise.Normalized();
+
+    // No further than this many radians from the axis
+    private static Vector3 Within(Vector3 v, Vector3 axis, float most)
+    {
+        float angle = axis.AngleTo(v);
+        Vector3 about = axis.Cross(v);
+        return angle <= most || about.LengthSquared() < 1e-8f ? v : axis.Normalized().Rotated(about.Normalized(), most) * v.Length();
+    }
 
     private static Vector3 Outside(Vector3 at, Vector3 from, Vector3 spine, float radius)
     {

@@ -93,6 +93,7 @@ public partial class Combatant : Node3D
         Vector3 chest = model.Origin + Vector3.Up;
         return new(turn * model.Basis, chest - turn * Vector3.Up - Vector3.Up * (1f - Mathf.Cos(tip)));
     }
+    public float HeldPace { get; set; }             // how fast that plays. 0 is up to the host
     public string HeldClip { get; set; } = "";      // what its limbs do in the meantime. Empty is up to the host
 
     public bool IsAlive => Health > 0f;
@@ -211,6 +212,16 @@ public partial class Combatant : Node3D
         Blow = null;
         if (Wounds.Enabled) Wounds.Take(damage, on ?? Wounds.All, false, fall);
         Lose(damage);
+    }
+
+    // Choked out, or worse. Nothing stops it
+    public void PassOut(HitInfo by)
+    {
+        if (!IsAlive) return;
+        (Blow, LastHit) = (by, BodyZone.Head);
+        float left = Health;
+        Struck?.Invoke(by, HitResult.Hit, left);
+        Lose(left);
     }
 
     private void Lose(float damage)

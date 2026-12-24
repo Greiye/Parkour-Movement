@@ -17,7 +17,7 @@ public static class PadPages
     private static PadPage Described(ClassKit kit)
     {
         var page = PadSheet.ForClass(kit);
-        if (kit is GrapplerKit grappler) grappler.Hold.Free();
+        if (kit is IHolds holds) holds.Hold.Free();
         return page;
     }
 
