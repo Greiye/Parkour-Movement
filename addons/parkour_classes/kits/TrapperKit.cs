@@ -20,7 +20,7 @@ public class TrapperKit : ClassKit
     public enum Trap { Bear, Tripwire, Launcher, Grease }
     private static readonly string[] Names = ["Bear trap", "Tripwire", "Launcher", "Grease"];
     private static readonly int[] Costs = [3, 3, 3, 2];
-    protected const float MostMaterials = 12f, Scavenge = 0.35f, LinkTime = 4f, WireLength = 6f, Reach = 1.8f, LureWait = 6f;
+    protected const float MostMaterials = 12f, Scavenge = 0.35f, LinkTime = 4f, WireLength = 6f, Reach = 1.8f, LureWait = 8f;
     protected const int MostOut = 6;
 
     private static readonly Strike
@@ -62,7 +62,7 @@ public class TrapperKit : ClassKit
     public override PadLayer[] Sheet { get; } =
     [
         PadLayer.Of("", "In combat, triggers in every move", (PadSlot.X, "Hatchet"), (PadSlot.Y, "Set: the picked trap"), (PadSlot.B, "Spring a trap by hand, or take back one close by"), (PadSlot.RB, "Dodge"),
-            (PadSlot.LB, "Next trap: tap. Hold to pick"), (PadSlot.LT, "Lure"), (PadSlot.RT, "Throw it. In a parkour move: stick it here")),
+            (PadSlot.LB, "Next trap: tap. Hold to pick"), (PadSlot.LT, "Lure: foes walk to your newest trap"), (PadSlot.RT, "Throw it. In a parkour move: stick it here")),
         PadLayer.Of("+LB", "while LB is held", (PadSlot.X, Names[0]), (PadSlot.Y, Names[1]), (PadSlot.B, Names[2]), (PadSlot.RB, Names[3])),
     ];
     public override string SheetNote => $"Stand on your own launcher and press {PadLayout.Name(PadSlot.B, true)} to use it yourself.";
@@ -192,18 +192,21 @@ public class TrapperKit : ClassKit
         Host.Recover(0.3f);
     }
 
-    // A noise that foes turn and walk to
+    // A noise that foes turn and walk to. It comes from the newest trap that is out, and is thrown when there is none.
     private void Lure()
     {
         Cool("lure", LureWait);
         Host.Recover(0.25f);
-        Shoot(new HitInfo { Damage = 1f }, 14f, CombatFx.Gold, 0.07f, 12f, ends: (at, normal, _) =>
-        {
-            at = Area.Floor(Self, at + normal * 0.2f);
-            CombatFx.Ring(Self.Body.GetParent(), at + Vector3.Up * 0.05f, 9f, CombatFx.Gold, 0.8f);
-            Host.Sound("ring", at, 2f, 1.5f);
-            foreach (var foe in Area.Within(Self, at, 9f)) (foe.Lured, foe.LuredTo) = (3f, at);
-        });
+        if (Mine.LastOrDefault(p => p.IsArmed) is { } trap) { Ring(trap.Middle); return; }
+        Shoot(new HitInfo { Damage = 1f }, 14f, CombatFx.Gold, 0.07f, 12f, ends: (at, normal, _) => Ring(at + normal * 0.2f));
+    }
+
+    private void Ring(Vector3 at)
+    {
+        at = Area.Floor(Self, at);
+        CombatFx.Ring(Self.Body.GetParent(), at + Vector3.Up * 0.05f, 9f, CombatFx.Gold, 0.8f);
+        Host.Sound("ring", at, 2f, 1.5f);
+        foreach (var foe in Area.Within(Self, at, 9f)) (foe.Lured, foe.LuredTo) = (6f, at);
     }
 
     protected static Node3D Look(Trap trap)

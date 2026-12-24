@@ -252,15 +252,16 @@ public partial class AllClassesTest : Node
         Check("Thrown trap catches", Foe.Rooted > 0f, $"rooted {Foe.Rooted:0.0}");
         await Press("trapper_lure", 60);
         await Face(Vector3.Forward * 7f);
-        await Frames(360);
+        await Frames(490);
         await Press("trapper_lure", 40);
         Check("Lure draws them", Foe.Lured > 0f, $"{Foe.Lured:0.0} s");
         await Pick(TrapperKit.Trap.Tripwire);
         await Face(new Vector3(0f, 0f, -8f), DummyMode.Idle);
         await Press("trapper_set", 30);
-        (Foe.Lured, Foe.LuredTo) = (6f, Open);
+        await Frames(490);
+        await Press("trapper_lure", 5);
         await Until(() => Foe.Floored > 0f, 400);
-        Check("Tripwire floors", Foe.Floored > 0f, $"floored {Foe.Floored:0.0}, out {kit.Out}");
+        Check("The lure walks them over the tripwire", Foe.Floored > 0f, $"floored {Foe.Floored:0.0}, out {kit.Out}");
 
         int before = kit.Out;
         await Pick(TrapperKit.Trap.Bear);
