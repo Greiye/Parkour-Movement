@@ -37,6 +37,7 @@ public partial class DemoPlayer : CharacterBody3D
     public ClassController Classes { get; private set; }
     public PadPanel Pad { get; private set; }
     public HitSounds HitSounds { get; private set; }
+    public FightMusic Music { get; private set; }
     public HitImpact Impact { get; private set; }
     public AudioStreamPlayer Ambience { get; private set; }     // the air of the hall
     private readonly List<CombatDummy> _dummies = new();
@@ -156,7 +157,7 @@ public partial class DemoPlayer : CharacterBody3D
         CollisionLayer |= Combatant.FighterLayer;
         CollisionMask |= Combatant.FighterLayer;
         Weapons.TargetLayers |= Combatant.FighterLayer;
-        var self = new Combatant { Body = this };
+        var self = new Combatant { Body = this, IsPlayer = true };
         var striker = new Striker { Fighter = self };
         AddChild(self);
         AddChild(striker);
@@ -167,6 +168,11 @@ public partial class DemoPlayer : CharacterBody3D
         AddChild(Impact = new HitImpact { Self = self, Time = SlowMotion, Impacts = Animator.Impacts, Sounds = HitSounds });
         AddChild(Ambience = new AudioStreamPlayer { Stream = Looped("res://demo/sounds/hall_loop.wav"), VolumeDb = -4f, Autoplay = true });
         Classes.StanceChanged += () => { if (Classes.Kit is RogueKit) HitSounds.Play(Classes.InCombat ? "knife_draw" : "knife_away", GlobalPosition + Vector3.Up); }; // daggers aren't one of Weapons' own
+        self.Wounds.Worsened += HearBone(self);
+        // A brawl with music under it would go over the top
+        if (AudioServer.GetBusEffectCount(0) == 0) AudioServer.AddBusEffect(0, new AudioEffectHardLimiter { CeilingDb = -1f });
+        AddChild(Music = new FightMusic { Classes = Classes });
+        Weapons.HitAt += (what, _, damage) => { if (what is CombatDummy) Music.Stir(damage); };
         Hear(striker, self);
         striker.Started += strike =>
         {
@@ -183,6 +189,7 @@ public partial class DemoPlayer : CharacterBody3D
         {
             if (result == HitResult.Evaded) return;
             _sinceHurt = 0f;
+            if (hit.Source != null) Music.Stir(damage);
             HitImpact.React(Animator.Reel, self.LastHit, hit.Direction, Mathf.Clamp(0.15f + damage / 50f, 0.15f, 0.7f) * (result == HitResult.Blocked ? 0.4f : 1f));
             if (result == HitResult.Hit) Animator.Sounds.Say("grunt");
             if (result == HitResult.Hit) Flash($"Hit{(Wounds.Enabled && self.LastHit is { } part ? $" in the {Wounds.Name(part)}" : "")}, {damage:0} damage");
@@ -211,6 +218,7 @@ public partial class DemoPlayer : CharacterBody3D
         WoundMarks.On(Classes.Self, Weapons.Skeleton);
         AddChild(new StrikeArms { Classes = Classes, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton });
         AddChild(new GrabGlow { Classes = Classes });
+        LimpLimbs.On(Classes.Self, Weapons.Skeleton);
         SetUpProps();
         AddChild(SwordArms = new SwordArms { Sword = Classes.Sword, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
         AddChild(new KitProps { Classes = Classes, Skeleton = Weapons.Skeleton });
@@ -333,21 +341,25 @@ public partial class DemoPlayer : CharacterBody3D
     private void HearSword(Sword sword)
     {
         Vector3 Chest() => sword.Fighter.Body.GlobalPosition + Vector3.Up * 1.25f;
-        sword.Swung += thrust => HitSounds.Play("swing", Chest(), -3f, thrust ? 1.15f : 0.9f);
-        sword.Cut += (foe, result, damage) => HitSounds.Play(result == HitResult.Blocked ? "clang" : "cut", foe.Body.GlobalPosition + Vector3.Up * 1.25f, 1f);
+        sword.Swung += thrust => HitSounds.Play("sword_swing", Chest(), thrust ? -2f : 0f, thrust ? 1.15f : 1f);
+        sword.DrawnChanged += drawn => { if (drawn || sword.Fighter.IsAlive) HitSounds.Play(drawn ? "sword_draw" : "sword_away", Chest()); };
+        sword.Cut += (foe, result, damage) => HitSounds.Play(result == HitResult.Blocked ? "sword_clash" : "cut", foe.Body.GlobalPosition + Vector3.Up * 1.25f, 1f);
         sword.Met += (kind, mine, at) =>
         {
-            if (mine) HitSounds.Play(kind == BladeMeeting.Parry ? "ring" : "clang", at, 1f, kind switch { BladeMeeting.Lock => 0.8f, BladeMeeting.Catch => 0.9f, BladeMeeting.Wall => 1.2f, _ => 1f });
+            if (mine) HitSounds.Play(kind switch { BladeMeeting.Parry => "sword_parry", BladeMeeting.Lock or BladeMeeting.Catch => "sword_lock", BladeMeeting.Wall => "sword_wall", _ => "sword_clash" }, at, 1f);
         };
         sword.LockEnded += won => { if (won) HitSounds.Play("scuffle", Chest()); };
-        sword.Disarmed += won => { if (won) HitSounds.Play("ring", Chest(), -2f, 1.2f); };
+        sword.Disarmed += won => { if (won) HitSounds.Play("sword_parry", Chest(), 0f, 0.92f); };
     }
+
+    private Action<string> HearBone(Combatant who) => what => { if (what.StartsWith("Broken")) HitSounds.Play("bone", who.Body.GlobalPosition + Vector3.Up); };
 
     private void HearFoe(CombatDummy foe)
     {
         if (foe.Sword != null) HearSword(foe.Sword);
+        foe.Combatant.Wounds.Worsened += HearBone(foe.Combatant);
         foe.Stepped += on => Animator.Sounds.PlayFor(foe, "step_" + on, -6f);
-        foe.Combatant.Struck += (_, result, damage) => { if (result == HitResult.Hit && damage >= 4f && foe.Combatant.IsAlive) HitSounds.Say("hurt", foe); };
+        foe.Combatant.Struck += (hit, result, damage) => { if (hit.Source == Classes.Self && result != HitResult.None) Music.Stir(damage); if (result == HitResult.Hit && damage >= 4f && foe.Combatant.IsAlive) HitSounds.Say("hurt", foe); };
         foe.Combatant.Died += () =>
         {
             HitSounds.Say("death", foe);
@@ -364,9 +376,9 @@ public partial class DemoPlayer : CharacterBody3D
         return sound;
     }
 
-    public static readonly string[] ClassNames = { "None", "Fighter", "Duelist", "Rogue", "Ranger", "Monk", "Boxer", "Karate", "Taekwondo", "Brawler", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Grappler", "Gunslinger" };
+    public static readonly string[] ClassNames = { "None", "Fighter", "Duelist", "Rogue", "Ranger", "Monk", "Boxer", "Karate", "Taekwondo", "Brawler", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Grappler", "Jiu-Jitsu Fighter", "Gunslinger" };
 
-    public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Duelist" => new DuelistKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(), "Gunslinger" => new GunslingerKit(),
+    public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Duelist" => new DuelistKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(), "Jiu-Jitsu Fighter" => new JiuJitsuKit(), "Gunslinger" => new GunslingerKit(),
         "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Karate" => new KarateKit(), "Taekwondo" => new TaekwondoKit(), "Brawler" => new BrawlerKit(),
         "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), _ => null };
 
@@ -381,7 +393,7 @@ public partial class DemoPlayer : CharacterBody3D
         {
             HitSounds.Play("scuffle", GlobalPosition + Vector3.Up);
             Animator.Sounds.Say("effort");
-            Flash(Hold.NameOf(move));
+            Flash((Classes.Kit as IHolds)?.NameOf(move) ?? Hold.NameOf(move));
             if (move is HoldMove.Suplex or HoldMove.BellyToBack) Animator.Suplex(hold.SuplexTime);
             else if (hold.ClipOf(move) is { } clip) Animator.Wrestle(clip, hold.TimeOf(move) / 0.55f);
         };
@@ -391,7 +403,10 @@ public partial class DemoPlayer : CharacterBody3D
         hold.Pinned += against => { Flash(against == Against.Wall ? "Wall pin" : "Over the edge"); HitSounds.Play(against == Against.Wall ? "body_fall" : "seize", GlobalPosition + Vector3.Up * 1.2f); };
         hold.Cracked += foe => { if (foe.Yielded > 0f) Flash("They give up"); };
         hold.Landed += _ => { HitSounds.Play("slam", GlobalPosition + Vector3.Up * 0.3f, 2f); HitSounds.Play("body_fall", GlobalPosition + Vector3.Up * 0.3f, -2f); };
-        if (Classes.Kit is not GrapplerKit grappler) return;
+        hold.LockedOn += what => { Flash(what.Name); HitSounds.Play("seize", GlobalPosition + Vector3.Up * 0.6f, 0f, 0.85f); Animator.Sounds.Say("effort"); };
+        hold.Snapped += (_, foe, zone) => { Flash(zone switch { BodyZone.LeftArm => "Left arm", BodyZone.RightArm => "Right arm", BodyZone.LeftLeg => "Left leg", _ => "Right leg" } + " broken"); Crack(foe); };
+        hold.Finished += (what, foe) => { Flash(what.Ends == LockEnd.Choke ? "Out cold" : "Neck broken"); if (what.Ends == LockEnd.Twist) Crack(foe); };
+        if (Classes.Kit is not IHolds grappler) return;
         grappler.Performed += (clip, seconds) =>
         {
             Animator.Wrestle(clip, seconds);
@@ -399,9 +414,12 @@ public partial class DemoPlayer : CharacterBody3D
             if (clip is "clothesline" or "dropkick" or "headbutt" or "taunt" or "elbow_drop") Flash(clip == "elbow_drop" ? "Flying elbow" : char.ToUpper(clip[0]) + clip[1..]);
         };
         grappler.Struck += (foe, damage) => HitSounds.Play("punch", foe.Body.GlobalPosition + Vector3.Up, damage >= 14f ? 2f : -1f, damage >= 14f ? 0.85f : 1.05f);
-        grappler.Slammed += foe => { HitSounds.Play("slam", foe.Body.GlobalPosition, 2f); HitSounds.Play("body_fall", foe.Body.GlobalPosition, -2f); };
-        grappler.Disarmed += foe => { Flash("Disarm"); HitSounds.Play("ring", foe.Body.GlobalPosition + Vector3.Up, -3f, 1.2f); };
+        if (grappler is not GrapplerKit wrestler) return;
+        wrestler.Slammed += foe => { HitSounds.Play("slam", foe.Body.GlobalPosition, 2f); HitSounds.Play("body_fall", foe.Body.GlobalPosition, -2f); };
+        wrestler.Disarmed += foe => { Flash("Disarm"); HitSounds.Play("ring", foe.Body.GlobalPosition + Vector3.Up, -3f, 1.2f); };
     }
+
+    private void Crack(Combatant foe) => HitSounds.Play("punch", foe.Body.GlobalPosition + Vector3.Up * 0.5f, 3f, 1.9f);
 
     // The practice enemies, there with a class or without
     [Export] public bool Enemies
@@ -495,7 +513,9 @@ public partial class DemoPlayer : CharacterBody3D
         Classes.Sprinting = IsSprinting;
         (Classes.AimPitch, Classes.Running) = (Camera.Pitch, IsSprinting && new Vector2(v.X, v.Z).Length() > BaseRunSpeed * 0.8f);
         Classes.Tick(dt, wishDir);
+        Motor.MustCrawl = Classes.Self.Crawling;
         KeepHold();
+        Music.Threatened = _foes.Exists(foe => foe.Combatant.IsAlive && foe.Brain.Fighting);
         _sinceHurt += dt;
         if (!Classes.Self.IsAlive)
         {

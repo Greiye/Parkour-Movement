@@ -53,7 +53,7 @@ public partial class PropHands : Node
     }
 
     // Nothing else in them
-    public bool HandsFree => Self.IsAlive && Self.HeldBy == null && Self.Stunned <= 0f && Self.Floored <= 0f && (!Classes.InCombat || Ordered) && Classes.Weapons is not { Current: not Weapon.None }
+    public bool HandsFree => Self.IsAlive && Self.LimpArms == 0 && !Self.Crawling && Self.HeldBy == null && Self.Stunned <= 0f && Self.Floored <= 0f && (!Classes.InCombat || Ordered) && Classes.Weapons is not { Current: not Weapon.None }
         && !(Motor.IsRagdolling || Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing || Motor.IsFallen || Motor.IsCrawling);
 
     public Prop Find()
@@ -77,6 +77,7 @@ public partial class PropHands : Node
     public Prop Nearest(float within)
     {
         Prop best = null;
+        if (Self.LimpArms > 0 || Self.Crawling) return null;       // couldn't pick it up
         foreach (var node in GetTree().GetNodesInGroup(Prop.Group))
             if (node is Prop { CanLift: true } prop && prop.GlobalPosition.DistanceTo(Self.Body.GlobalPosition) is var far && far < within) (best, within) = (prop, far);
         return best;

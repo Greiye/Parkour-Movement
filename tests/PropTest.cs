@@ -222,7 +222,7 @@ public partial class PropTest : Node
         Prop.Rules = new PropRules { Lie = 0.5f, Pieces = 2f };
         await Set();
         var bottle = Prop.Spawn(_scene, PropKind.Box, Open + new Vector3(0f, 0f, -2f));
-        await Frames(3);
+        await Frames(130);      // what the checks before this one left is gone by then, not halfway through the count
         int lying = Pieces;
         bottle.Shatter(Vector3.Zero, bottle.GlobalPosition);
         await Frames(3);

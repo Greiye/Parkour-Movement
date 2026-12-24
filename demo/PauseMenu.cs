@@ -112,6 +112,7 @@ public partial class PauseMenu : CanvasLayer
             entry.FocusNeighborRight = entry.GetPathTo(controls[0]);
             foreach (var control in controls) control.FocusNeighborLeft = control.GetPathTo(entry);
         }
+        MenuSounds.Hear(this);
     }
 
     // --- the options. One line each, in the group it belongs to
@@ -155,6 +156,14 @@ public partial class PauseMenu : CanvasLayer
         Rule("Chance to break a limb", 0f, 3f, 0.1f, r => r.BreakChance, (r, v) => r.BreakChance = v);
         Rule("Slowed by wounds", 0f, 1.5f, 0.1f, r => r.Handicap, (r, v) => r.Handicap = v);
         Rule("Healing speed", 0f, 5f, 0.25f, r => r.Healing, (r, v) => r.Healing = v);
+        body.AddChild(new HSeparator());
+        Toggle(body, "Broken arms and legs go limp", () => Wounds.Rules.LimpLimbs, on => Wounds.Rules.LimpLimbs = on);
+        Rule("Looseness of a limp limb", 0.25f, 3f, 0.25f, r => r.Floppiness, (r, v) => r.Floppiness = v);
+        Toggle(body, "Broken legs make them crawl", () => Wounds.Rules.Crawl, on => Wounds.Rules.Crawl = on);
+        Choice(body, () => "They crawl with", ["One broken leg", "Both legs broken"], () => Wounds.Rules.CrawlLegs - 1, i => Wounds.Rules.CrawlLegs = i + 1);
+        Rule("Crawling speed", 0.25f, 3f, 0.25f, r => r.CrawlSpeed, (r, v) => r.CrawlSpeed = v);
+        Toggle(body, "Limp limbs and crawling for you too", () => Wounds.Rules.PlayerToo, on => Wounds.Rules.PlayerToo = on);
+        Rule("Time a joint lock or choke takes", 0.25f, 3f, 0.25f, r => r.LockTime, (r, v) => r.LockTime = v);
         Press(body, "Back to the usual numbers", () => { Wounds.Rules = new(); Refresh(); });
 
         var impact = Group(left, "Hit impact");
@@ -218,6 +227,9 @@ public partial class PauseMenu : CanvasLayer
         Toggle(sound, "Movement sounds", () => animator.Sounds.Enabled, on => animator.Sounds.Enabled = on);
         Toggle(sound, "Grunts and effort", () => animator.Sounds.Voice, on => animator.Sounds.Voice = on);
         Toggle(sound, "Weapon and fight sounds", () => Player.HitSounds.Enabled, on => Player.HitSounds.Enabled = on);
+        Slide(sound, () => Player.Music.Enabled ? $"Fight music: {MusicShare():0}%" : "Fight music: off", 0, 100, 10, () => Player.Music.Enabled ? MusicShare() : 0,
+            v => { Player.Music.Enabled = v > 0; if (v > 0) Player.Music.VolumeDb = MusicFull + Mathf.LinearToDb((float)v / 100f); });
+        Toggle(sound, "Menu clicks", () => MenuSounds.Enabled, on => MenuSounds.Enabled = on);
         Choice(sound, () => "Bard's key", BardKit.KeyNames, () => BardKit.KeyIndex, i => BardKit.KeyIndex = i);
         Choice(sound, () => "Bard's scale", ["Major", "Minor"], () => BardKit.Minor ? 1 : 0, i => BardKit.Minor = i == 1);
         Choice(sound, () => "Bard's band", ["Off", "In fights", "Always"], () => (int)BardKit.Band, i => BardKit.Band = (BardBand)i);
@@ -313,6 +325,9 @@ public partial class PauseMenu : CanvasLayer
         _groups.Add((entry, page));
         return options;
     }
+
+    private const float MusicFull = -6f;      // the usual level is half of this
+    private float MusicShare() => Mathf.Round(Mathf.DbToLinear(Player.Music.VolumeDb - MusicFull) * 10f) * 10f;
 
     private const float PageWidth = 520f, LabelWidth = 250f;
 
@@ -452,6 +467,7 @@ public partial class PauseMenu : CanvasLayer
     {
         if (Visible) return;
         Visible = true;
+        MenuSounds.Play(this, "open");
         _hudWasVisible = Hud.Visible;
         Hud.Visible = false;
         GetTree().Paused = true;
@@ -468,6 +484,7 @@ public partial class PauseMenu : CanvasLayer
     public void Close()
     {
         if (!Visible) return;
+        MenuSounds.Play(this, "close");
         Visible = false;
         Hud.Visible = _hudWasVisible;
         GetTree().Paused = false;

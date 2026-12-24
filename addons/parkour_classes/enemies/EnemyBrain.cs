@@ -50,6 +50,7 @@ public sealed partial class EnemyBrain
         Self.Struck += (hit, _, _) => { if (hit.Source is { } source && source.Team != Self.Team && Self.IsAlive) Notice(source); };
         _tree = Behavior.Select(
             Behavior.When(() => !Able, Behavior.Do(_ => { Doing = Self.IsAlive ? "reeling" : ""; _hands.Stop(); })),
+            Behavior.When(() => Fighting && Lame, Behavior.Do(FightLow)),
             Behavior.When(() => _guard > 0f, Behavior.Do(Defend)),
             Behavior.When(() => _hands.Playing, Behavior.Do(Attack)),
             Behavior.When(() => Fighting && HasTurn && Tuning.Attack && _rest <= 0f, Behavior.Do(Approach)),
@@ -57,6 +58,9 @@ public sealed partial class EnemyBrain
             Behavior.When(() => Foe != null, Behavior.Do(Search)),
             Behavior.Do(GoHome));
     }
+
+    // Down on the floor or with no arm to hit with, unless it can still shoot
+    private bool Lame => Self.LimpArms == 2 || (Self.Crawling && !_book.KeepsAway);
 
     private bool Able => Self.IsAlive && Self.Stunned <= 0f && Self.HeldBy == null && !Self.Carried && Self.Yielded <= 0f && Self.Floored <= 0f;
 
@@ -144,7 +148,7 @@ public sealed partial class EnemyBrain
         if (_react < 0f || (_react -= dt) > 0f) return;
         _react = -1f;
         if (_stepping) { _stepping = false; if (Able && coming && _host.CanDodge) Step(); return; }
-        if (!Able || _guard > 0f || GD.Randf() > Tuning.BlockChance * (_blows >= 3 ? 1.6f : 1f)) return;
+        if (!Able || Lame || _guard > 0f || GD.Randf() > Tuning.BlockChance * (_blows >= 3 ? 1.6f : 1f)) return;
         bool dodge = Tuning.Dodge && _book.Dodge != null && _host.CanDodge && (!Tuning.Block || _book.Guard == null || GD.Randf() < 0.35f);
         // Only just before it lands: any sooner and the step is over by then
         if (dodge && Foe.BlowIn > StepAhead) (_stepping, _react) = (true, Foe.BlowIn - StepAhead);
@@ -167,6 +171,20 @@ public sealed partial class EnemyBrain
         if (Doing == "dodging") Wish = (_book.KeepsAway ? -ToFoe.Normalized() : ToFoe.Normalized().Rotated(Vector3.Up, Mathf.DegToRad(100f) * _turn)) * 0.9f;
         if (_host.Kit.Counter is { } answer) { _hands.Play(answer.ToString()); _guard = 0f; }
         else if (_guard <= 0f) { _hands.Stop(); _rest = Mathf.Min(_rest, 0.1f); }     // and hits back
+    }
+
+    // No class moves are left, but there are still ankles to grab. Everyone who crawls may try, whoever's turn it is
+    private void FightLow(float dt)
+    {
+        _hands.Stop();
+        (_next, _guard) = (null, 0f);
+        Doing = Self.Crawling ? "crawling" : "closing in";
+        Face = ToFoe;
+        if (_host.Striker.IsBusy) return;
+        if (ToFoe.Length() > LowBlow.Close) { if (Tuning.Chase || Here.DistanceTo(_home) < 3f) Wish = ToFoe.Normalized(); return; }
+        if (!Tuning.Attack || _rest > 0f || Self.Facing.AngleTo(ToFoe) > 0.5f) return;
+        _host.Striker.Begin(LowBlow.For(Self));
+        _rest = Tuning.Rest;
     }
 
     private void Attack(float dt)
@@ -274,7 +292,7 @@ public sealed partial class EnemyBrain
         // Fresh wishes count between looks, unless something was in the way
         Wish = _way * share;
         if (Here.DistanceTo(_was) < 0.4f * dt && Self.Body.IsOnFloor() && !_host.Striker.IsBusy) _stuck += dt; else _stuck = Mathf.Max(0f, _stuck - dt * 2f);
-        if (_stuck > 0.35f) { _stuck = -0.4f; Hop = true; _turn = -_turn; }
+        if (_stuck > 0.35f) { _stuck = -0.4f; Hop = !Self.Crawling; _turn = -_turn; }
     }
 
     private Vector3 Steer(Vector3 wish)
@@ -294,8 +312,9 @@ public sealed partial class EnemyBrain
     private bool Clear(Vector3 way)
     {
         Vector3 feet = Here;
+        float chest = Self.Crawling ? 0.4f : 1.25f;
         // At the chest: what is lower can be hopped over
-        if (Area.Ray(Self, feet + Vector3.Up * 1.25f, feet + Vector3.Up * 1.25f + way * 1.3f, out _, out _, out _)) return false;
+        if (Area.Ray(Self, feet + Vector3.Up * chest, feet + Vector3.Up * chest + way * 1.3f, out _, out _, out _)) return false;
         bool drop = !Area.Ray(Self, feet + way * 0.9f + Vector3.Up * 1.25f, feet + way * 0.9f + Vector3.Down * 1.6f, out _, out _, out _);
         return !drop || (Foe != null && Foe.Body.GlobalPosition.Y < feet.Y - 1.6f);
     }

@@ -40,7 +40,7 @@ public partial class NoEnemyTest : Node
         await Frames(2);
         Classes.Striker.Started += _ => _seen.Add("strike");
         // The Bard's beat goes on by itself
-        Classes.Heard += (name, _, volume, _) => { if (volume != -14f || name != "punch") _seen.Add(name); };
+        Classes.Heard += (name, _, _, _) => { if (name != "beat") _seen.Add(name); };
         GetTree().NodeAdded += node => { if ((node.GetParent() == scene && node is Node3D) || (node.GetParent() == _player && node is CpuParticles3D)) _seen.Add(node.GetType().Name); };
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--class="))?[8..] ?? "";
         try
@@ -177,7 +177,7 @@ public partial class NoEnemyTest : Node
         Free();
         _player.UseClass("None");
         _player.UseClass(name);
-        if (Kit is GrapplerKit grappler) grappler.Performed += (clip, _) => _seen.Add(clip);
+        if (Kit is IHolds grappler) grappler.Performed += (clip, _) => _seen.Add(clip);
         Classes.Self.Restore();
         await Place();
         await Frames(20);

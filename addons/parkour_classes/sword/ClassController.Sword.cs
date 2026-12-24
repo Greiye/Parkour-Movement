@@ -71,6 +71,12 @@ public partial class ClassController
         if (Kit.Fences && Pad != null) Wear();
         if (SwordGone > 0f && (SwordGone = Mathf.Max(0f, SwordGone - dt)) <= 0f && Kit.Fences && InCombat) SwordOut = true;
         if (Pad == null && Input.IsActionJustPressed(SwordAction)) ToggleSword();
+        // A broken sword arm, or crawling, puts it away
+        if (SwordOut && (Self.Limp(BodyZone.RightArm) || Self.Crawling))
+        {
+            SwordOut = false;
+            if (_worn) (_worn, Self.Armed, Self.Holding) = (false, false, null);
+        }
         Sword.Drawn = SwordOut && InCombat && Self.IsAlive;
         if (!Sword.Drawn) { Sword.Steering = false; return; }
         if (Weapons is { IsRaised: false } && Weapons.Current != Weapon.None) Weapons.Draw(Weapon.None);

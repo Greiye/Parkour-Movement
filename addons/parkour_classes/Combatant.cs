@@ -62,10 +62,17 @@ public partial class Combatant : Node3D
 
     public float Shield { get; set; }               // taken before health
     public float Height { get; set; } = 1.8f;       // how tall it stands just now, for what passes over the low
-    public float Pace => Rooted > 0f ? 0f : (Slowed > 0f ? CombatRules.SlowPace : 1f) * (Hasted > 0f ? CombatRules.HastePace : 1f) * Wounds.Pace;
+    public float Pace => Rooted > 0f ? 0f : (Slowed > 0f ? CombatRules.SlowPace : 1f) * (Hasted > 0f ? CombatRules.HastePace : 1f) * (Crawling ? 1f : Wounds.Pace);
     private float _burn;
 
     public Wounds Wounds { get; } = new();          // the state of each part of the body
+
+    // What breaks do to it: a limb that hangs loose, and no standing on a broken leg
+    public bool IsPlayer { get; set; }
+    private bool Maimed => !IsPlayer || Wounds.Rules.PlayerToo;
+    public bool Limp(BodyZone zone) => Wounds.Rules.LimpLimbs && Maimed && Wounds.Broken(zone);
+    public bool Crawling => IsAlive && Wounds.Rules.Crawl && Maimed && Wounds.BrokenOf(Wounds.Legs) >= Wounds.Rules.CrawlLegs;
+    public int LimpArms => (Limp(BodyZone.LeftArm) ? 1 : 0) + (Limp(BodyZone.RightArm) ? 1 : 0);
 
     public bool Hidden { get; set; }                // opponents shouldn't notice it from a distance
 
@@ -88,6 +95,7 @@ public partial class Combatant : Node3D
         Vector3 chest = model.Origin + Vector3.Up;
         return new(turn * model.Basis, chest - turn * Vector3.Up - Vector3.Up * (1f - Mathf.Cos(tip)));
     }
+    public float HeldPace { get; set; }             // how fast that plays. 0 is up to the host
     public string HeldClip { get; set; } = "";      // what its limbs do in the meantime. Empty is up to the host
 
     public bool IsAlive => Health > 0f;
@@ -208,6 +216,16 @@ public partial class Combatant : Node3D
         Blow = null;
         if (Wounds.Enabled) Wounds.Take(damage, on ?? Wounds.All, false, fall);
         Lose(damage);
+    }
+
+    // Choked out, or worse. Nothing stops it
+    public void PassOut(HitInfo by)
+    {
+        if (!IsAlive) return;
+        (Blow, LastHit) = (by, BodyZone.Head);
+        float left = Health;
+        Struck?.Invoke(by, HitResult.Hit, left);
+        Lose(left);
     }
 
     private void Lose(float damage)
