@@ -42,12 +42,7 @@ public partial class PauseMenu : CanvasLayer
         Layer = 50;
         ProcessMode = ProcessModeEnum.Always;
         Visible = false;
-        // Godot's own menu actions have no gamepad buttons by default
-        foreach (var (action, button) in new[] { ("ui_accept", JoyButton.A), ("ui_cancel", JoyButton.B) })
-        {
-            var press = new InputEventJoypadButton { ButtonIndex = button, Device = -1 };
-            if (!InputMap.ActionHasEvent(action, press)) InputMap.ActionAddEvent(action, press);
-        }
+        UsePad();
 
         var shade = new ColorRect { Color = new Color(0.04f, 0.05f, 0.07f, 0.88f) };
         AddChild(shade);
@@ -173,6 +168,9 @@ public partial class PauseMenu : CanvasLayer
         left.AddChild(_agility);
         AddFamiliarity(left);
         AddGrappling(left);
+        var modules = new Button { Text = "Main menu" };
+        modules.Pressed += () => StartMenu.Back(GetTree());
+        left.AddChild(modules);
         var quit = new Button { Text = "Quit" };
         quit.Pressed += () => GetTree().Quit();
         left.AddChild(quit);
@@ -196,6 +194,16 @@ public partial class PauseMenu : CanvasLayer
         right.AddChild(_moves);
         Sheet = new PadSheetView { SizeFlagsVertical = Control.SizeFlags.ExpandFill, Visible = false };
         right.AddChild(Sheet);
+    }
+
+    // Godot's own menu actions have no gamepad buttons by default
+    public static void UsePad()
+    {
+        foreach (var (action, button) in new[] { ("ui_accept", JoyButton.A), ("ui_cancel", JoyButton.B) })
+        {
+            var press = new InputEventJoypadButton { ButtonIndex = button, Device = -1 };
+            if (!InputMap.ActionHasEvent(action, press)) InputMap.ActionAddEvent(action, press);
+        }
     }
 
     public override void _Input(InputEvent e)
@@ -334,7 +342,7 @@ public partial class PauseMenu : CanvasLayer
     {
         WeaponIds.Clear();
         WeaponIds.AddRange(DemoPlayer.WeaponNames.Keys);
-        WeaponIds.AddRange(Player.Weapons.Items.Where(i => i.Taken).Select(i => i.Id));
+        WeaponIds.AddRange(Player.Weapons.Items.Where(i => i.Taken || i.Made != null).Select(i => i.Id));
         _weapon.Clear();
         foreach (var id in WeaponIds) _weapon.AddItem(Player.NameOf(id));
     }
