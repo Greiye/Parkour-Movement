@@ -5,7 +5,9 @@ Fifteen classes on top of `ParkourMotor`: Fighter, Rogue, Ranger, Monk, Boxer, T
 ## Two stances
 
 **Traversal** is plain parkour. **R3** locks on to the nearest opponent and draws weapons: that is **combat**, and the class takes over
-X, Y, B, RB, LB, LT and RT. Being hit draws weapons too. R3 again puts them away, and so do four quiet seconds with no target.
+X, Y, B, RB, LB, LT and RT. No opponent is needed. **LT** or **RT** (on a keyboard, either mouse button) draws and acts in the same press, and being hit draws too.
+Weapons stay out until R3 puts them away: one press with nobody near, two with someone to lock on to first. `StandDownTime` puts them away by themselves after that many quiet seconds.
+A press that can't do anything says why on the pad panel: a cooldown, no arrows, too little mana. A kit of your own does it with `WhyNot` and `Host.Say`.
 While hanging, vaulting, wall-running or climbing, the buttons are always parkour's, so B still drops from a ledge.
 
 ## Gamepad layout
@@ -22,7 +24,7 @@ The same in every class: left stick moves, **A** jumps, vaults and climbs, **R3*
 | RB | Flip | Dodge roll | Dodge roll | Sidestep | Sidestep | Dodge roll | Suplex. From behind: belly-to-back throw |
 | LB | Ragdoll | War cry | Throw knife | | | Taunt. Disarm, when they have a weapon | Spinebuster |
 | LT | | Guard | | Aim knives | | Guard | Pin |
-| RT | | Skills (hold) | | | Throw knife | Command grab | Lift overhead: X then hurls, Y slams down |
+| RT | | Skills (hold) | | Throw knife | Throw knife | Command grab | Lift overhead: X then hurls, Y slams down |
 | L3 | Sprint | Sprint | Sprint | Stealth | Stealth | Sprint | Sprint |
 
 The newer classes. LT and RT work in every move but limb climbing and going limp, so they are live in a wall run or a slide.
@@ -35,7 +37,7 @@ The newer classes. LT and RT work in every move but limb climbing and going limp
 | RB | Dodge roll | Slip toward the stick, weave without it | Sidestep | Dodge | Dodge |
 | LB | Next arrow: tap. Hold to pick | Iron stance or flow stance | Next shape: tap. Hold to pick | Next trap: tap. Hold to pick | Next part: tap. Hold to pick |
 | LT | Draw (hold) | Parry | Blink | Lure | Lure |
-| RT | Snap shot | Power (hold). In a parkour move: kick | Gather (hold), let go to cast | Throw it. In a parkour move: stick it here | Squire: throw it where it should stand |
+| RT | Snap shot | Power (hold). In a parkour move: kick | Gather (hold), let go to cast | Throw it. In a parkour move: stick it here, or throw it with nothing in reach | Squire: throw it where it should stand |
 
 | Button | Bard | Wizard | Cartomancer | Generalist | Gymnast |
 |---|---|---|---|---|---|

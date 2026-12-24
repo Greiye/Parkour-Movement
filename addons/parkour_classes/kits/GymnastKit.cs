@@ -45,7 +45,7 @@ public class GymnastKit : ClassKit
 
     public override bool TriggersInMotion => true;
     public override bool KeepsButtons => Motor.IsFlipping || Motor.IsHandstanding;
-    protected override float Memory => 0.4f;        // a press in one move is for the next
+    protected override float Memory => Motor.IsFlipping || Striker.IsBusy ? 0.4f : 0.2f;        // a press in one move is for the next
     public override string WeaponInHand => Fists;
     public override string Status => $"Routine {Score:0.0}{(Sticking ? "   STICK IT" : "")}   {(Score > 0f ? string.Join(", ", _routine.TakeLast(3)) : "")}";
 
@@ -53,7 +53,8 @@ public class GymnastKit : ClassKit
     {
         PadSlot.X => Motor.IsHandstanding ? "Heels down" : "Cartwheel kick",
         PadSlot.Y => Motor.IsHandstanding ? "Heels down" : "Handspring kick",
-        PadSlot.B => Motor.IsHandstanding ? "" : "Leg circles",
+        PadSlot.B or PadSlot.RB or PadSlot.LT or PadSlot.RT when Motor.IsHandstanding => "",
+        PadSlot.B => "Leg circles",
         PadSlot.RB => Motor.IsFlipping ? "Hold: straight, sideways twists" : "Flip dodge",
         PadSlot.LB => Motor.OnBack ? "Kip-up" : Motor.IsHandstanding ? "Come down" : "Handstand",
         PadSlot.LT => Ahead(OverRange, 50f) != null ? "Spring over" : "High flip",
@@ -69,6 +70,10 @@ public class GymnastKit : ClassKit
         PadLayer.Of("!", "in a handstand", (PadSlot.X, "Heels down on whoever is in front"), (PadSlot.LB, "Come down")),
     ];
     public override string SheetNote => "Link different moves to raise the routine. Bars, walls, vaults and ledges count. Press RT just before you touch down for half as much again.";
+
+    // Hurt limbs and tight places
+    private string No => Motor.HurtLegs > 1 ? "Not on those legs" : Motor.HurtArms > 0 ? "Not on that arm" : "No room";
+    protected override string WhyNot(string action) => action == "gym_over" && !Motor.FreeToAct ? "Only off your feet" : "";
 
     public override void Equip()
     {
@@ -167,11 +172,11 @@ public class GymnastKit : ClassKit
         if (_again && Striker.HasLanded && !Held("gym_circles")) _again = false;
         if (!Host.CanAct) return;
         Vector3 way = Toward(wishDir, 5f);
-        if (Pressed("gym_cartwheel")) { if (CartwheelKick(way, Flair)) Self.Spend(9f); }
+        if (Pressed("gym_cartwheel")) { if (Self.Stamina <= 0f || CartwheelKick(way, Flair)) Self.Spend(9f); else Host.Say(No); }
         else if (Pressed("gym_handspring")) Handspring(way);
         else if (Pressed("gym_circles") || _again) Circles();
         else if (Pressed("gym_over")) Over();
-        else if (Pressed("gym_stand")) Motor.TryHandstand();
+        else if (Pressed("gym_stand") && !Motor.TryHandstand()) Host.Say(No);
     }
 
     // Where the stick points, or at whoever is ahead, or straight on
@@ -180,7 +185,8 @@ public class GymnastKit : ClassKit
 
     private void Handspring(Vector3 way)
     {
-        if (!Self.Spend(12f) || !Motor.TryHandspring(way)) return;
+        if (!Self.Spend(12f)) return;
+        if (!Motor.TryHandspring(way)) { Host.Say(No); return; }
         float time = Motor.FlipDuration;
         Striker.Begin(TwoFeet with { Damage = TwoFeet.Damage * Flair, WindUp = time * 0.7f, Recover = time * 0.25f });
     }
@@ -205,7 +211,9 @@ public class GymnastKit : ClassKit
         Vector3 facing = Self.Facing, right = facing.Cross(Vector3.Up);
         float ahead = dir.Dot(facing), side = dir.Dot(right);
         var (kind, speed) = Mathf.Abs(side) > 0.7f ? (side > 0f ? FlipKind.SideRight : FlipKind.SideLeft, 4.4f) : ahead > 0f ? (FlipKind.Front, 4.2f) : (FlipKind.Back, 4f);
-        return Motor.TryFlip(kind, dir.Normalized() * speed, 3.9f, facing);
+        if (Motor.TryFlip(kind, dir.Normalized() * speed, 3.9f, facing)) return true;
+        Host.Say(No);
+        return false;
     }
 
     private void OnHands()
@@ -225,7 +233,7 @@ public class GymnastKit : ClassKit
         var foe = Ahead(OverRange, 50f);
         Vector3 to = foe != null ? (foe.Body.GlobalPosition - Self.Body.GlobalPosition) with { Y = 0f } : Self.Facing;
         float far = foe != null ? to.Length() : 1.5f;
-        if (!Motor.TryFlip(FlipKind.Front, to.Normalized() * Mathf.Min((far + 1.7f) / air, 5f), up, to.Normalized())) return;
+        if (!Motor.TryFlip(FlipKind.Front, to.Normalized() * Mathf.Min((far + 1.7f) / air, 5f), up, to.Normalized())) { Host.Say(No); return; }
         Self.Invulnerable = Mathf.Max(Self.Invulnerable, air * 0.7f);
         if (foe == null) return;
         (_under, _over) = (foe, air * Mathf.Clamp(far / (far + 1.7f), 0.25f, 0.6f));
@@ -250,9 +258,10 @@ public class GymnastKit : ClassKit
     // From the ground it is a tuck jump first
     private void Stick()
     {
-        if (_wait > 0f) return;
+        if (_wait > 0f) { Host.Say("Already stuck"); return; }
         bool up = !Self.Body.IsOnFloor() || Motor.IsFlipping;
-        if (!up && (!Host.CanAct || !Motor.TryFlip(FlipKind.Back, Vector3.Zero, 4f, Self.Facing))) return;
+        if (!up && (!Host.CanAct || !Motor.TryFlip(FlipKind.Back, Vector3.Zero, 4f, Self.Facing))) { Host.Say(Motor.FreeToAct ? No : "Only from a landing"); return; }
+        Host.Sound("swing", Host.Chest, -14f, 1.7f);
         _stick = up ? 0f : StickWindow * 2f;
         _air = true;
     }

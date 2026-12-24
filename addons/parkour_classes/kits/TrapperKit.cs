@@ -55,7 +55,7 @@ public class TrapperKit : ClassKit
         PadSlot.RB => "Dodge",
         PadSlot.LB => $"Next trap: {Names[(Picked + 1) % 4]}",
         PadSlot.LT => "Lure",
-        PadSlot.RT => InMotion ? "Stick it here" : "Throw it",
+        PadSlot.RT => InMotion && Touching(StickReach, out _, out _) ? "Stick it here" : "Throw it",
         _ => "",
     };
 
@@ -70,6 +70,12 @@ public class TrapperKit : ClassKit
 
     public override void Equip() => (Materials, _snares) = (MostMaterials, 0);
     public override void Unequip() { foreach (var trap in Placed.Of(Self).ToList()) trap.QueueFree(); }
+
+    protected override string WhyNot(string action) => action switch
+    {
+        "trapper_lure" => Wait("Lure", "lure"),
+        _ => "",
+    };
 
     public override void Tick(float dt, Vector3 wishDir)
     {
@@ -107,7 +113,7 @@ public class TrapperKit : ClassKit
     protected virtual void Throw()
     {
         var trap = Next;
-        if (Materials < Costs[(int)trap]) { Host.Recover(0.15f); return; }
+        if (!Afford(Costs[(int)trap])) { Host.Recover(0.15f); return; }
         Host.Recover(0.3f);
         Host.Sound("swing", Host.Chest, -3f, 0.8f);
         Shoot(new HitInfo { Damage = 2f, Poise = 5f }, 14f, CombatFx.Stone, 0.1f, 12f, look: Look(trap), ends: (at, normal, foe) => Lay(trap, foe != null ? Area.Floor(Self, at) : at, foe != null ? Vector3.Up : normal));
@@ -115,16 +121,23 @@ public class TrapperKit : ClassKit
 
     protected virtual void StickHere()
     {
-        if (!Touching(1.3f, out var at, out var normal)) return;
+        if (!Touching(StickReach, out var at, out var normal)) { Throw(); return; }
         Lay(Next, at, normal);
         Host.Recover(0.2f);
+    }
+
+    private const float StickReach = 1.3f;
+    protected bool Afford(float cost)
+    {
+        if (Materials < cost) Host.Say($"Needs {cost:0} materials");
+        return Materials >= cost;
     }
 
     // Puts one on whatever surface is there. On a wall the ground kinds work just the same: they catch whoever comes past.
     protected Placed Lay(Trap trap, Vector3 at, Vector3 up, float cost = -1f)
     {
         if (cost < 0f) cost = Costs[(int)trap];
-        if (Materials < cost) return null;
+        if (!Afford(cost)) return null;
         Materials -= cost;
         Host.StayInCombat();
         Host.Sound("clang", at, -8f, 1.4f);
@@ -177,7 +190,7 @@ public class TrapperKit : ClassKit
             if (trap.Every <= 0f) trap.Spring(trap.Near(0.8f)[0]);
             return;
         }
-        if (Close is not { } near) return;      // nobody would be caught, so it stays set
+        if (Close is not { } near) { Host.Say(Out == 0 ? "No trap is out" : "Nobody is near a trap"); return; }     // so it stays set
         if (near.Kind == Names[2])
         {
             near.Free();

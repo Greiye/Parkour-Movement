@@ -126,6 +126,14 @@ public partial class AllClassesTest : Node
         Check("X X Y string", two > 8f && Dealt - two > 9f, $"{two} then {Dealt - two}");
         await Press("monk_kick", 40);
         Check("Front kick", Foe.Health < Foe.MaxHealth - 28f, $"{Dealt}");
+        await Face(Vector3.Forward * 1.4f);
+        Hold("right");
+        await Frames(4);
+        await Tap("monk_kick");
+        bool over = await Until(() => Motor.IsCartwheelKick, 10);
+        Free();
+        await Frames(60);
+        Check("Sideways, a cartwheel kick", over && Dealt > 8f && Motor.FreeToAct, $"{over}, {Dealt}");
 
         await Face(Vector3.Forward * 1.1f, DummyMode.Attack);
         await Until(() => _foe.Striker.IsBusy, 200);
