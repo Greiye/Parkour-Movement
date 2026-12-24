@@ -32,7 +32,8 @@ public partial class ParkourMotor
     public float HandstandWalked { get; private set; }              // metres, for the hands' steps
     public bool OnOneHand { get; private set; }                     // this cartwheel is on one hand
     public bool HandSide { get; private set; }                      // and that hand is the right one
-    public bool IsCartwheelKick { get; private set; }
+    public bool IsCartwheelKick => IsCartwheel && _kick;
+    private bool _kick;
     public int BadHand { get; set; } = -1;                          // 0 left or 1 right: the one that can't bear the body
     public bool FreeRightHand { get; set; } = true;                 // the host clears it while that hand holds a weapon
 
@@ -125,6 +126,9 @@ public partial class ParkourMotor
         };
     }
 
+    // What flip and a sideways push would do now
+    public Maneuver SideManeuver => PickSideMove(AttemptRow());
+
     // Room for a body going over its hands: a flip needs more
     private bool RoomOverhead => !Hit(Body.GlobalPosition + Vector3.Up * 1.7f, Vector3.Up, 0.6f, out _);
 
@@ -134,7 +138,7 @@ public partial class ParkourMotor
         float speed = Mathf.Clamp(result.Velocity.Dot(dir), CartwheelSpeed * row.MoveSpeed, GymnasticSpeed * row.MoveSpeed);
         FlipKind kind = right ? FlipKind.CartRight : FlipKind.CartLeft;
         OnOneHand = how == Maneuver.OneHandCartwheel;
-        IsCartwheelKick = kick;
+        _kick = kick;
         Vector3 facing = right ? Vector3.Up.Cross(dir) : dir.Cross(Vector3.Up);
         if (Beyond(how)) { FailFlip(kind, dir * speed, 2.2f, facing, ref result); return true; }
         StartFlip(kind, dir * speed, 0f, facing, false, ref result);

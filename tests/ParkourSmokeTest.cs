@@ -977,8 +977,13 @@ public partial class ParkourSmokeTest : Node
         Check("No backflip at agility 12", !(await DoFlip(12, "")).flipped, "stays");
         var (right, _, _) = await DoFlip(14, "right");
         var (left, _, _) = await DoFlip(14, "left");
+        var kind = FlipKind.Back;
+        void Note(FlipKind k) => kind = k;
         Check("Side aerials at agility 14", right.X > 3f && left.X < -3f && Mathf.Abs(right.Z) < 0.3f, $"{right.X:0.0} m, {left.X:0.0} m");
-        Check("No side aerial at agility 13", !(await DoFlip(13, "right")).flipped, "stays");
+        _player.Motor.FlipStarted += Note;
+        await DoFlip(13, "right");
+        _player.Motor.FlipStarted -= Note;
+        Check("A cartwheel instead at agility 13", kind == FlipKind.CartRight, $"{kind}");
         await Frames(10);
         Check("Stands level after flips", Mathf.Abs(_player.Visual.Rotation.Z) < 0.05f, $"{_player.Visual.Rotation.Z:0.00} rad");
     }
@@ -2145,14 +2150,14 @@ public partial class ParkourSmokeTest : Node
         // Pick a station and the slow motion speed, by gamepad
         GetNode<TestStations>("ParkourTest/Stations").Go(0);
         await Button(JoyButton.Start);
-        await Down(9); // Practice
+        await Down(10); // Practice
         for (int i = 0; i < 4; i++) await Button(JoyButton.DpadRight);
         await Button(JoyButton.A); // straight from the slider
         await Frames(3);
         var third = TestStations.All[3];
         Check("Picks a test station in the menu", !menu.Visible && _player.Motor.Row.Rating == third.Rating && _player.GlobalPosition.DistanceTo(third.Position) < 0.3f, third.Title);
         await Button(JoyButton.Start);
-        await Down(9);
+        await Down(10);
         await Button(JoyButton.A);
         await Down(4);
         for (int i = 0; i < 3; i++) await Button(JoyButton.DpadRight);
@@ -2457,7 +2462,7 @@ public partial class ParkourSmokeTest : Node
         async Task Flip(int rating, string hold) { await DoFlip(rating, hold); await Frames(20); }
         await Try("Backflip attempt", 8, "Backflip", true, () => Flip(8, ""));
         await Try("Backflip attempt", 12, "Backflip", true, () => Flip(12, ""));
-        await Try("Side aerial attempt", 1, "SideAerial", true, () => Flip(1, "right"));
+        await Try("Cartwheel attempt", 1, "Cartwheel", true, () => Flip(1, "right"));
         await Try("Round-off attempt", 8, "RoundOff", true, () => Chain(8, 0f, 0));
         await Try("Wall run attempt", 9, "WallRun", false, async () => { await WallRun(9, false); await Frames(60); });
         await Try("Wall run attempt", 4, "WallRun", true, async () => { await WallRun(4, false); await Frames(60); });

@@ -64,16 +64,16 @@ public abstract class ClassKit
     protected float CooldownLeft(string key) => _cooldowns.GetValueOrDefault(key);
     protected void Cool(string key, float seconds) => _cooldowns[key] = seconds;
 
-    protected bool Held(string action) => Live(SlotOf(action)) && Input.IsActionPressed(action);
+    protected bool Held(string action) => Live(SlotOf(action).GetValueOrDefault()) && Host.IsHeld(action);
     protected bool Live(PadSlot slot) => !Host.SwordTakes(slot) && (Host.KitListens || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
-    private PadSlot SlotOf(string action) => Array.Find(Actions, a => a.Name == action).Slot;
+    internal PadSlot? SlotOf(string action) => Array.Find(Actions, a => a.Name == action)?.Slot;
     internal string ActionOn(PadSlot slot) => Array.Find(Actions, a => a.Slot == slot)?.Name;
 
     // True once per press. It uses the press up for every action on the same button.
     protected bool Pressed(string action)
     {
         if (_presses.GetValueOrDefault(action) <= 0f) return false;
-        Forget(SlotOf(action));
+        Forget(SlotOf(action).GetValueOrDefault());
         return true;
     }
 
@@ -110,7 +110,7 @@ public abstract class ClassKit
         foreach (var action in Actions)
         {
             float left = _presses.GetValueOrDefault(action.Name) - dt;
-            _presses[action.Name] = Live(action.Slot) && Input.IsActionJustPressed(action.Name) ? Memory : left;
+            _presses[action.Name] = Live(action.Slot) && Host.IsJustPressed(action.Name) ? Memory : left;
         }
     }
 

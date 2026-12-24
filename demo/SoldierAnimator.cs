@@ -80,22 +80,13 @@ public partial class SoldierAnimator : Node
         motor.LedgeReleased += () => { _lock = 0f; _airClip = "jump_air"; };
         motor.FlipStarted += kind =>
         {
-            if (kind == FlipKind.Front) OneShot("backflip", 1.12f, 0f, motor.FlipDuration); // reversed; from the very last frame it wouldn't play
-            else if (kind == FlipKind.Back) OneShot("backflip", 0f, 1.15f, motor.FlipDuration);
-            else if (kind is FlipKind.RoundOff or FlipKind.WallSpin) OneShot(kind == FlipKind.RoundOff ? "round_off" : "wall_spin", 0f, 0.99f, motor.FlipDuration);
-            else if (kind is FlipKind.CartLeft or FlipKind.CartRight) OneShot((motor.IsCartwheelKick ? "cartwheel_kick" : !motor.OnOneHand ? "cartwheel" : motor.HandSide == (kind == FlipKind.CartRight) ? "cartwheel_near" : "cartwheel_far")
-                + (kind == FlipKind.CartLeft ? "_left" : "_right"), 0f, 0.99f, motor.FlipDuration, 0.12f);
-            else if (kind is FlipKind.Handspring or FlipKind.Webster) OneShot(kind == FlipKind.Webster ? "webster" : "handspring", 0f, 0.99f, motor.FlipDuration, 0.12f);
-            else if (kind == FlipKind.KongSpring) OneShot("handspring", 0.2f, 0.99f, motor.FlipDuration, 0.2f);
-            else if (kind == FlipKind.Flyaway) OneShot("backflip", 0.1f, 1.15f, motor.FlipDuration, 0.15f);
-            else if (kind == FlipKind.KipUp)
+            var (clip, from, to, blend) = FlipPose.Of(motor, _tucked = TuckedAerials != Input.IsActionPressed(motor.SlideAction));
+            if (kind == FlipKind.KipUp)
             {
-                bool rolled = _supine > 0.5f;
-                if (rolled) (_yaw, _roll) = (_yaw + Mathf.Pi, 0f); // as in GetUp
+                if (_supine > 0.5f) (_yaw, _roll, blend) = (_yaw + Mathf.Pi, 0f, 0f); // as in GetUp
                 _supine = 0f;
-                OneShot("kip_up", 0f, 0.99f, motor.FlipDuration, rolled ? 0f : 0.1f);
             }
-            else { _tucked = TuckedAerials != Input.IsActionPressed(motor.SlideAction); OneShot(AerialClip(kind), 0f, 0.99f, motor.FlipDuration); }
+            OneShot(clip, from, to, motor.FlipDuration, blend);
             _wasAirborne = true;
         };
         motor.VaultStarted += () => { _lock = 0f; if (motor.IsVaultFlip) OneShot("backflip", 1.12f, 0f, motor.VaultDuration); };

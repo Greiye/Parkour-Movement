@@ -30,9 +30,17 @@ Rating 8 is normal movement. Rating 1 is a ponderous character: unfit and in hea
 | Dash / air dash | 12 | Cooldown 1.5–0.7 s, air dashes 1 at 12, 2 at 16, 3 at 20 |
 | Round-off | 12 | Distance |
 | Wallspin (free-running) | 12 | Distance |
+| Cartwheel | 6 | Speed from standing |
+| Handstand, walking on the hands | 9 | Walking speed |
+| One-handed cartwheel; kip-up | 10 | Speed; time to get up |
+| Front handspring | 11 | Distance |
 | Backflip, also off a wall; chained backflips | 13 | Distance |
 | Front flip, vault flip (free-running) | 13 | Distance |
+| Flyaway off a bar; layout | 13 | – |
 | Side aerial, also off a wall or wall-run | 14 | Distance |
+| Giant swing; handspring off a kong vault | 14 | – |
+| Webster; release move from bar to bar | 15 | Distance |
+| Twist | 16 | – |
 
 **Every move can be attempted below its rating, but it goes wrong.** Up to 3 ratings short, it works weakly or briefly and usually ends in a stumble. Further short, or in any flip or precision jump, it ends in a ragdoll. See [Attempts and grip](#attempts-and-grip).
 
@@ -44,21 +52,21 @@ Rating 8 is normal movement. Rating 1 is a ponderous character: unfit and in hea
 | 3 | Ponderous | ×0.85 | ×1.45 | ×0.70 | ×1.20 | – | – | – | 0 | 0 | – | – | 0 | – | 3 s | 71% | Vault |
 | 4 | Sluggish | ×0.88 | ×1.46 | ×0.76 | ×1.16 | – | – | – | 0 | 0 | – | – | 0 | – | 4 s | 57% | Vault, Zip line |
 | 5 | Sluggish | ×0.91 | ×1.47 | ×0.82 | ×1.12 | – | – | – | 0 | 0 | – | – | 0 | – | 5 s | 43% | Vault, Ledge grab, Zip line |
-| 6 | Sluggish | ×0.94 | ×1.48 | ×0.88 | ×1.08 | 0.90 m | – | – | 0 | 0 | – | – | 0 | – | 6 s | 29% | Vault, Ledge grab, Mantle, Zip line |
-| 7 | Normal | ×0.97 | ×1.49 | ×0.94 | ×1.04 | 0.95 m | – | – | 0 | 0 | 0.70 s | – | 0 | – | 8 s | 14% | Vault, Ledge grab, Mantle, Slide, Pole climb, Zip line |
-| 8 | Normal | ×1.00 | ×1.50 | ×1.00 | ×1.00 | 1.00 m | – | – | 0 | 0 | 0.73 s | – | 0 | – | 10 s | 0% | Vault, Ledge grab, Mantle, Slide, Pole climb, Precision jump, Bar swing, Zip line |
-| 9 | Normal | ×1.03 | ×1.48 | ×1.06 | ×0.96 | 1.05 m | 0.02 | – | 0 | 0 | 0.76 s | – | 0 | – | 12 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Pole climb, Precision jump, Bar swing, Zip line |
-| 10 | Agile | ×1.06 | ×1.46 | ×1.12 | ×0.92 | 1.10 m | 0.04 | – | 1 | 0 | 0.79 s | – | 0 | 1.6 m | 15 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Pole climb, Precision jump, Bar swing, Zip line, Cat leap, Tic-tac |
-| 11 | Agile | ×1.09 | ×1.44 | ×1.18 | ×0.88 | 1.15 m | 0.06 | – | 1 | 0 | 0.82 s | 0.8 s | 1 | 1.7 m | 19 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Pole climb, Precision jump, Bar swing, Zip line, Cat leap, Tic-tac, Corner swing |
-| 12 | Agile | ×1.12 | ×1.42 | ×1.24 | ×0.84 | 1.20 m | 0.08 | 1.50 s | 1 | 1 | 0.85 s | 0.9 s | 1 | 1.8 m | 23 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Pole climb, Precision jump, Bar swing, Zip line, Cat leap, Tic-tac, Corner swing |
-| 13 | Agile | ×1.15 | ×1.41 | ×1.30 | ×0.80 | 1.25 m | 0.10 | 1.40 s | 1 | 1 | 0.88 s | 1.0 s | 1 | 1.8 m | 29 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Pole climb, Precision jump, Bar swing, Zip line, Cat leap, Tic-tac, Corner swing |
-| 14 | Acrobatic | ×1.18 | ×1.39 | ×1.36 | ×0.76 | 1.30 m | 0.12 | 1.30 s | 2 | 1 | 0.91 s | 1.1 s | 1 | 1.9 m | 36 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing, Zip line, Cat leap, Tic-tac, Corner swing |
-| 15 | Acrobatic | ×1.21 | ×1.37 | ×1.42 | ×0.72 | 1.35 m | 0.14 | 1.20 s | 2 | 1 | 0.94 s | 1.2 s | 2 | 2.0 m | 45 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing, Zip line, Cat leap, Tic-tac, Corner swing |
-| 16 | Acrobatic | ×1.24 | ×1.35 | ×1.48 | ×0.68 | 1.40 m | 0.16 | 1.10 s | 2 | 2 | 0.97 s | 1.3 s | 2 | 2.1 m | 57 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing, Zip line, Cat leap, Tic-tac, Corner swing |
-| 17 | Acrobatic | ×1.27 | ×1.33 | ×1.54 | ×0.64 | 1.45 m | 0.18 | 1.00 s | 2 | 2 | 1.00 s | 1.4 s | 2 | 2.2 m | 71 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing, Zip line, Cat leap, Tic-tac, Corner swing |
-| 18 | Phantom | ×1.30 | ×1.31 | ×1.60 | ×0.60 | 1.50 m | 0.20 | 0.90 s | 3 | 2 | 1.03 s | 1.5 s | 2 | 2.2 m | 89 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing, Zip line, Cat leap, Tic-tac, Corner swing |
-| 19 | Phantom | ×1.33 | ×1.29 | ×1.66 | ×0.56 | 1.55 m | 0.22 | 0.80 s | 3 | 2 | 1.06 s | 1.6 s | 3 | 2.3 m | 111 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing, Zip line, Cat leap, Tic-tac, Corner swing |
-| 20 | Phantom | ×1.36 | ×1.27 | ×1.72 | ×0.52 | 1.60 m | 0.24 | 0.70 s | 3 | 3 | 1.09 s | 1.7 s | 3 | 2.4 m | 139 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing, Zip line, Cat leap, Tic-tac, Corner swing |
+| 6 | Sluggish | ×0.94 | ×1.48 | ×0.88 | ×1.08 | 0.90 m | – | – | 0 | 0 | – | – | 0 | – | 6 s | 29% | Vault, Ledge grab, Mantle, Zip line, Cartwheel |
+| 7 | Normal | ×0.97 | ×1.49 | ×0.94 | ×1.04 | 0.95 m | – | – | 0 | 0 | 0.70 s | – | 0 | – | 8 s | 14% | Vault, Ledge grab, Mantle, Slide, Pole climb, Zip line, Cartwheel |
+| 8 | Normal | ×1.00 | ×1.50 | ×1.00 | ×1.00 | 1.00 m | – | – | 0 | 0 | 0.73 s | – | 0 | – | 10 s | 0% | Vault, Ledge grab, Mantle, Slide, Pole climb, Precision jump, Bar swing, Zip line, Cartwheel |
+| 9 | Normal | ×1.03 | ×1.48 | ×1.06 | ×0.96 | 1.05 m | 0.02 | – | 0 | 0 | 0.76 s | – | 0 | – | 12 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Pole climb, Precision jump, Bar swing, Zip line, Cartwheel, Handstand |
+| 10 | Agile | ×1.06 | ×1.46 | ×1.12 | ×0.92 | 1.10 m | 0.04 | – | 1 | 0 | 0.79 s | – | 0 | 1.6 m | 15 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Pole climb, Precision jump, Bar swing, Zip line, Cat leap, Tic-tac, Cartwheel, Handstand, One-handed cartwheel, Kip-up |
+| 11 | Agile | ×1.09 | ×1.44 | ×1.18 | ×0.88 | 1.15 m | 0.06 | – | 1 | 0 | 0.82 s | 0.8 s | 1 | 1.7 m | 19 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Pole climb, Precision jump, Bar swing, Zip line, Cat leap, Tic-tac, Corner swing, Cartwheel, Handstand, One-handed cartwheel, Kip-up, Handspring |
+| 12 | Agile | ×1.12 | ×1.42 | ×1.24 | ×0.84 | 1.20 m | 0.08 | 1.50 s | 1 | 1 | 0.85 s | 0.9 s | 1 | 1.8 m | 23 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Pole climb, Precision jump, Bar swing, Zip line, Cat leap, Tic-tac, Corner swing, Cartwheel, Handstand, One-handed cartwheel, Kip-up, Handspring |
+| 13 | Agile | ×1.15 | ×1.41 | ×1.30 | ×0.80 | 1.25 m | 0.10 | 1.40 s | 1 | 1 | 0.88 s | 1.0 s | 1 | 1.8 m | 29 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Pole climb, Precision jump, Bar swing, Zip line, Cat leap, Tic-tac, Corner swing, Cartwheel, Handstand, One-handed cartwheel, Kip-up, Handspring, Flyaway, Layout |
+| 14 | Acrobatic | ×1.18 | ×1.39 | ×1.36 | ×0.76 | 1.30 m | 0.12 | 1.30 s | 2 | 1 | 0.91 s | 1.1 s | 1 | 1.9 m | 36 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing, Zip line, Cat leap, Tic-tac, Corner swing, Cartwheel, Handstand, One-handed cartwheel, Kip-up, Handspring, Flyaway, Layout, Giant swing, Kong handspring |
+| 15 | Acrobatic | ×1.21 | ×1.37 | ×1.42 | ×0.72 | 1.35 m | 0.14 | 1.20 s | 2 | 1 | 0.94 s | 1.2 s | 2 | 2.0 m | 45 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing, Zip line, Cat leap, Tic-tac, Corner swing, Cartwheel, Handstand, One-handed cartwheel, Kip-up, Handspring, Flyaway, Layout, Giant swing, Kong handspring, Webster, Release move |
+| 16 | Acrobatic | ×1.24 | ×1.35 | ×1.48 | ×0.68 | 1.40 m | 0.16 | 1.10 s | 2 | 2 | 0.97 s | 1.3 s | 2 | 2.1 m | 57 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing, Zip line, Cat leap, Tic-tac, Corner swing, Cartwheel, Handstand, One-handed cartwheel, Kip-up, Handspring, Flyaway, Layout, Giant swing, Kong handspring, Webster, Release move, Twist |
+| 17 | Acrobatic | ×1.27 | ×1.33 | ×1.54 | ×0.64 | 1.45 m | 0.18 | 1.00 s | 2 | 2 | 1.00 s | 1.4 s | 2 | 2.2 m | 71 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing, Zip line, Cat leap, Tic-tac, Corner swing, Cartwheel, Handstand, One-handed cartwheel, Kip-up, Handspring, Flyaway, Layout, Giant swing, Kong handspring, Webster, Release move, Twist |
+| 18 | Phantom | ×1.30 | ×1.31 | ×1.60 | ×0.60 | 1.50 m | 0.20 | 0.90 s | 3 | 2 | 1.03 s | 1.5 s | 2 | 2.2 m | 89 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing, Zip line, Cat leap, Tic-tac, Corner swing, Cartwheel, Handstand, One-handed cartwheel, Kip-up, Handspring, Flyaway, Layout, Giant swing, Kong handspring, Webster, Release move, Twist |
+| 19 | Phantom | ×1.33 | ×1.29 | ×1.66 | ×0.56 | 1.55 m | 0.22 | 0.80 s | 3 | 2 | 1.06 s | 1.6 s | 3 | 2.3 m | 111 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing, Zip line, Cat leap, Tic-tac, Corner swing, Cartwheel, Handstand, One-handed cartwheel, Kip-up, Handspring, Flyaway, Layout, Giant swing, Kong handspring, Webster, Release move, Twist |
+| 20 | Phantom | ×1.36 | ×1.27 | ×1.72 | ×0.52 | 1.60 m | 0.24 | 0.70 s | 3 | 3 | 1.09 s | 1.7 s | 3 | 2.4 m | 139 s | 0% | Vault, Ledge grab, Mantle, Slide, Roll, Wall climb, Wall kick, Ledge jump, Wall run, Dash, Round-off, Wallspin, Front flip, Backflip, Side aerial, Pole climb, Precision jump, Bar swing, Zip line, Cat leap, Tic-tac, Corner swing, Cartwheel, Handstand, One-handed cartwheel, Kip-up, Handspring, Flyaway, Layout, Giant swing, Kong handspring, Webster, Release move, Twist |
 
 Source of truth: `addons/parkour_movement/AgilityTable.cs`.
 
@@ -92,7 +100,7 @@ Open this folder in Godot 4.8 **.NET** (with the .NET 10 SDK) and press Play (F5
 
 The test map is a warehouse: `demo/Warehouse.cs` puts a floor, walls, roof, lamps and crates round any area (`Size`, `NorthDoor`, `OpenSouth`, `Crates`), and the random course and your own buildings get halls of their own. Its concrete and corrugated iron textures are from [Poly Haven](https://polyhaven.com) (CC0).
 
-Pick one of 75 test stations in the pause menu (Esc or Start). Each has a sign, sets the agility rating it needs, and shows what to try: running, mantling, vaulting, ledges, running up a wall, stopping at a wall, weak grip, long ledge jump, wall kicks, wall-runs, sliding, landing roll, air dash, flips, round-off and backflip chain, free-running, wall backflip, wall-run side aerial, precision jumps, beams, crouching and crawling, bars, a pole, prone, back and side rolls, the ragdoll, a lunge into a roll and prone, automatic vaulting, the pistol, moving targets, shooting from a ledge, the knife, climbing on knives, a cat leap, a tic-tac, a zip line, a pipe, a corner swing, a tight gap, a window, slide-hops, dropping to hang, steps and stairs, a log and a sloped block, a curved ledge, moves beyond your ability, clumsy running, clumsy landing and a yard of BuildingModule obstacles. R returns to the current station.
+Pick one of 85 test stations in the pause menu (Esc or Start). Each has a sign, sets the agility rating it needs, and shows what to try: running, mantling, vaulting, ledges, running up a wall, stopping at a wall, weak grip, long ledge jump, wall kicks, wall-runs, sliding, landing roll, air dash, flips, cartwheels, handsprings, layouts and twists, handstands, a kip-up, giant swings, round-off and backflip chain, free-running, wall backflip, wall-run side aerial, precision jumps, beams, crouching and crawling, bars, a pole, prone, back and side rolls, the ragdoll, a lunge into a roll and prone, automatic vaulting, the pistol, moving targets, shooting from a ledge, the knife, climbing on knives, a cat leap, a tic-tac, a zip line, a pipe, a corner swing, a tight gap, a window, slide-hops, dropping to hang, steps and stairs, a log and a sloped block, a curved ledge, moves beyond your ability, clumsy running, clumsy landing and a yard of BuildingModule obstacles. R returns to the current station.
 
 The demo names gamepad buttons as on a Nintendo-style pad: B at the bottom, A on the right, Y left, X on top. **Pad labels** in the pause menu switches to Xbox names (`PadButtons.NintendoStyle` in your own game, off by default). The table goes by position.
 
@@ -104,7 +112,10 @@ The demo names gamepad buttons as on a Nintendo-style pad: B at the bottom, A on
 | Jump, wall kick, wall-run leap | Space | Bottom |
 | Slide (while running), crouch (when slow), drop from a ledge, bar or pole | C or Ctrl | Right |
 | Dash; hold to lunge, keep holding to roll, hold slide to end prone | E | Left |
-| Backflip; round-off while running; side aerial while holding left or right, or during a wall-run | F | RB |
+| Backflip; round-off while running; cartwheel or side aerial while holding left or right; side aerial during a wall-run | F | RB |
+| Handstand, while crouched or hanging from a ledge | F | RB |
+| Flyaway, or a release move to the next bar, on a bar | F | RB |
+| Kip-up, while lying on the back | Space | Bottom |
 | Free-running mode on and off | Q | Top |
 | Prone | Z, or hold C | Hold right |
 | Turn face up or face down while prone | E | Left |
@@ -219,7 +230,9 @@ Finished weapons are kept in `user://weapons` as `.weapon.json` (bows as `.bow.j
 To give another weapon its own shape and numbers, set `WeaponItem.Made`. `core/` has no Godot types. Wear per blow and the damage scale are tuned by feel, in `Weapon.Strike` and `Weapon.Measure`.
 
 ## Classes
-`addons/parkour_classes/` is optional and needs `parkour_movement` and `parkour_weapons`. It adds fourteen classes, from Fighter and Rogue to Bard and Cartomancer, each with its own gamepad layout in combat, its own parkour moves and its own weight. Pick one in the demo's pause menu, then press R3 (Tab) to lock on. Any class can also draw a sword and steer the blade itself. See [its guide](addons/parkour_classes/README.md).
+`addons/parkour_classes/` is optional and needs `parkour_movement` and `parkour_weapons`. It adds fifteen classes, from Fighter and Rogue to Bard and Cartomancer, each with its own gamepad layout in combat, its own parkour moves and its own weight. Pick one in the demo's pause menu, then press R3 (Tab) to lock on. Any class can also draw a sword and steer the blade itself. See [its guide](addons/parkour_classes/README.md).
+
+Enemies can have the same classes. Turn on *Fighting enemies* in the pause menu, or go to the station *Enemies that fight*: they wear the class's shirt over red pants, chase, take turns attacking, block and dodge. The menu sets their class, number, health, damage, speed, aggression and more. Nothing is kept after quitting.
 
 ## Buildings from the BuildingModule
 `addons/building_module/` loads what the [BuildingModule](https://github.com/Greiye/BuildingModule) sandbox exports (`.building.json`, the same files Iron Sparrow uses) or a bare save from it. It stands alone and needs neither this module nor the other addons.
@@ -376,9 +389,9 @@ Press the `freerun` action and jumps become stunts; press it again to return to 
 | Where | Normal jump | Free-running jump |
 |---|---|---|
 | Standing | Jump | Backflip |
-| Moving forward | Jump | Front flip, chained like backflips |
-| Moving sideways | Jump | Side aerial |
-| Low obstacle | Vault | Flip over it |
+| Moving forward | Jump | Front flip, chained like backflips; a webster at a full sprint. Flip button: handspring |
+| Moving sideways | Jump | Side aerial. Flip button: cartwheel |
+| Low obstacle | Vault | Flip over it. Flip button: handspring over it |
 | Beside a wall on the ground | Jump | Wallspin |
 | Facing a wall | Climb or wall kick | Wall backflip |
 | Wall-run | Leap | Side aerial (flip button: wallspin) |
@@ -387,6 +400,16 @@ Press the `freerun` action and jumps become stunts; press it again to return to 
 Flips stay within what people can do: about 0.95 m of rise and 4.5 m/s of run-up speed (times agility). Raise `FlipUp`, `WallFlipUp` or `FlipMaxSpeed` for bigger ones.
 
 A stunt that isn't unlocked yet is attempted and fails, except vault flips, which stay plain vaults. With attempts off, all fall back to the normal move.
+
+## Gymnastics
+`ParkourMotor.Gymnastics.cs` and `.Tricks.cs` hold the moves that go over the hands, and the shapes a flip can take. The palms stay where they touch the ground, on slopes and steps too, and a run carries through.
+
+- **Sideways:** `SideMove` picks what flip and left or right does. `Auto` takes the hardest one the agility is up to: cartwheel, one-handed cartwheel from 10, side aerial from 14. One-handed leaves the hand with the weapon free.
+- **Handstand:** steer and the hands walk, on the ground or along a rail. It tires, and off an edge it goes over onto the feet.
+- **Flip shapes:** holding flip goes straight (`IsLayout`), and a sideways push as it rises adds a full twist (`FlipTwist`).
+- **Bars:** `GiantSwings` and `ReleaseMoves` switch those off. A release move only starts with a second bar level with this one, up to `ReleaseReach` away.
+- **Injuries:** `HurtArms`, `HurtLegs` and `BadHand` say what is broken. One bad arm rules out everything on two hands, but a cartwheel on the good one still goes. One bad leg rules out the webster, and two any flip or cartwheel, but not a handstand.
+- **From code:** `TryCartwheel`, `TryHandspring`, `TryKipUp`, `TryHandstand` and `TryFlip` start one, for a class or an enemy.
 
 ## Wall flips
 - **Facing a wall**, standing or in the air, flip does a backflip off it.

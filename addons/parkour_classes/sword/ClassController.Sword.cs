@@ -69,7 +69,7 @@ public partial class ClassController
     private void TickSword(float dt)
     {
         SwordGone = Mathf.Max(0f, SwordGone - dt);
-        if (Input.IsActionJustPressed(SwordAction)) ToggleSword();
+        if (Pad == null && Input.IsActionJustPressed(SwordAction)) ToggleSword();
         Sword.Drawn = SwordOut && InCombat && Self.IsAlive;
         if (!Sword.Drawn) { Sword.Steering = false; return; }
         if (Weapons is { IsRaised: false } && Weapons.Current != Weapon.None) Weapons.Draw(Weapon.None);

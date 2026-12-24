@@ -90,11 +90,11 @@ public class GymnastKit : ClassKit
         Motor.Fell -= OnFell;
         Motor.RagdollStarted -= Lose;
         foreach (var (_, remove, how) in Elements) remove(Motor, how(this));
-        Motor.FlipHeld = false;
+        Motor.FlipHeld = Motor.StaysUp = false;
         Lose();
     }
 
-    public override void Exit() { (_stick, _over, _under, _again) = (-1f, 0f, null, false); Motor.FlipHeld = false; }
+    public override void Exit() { (_stick, _over, _under, _again) = (-1f, 0f, null, false); Motor.FlipHeld = Motor.StaysUp = false; }
 
     // What else in the motor is a move of the routine
     private Action _handstand, _bar, _giant, _wall, _vault, _ledge, _kick, _climb, _roll, _balance;
@@ -156,10 +156,11 @@ public class GymnastKit : ClassKit
         Motor.FlipHeld = Held("gym_flip");
         _straight |= Motor.IsLayout;
         _twisted |= Motor.FlipTwist != 0f;
+        Motor.StaysUp = Sticking || Motor.IsFlipping && Self.Body.Velocity.Y > -7.5f;   // flips end on the feet, short of a real drop
         Overhead(dt);
         Touchdown(dt);
 
-        if (Motor.OnBack && Input.IsActionJustPressed("gym_stand")) { Motor.TryKipUp(); return; }
+        if (Motor.OnBack && Host.IsJustPressed("gym_stand")) { Motor.TryKipUp(); return; }
         if (Pressed("gym_stick")) { Stick(); return; }
         if (Motor.IsHandstanding) { OnHands(); return; }
         if (Dodge("gym_flip", wishDir, FlipToward, 0.4f)) return;

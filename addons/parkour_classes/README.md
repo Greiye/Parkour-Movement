@@ -1,6 +1,6 @@
 # Parkour classes
 
-Fourteen classes on top of `ParkourMotor`: Fighter, Rogue, Ranger, Monk, Boxer, Taekwondo, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist and Grappler. Each plays differently on the same pad.
+Fifteen classes on top of `ParkourMotor`: Fighter, Rogue, Ranger, Monk, Boxer, Taekwondo, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist and Grappler. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -31,21 +31,21 @@ The newer classes. LT and RT work in every move but limb climbing and going limp
 |---|---|---|---|---|---|
 | X | Bow shove | Elbow | Quick bolt: feeds the ring | Hatchet | Shove |
 | Y | Kick off: spring back | Knee | Set alight: the next spell burns | Set: the picked trap | Scout: flies along and shoots. Again: call it back |
-| B | Read the ground | Palm | Push | Spring a trap by hand, or take back one close by | Fit: the picked part to the nearest machine |
+| B | Read the ground | Palm. Monk, with the stick sideways: cartwheel kick | Push | Spring a trap by hand, or take back one close by | Fit: the picked part to the nearest machine |
 | RB | Dodge roll | Slip toward the stick, weave without it | Sidestep | Dodge | Dodge |
 | LB | Next arrow: tap. Hold to pick | Iron stance or flow stance | Next shape: tap. Hold to pick | Next trap: tap. Hold to pick | Next part: tap. Hold to pick |
 | LT | Draw (hold) | Parry | Blink | Lure | Lure |
 | RT | Snap shot | Power (hold). In a parkour move: kick | Gather (hold), let go to cast | Throw it. In a parkour move: stick it here | Squire: throw it where it should stand |
 
-| Button | Bard | Wizard | Cartomancer | Generalist |
-|---|---|---|---|---|
-| X | High note: a dart | Fire: burns, bursting, cone | Card cut | Quick shot, cut, bolt or snare |
-| Y | Middle note: a wave ahead | Air: pushes, swift, bolt | Hold a card: keep one aside, or swap it back | Power shot, heavy cut, nova or thrown snare |
-| B | Low note: a ring round you | Water: slows, seeking, ring | Play the hand: pair, run of three, flush of three | Shove |
-| RB | Dodge | Sidestep | Dodge | Dodge roll |
-| LB | Next song: tap. Hold to pick | Earth: stuns, lasting, ward | Next card: tap. Hold to pick | Next tool: tap. Hold to pick |
-| LT | Play again: a song you have played, for 20 | Prepared spells (hold) | Trick: throw and draw | Last tool: swap back |
-| RT | Finale: spends the crescendo | Cast what is written, or the next prepared | Play: the picked card | Use: the tool in hand, in any move |
+| Button | Bard | Wizard | Cartomancer | Generalist | Gymnast |
+|---|---|---|---|---|---|
+| X | High note: a dart | Fire: burns, bursting, cone | Card cut | Quick shot, cut, bolt or snare | Cartwheel kick, toward the stick |
+| Y | Middle note: a wave ahead | Air: pushes, swift, bolt | Hold a card: keep one aside, or swap it back | Power shot, heavy cut, nova or thrown snare | Handspring kick with both feet |
+| B | Low note: a ring round you | Water: slows, seeking, ring | Play the hand: pair, run of three, flush of three | Shove | Leg circles (hold): trips |
+| RB | Dodge | Sidestep | Dodge | Dodge roll | Flip toward the stick. Hold: straight, sideways twists |
+| LB | Next song: tap. Hold to pick | Earth: stuns, lasting, ward | Next card: tap. Hold to pick | Next tool: tap. Hold to pick | Handstand. On your back: kip-up |
+| LT | Play again: a song you have played, for 20 | Prepared spells (hold) | Trick: throw and draw | Last tool: swap back | Spring over someone, off their shoulders |
+| RT | Finale: spends the crescendo | Cast what is written, or the next prepared | Play: the picked card | Use: the tool in hand, in any move | Stick the landing: spends the routine |
 
 RB while sprinting slides in combat, for every class.
 
@@ -64,6 +64,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Monk | 13 | 100 | Everything | Slips and parries open elbow, knee and palm; strikes in every move; floors, never kills |
 | Boxer | 10 | 100 | Everything | A Monk with hands only: slips, counters, a knockout build-up |
 | Taekwondo | 13 | 100 | Everything | A Monk who kicks, further and higher |
+| Gymnast | 17 | 80 | Everything | Links different moves into a routine, bars and walls included, and spends the score on a stuck landing |
 | Sorcerer | 12 | 90 | Everything | Holds one spell in a ring that closes: let go on the gold. Moving fills it faster |
 | Trapper | 10 | 100 | Everything | Bear trap, tripwire, launcher and grease, set, thrown or stuck to a wall; a lure to bring them in |
 | Tinkerer | 10 | 90 | Everything | A Trapper whose traps are machines: a scout that shoots, a squire that holds, parts to fit |
@@ -198,3 +199,14 @@ and your ground acceleration by `Grip`, add `Self.Push` to the velocity, and jum
 because the motor climbs whatever is on layer 1. `demo/DemoPlayer.cs` is a full example. `Classes.Use(new RogueKit())` picks a class; `Use(null)` is plain parkour.
 
 A new class is one file that extends `ClassKit`: its `Definition` (with a `Shirt` color, so it can be told apart), its `Actions`, a `Label` for each button, the same for its `Sheet`, and `Tick`. `FighterKit` is the simplest to copy.
+
+## Enemies with classes
+
+`enemies/` lets a class run without a player. Give a `ClassController` a `Pad = new VirtualPad()` and it reads that instead of `Input`, so
+every kit works for it as it is. An `EnemyBrain` presses the buttons: a small behavior tree that notices, chases, circles,
+attacks, blocks, dodges, searches and goes home. Each frame call `Brain.Tick(dt)`, then move by `Brain.Wish` and turn to `Brain.Face`; one
+`Squad.Tick(dt)` hands out the turns. `demo/ClassEnemy.cs` is a full example, body included.
+
+- `EnemyPlaybook` has one entry per class: how far off it stands and its attacks as buttons, such as `"X X Y"` or `"LT*0.9 LT+RT"`. A new class without one fights as the Generalist does.
+- `EnemyTuning` has every switch and slider, and changes count at once.
+- They steer round walls and hop over low things, but don't climb or plan a route. Fighters and Rogues don't throw knives, and Grapplers strike and charge but don't grab.

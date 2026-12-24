@@ -276,15 +276,34 @@ public partial class DemoPlayer : CharacterBody3D
         PadSlot.X => Motor.IsProne ? (Motor.IsSupine ? "Roll onto front" : "Roll onto back") : Motor.IsCrouching ? "" : "Dash, lunge (hold)",
         PadSlot.Y => Motor.IsFreerunning ? "Free-running off" : "Free-running on",
         PadSlot.B => Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing ? "Let go" : Motor.IsProne ? "Rise to a crouch" : Motor.IsCrouching ? "Stand, prone (hold)" : IsSprinting || Velocity.Length() > 3.5f ? "Slide" : "Crouch, prone",
-        PadSlot.RB => Motor.IsCrouching ? "" : Input.IsActionPressed("left") || Input.IsActionPressed("right") ? "Side aerial" : new Vector2(Velocity.X, Velocity.Z).Length() > 2.5f ? "Round-off" : "Backflip",
+        PadSlot.RB => FlipNow(),
         PadSlot.L3 => Motor.UseStamina ? $"Sprint ({Motor.SprintLasts:0} s)" : "Sprint",
         PadSlot.LT => Weapons.Current == Weapon.Hammer ? "" : Weapons.Current != Weapon.None ? "Aim" : _usingPad ? "Weapon: D-pad right" : "Weapon: 1, 2, 3",
         PadSlot.RT => Weapons.Current switch { Weapon.Pistol => "Shoot", Weapon.Knife => Weapons.IsAiming ? "Throw" : "Slash", Weapon.Hammer => "Swing", _ => "" },
         _ => "",
     };
 
+    private string FlipNow()
+    {
+        bool Can(Maneuver move) => Motor.Row.Has(move) && Motor.Allows(move);
+        if (Motor.IsHandstanding) return "Over and out";
+        if (Motor.IsOnBar) return Can(Maneuver.Flyaway) ? "Flyaway" : "";
+        if (Motor.IsOnLedge || Motor.IsCrouching && !Motor.IsProne) return Can(Maneuver.Handstand) ? "Handstand" : "";
+        if (Motor.IsCrouching) return "";
+        if (Motor.IsFlipping) return Can(Maneuver.Layout) ? "Hold: straight" : "";
+        if (Input.IsActionPressed("left") || Input.IsActionPressed("right"))
+        {
+            string name = MoveName(Motor.SideManeuver);
+            return char.ToUpper(name[0]) + name[1..];
+        }
+        if (new Vector2(Velocity.X, Velocity.Z).Length() <= 2.5f) return "Backflip";
+        return Motor.IsFreerunning && Can(Maneuver.Handspring) ? "Handspring" : "Round-off";
+    }
+
     private string JumpNow()
     {
+        if (Motor.IsHandstanding) return "Over and out";
+        if (Motor.OnBack && Motor.HasKipUp) return "Kip-up";
         if (Motor.IsRagdolling) return "Spread out";
         if (Motor.IsLimbClimbing) return "Spring up";
         if (Motor.IsOnLedge) return "Climb up";
@@ -577,7 +596,8 @@ public partial class DemoPlayer : CharacterBody3D
     private static string MoveName(Maneuver move) => move switch
     {
         Maneuver.WallKick => "wall kick", Maneuver.WallRun => "wall run", Maneuver.WallClimb => "wall climb", Maneuver.WallSpin => "wallspin",
-        Maneuver.SideAerial => "side aerial", Maneuver.RoundOff => "round-off", Maneuver.FrontFlip => "front flip",
+        Maneuver.SideAerial => "side aerial", Maneuver.OneHandCartwheel => "one-handed cartwheel", Maneuver.KipUp => "kip-up", Maneuver.KongSpring => "kong handspring",
+        Maneuver.GiantSwing => "giant swing", Maneuver.ReleaseMove => "release move", Maneuver.RoundOff => "round-off", Maneuver.FrontFlip => "front flip",
         Maneuver.LedgeJump => "ledge jump", Maneuver.PrecisionJump => "precision jump", Maneuver.CatLeap => "cat leap", Maneuver.TicTac => "tic-tac", Maneuver.CornerSwing => "corner swing", _ => move.ToString().ToLower(),
     };
 

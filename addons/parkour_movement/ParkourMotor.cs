@@ -251,7 +251,7 @@ public partial class ParkourMotor : Node
         if (onFloor && !_wasOnFloor)
         {
             if (ClumsyLanding(velocity) || (!IsFlipping && !IsDashing && StumbleIfDue(velocity))) { }
-            else if (row.Has(Maneuver.Roll) && _lastFallSpeed >= RollMinFallSpeed) TryStartRoll(velocity, wishDir, row);
+            else if (row.Has(Maneuver.Roll) && !StaysUp && _lastFallSpeed >= RollMinFallSpeed) TryStartRoll(velocity, wishDir, row);
             TouchDown(_lastFallSpeed);
             ResetAirCounters();
         }

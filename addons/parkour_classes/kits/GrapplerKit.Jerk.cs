@@ -13,7 +13,7 @@ public partial class GrapplerKit
     private Vector2 _sweep;
 
     public override bool ClaimsFlick => Holding;
-    public override bool TakesLook => Holding && (_ours > 0f || Input.IsActionPressed(Jerking));
+    public override bool TakesLook => Host.Pad == null && Holding && (_ours > 0f || Input.IsActionPressed(Jerking));
 
     private void Flicks(float dt)
     {

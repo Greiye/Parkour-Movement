@@ -28,7 +28,7 @@ public static class PadPages
         tool.Free();
         var plain = PadLayer.Bound("", "Standing, running or in the air",
             ("forward", "Move: tilt to walk or run"), ("look_up", "Look"), ("jump", "Jump, vault, climb"), ("slide", "Crouch, slide at a run. Hold: prone"),
-            ("dash", "Dash. Hold: lunge"), ("freerun", "Free-running on or off"), ("flip", "Flip: back, round-off, side"),
+            ("dash", "Dash. Hold: lunge"), ("freerun", "Free-running on or off"), ("flip", "Flip: back, round-off, cartwheel or aerial. Crouched: handstand"),
             ("ragdoll", "Hold: go limp"), ("sprint_toggle", "Sprint"), ("camera_view", "Camera view"), ("aim", "Aim"), ("attack", "Shoot, slash, throw"),
             ("weapon_next", "Pistol, knives, hammer, none"), ("slowmo", "Slow motion"), ("reset", "Hold: start over"), ("pause", "Pause menu"));
         plain = plain with { Lines = [.. plain.Lines, (PadPart.R3, "With a class: lock on, draw weapons")] };
@@ -37,7 +37,7 @@ public static class PadPages
         [
             plain,
             PadLayer.Bound("Prone", "lying down", ("jump", "Stand up"), ("slide", "Rise to a crouch"), ("dash", "Roll over, face up or down")),
-            PadLayer.Bound("Free", "free-running on", ("jump", "Front flip, wallspin")),
+            PadLayer.Bound("Free", "free-running on", ("jump", "Front flip, webster, wallspin"), ("flip", "Handspring at a run")),
         ]);
     }
 

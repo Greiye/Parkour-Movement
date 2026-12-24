@@ -75,13 +75,13 @@ public partial class ParkourMotor
     private float _flipAirTime = 1f;
     private Vector3 _flipVelocity;
 
-    private static Maneuver FlipManeuver(FlipKind kind) => kind switch
+    private Maneuver FlipManeuver(FlipKind kind) => kind switch
     {
         FlipKind.RoundOff => Maneuver.RoundOff,
         FlipKind.Front => Maneuver.FrontFlip,
         FlipKind.WallSpin => Maneuver.WallSpin,
         FlipKind.SideLeft or FlipKind.SideRight => Maneuver.SideAerial,
-        FlipKind.CartLeft or FlipKind.CartRight => Maneuver.Cartwheel,
+        FlipKind.CartLeft or FlipKind.CartRight => OnOneHand ? Maneuver.OneHandCartwheel : Maneuver.Cartwheel,
         FlipKind.Handspring => Maneuver.Handspring,
         FlipKind.Webster => Maneuver.Webster,
         FlipKind.KipUp => Maneuver.KipUp,
