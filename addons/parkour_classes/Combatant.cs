@@ -12,6 +12,9 @@ public partial class Combatant : Node3D
 
     [Export] public CharacterBody3D Body { get; set; }      // defaults to the parent
     [Export] public int Team { get; set; }
+    // An ally's leader: its looks and shots go past them
+    public Combatant Leader { get; set; }
+    internal Godot.Collections.Array<Rid> Own => Leader == null ? new() { Body.GetRid() } : new() { Body.GetRid(), Leader.Body.GetRid() };
     [Export] public float MaxHealth { get; set; } = 100f;
     [Export] public float Radius { get; set; } = 0.35f;
     [Export] public float Weight { get; set; } = 1f;               // heavy ones are hard to push and stagger, and push harder

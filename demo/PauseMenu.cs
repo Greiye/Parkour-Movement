@@ -162,6 +162,7 @@ public partial class PauseMenu : CanvasLayer
         Toggle(enemies, "Push enemies by running", () => Player.Classes.Shover.Enabled, on => Player.Classes.Shover.Enabled = on);
         Choice(enemies, () => "Held enemies escape", ["Never", "Slowly", "Normally", "Fast"], () => (int)Player.Classes.EscapeTime, i => Player.Classes.EscapeTime = (EscapeTime)i);
         AddFightingEnemies(enemies);
+        AddAllies(Group(left, "Allies"));
 
         var stats = Group(left, "Stats");
         var self = Player.Classes.Self.Stats;
@@ -227,6 +228,48 @@ public partial class PauseMenu : CanvasLayer
         Percent("Chance to block or dodge", 0, 100, () => tuning.BlockChance, v => tuning.BlockChance = v);
         Slide(group, () => $"Reaction time: {tuning.Reaction * 1000f:0} ms", 0, 1000, 50, () => Mathf.Round(tuning.Reaction * 1000f), v => tuning.Reaction = (float)v / 1000f);
         Slide(group, () => $"See as far as: {tuning.Sight:0} m", 2, 40, 1, () => tuning.Sight, v => tuning.Sight = (float)v);
+    }
+
+    // Those on the player's side, and how they go about it
+    private void AddAllies(Container group)
+    {
+        var tuning = Player.AllyTuning;
+        string[] kinds = [DemoPlayer.AnyClass, .. DemoPlayer.ClassNames.Where(n => n != "None")];
+        void Percent(string text, int from, int to, System.Func<float> now, System.Action<float> set) =>
+            Slide(group, () => $"{text}: {now() * 100f:0}%", from, to, 5, () => Mathf.Round(now() * 100f), v => set((float)v / 100f));
+        void Metres(string text, int from, int to, System.Func<float> now, System.Action<float> set) =>
+            Slide(group, () => $"{text}: {now():0.#} m", from, to, 0.5, () => now(), v => set((float)v));
+        Toggle(group, "Allies", () => Player.AlliesOn, on => Player.AlliesOn = on);
+        Choice(group, () => "Allies' class", kinds, () => System.Array.IndexOf(kinds, Player.AllyKind), i => Player.AllyKind = kinds[i]);
+        Slide(group, () => $"Number of allies: {Player.AllyCount}", 1, 6, 1, () => Player.AllyCount, v => Player.AllyCount = (int)v);
+        Choice(group, () => "They go for", ["Whoever you fight", "Whoever is nearest to you", "Whoever is nearest to them"], () => (int)tuning.Target, i => tuning.Target = (AllyTarget)i);
+        Toggle(group, "Follow you (off: hold their spot)", () => tuning.Follow, on => tuning.Follow = on);
+        Toggle(group, "Appear beside you when left behind", () => tuning.KeepUp, on => tuning.KeepUp = on);
+        Toggle(group, "Stay out of your way", () => tuning.MakeWay, on => tuning.MakeWay = on);
+        Toggle(group, "Start fights themselves", () => tuning.StartFights, on => tuning.StartFights = on);
+        Toggle(group, "Fight practice enemies too", () => tuning.Practice, on => tuning.Practice = on);
+        Toggle(group, "Enemies go for them too", () => tuning.DrawFire, on => tuning.DrawFire = on);
+        Toggle(group, "Allies chase", () => tuning.Chase, on => tuning.Chase = on);
+        Toggle(group, "Allies attack", () => tuning.Attack, on => tuning.Attack = on);
+        Toggle(group, "Allies block", () => tuning.Block, on => tuning.Block = on);
+        Toggle(group, "Allies dodge", () => tuning.Dodge, on => tuning.Dodge = on);
+        Toggle(group, "Allies take turns", () => tuning.TakeTurns, on => tuning.TakeTurns = on);
+        Slide(group, () => $"Allies on one enemy at once: {tuning.AttackAtOnce}", 1, 6, 1, () => tuning.AttackAtOnce, v => tuning.AttackAtOnce = (int)v);
+        Toggle(group, "Allies can be beaten", () => tuning.CanFall, on => tuning.CanFall = on);
+        Toggle(group, "Allies get up again", () => tuning.GetUp, on => tuning.GetUp = on);
+        Slide(group, () => $"Allies stay down: {tuning.DownTime:0} s", 1, 30, 1, () => tuning.DownTime, v => tuning.DownTime = (float)v);
+        Toggle(group, "Green ring and arrow", () => tuning.ShowMark, on => tuning.ShowMark = on);
+        Toggle(group, "Allies' names and health", () => tuning.ShowName, on => tuning.ShowName = on);
+        Toggle(group, "Show what allies think", () => tuning.ShowThoughts, on => tuning.ShowThoughts = on);
+        Metres("Follow this close", 1, 8, () => tuning.Distance, v => tuning.Distance = v);
+        Metres("Fight this far from you", 3, 32, () => tuning.Range, v => tuning.Range = v);
+        Percent("Allies' health", 10, 500, () => tuning.Health, v => tuning.Health = v);
+        Percent("Allies' damage", 0, 300, () => tuning.Damage, v => tuning.Damage = v);
+        Percent("Allies' speed", 20, 200, () => tuning.Speed, v => tuning.Speed = v);
+        Percent("Allies' aggression", 0, 100, () => tuning.Aggression, v => tuning.Aggression = v);
+        Percent("Allies' chance to block or dodge", 0, 100, () => tuning.BlockChance, v => tuning.BlockChance = v);
+        Slide(group, () => $"Allies' reaction time: {tuning.Reaction * 1000f:0} ms", 0, 1000, 50, () => Mathf.Round(tuning.Reaction * 1000f), v => tuning.Reaction = (float)v / 1000f);
+        Metres("Allies see as far as", 2, 40, () => tuning.Sight, v => tuning.Sight = v);
     }
 
     private VBoxContainer Group(Container left, string name)

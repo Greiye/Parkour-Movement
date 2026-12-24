@@ -34,7 +34,7 @@ public static class Area
     // The first solid thing between two points
     public static bool Ray(Combatant self, Vector3 from, Vector3 to, out Vector3 point, out Vector3 normal, out GodotObject what, uint mask = 1)
     {
-        using var query = PhysicsRayQueryParameters3D.Create(from, to, mask, new Godot.Collections.Array<Rid> { self.Body.GetRid() });
+        using var query = PhysicsRayQueryParameters3D.Create(from, to, mask, self.Own);
         using var hit = self.Body.GetWorld3D().DirectSpaceState.IntersectRay(query);
         bool any = hit.Count > 0;
         (point, normal, what) = any ? (hit["position"].AsVector3(), hit["normal"].AsVector3(), hit["collider"].AsGodotObject()) : (to, Vector3.Up, null);

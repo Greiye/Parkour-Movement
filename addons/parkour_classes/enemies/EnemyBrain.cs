@@ -4,7 +4,7 @@ using Godot;
 
 namespace ParkourClasses;
 
-// Decides what an enemy with a class does, and does it with that class's own buttons. Its body calls Tick every physics frame, before
+// Decides what an enemy or an ally with a class does, and does it with that class's own buttons. Its body calls Tick every physics frame, before
 // ClassController.Tick, and then goes the way of Wish and turns to Face.
 public sealed class EnemyBrain
 {
@@ -30,13 +30,18 @@ public sealed class EnemyBrain
     private EnemyMove _next;
     private float _clock, _look, _unseen, _rest, _tryFor, _circle, _stuck, _search, _steer, _react = -1f, _guard, _calm;
     private int _turn = 1, _blows;
-    private bool _blowSeen, _stepping;
+    private bool _blowSeen, _stepping, _moving;
     private Vector3 _was;
 
     private const float StepAhead = 0.12f;      // seconds
 
     private EnemyTuning Tuning => _squad.Tuning;
     private Vector3 Here => Self.Body.GlobalPosition;
+    private AllyTuning Orders => _squad.Orders;                                             // null without a leader
+    private bool Follows => Orders is { Follow: true };
+    private Vector3 Home => Follows ? _squad.Leader.Body.GlobalPosition : _home;           // where it goes back to
+    private float Leash => Orders?.Range ?? EnemyTuning.Leash;
+    private float Slack => Follows ? Orders.Distance : 0f;                                  // how far from there still counts as there
 
     public EnemyBrain(ClassController host, EnemySquad squad, Vector3 home, Vector3 facing)
     {
@@ -46,11 +51,12 @@ public sealed class EnemyBrain
         _look = GD.Randf() * 0.1f;      // so they don't all look round on the same frame
         _side = GD.Randf() < 0.5f ? -1f : 1f;
         Face = facing;
-        Self.Struck += (hit, _, _) => { if (hit.Source is { } source && source.Team != Self.Team && Self.IsAlive) Notice(source); };
+        Self.Struck += (hit, _, _) => { if (hit.Source is { } source && source.Team != Self.Team && Self.IsAlive) { _squad.Met.Add(source); if (_squad.Minds(source)) Notice(source); } };
         _tree = Behavior.Select(
             Behavior.When(() => !Able, Behavior.Do(_ => { Doing = Self.IsAlive ? "reeling" : ""; _hands.Stop(); })),
             Behavior.When(() => _guard > 0f, Behavior.Do(Defend)),
             Behavior.When(() => _hands.Playing, Behavior.Do(Attack)),
+            Behavior.When(() => Lagging, Behavior.Do(GoHome)),
             Behavior.When(() => Fighting && HasTurn && Tuning.Attack && _rest <= 0f, Behavior.Do(Approach)),
             Behavior.When(() => Fighting, Behavior.Do(Circle)),
             Behavior.When(() => Foe != null, Behavior.Do(Search)),
@@ -58,6 +64,12 @@ public sealed class EnemyBrain
     }
 
     private bool Able => Self.IsAlive && Self.Stunned <= 0f && Self.HeldBy == null && !Self.Carried && Self.Yielded <= 0f && Self.Floored <= 0f;
+
+    // Its leader has gone on without it
+    private bool Lagging => Follows && Far(_squad.Leader) > (Tuning.Chase ? Leash + 2f : Slack + 3f);
+
+    // Stays here from now on, or as soon as it isn't following anyone
+    public void Hold(Vector3 place, Vector3 facing) => (_home, _facing) = (place, facing);
 
     public void Tick(float dt)
     {
@@ -68,6 +80,7 @@ public sealed class EnemyBrain
         if (Foe != null) Watch(dt);
         _tree.Tick(dt);
         _hands.Tick(dt);
+        if (Wish == Vector3.Zero && Able && !_hands.Playing && OutOfTheWay() is var aside && aside != Vector3.Zero) { Wish = aside; if (Foe == null) Doing = "making way"; }
         if (Wish != Vector3.Zero) Go(dt); else _stuck = 0f;
         _was = Here;
     }
@@ -103,21 +116,41 @@ public sealed class EnemyBrain
     {
         if (!Self.IsAlive) { if (Foe != null) Forget(); return; }
         if (Foe != null && (!GodotObject.IsInstanceValid(Foe) || Foe.IsQueuedForDeletion() || !Foe.IsAlive)) Forget();
-        if (Foe != null && _home.DistanceTo(Foe.Body.GlobalPosition) > EnemyTuning.Leash) { Forget(); return; }
+        if (Foe != null && (!_squad.Minds(Foe) || Home.DistanceTo(Foe.Body.GlobalPosition) > Leash * (_squad.Leader == null ? 1f : 1.25f))) { Forget(); return; }
+        if (_squad.Leader != null) { Choose(dt); return; }
         if (Foe != null)
         {
             if (Sees(Foe, true)) { (_unseen, _lastSeen, _search) = (0f, Foe.Body.GlobalPosition, 0f); _host.Engage(Foe); }
             else _unseen += dt;
             // Someone else, much nearer
-            foreach (var other in _host.Foes(EnemyTuning.Nearby)) if (other != Foe && Far(other) < Far(Foe) - 3f && Sees(other, true)) { Notice(other); break; }
+            foreach (var other in _host.Foes(EnemyTuning.Nearby)) if (other != Foe && _squad.Minds(other) && Far(other) < Far(Foe) - 3f && Sees(other, true)) { Notice(other); break; }
             return;
         }
         Combatant best = null;
         foreach (var foe in _host.Foes(Tuning.Sight))
-            if (_home.DistanceTo(foe.Body.GlobalPosition) < EnemyTuning.Leash && (best == null || Far(foe) < Far(best)) && Sees(foe, false)) best = foe;
+            if (_squad.Minds(foe) && Home.DistanceTo(foe.Body.GlobalPosition) < Leash && (best == null || Far(foe) < Far(best)) && Sees(foe, false)) best = foe;
         // The further off, the longer before it is sure
         _calm = best == null ? 0f : _calm + dt;
         if (best != null && _calm > Tuning.Reaction * (0.5f + Far(best) / 8f)) { _calm = 0f; Notice(best); }
+    }
+
+    // An ally looks every way, and weighs up everyone within reach of its leader each time. It keeps to the one it has unless another
+    // is a good deal better, and rather takes one that no other ally is on.
+    private void Choose(float dt)
+    {
+        Combatant best = null, lead = _squad.Focus?.Invoke();
+        float least = float.MaxValue;
+        foreach (var foe in _host.Foes(Tuning.Sight * 1.3f))
+        {
+            if (!_squad.Minds(foe) || Home.DistanceTo(foe.Body.GlobalPosition) > Leash || !Sees(foe, true)) continue;
+            float near = Far(foe), score = Orders.Target == AllyTarget.NearThem ? near : near * 0.3f + _squad.Leader.GlobalPosition.DistanceTo(foe.GlobalPosition);
+            if (Orders.Target == AllyTarget.Yours && foe == lead) score -= 12f;
+            foreach (var mate in _squad.Brains) if (mate != this && mate.Foe == foe) score += 2f;
+            if (foe == Foe) score -= 2.5f;
+            if (score < least) (best, least) = (foe, score);
+        }
+        if (best != null) { _calm = 0f; Notice(best); _search = 0f; _host.Engage(best); }
+        else if (Foe != null && (_unseen += dt) > EnemyTuning.Forget) Forget();
     }
 
     private bool Sees(Combatant foe, bool alert)
@@ -184,7 +217,7 @@ public sealed class EnemyBrain
         Face = ToFoe;
         if (far > _next.To * 0.92f)
         {
-            if (!Tuning.Chase && Here.DistanceTo(_home) > 3f) { Circle(dt); return; }
+            if (!Tuning.Chase && Here.DistanceTo(Home) > 3f + Slack) { Circle(dt); return; }
             Doing = "closing in";
             Wish = ToFoe.Normalized();
             Run = far > _next.To + 2f;
@@ -219,7 +252,7 @@ public sealed class EnemyBrain
         if ((_circle -= dt) <= 0f) { _circle = (float)GD.RandRange(1.2, 3.0); if (GD.Randf() < 0.4f) _turn = -_turn; }
         if (far > stand + 0.8f)
         {
-            if (!Tuning.Chase && Here.DistanceTo(_home) > 1f) return;
+            if (!Tuning.Chase && Here.DistanceTo(Home) > 1f + Slack) return;
             if (!Tuning.Chase) { Doing = "waiting"; return; }
             Wish = ToFoe.Normalized();
             Run = far > stand + 3f;
@@ -245,11 +278,38 @@ public sealed class EnemyBrain
 
     private void GoHome(float dt)
     {
+        if (Follows) { Follow(); return; }
         Vector3 to = Flat(_home - Here);
         if (to.Length() < 0.6f) { Doing = "waiting"; Face = _facing; return; }
         Doing = "going back";
         Wish = to.Normalized() * 0.7f;
         Face = to;
+    }
+
+    // Near its leader, on whatever side it happens to be, so that turning round doesn't send it running
+    private void Follow()
+    {
+        Vector3 to = Flat(Home - Here);
+        float far = to.Length();
+        if (far < Slack || (!_moving && far < Slack + 1.2f)) { (_moving, Doing, Face) = (false, "beside you", _squad.Leader.Facing); return; }
+        (_moving, Doing, Face) = (true, "following", to);
+        Run = far > Slack + 1.5f;
+        Wish = to.Normalized() * (Run ? Mathf.Clamp(far / 4f, 1f, 1.6f) : 1f);      // faster than anyone's sprint once well behind
+    }
+
+    // Away from being right on top of its leader, and from between them and the one they fight or the way they walk
+    private Vector3 OutOfTheWay()
+    {
+        if (Orders is not { MakeWay: true }) return Vector3.Zero;
+        var leader = _squad.Leader;
+        Vector3 gap = Flat(Here - leader.Body.GlobalPosition), pace = Flat(leader.Body.Velocity);
+        float far = gap.Length();
+        if (far is > 0.01f and < 1f) return gap / far;
+        Vector3 lane = _squad.Focus?.Invoke() is { } foe && foe != Foe ? Flat(foe.Body.GlobalPosition - leader.Body.GlobalPosition) : pace.Length() > 1f ? pace.Normalized() * 3f : Vector3.Zero;
+        float along = lane == Vector3.Zero ? -1f : gap.Dot(lane.Normalized());
+        Vector3 off = gap - lane.Normalized() * along;
+        if (along < 0f || along > lane.Length() || off.Length() > 0.9f) return Vector3.Zero;
+        return off.Length() > 0.05f ? off.Normalized() : lane.Normalized().Rotated(Vector3.Up, Mathf.Pi * 0.5f) * _side;
     }
 
     // Round walls and one another, never off an edge, and over what is low enough
@@ -268,6 +328,10 @@ public sealed class EnemyBrain
         Vector3 apart = Vector3.Zero;
         foreach (var mate in _squad.Brains)
             if (mate != this && mate.Self.IsAlive && Flat(Here - mate.Here) is var gap && gap.Length() is > 0.01f and < 1.5f) apart += gap.Normalized() * (1.5f - gap.Length());
+        Vector3 aside = _hands.Playing ? Vector3.Zero : OutOfTheWay();
+        // Round its leader, not up against them
+        if (aside.Dot(wish) < 0f && (aside -= wish * aside.Dot(wish)).Length() is var left) aside = left > 0.3f ? aside / left : wish.Rotated(Vector3.Up, Mathf.Pi * 0.5f) * _side;
+        apart += aside;
         wish = Flat(wish + apart * 1.2f).Normalized();
         foreach (float turn in new[] { 0f, 35f * _turn, -35f * _turn, 75f * _turn, -75f * _turn, 115f * _turn, -115f * _turn })
         {
@@ -292,6 +356,24 @@ public sealed class EnemySquad(EnemyTuning tuning)
 {
     public EnemyTuning Tuning { get; } = tuning;
     public List<EnemyBrain> Brains { get; } = new();
+
+    // Allies have someone to follow
+    public Combatant Leader { get; init; }
+    public AllyTuning Orders => Leader == null ? null : Tuning as AllyTuning;
+    public System.Func<Combatant> Focus { get; init; }              // whom the leader is fighting, if anyone
+    public System.Func<Combatant, bool> Spares { get; init; }       // those it leaves alone
+    internal HashSet<Combatant> Met { get; } = new();               // who has hit one of them
+
+    // Someone who has hit their leader
+    public void Heed(Combatant foe) => Met.Add(foe);
+
+    // Whether this one is any of its business. Allies leave alone who has given up, and who is in their leader's hands
+    public bool Minds(Combatant foe)
+    {
+        if (Spares?.Invoke(foe) == true) return false;
+        if (Leader == null) return true;
+        return foe.Yielded <= 0f && (foe.HeldBy == null || foe.HeldBy != Leader) && (Orders.StartFights || foe.Health < foe.MaxHealth || foe.BlowIn > 0f || Met.Contains(foe));
+    }
 
     private const float Call = 9f, Holding = 1.5f, Longest = 5f;    // metres heard, metres nearer that someone else must be, seconds one keeps the turn
     private float _wait;

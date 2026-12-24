@@ -375,7 +375,7 @@ public partial class ParkourWeapons : Node3D
 
     internal bool Cast(Vector3 from, Vector3 to, out Vector3 point, out Vector3 normal, out GodotObject what)
     {
-        _ray ??= new PhysicsRayQueryParameters3D { Exclude = new Godot.Collections.Array<Rid> { Motor.Body.GetRid() } };
+        _ray ??= new PhysicsRayQueryParameters3D { Exclude = [Motor.Body.GetRid(), .. _friends] };
         (_ray.From, _ray.To, _ray.CollisionMask) = (from, to, Motor.WorldMask | TargetLayers);
         using var hit = GetWorld3D().DirectSpaceState.IntersectRay(_ray);
         (point, normal, what) = (default, default, null);
@@ -385,6 +385,10 @@ public partial class ParkourWeapons : Node3D
     }
 
     private PhysicsRayQueryParameters3D _ray;
+    private readonly HashSet<Rid> _friends = new();
+
+    // Shots and thrown knives go past this body, or no longer
+    public void Ignore(Rid body, bool on) { if (on) _friends.Add(body); else _friends.Remove(body); _ray = null; }
 
     public override void _Process(double delta)
     {

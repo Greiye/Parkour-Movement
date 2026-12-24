@@ -71,6 +71,7 @@ public partial class TestStations : Node3D
         new("Class arena", "Pick a class in the pause menu, then lock on with {shared_lock}. One of them walks about, one has a knife the Grappler can take", 8, DemoPlayer.Arena, 0f),
         new("Sword yard", "With any class, {shared_sword} draws the sword. Hold {sword_steer} and the right stick or the mouse steers the blade, {sword_swing} swings from there. The post attacks from every side, the lamp shows which", 8, DemoPlayer.SwordYard, 0f),
         new("Enemies that fight", "They chase, attack, block and dodge with classes of their own. Pick a class yourself, then lock on with {shared_lock}. The pause menu has their switches", 8, DemoPlayer.FoeArena, 0f),
+        new("Allies beside you", "Two allies follow you and fight whoever you lock on to with {shared_lock}. They have a green ring and arrow. The pause menu has their switches", 8, DemoPlayer.AllyArena, 0f),
         .. BuildingYard.Stations(),
     ];
 
@@ -105,6 +106,7 @@ public partial class TestStations : Node3D
         Current = index;
         Player.Task = $"{All[index].Title}: {All[index].Hint}";
         if (All[index].Position == DemoPlayer.FoeArena) Player.FoesOn = true;
+        if (All[index].Position == DemoPlayer.AllyArena) Player.FoesOn = Player.AlliesOn = true;
         Player.GoTo(All[index].Position, All[index].Yaw, All[index].Rating);
     }
 }

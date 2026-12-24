@@ -35,7 +35,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     private HandIK _legs;       // keeps the feet on the floor as the knees give
     protected Skeleton3D _skeleton;
     protected float _lock;      // seconds a clip played once still has to go
-    private float _attackIn, _down, _unarmed, _rest, _pace;
+    protected float _down;      // seconds until it gets up
+    private float _attackIn, _unarmed, _rest, _pace;
     private float _walked;
     protected bool _floored;
     private bool _onFront;
@@ -81,7 +82,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
             AddChild(new SwordArms { Sword = Sword, Ik = hands, Skeleton = skeleton, Offset = () => Vector3.Down * _reel.HipDrop, Owns = true });
         }
         Arm();
-        AddChild(_mark = new Label3D { Position = Vector3.Up * 2.05f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, PixelSize = 0.004f, FontSize = 48, OutlineSize = 14, Modulate = new Color(1f, 0.45f, 0.3f) });
+        AddChild(_mark = new Label3D { Position = Vector3.Up * 2.05f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, PixelSize = 0.004f, FontSize = 48, OutlineSize = 14, Modulate = MarkColor });
         Play("idle");
         _anim.Advance(GD.Randf() * 2f);
 
@@ -116,7 +117,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     public float TakeCut(float damage, Vector3 point, Vector3 direction, Vector3 along) => Take(damage, point, direction, true, along);
     public float TakeBlow(float damage, Vector3 point, Vector3 direction) => Take(damage, point, direction, false);
 
-    private float Take(float damage, Vector3 point, Vector3 direction, bool cuts, Vector3? along = null)
+    protected virtual float Take(float damage, Vector3 point, Vector3 direction, bool cuts, Vector3? along = null)
     {
         float health = Combatant.Health;
         Combatant.Take(new HitInfo { Damage = damage, Direction = new Vector3(direction.X, 0f, direction.Z).Normalized(), BackstabMult = 1.5f, At = point, Cuts = cuts, Along = along });
@@ -321,4 +322,5 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     // For those who move about in ways of their own: true when it has chosen a clip
     protected virtual bool Gait(Vector3 velocity) => false;
     protected virtual string Thought => "";
+    protected virtual Color MarkColor => new(1f, 0.45f, 0.3f);
 }
