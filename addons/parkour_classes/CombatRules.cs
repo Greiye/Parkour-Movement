@@ -18,6 +18,8 @@ public sealed record HitInfo
     public bool Ranged { get; init; }               // an arrow or a bolt: parrying it does nothing to whoever sent it
     public bool NeverKills { get; init; }           // leaves at least 1 health
     public float Recover { get; init; }             // seconds the attacker needs afterward, longer when parried
+    public bool Swept { get; init; }                // a steered sword's: it has already got past any blade in its way
+    public bool OnBlade { get; init; }              // and this one didn't: a steered blade stopped it
 
     // Seconds of each, when it isn't blocked
     public float Slow { get; init; }

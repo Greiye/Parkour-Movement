@@ -104,6 +104,25 @@ after it a hit on the one who shoved does half as much again (`Combatant.Exposed
 | Wisdom | No warning | 1.9 s | How early an escape or a blow is announced |
 | Charisma | 2% health | 40% | The health under which a taunted enemy gives up |
 
+## Sword
+
+Any class can draw it: **D-pad right** (4), again for the class's own weapons. The blade is really where it looks to be, and only what it touches counts.
+While it is out it has LT and X, and B when blades are locked or caught. The class keeps its other buttons.
+
+| | Button | |
+|---|---|---|
+| Steer | LT held, right stick or mouse | Puts the blade anywhere round you: upright at your sides, level overhead |
+| Swing | X | From where the blade is to the other side. In the middle it thrusts, with LT let go it cuts down from the right. Walls stop it |
+| Block | LT, the blade in the way | On the wrong side, or with LT let go, it stops nothing. Fists and knives count too |
+| Parry | Move the blade into the cut as it comes | Knocks it away and leaves them open |
+| Blade lock | Both swing at once | Mash X. Strength decides, or B shoves free for stamina |
+| Crossguard | Catch the cut close to the hilt | Their blade is held. B wrenches it from their hand. Caught yourself, mash X |
+
+It is learned like any weapon, fastest by the Fighter. Taken from someone's hand it is a strange one. Knocked from yours, it is back at the hip after `FetchTime`.
+**Sword yard** in the demo has a swordsman, and a practice post that attacks from every side in turn. Its lamp shows which side is next.
+
+In your own game: `Sword` is a node with `Steering`, `Steer`, `Swing`, `Break` and `Tick`, for players and enemies alike. `SwordArms` draws it in a humanoid's hands and `SwordDrill` fences for an enemy. Times, damage and how forgiving blocks and parries are, are its exports.
+
 ## Wrestling
 
 Where you aim is what you grab: level for the torso, up for the head, down for the wrists, further down for the ankles.

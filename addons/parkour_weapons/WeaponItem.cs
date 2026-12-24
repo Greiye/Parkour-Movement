@@ -26,7 +26,7 @@ public sealed class WeaponItem
     public int Rounds { get; internal set; }        // pistols
     public MadeWeapon Made { get; init; }           // null for a usual one
 
-    private static string KindOf(Weapon slot) => slot switch { Weapon.Pistol => WeaponFamiliarity.Pistol, Weapon.Hammer => WeaponFamiliarity.Hammer, _ => WeaponFamiliarity.Knife };
+    private static string KindOf(Weapon slot) => slot switch { Weapon.Pistol => WeaponFamiliarity.Pistol, Weapon.Hammer => WeaponFamiliarity.Hammer, Weapon.Sword => WeaponFamiliarity.Sword, _ => WeaponFamiliarity.Knife };
 
     // What a character starts with
     public static WeaponItem Own(Weapon slot) => new() { Id = KindOf(slot), Name = slot.ToString(), Slot = slot };

@@ -11,6 +11,7 @@ public class FighterKit : ClassKit
     {
         Shirt = new(0.1f, 0.32f, 0.8f),
         Learns = new() { [ParkourWeapons.WeaponFamily.Blades] = 1.25f, [ParkourWeapons.WeaponFamily.Unarmed] = 1.25f },
+        LearnsKind = new() { [ParkourWeapons.WeaponFamiliarity.Sword] = 1.6f },       // nobody learns the sword faster
     };
 
     public override KitAction[] Actions { get; } =
@@ -101,7 +102,7 @@ public class FighterKit : ClassKit
         if (Weapons != null)
         {
             Weapons.AimOverride = Host.Target != null ? Host.Target.Body.GlobalPosition + Vector3.Up * 1.2f : null;
-            if (!Weapons.IsRaised) Weapons.Draw(ParkourWeapons.Weapon.Knife); // a fresh one, or one picked up
+            if (!Weapons.IsRaised && !Host.SwordOut) Weapons.Draw(ParkourWeapons.Weapon.Knife); // a fresh one, or one picked up
         }
         if (!Host.CanAct) return;
 
