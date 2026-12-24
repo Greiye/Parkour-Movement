@@ -28,7 +28,7 @@ public partial class CalledShotTest : Node
         await Frames(2);
         (_player.UseFamiliarity, _player.Motor.ClumsyMovement, _player.Enemies) = (false, false, false);
         Wounds.Roll = () => 0.999f;
-        try { await Picking(); await Hitting(); await Shooting(); await Cutting(); await Slipping(); }
+        try { await Picking(); await Hitting(); await Shooting(); await Slinging(); await Cutting(); await Slipping(); await Rolling(); await Others(); }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
         GetTree().Quit(_failures == 0 ? 0 : 1);
@@ -180,6 +180,86 @@ public partial class CalledShotTest : Node
         Check("An enemy boxer's head moves as well", moved > 0.2f, $"{moved:0.00} m");
         Check("The player's stick picks nothing for them", foe.Classes.Called == null && !foe.Classes.Calling, $"{foe.Classes.Called}");
         foe.QueueFree();
+    }
+
+    private async Task Slinging()
+    {
+        _player.UseClass("Gunslinger");
+        foreach (var (ways, zone) in Calls)
+        {
+            await Face(Vector3.Forward * 8f);
+            foreach (var way in ways) await Push(way, 0.45f);
+            await Frames(30);
+            await Tap("gunslinger_shoot");
+            await Until(() => Foe.Health < Foe.MaxHealth, 60);
+            Check($"A pistol shot at the {Wounds.Name(zone)}", Foe.LastHit == zone, $"{Foe.LastHit}");
+        }
+        foreach (var (ways, zone) in Calls)
+        {
+            await Face(Vector3.Forward * 8f);
+            foreach (var way in ways) await Push(way, 0.45f);
+            await Frames(30);
+            Input.ActionPress("right");
+            await Frames(15);
+            await Tap("gunslinger_dive");
+            Input.ActionRelease("right");
+            await Frames(6);
+            bool dove = _player.Motor.IsDiving;
+            await Tap("gunslinger_shoot");
+            await Until(() => Foe.Health < Foe.MaxHealth, 60);
+            Check($"A shot at the {Wounds.Name(zone)} out of a dive", dove && Foe.LastHit == zone, $"dove {dove}, {Foe.LastHit}");
+            await Frames(90);
+        }
+    }
+
+    // A slip held on becomes a roll, which takes over the leaning from it
+    private async Task Rolling()
+    {
+        _player.UseClass("Boxer");
+        var kit = (BoxerKit)Classes.Kit;
+        await Face(Vector3.Forward * 1.3f);
+        Input.ActionPress("monk_slip");
+        await Frames(4);
+        bool leant = kit.Lean != default;
+        bool rolled = await Until(() => kit.Rolling, 40);
+        Check("Held on, the slip's lean gives way to the roll", leant && rolled && kit.Lean == default, $"leant {leant}, rolled {rolled}, {kit.Lean}");
+        await Until(() => !kit.Rolling, 60);
+        Check("And doesn't come back after it", kit.Lean == default && !Self.HeadOffLine, $"{kit.Lean}");
+        Free();
+
+        // A body shot goes for the body, unless a part is picked
+        foreach (var (call, zone) in new[] { ((string)null, BodyZone.Torso), ("look_up", BodyZone.Head) })
+        {
+            await Face(Vector3.Forward * 1.1f);
+            if (call != null) await Push(call, 0.45f);
+            Input.ActionPress("backward");
+            await Frames(3);
+            await Tap("monk_left");
+            Input.ActionRelease("backward");
+            await Until(() => Foe.Health < Foe.MaxHealth, 40);
+            Check($"A body jab with {call ?? "nothing"} picked", Foe.LastHit == zone, $"{Foe.LastHit}");
+        }
+    }
+
+    // The picked part is also what a grab closes on, and how high a shield is held
+    private async Task Others()
+    {
+        _player.UseClass("Jiu-Jitsu Fighter");
+        foreach (var (ways, part) in new[] { (new[] { "look_up" }, BodyPart.Head), (["look_right"], BodyPart.Wrists), (["look_down"], BodyPart.Ankles) })
+        {
+            await Face(Vector3.Forward * 1.1f);
+            foreach (var way in ways) await Push(way, 0.45f);
+            Check($"A Jiu-Jitsu grab at the {part}", ((JiuJitsuKit)Classes.Kit).AimedPart == part, $"{((JiuJitsuKit)Classes.Kit).AimedPart}");
+        }
+        _player.UseClass("Shieldbearer");
+        await Face(Vector3.Forward * 2f);
+        var shield = (ShieldbearerKit)Classes.Kit;
+        Input.ActionPress("shield_raise");
+        await Push("look_down", 0.45f);
+        bool low = shield.IsLow;
+        await Push("look_up", 0.45f);
+        Check("The shield goes low for a leg and high again", low && !shield.IsLow, $"{low}, {shield.IsLow}");
+        Free();
     }
 
     private static readonly (string[] Ways, BodyZone Zone)[] Calls = [(["look_up"], BodyZone.Head), (["look_right"], BodyZone.LeftArm), (["look_left"], BodyZone.RightArm), (["look_down"], BodyZone.LeftLeg), (["look_up", "look_down"], BodyZone.Torso)];

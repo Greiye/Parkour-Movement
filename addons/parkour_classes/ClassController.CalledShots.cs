@@ -22,7 +22,9 @@ public partial class ClassController
 
     // The look belongs to the part aimed at, not the camera
     public bool Calling => CalledShots && FacesTarget && KitHasButtons && !Steering && Pad == null && !Kit.ClaimsFlick;
-    public BodyZone? Called => CalledShots && FacesTarget && Target == _calledOn ? _called : null;      // null until one is picked
+    // Shooting on in a slide, a dive or a wall run, the lock and the part last too, while the look is the camera's again
+    private bool Locked => FacesTarget || (!KitHasButtons && TriggersLive && Kit is { TriggersInMotion: true } && IsInstanceValid(Target) && Target.HeldBy != Self);
+    public BodyZone? Called => CalledShots && Locked && Target == _calledOn ? _called : null;      // null until one is picked
 
     // Which part an attack goes for just now. A right hand reaches their left side
     public BodyZone ZoneFor(bool shot, bool left = false)
@@ -39,12 +41,18 @@ public partial class ClassController
         };
     }
 
+    // The same for a grab. Where the camera looks decides, when nothing is picked
+    public BodyPart AimedPart => Called switch
+    {
+        null => GrapplerKit.PartAt(AimPitch), BodyZone.Head => BodyPart.Head, BodyZone.Torso => BodyPart.Torso, BodyZone.LeftArm or BodyZone.RightArm => BodyPart.Wrists, _ => BodyPart.Ankles,
+    };
+
     // Who and where the next attack would go for, or null with nobody there. What PartGlow lights
     public (Combatant Foe, BodyZone Zone)? AimedAt
     {
         get
         {
-            if (!CalledShots || Kit == null || !FacesView || Steering || (IsInstanceValid(Target) && !FacesTarget)) return null;
+            if (!CalledShots || Kit == null || !(FacesView || Locked) || Steering || (IsInstanceValid(Target) && !Locked)) return null;
             var foe = IsInstanceValid(Target) ? Target : Kit.Aims ? UnderCrosshair() : Near(1.6f);
             return foe is { IsAlive: true } ? (foe, ZoneFor(Kit.Aims, Striker.Current?.Left ?? false)) : null;
         }

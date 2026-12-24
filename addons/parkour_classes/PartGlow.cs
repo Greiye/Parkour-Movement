@@ -5,8 +5,8 @@ using ParkourMovement;
 
 namespace ParkourClasses;
 
-// Lights up the part of the body the next attack goes for: a copy of that part of the opponent's skinned meshes, cut out by the bones
-// that move it. Whoever has no Mixamo-style skeleton isn't lit. Add it anywhere.
+// Lights up the part of the body the next attack goes for: a copy of that part of the opponent's model: skinned meshes are cut by the
+// bones that move them, and a piece fixed to one bone is lit whole. Whoever has no Mixamo-style skeleton isn't lit. Add it anywhere.
 public partial class PartGlow : Node
 {
     public ClassController Classes { get; set; }
@@ -33,14 +33,14 @@ public partial class PartGlow : Node
 
     public override void _Process(double delta)
     {
-        var aimed = Classes?.Kit is GrapplerKit { Grabbable: not null } ? null : Classes?.AimedAt;      // the part a grab would close on has its own light
+        var aimed = Classes?.Kit is IHolds { Grabbable: not null } ? null : Classes?.AimedAt;      // the part a grab would close on has its own light
         // The middle of someone, with nothing picked, goes without saying
         if (aimed is not { } at || (at.Zone == BodyZone.Torso && Classes.Called == null && (IsInstanceValid(Classes.Target) || !Classes.Kit.Aims))) { Clear(); return; }
         if (at.Foe != _on || at.Zone != _zone || !IsInstanceValid(_on))
         {
             Clear();
             (_on, _zone, _new) = (at.Foe, at.Zone, 1f);
-            foreach (var node in _on.Body.FindChildren("*", "MeshInstance3D", true, false)) if (node is MeshInstance3D { Skin: not null } mesh) Light(mesh);
+            foreach (var node in _on.Body.FindChildren("*", "MeshInstance3D", true, false)) Light((MeshInstance3D)node);
         }
         _new = Mathf.MoveToward(_new, 0f, (float)delta * 3f);
         _light.SetShaderParameter("strength", Mathf.Lerp(Steady, 1f, _new * _new));
@@ -57,14 +57,27 @@ public partial class PartGlow : Node
 
     private void Light(MeshInstance3D mesh)
     {
-        if (mesh.GetNodeOrNull(mesh.Skeleton) is not Skeleton3D skeleton) return;
+        if (mesh.GetParent() is BoneAttachment3D fixedTo)
+        {
+            // The model's own pieces, and not what it holds
+            if (fixedTo.GetParent() is not Skeleton3D rig || mesh.Owner == null || mesh.Owner != rig.Owner || ZoneOf(rig, rig.FindBone(fixedTo.BoneName)) != _zone) return;
+            var piece = new MeshInstance3D { Name = mesh.Name + "Called", Mesh = mesh.Mesh, Transform = mesh.Transform };
+            fixedTo.AddChild(piece);
+            Add(piece);
+            return;
+        }
+        if (mesh.Skin == null || mesh.GetNodeOrNull(mesh.Skeleton) is not Skeleton3D skeleton) return;
         if (!Parts.TryGetValue((mesh.Mesh, _zone), out var part))
         {
             var bones = Enumerable.Range(0, skeleton.GetBoneCount()).Where(i => ZoneOf(skeleton, i) == _zone).ToHashSet();
             Parts[(mesh.Mesh, _zone)] = part = FirstPersonBody.Cut(mesh, skeleton, bones)?.Part;
         }
         if (part == null || part.GetSurfaceCount() == 0) return;
-        var lit = FirstPersonBody.Beside(mesh, skeleton, part, "Called");
+        Add(FirstPersonBody.Beside(mesh, skeleton, part, "Called"));
+    }
+
+    private void Add(MeshInstance3D lit)
+    {
         (lit.MaterialOverride, lit.CastShadow) = (_light, GeometryInstance3D.ShadowCastingSetting.Off);
         _lit.Add(lit);
     }

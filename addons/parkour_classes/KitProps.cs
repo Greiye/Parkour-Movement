@@ -2,7 +2,7 @@ using Godot;
 
 namespace ParkourClasses;
 
-// What a class carries, in the right hand while the stance lasts: a bow, a hatchet, a staff, an instrument, a fan of cards.
+// What a class carries, in the right hand while the stance lasts: a bow, a hatchet, a staff, an instrument, a fan of cards. A shield goes in the left.
 public partial class KitProps : Node
 {
     public ClassController Classes { get; init; }
@@ -27,7 +27,8 @@ public partial class KitProps : Node
         if (want == _shown) return;
         _shown = want;
         _held?.GetParent().QueueFree();
-        _held = want == KitProp.None ? null : ParkourWeapons.WeaponModels.InHand(Skeleton, Make(want));
+        _held = want == KitProp.None ? null : want == KitProp.Shield ? ParkourWeapons.WeaponModels.InHand(Skeleton, new ShieldOnArm { Classes = Classes }, "Left")
+            : ParkourWeapons.WeaponModels.InHand(Skeleton, Make(want));
     }
 
     // Held at the origin, pointing along -Z, thumb up
@@ -60,6 +61,9 @@ public partial class KitProps : Node
                 Add(new SphereMesh { Radius = 0.17f, Height = 0.22f, RadialSegments = 12, Rings = 6 }, pale, new(0f, 0.02f, 0.12f), new(0f, 0f, 90f));
                 Box(new(0.035f, 0.05f, 0.5f), wood, new(0f, 0.02f, -0.24f));
                 Box(new(0.03f, 0.09f, 0.1f), wood, new(0f, 0.05f, -0.52f), new(-40f, 0f, 0f));
+                break;
+            case KitProp.Pistol:
+                root.AddChild(ParkourWeapons.WeaponModels.Pistol());
                 break;
             case KitProp.Flute:
                 Box(new(0.03f, 0.03f, 0.62f), pale, new(0f, 0.02f, -0.16f));

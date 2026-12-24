@@ -38,14 +38,14 @@ public partial class StrikeArms : Node
         if (Classes.Kit == null) return;
         Combatant victim = null;
         foreach (var node in GetTree().GetNodesInGroup(Combatant.Group)) if (node is Combatant c && c.HeldBy == self) victim = c;
-        bool high = Classes.Kit is GrapplerKit { Hold.Move: HoldMove.Overhead };
+        bool high = Classes.Kit is { Hold.Move: HoldMove.Overhead };
         _guard = Mathf.MoveToward(_guard, self.Guarding ? 1f : 0f, dt * 10f);
         _hold = Mathf.MoveToward(_hold, victim != null ? 1f : 0f, dt * 10f);
         _high = Mathf.MoveToward(_high, high ? 1f : 0f, dt * 3f);
-        var hold = (Classes.Kit as GrapplerKit)?.Hold;
+        var hold = Classes.Kit?.Hold;
         if (Classes.Striker.Current is { Clip: not null }) return;      // a kick, or anything else with its own animation
         bool posed = PoseArms(dt);
-        if (!Classes.KitHasButtons || Classes.Motor.IsRolling || hold is { Ground: not GroundPosition.None } || (hold != null && hold.ClipOf(hold.Move) != null) || hold?.Move is HoldMove.Suplex or HoldMove.BellyToBack) return;
+        if (!Classes.KitHasButtons || Classes.Motor.IsRolling || hold is { Ground: not GroundPosition.None } or { Locked: not null } || (hold != null && hold.ClipOf(hold.Move) != null) || hold?.Move is HoldMove.Suplex or HoldMove.BellyToBack) return;
 
         Vector3 ahead = hold?.Toward ?? self.Facing, right = ahead.Cross(Vector3.Up);
         for (int side = 0; side < 2; side++)
@@ -58,7 +58,7 @@ public partial class StrikeArms : Node
                 if (hold is { Victim: not null, Part: not BodyPart.Torso })
                 {
                     Vector3 body = self.Body.GlobalPosition;
-                    round = hold.Part switch
+                    round = hold.Clinching ? body + ahead * 0.44f + outward * 0.15f + Vector3.Up * 1.4f : hold.Part switch
                     {
                         BodyPart.Head => body + ahead * 0.42f + outward * 0.1f + Vector3.Up * 1.05f,
                         BodyPart.Wrists => body + ahead * 0.5f + outward * 0.2f + Vector3.Up * 1.1f,
@@ -69,7 +69,7 @@ public partial class StrikeArms : Node
                 if (hold?.Grip is { } collar) round = collar + outward * 0.1f;
                 Set(side, round.Lerp(up, Mathf.SmoothStep(0f, 1f, _high)), _hold);
             }
-            else if (_guard > 0f) Set(side, from + ahead * _arm * 0.5f - outward * 0.1f + Vector3.Up * 0.02f, _guard);
+            else if (_guard > 0f && Classes.Kit.Prop != KitProp.Shield) Set(side, from + ahead * _arm * 0.5f - outward * 0.1f + Vector3.Up * 0.02f, _guard);
         }
         if (posed || Classes.Striker.Current is not { Whole: false } strike) return;
 
@@ -96,7 +96,7 @@ public partial class StrikeArms : Node
         Vector3 end = ahead * 0.93f - Vector3.Up * 0.12f;
         if (Classes.BlowPoint(strike) is { } mark) end = ((mark - Shoulder(hand)) / _arm).LimitLength(0.95f);       // at the part it is meant for
         Vector3 way = start.Lerp(end, s);
-        if (strike.Blade)
+        if (strike.Blade || strike.Across)
         {
             // A cut carries on across the body once it has landed
             way = (way - right * across * 0.7f * Mathf.SmoothStep(0f, 0.6f, back)).LimitLength(0.95f);
@@ -137,6 +137,10 @@ public partial class StrikeArms : Node
             case KitPoseKind.Guard:
                 for (int side = both ? 0 : 1; side < 2; side++) Set(side, Shoulder(side) + (ahead * 0.5f + Vector3.Up * 0.28f - right * (side == 0 ? -0.25f : 0.25f)) * _arm, _posing);
                 break;
+            case KitPoseKind.Shield:
+                // In front of the chest, or of the knees when the amount is 0
+                Set(0, Shoulder(0) + (Classes.Self.Facing * 0.66f + Vector3.Up * Mathf.Lerp(-0.62f, 0.04f, a) + right * 0.3f) * _arm, _posing);
+                return false;       // a bash goes out from there
             case KitPoseKind.Play:
                 float strum = Mathf.Sin(Time.GetTicksMsec() * 0.018f) * 0.1f * a;
                 Set(1, Shoulder(1) + (ahead * 0.42f - Vector3.Up * (0.45f + strum) - right * 0.35f) * _arm, _posing);

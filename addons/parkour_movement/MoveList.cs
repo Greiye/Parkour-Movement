@@ -38,6 +38,9 @@ public static class MoveList
         new("Obstacles", "Ledge jump", Maneuver.LedgeJump, "{jump} with left or right while hanging, or up to a ledge above"),
         new("Obstacles", "Pole climb", Maneuver.PoleClimb, "{jump} at a pole. Forward climbs, sideways goes round, {slide} slides down"),
         new("Obstacles", "Bar swing", Maneuver.BarSwing, "{jump} at a bar, push with the swing, {jump} lets go"),
+        new("Obstacles", "Giant swing", Maneuver.GiantSwing, "Keep pushing with the swing on a bar until it goes right over the top"),
+        new("Obstacles", "Flyaway", Maneuver.Flyaway, "{flip} on a bar lets go into a flip: backward off the front of the swing, forward off the back"),
+        new("Obstacles", "Release move", Maneuver.ReleaseMove, "{flip} on a bar with another one ahead: a flip across, and the hands catch it"),
         new("Walls", "Run up a wall", Maneuver.WallClimb, "{jump} while running straight at a wall, then hold forward"),
         new("Walls", "Stop at a wall", null, "Automatic at a run. Sprinting, dashing, sliding or flipping into one is a crash"),
         new("Walls", "Cover", null, "With a weapon out, stand still at a wall to lean on it, or at a low one to crouch behind it. Aim to look over"),
@@ -52,7 +55,16 @@ public static class MoveList
         new("Flips", "Free-running", null, "{freerun} on and off: jumps become stunts", Set: MoveSet.Freerunning),
         new("Flips", "Round-off", Maneuver.RoundOff, "{flip} while running"),
         new("Flips", "Backflip", Maneuver.Backflip, "{flip} while standing. {flip} again on landing chains them"),
-        new("Flips", "Side aerial", Maneuver.SideAerial, "{flip} while holding left or right. Tucked or straight is set in the menu, {slide} as you take off does the other"),
+        new("Flips", "Side aerial", Maneuver.SideAerial, "{flip} while holding left or right, or {jump} when free-running. Tucked or straight is set in the menu, {slide} as you take off does the other"),
+        new("Flips", "Cartwheel", Maneuver.Cartwheel, "{flip} while holding left or right, below agility 10. The menu can pick it at any agility"),
+        new("Flips", "One-handed cartwheel", Maneuver.OneHandCartwheel, "The same below agility 14, or free-running. A weapon stays in the other hand"),
+        new("Flips", "Front handspring", Maneuver.Handspring, "Free-running on ({freerun}): {flip} while running, also at a low obstacle"),
+        new("Flips", "Kong handspring", Maneuver.KongSpring, "{flip} while the hands are on the box in a kong vault"),
+        new("Flips", "Webster", Maneuver.Webster, "Free-running on ({freerun}): {jump} at a full sprint, off one leg"),
+        new("Flips", "Layout", Maneuver.Layout, "Hold {flip} through a front flip or backflip: the body goes straight"),
+        new("Flips", "Twist", Maneuver.Twist, "Hold {flip} and push left or right as the flip rises"),
+        new("Flips", "Kip-up", Maneuver.KipUp, "{jump} while lying on your back, after a fall or by choice"),
+        new("Flips", "Handstand", Maneuver.Handstand, "{flip} while crouched, on the ground or a rail, or while hanging from a ledge. Steer to walk, {slide} comes down, {jump} goes on over"),
         new("Flips", "Front flip", Maneuver.FrontFlip, "Free-running on ({freerun}): {jump} while running"),
         new("Flips", "Vault flip", Maneuver.FrontFlip, "Free-running on ({freerun}): {jump} at a low obstacle. At an angle it is a spin"),
         new("Falling", "Ragdoll", null, "Hold {ragdoll} to go limp, let go to recover"),
@@ -90,17 +102,10 @@ public static class MoveList
     // The button currently bound to an action, so rebinding shows up in the list
     public static string ButtonFor(string action, bool gamepad)
     {
-        if (gamepad && action == "sprint" && InputMap.HasAction("sprint_toggle")) action = "sprint_toggle";
-        if (!InputMap.HasAction(action)) return "(not bound)";
+        bool None() => InputMap.HasAction(action) && ButtonMap.Of(action, gamepad).Length == 0;
+        if (gamepad && action == "sprint" && None() && InputMap.HasAction("sprint_toggle")) action = "sprint_toggle";
         // A gamepad steps through the weapons with one button
-        if (gamepad && action is ("pistol" or "knife" or "hammer") && InputMap.HasAction("weapon_next") && !InputMap.ActionGetEvents(action).Any(e => e is InputEventJoypadButton)) action = "weapon_next";
-        foreach (var e in InputMap.ActionGetEvents(action))
-        {
-            if (gamepad && e is InputEventJoypadButton b) return PadButtons.Name(b.ButtonIndex);
-            if (gamepad && e is InputEventJoypadMotion m) return m.Axis switch { JoyAxis.TriggerLeft => "LT", JoyAxis.TriggerRight => "RT", _ => m.Axis.ToString() };
-            if (!gamepad && e is InputEventKey k) return OS.GetKeycodeString(k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode);
-            if (!gamepad && e is InputEventMouseButton mouse) return $"{mouse.ButtonIndex} mouse";
-        }
-        return "(not bound)";
+        if (gamepad && action is ("pistol" or "knife" or "hammer") && None() && InputMap.HasAction("weapon_next")) action = "weapon_next";
+        return ButtonMap.Of(action, gamepad).FirstOrDefault() is { } first ? ButtonMap.Name(first) : "(not bound)";
     }
 }
