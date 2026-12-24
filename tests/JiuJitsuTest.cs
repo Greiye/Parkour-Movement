@@ -35,7 +35,7 @@ public partial class JiuJitsuTest : Node
         _player.Motor.ClumsyMovement = false;
         _player.Enemies = false;
         Wounds.Roll = () => 0.95f;      // nothing breaks or bleeds by chance
-        _player.UseClass("Jiu-Jitsu");
+        _player.UseClass("Jiu-Jitsu Fighter");
         _kit = (JiuJitsuKit)Classes.Kit;
         Classes.EscapeTime = EscapeTime.Never;
         Hold.Snapped += (what, _, limb) => _snapped = (what, limb);

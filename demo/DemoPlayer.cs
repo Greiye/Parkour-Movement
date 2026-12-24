@@ -352,9 +352,9 @@ public partial class DemoPlayer : CharacterBody3D
         return sound;
     }
 
-    public static readonly string[] ClassNames = { "None", "Fighter", "Rogue", "Ranger", "Monk", "Boxer", "Taekwondo", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Grappler", "Jiu-Jitsu" };
+    public static readonly string[] ClassNames = { "None", "Fighter", "Rogue", "Ranger", "Monk", "Boxer", "Taekwondo", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Grappler", "Jiu-Jitsu Fighter" };
 
-    public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(), "Jiu-Jitsu" => new JiuJitsuKit(),
+    public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(), "Jiu-Jitsu Fighter" => new JiuJitsuKit(),
         "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Taekwondo" => new TaekwondoKit(),
         "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), _ => null };
 

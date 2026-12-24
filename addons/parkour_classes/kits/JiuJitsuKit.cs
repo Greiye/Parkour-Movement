@@ -8,7 +8,7 @@ namespace ParkourClasses;
 // cooldown and reason why not, so any of them can be handed to another class. What they share is the Hold.
 public partial class JiuJitsuKit : ClassKit, IHolds
 {
-    public override ClassDefinition Definition { get; } = new("Jiu-Jitsu", 10, 1f, MoveSet.Climbing, [Maneuver.Vault, Maneuver.Slide], 105f, 1.1f) { Shirt = new(0.05f, 0.88f, 0.95f), Learns = new() { [ParkourWeapons.WeaponFamily.Unarmed] = 1.5f } };
+    public override ClassDefinition Definition { get; } = new("Jiu-Jitsu Fighter", 10, 1f, MoveSet.Climbing, [Maneuver.Vault, Maneuver.Slide], 105f, 1.1f) { Shirt = new(0.05f, 0.88f, 0.95f), Learns = new() { [ParkourWeapons.WeaponFamily.Unarmed] = 1.5f } };
 
     public override KitAction[] Actions { get; } =
     [
