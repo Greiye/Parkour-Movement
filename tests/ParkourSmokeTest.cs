@@ -28,6 +28,7 @@ public partial class ParkourSmokeTest : Node
         _player.Motor.AttemptBeyondSkill = _player.Motor.LimitedGrip = false; // likewise attempts and grip
         Check("Stamina is on by default", _player.Motor.UseStamina, "on");
         Cadence();
+        Stats();
         _player.Motor.UseStamina = false; // has its own tests
         _player.Motor.FreerunToggle = false; // held in these tests; the toggle has its own
 
@@ -190,6 +191,32 @@ public partial class ParkourSmokeTest : Node
         Check("Timing dials default to the shipped curve", motor.CadenceScale == 1f && motor.PaceScale == 1f,
             $"{motor.CadenceScale:0.00} / {motor.PaceScale:0.00}");
         motor.Agility.Rating = rating;
+    }
+
+    // Seven stats: six on CharacterStats plus the motor's Agility. Intellect and Willpower are
+    // derived scales only; 8 is normal (x1), endpoints locked so the ranges cannot drift silently.
+    private void Stats()
+    {
+        var stats = new ParkourClasses.CharacterStats();
+        bool Near(float a, float b) => Mathf.Abs(a - b) < 0.005f;
+        Check("Intellect and Willpower are normal at 8",
+            stats.Intellect == 8 && stats.Willpower == 8
+            && Near(stats.Research, 1f) && Near(stats.MapMemory, 1f)
+            && Near(stats.ManaBurnTolerance, 1f) && Near(stats.HoldEscape, 1f),
+            $"research x{stats.Research:0.00}, map memory x{stats.MapMemory:0.00}, mana burn x{stats.ManaBurnTolerance:0.00}");
+        stats[ParkourClasses.Stat.Intellect] = 1;
+        stats[ParkourClasses.Stat.Willpower] = 20;
+        Check("Intellect and Willpower endpoints, through the indexer",
+            stats.Intellect == 1 && stats.Willpower == 20
+            && Near(stats.Research, 0.6f) && Near(stats.Appraisal, 0.7f) && Near(stats.MapMemory, 0.5f) && Near(stats.CraftQuality, 0.7f)
+            && Near(stats.ManaBurnTolerance, 1.8f) && Near(stats.FearResist, 1.8f) && Near(stats.HoldEscape, 1.6f) && Near(stats.PainFunction, 1.5f),
+            $"at 1: research x{stats.Research:0.00}; at 20: mana burn x{stats.ManaBurnTolerance:0.00}, hold escape x{stats.HoldEscape:0.00}");
+        stats.Intellect = 20;
+        stats.Willpower = 1;
+        Check("Intellect and Willpower other endpoints",
+            Near(stats.Research, 1.8f) && Near(stats.MapMemory, 2f)
+            && Near(stats.ManaBurnTolerance, 0.6f) && Near(stats.HoldEscape, 0.7f),
+            $"at 20: research x{stats.Research:0.00}, map memory x{stats.MapMemory:0.00}; at 1: mana burn x{stats.ManaBurnTolerance:0.00}");
     }
 
     private void Check(string name, bool ok, string detail)

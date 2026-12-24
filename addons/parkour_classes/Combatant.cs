@@ -29,7 +29,7 @@ public partial class Combatant : Node3D
     [Export] public float StaminaRegrowth { get; set; } = 24f;      // per second
     [Export] public float GuardRegrowth { get; set; } = 8f;
     [Export] public float GuardBreakStun { get; set; } = 0.9f;
-    [Export] public CharacterStats Stats { get; set; } = new();     // strength, endurance, wisdom, charisma
+    [Export] public CharacterStats Stats { get; set; } = new();     // strength, endurance, wisdom, charisma, intellect, willpower
 
     public float Health { get; set; } = 100f;
     public float Stamina { get; set; } = 100f;
