@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Godot;
+using ParkourClasses;
 using ParkourMovement;
 
 // Pauses the game and lists what the player can do at the current agility.
@@ -16,7 +17,11 @@ public partial class PauseMenu : CanvasLayer
 
     public OptionButton ClassPicker { get; private set; }
 
+    public PadSheetView Sheet { get; private set; }
+    public TabBar Tabs { get; private set; }    // the moves list, then the pages of the gamepad sheet
+
     private RichTextLabel _moves;
+    private PadPage[] _pages;
     private Button _resume;
     private CheckButton _magic, _speed, _tilt, _slow, _vault, _attempt, _smooth, _knives, _stamina, _sounds, _shake, _hints;
     private HSlider _agility, _station, _slowSpeed;
@@ -164,7 +169,24 @@ public partial class PauseMenu : CanvasLayer
         left.AddChild(quit);
 
         _moves = new RichTextLabel { BbcodeEnabled = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None };
-        columns.AddChild(_moves);
+        _moves.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        var right = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        right.AddThemeConstantOverride("separation", 10);
+        columns.AddChild(right);
+        right.AddChild(new Control { CustomMinimumSize = new Vector2(0f, 14f) }); // the capture buttons are above
+        var top = new HBoxContainer();
+        right.AddChild(top);
+        _pages = PadPages.All();
+        Tabs = new TabBar { FocusMode = Control.FocusModeEnum.None, ClipTabs = false };
+        Tabs.AddTab("Moves");
+        foreach (var page in _pages) Tabs.AddTab(page.Title);
+        Tabs.TabChanged += _ => ShowTab();
+        top.AddChild(new Label { Text = $"{PadButtons.Name(JoyButton.LeftShoulder)} " });
+        top.AddChild(Tabs);
+        top.AddChild(new Label { Text = $" {PadButtons.Name(JoyButton.RightShoulder)}" });
+        right.AddChild(_moves);
+        Sheet = new PadSheetView { SizeFlagsVertical = Control.SizeFlags.ExpandFill, Visible = false };
+        right.AddChild(Sheet);
     }
 
     public override void _Input(InputEvent e)
@@ -174,6 +196,14 @@ public partial class PauseMenu : CanvasLayer
         {
             if (_usingPad != pad && Visible) { _usingPad = pad; Refresh(); }
             _usingPad = pad;
+        }
+        int turn = !Visible ? 0 : e is InputEventJoypadButton { Pressed: true } b ? (b.ButtonIndex == JoyButton.RightShoulder ? 1 : b.ButtonIndex == JoyButton.LeftShoulder ? -1 : 0)
+            : e is InputEventKey { Pressed: true } k ? (k.Keycode == Key.Pagedown ? 1 : k.Keycode == Key.Pageup ? -1 : 0) : 0;
+        if (turn != 0)
+        {
+            Tabs.CurrentTab = Mathf.PosMod(Tabs.CurrentTab + turn, Tabs.TabCount);
+            GetViewport().SetInputAsHandled();
+            return;
         }
         // The right button closes when let go, so the press doesn't also crouch the player
         bool back = Visible && e is InputEventJoypadButton && e.IsActionReleased("ui_cancel");
@@ -186,7 +216,7 @@ public partial class PauseMenu : CanvasLayer
     {
         if (!Visible) return;
         float scroll = Input.GetAxis("look_up", "look_down") * 900f * (float)delta;
-        if (Mathf.Abs(scroll) > 0.5f) _moves.GetVScrollBar().Value += scroll;
+        if (Mathf.Abs(scroll) > 0.5f) (Sheet.Visible ? Sheet.GetVScrollBar() : _moves.GetVScrollBar()).Value += scroll;
     }
 
     public void Open()
@@ -229,6 +259,16 @@ public partial class PauseMenu : CanvasLayer
         Input.MouseMode = Input.MouseModeEnum.Captured;
     }
 
+    private void ShowTab()
+    {
+        int page = Tabs.CurrentTab - 1;
+        _moves.Visible = page < 0;
+        Sheet.Visible = page >= 0;
+        if (page < 0) return;
+        Sheet.Show(_pages[page]);
+        Sheet.ScrollVertical = 0;
+    }
+
     // The switches follow the class, which sets both
     private void ShowMoves()
     {
@@ -253,6 +293,7 @@ public partial class PauseMenu : CanvasLayer
         var row = motor.Row;
         _agilityLabel.Text = $"Agility {row.Rating} ({row.Label})";
         ShowStation();
+        ShowTab(); // the letters may have changed
 
         var text = new StringBuilder("[table=3]");
         string group = "";
@@ -274,7 +315,7 @@ public partial class PauseMenu : CanvasLayer
         _moves.Text = text.Append("[/table]").ToString();
     }
 
-    private static readonly MoveInfo SlowMove = new("Weapons", "Slow motion", null, "{slowmo} on and off");
+    public static readonly MoveInfo SlowMove = new("Weapons", "Slow motion", null, "{slowmo} on and off");
 
     private string Limit(MoveInfo move, AgilityRow row) => move.Name switch
     {

@@ -54,6 +54,15 @@ public class GrapplerKit : ClassKit
         _ => "",
     };
 
+    public override PadLayer[] Sheet { get; } =
+    [
+        PadLayer.Of("", "In combat", (PadSlot.X, "Palm strike"), (PadSlot.Y, "Shoulder charge"), (PadSlot.B, "Grab"), (PadSlot.RB, "Dodge roll"),
+            (PadSlot.LB, "Disarm, if they are armed"), (PadSlot.LT, "Guard (hold)"), (PadSlot.RT, "Command grab")),
+        PadLayer.Of("Holding", "someone in your arms", (PadSlot.X, "Throw"), (PadSlot.Y, "Slam"), (PadSlot.B, "Drop"), (PadSlot.RB, "Suplex"), (PadSlot.LT, "Pin (hold)"), (PadSlot.RT, "Lift overhead")),
+        PadLayer.Of("Overhead", "someone lifted", (PadSlot.X, "Hurl"), (PadSlot.Y, "Slam down"), (PadSlot.B, "Drop")),
+    ];
+    public override string SheetNote => "No jumping while holding someone.";
+
     public override string Status => Holding
         ? $"{(Hold.Pinning ? "PINNING" : $"Holding {Hold.HeldFor:0.0}/{Hold.LongestHold:0} s")}   They escape: {100f * Hold.Escape / Hold.EscapeAt:0}%"
         : Cooling("command grab");

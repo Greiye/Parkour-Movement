@@ -19,6 +19,9 @@ public abstract class ClassKit
 
     // What a button does at this moment, for the screen. Empty when nothing.
     public abstract string Label(PadSlot slot);
+    // The same for the reference sheet, every situation at once. The words begin as Label's do.
+    public virtual PadLayer[] Sheet => [];
+    public virtual string SheetNote => "";
     public virtual string Status => "";                 // one line for the screen
     public virtual bool ClaimsSprintToggle => false;    // L3 is the class's in combat
     public virtual float MoveScale => 1f;

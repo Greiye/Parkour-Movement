@@ -18,6 +18,10 @@ public static class PadButtons
         JoyButton.RightShoulder => "RB",
         JoyButton.LeftStick => "L3",
         JoyButton.RightStick => "R3",
+        JoyButton.DpadUp => "D-pad up",
+        JoyButton.DpadDown => "D-pad down",
+        JoyButton.DpadLeft => "D-pad left",
+        JoyButton.DpadRight => "D-pad right",
         _ => button.ToString(),
     };
 }

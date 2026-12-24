@@ -47,6 +47,13 @@ public class FighterKit : ClassKit
         _ => "",
     };
 
+    public override PadLayer[] Sheet { get; } =
+    [
+        PadLayer.Of("", "In combat", (PadSlot.X, "Light attack, 3-hit chain"), (PadSlot.Y, "Heavy attack"), (PadSlot.B, "Shove, both hands"), (PadSlot.RB, "Dodge roll"),
+            (PadSlot.LB, "War cry"), (PadSlot.LT, "Guard (hold)"), (PadSlot.RT, "Skills (hold)")),
+        PadLayer.Of("+RT", "while RT is held", (PadSlot.X, "Spin"), (PadSlot.Y, "Leap"), (PadSlot.B, "Bash"), (PadSlot.LB, "Throw knife")),
+    ];
+
     public override string Status => $"Chain {_chain + 1}/3   {Cooling("spin", "leap", "bash", "cry")}{(Weapons == null ? "" : $"   Knives {Weapons.Knives}")}";
 
     private ParkourWeapons.ParkourWeapons Weapons => Host.Weapons;

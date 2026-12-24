@@ -240,9 +240,11 @@ public partial class DemoPlayer : CharacterBody3D
 
     public static readonly string[] ClassNames = { "None", "Fighter", "Rogue", "Grappler" };
 
+    public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(), _ => null };
+
     public void UseClass(string name)
     {
-        Classes.Use(name switch { "Fighter" => new FighterKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(), _ => null });
+        Classes.Use(KitNamed(name));
         if (Classes.Kit is not GrapplerKit grappler) return;
         grappler.Hold.MoveStarted += move =>
         {
