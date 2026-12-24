@@ -136,6 +136,7 @@ public static partial class PoseClips
 
     // Down onto the seat, over the shoulders with the hands beside the head, and onto the feet
     private static readonly Arm Balled = A(0.25f, -0.5f, 0.7f, -0.3f, 0.4f, 0.8f), Beside = A(0.3f, 0.45f, 0.75f, 0.1f, 0.85f, -0.45f);
+    private static readonly Arm Planted = A(0.35f, 0.15f, 1f, -0.05f, 0.35f, 1f);
     private static readonly Pose[] BackRoll =
     {
         new(0f, new(72, 9, 100, 10), new(66, 9, 96, 10), Balled, Balled) { Pitch = 14, Bend = 26, Nod = 10, Hips = new(0f, -0.42f, 0f) },
@@ -176,15 +177,99 @@ public static partial class PoseClips
         new(1f, new(18, 8, 30), new(14, 8, 26), Down, Down) { Bend = 10, Hips = new(0f, -0.04f, 0f) },
     };
 
-    // A cartwheel over the hands whose legs snap together on the way down
+    // A cartwheel over the hands whose legs come together over the top, tuck in tight and snap down
     private static readonly Pose[] RoundOff =
     {
         new(0f, new(50, 5, 60), new(-10, 5, 15, 20), Up, Up) { Bend = 10 },
-        new(0.2f, new(40, 14, 35), new(-20, 26, 5, 35), Up, Up) { Bend = 24 },
-        new(0.42f, new(4, 55, 3, 35), new(4, 55, 3, 35), Up, Up),
-        new(0.62f, new(6, 5, 3, 35), new(6, 5, 3, 35), Up, Up) { Bend = 4 },
-        new(0.84f, new(55, 5, 25), new(55, 5, 25), Reach, Reach) { Bend = 26 },
-        new(1f, new(42, 7, 65), new(42, 7, 65), Reach, Reach) { Bend = 20, Hips = new(0f, -0.08f, 0f) },
+        new(0.18f, new(48, 12, 62), new(-14, 18, 30, 30), Up, Up) { Bend = 24 },
+        new(0.36f, new(72, 14, 98, 20), new(58, 14, 92, 20), Up, Up) { Bend = 16 },
+        new(0.52f, new(106, 7, 126, 20), new(106, 7, 126, 20), Up, Up) { Bend = 30, Nod = 12 },
+        new(0.7f, new(108, 6, 122, 15), new(108, 6, 122, 15), Reach, Reach) { Bend = 36, Nod = 14 },
+        new(0.87f, new(62, 6, 66), new(62, 6, 66), Reach, Reach) { Bend = 28 },
+        new(1f, new(46, 7, 74), new(46, 7, 74), Reach, Reach) { Bend = 20, Hips = new(0f, -0.1f, 0f) },
+    };
+
+    // Down over the hands and one shoulder, balled up with the heels to the seat, and out onto the feet
+    private static readonly Pose[] ForwardRoll =
+    {
+        new(0f, new(70, 9, 100, 8), new(52, 9, 95, 8), Planted, Planted) { Pitch = 28, Bend = 34, Nod = 20, Hips = new(0f, -0.3f, 0f) },
+        new(0.17f, new(84, 9, 108, 20), new(68, 9, 104, 20), Planted, Planted) { Pitch = 92, Bend = 48, Nod = 50, Hips = new(0f, -0.38f, 0.02f) },
+        new(0.36f, new(116, 9, 128, 15), new(108, 9, 126, 15), Shins, Shins) { Pitch = 178, Bend = 54, Nod = 46, Hips = new(0f, -0.42f, 0f) },
+        new(0.56f, new(122, 9, 130, 10), new(116, 9, 128, 10), Shins, Shins) { Pitch = 262, Bend = 52, Nod = 40, Hips = new(0f, -0.78f, 0f) },
+        new(0.76f, new(112, 9, 128, 5), new(92, 9, 124, 5), Balled, Balled) { Pitch = 336, Bend = 44, Nod = 20, Hips = new(0f, -0.7f, 0f) },
+        new(1f, new(88, 8, 104), new(46, 8, 92, 5), Fore, Back) { Pitch = 374, Bend = 26, Hips = new(0f, -0.2f, 0f) },
+    };
+
+    // Up off the front: hands flat beside the chest, arms straight, a knee drawn in under the body, then the feet
+    private static readonly Arm Flat = A(0.75f, -0.25f, -0.35f, -0.05f, 0.25f, 1f), Pressed = A(0.3f, -0.35f, 1f, 0f, -0.35f, 1f), Propped = A(0.2f, -0.8f, 0.9f, 0f, -0.8f, 0.75f),
+        OnKnee = A(0.25f, -0.75f, 0.75f, -0.05f, -0.45f, 1f);
+    private static readonly Pose[] PushUp =
+    {
+        new(0f, new(0, 7, 4, 50), new(0, 7, 4, 50), Flat, Flat) { Pitch = 90, Bend = -6, Nod = -22, Hips = new(0f, -0.84f, 0f) },
+        new(0.2f, new(8, 8, 26, 30), new(4, 8, 20, 30), Pressed, Pressed) { Pitch = 72, Bend = -4, Nod = -28, Hips = new(0f, -0.72f, -0.02f) },
+        new(0.42f, new(72, 9, 98, 25), new(48, 9, 82, 25), Pressed, Pressed) { Pitch = 66, Bend = 8, Nod = -24, Hips = new(0f, -0.48f, -0.08f) },
+        new(0.6f, new(112, 9, 112, 0), new(16, 9, 86, 30), Propped, Propped) { Pitch = 42, Bend = 18, Nod = -18, Hips = new(0f, -0.4f, -0.06f) },
+        new(0.8f, new(84, 8, 88), new(2, 8, 44, 25), OnKnee, Down) { Pitch = 16, Bend = 18, Nod = -8, Hips = new(0f, -0.17f, -0.02f) },
+        new(1f, new(12, 6, 16), new(4, 6, 10), Down, Down) { Bend = 4, Hips = new(0f, -0.015f, 0f) },
+    };
+
+    // Up off the back: sits up onto a hand behind, a foot drawn in, and over it onto the feet
+    private static readonly Arm Behind = A(0.45f, -0.7f, -0.8f, 0.1f, -1f, -0.45f);
+    private static readonly Arm Braced = A(0.4f, -0.95f, -0.45f, 0.1f, -1f, -0.02f);
+    private static readonly Pose[] SitUp =
+    {
+        new(0f, new(42, 9, 95, 10), new(35, 9, 85, 10), Ready, Ready) { Pitch = -90, Bend = 10, Nod = 42, Hips = new(0f, -0.8f, 0f) },
+        new(0.28f, new(78, 9, 98, 5), new(66, 12, 80, 5), Fore, Behind) { Pitch = -40, Bend = 34, Nod = 14, Hips = new(0f, -0.82f, 0f) },
+        new(0.5f, new(104, 10, 122), new(74, 16, 92), Fore, Braced) { Pitch = -6, Bend = 34, Side = -8, Hips = new(0f, -0.74f, 0f) },
+        new(0.7f, new(104, 10, 118), new(72, 12, 112), OnKnee, Braced) { Pitch = 22, Bend = 34, Side = -6, Hips = new(0f, -0.52f, 0.04f) },
+        new(0.86f, new(64, 8, 78), new(40, 8, 62), OnKnee, Down) { Pitch = 16, Bend = 24, Hips = new(0f, -0.22f, 0.02f) },
+        new(1f, new(12, 6, 16), new(4, 6, 10), Down, Down) { Bend = 4, Hips = new(0f, -0.015f, 0f) },
+    };
+
+    // The end of a slide: from the hip over onto the hands and down on the front
+    private static readonly Pose[] SlideProne =
+    {
+        new(0f, new(64, 8, 12, 10), new(76, 14, 92), Back, Behind) { Pitch = -38, Bend = 16, Hips = new(0f, -0.72f, 0f) },
+        new(0.28f, new(112, 12, 138, 25), new(100, 16, 142, 25), Pressed, Planted) { Pitch = 10, Bend = 46, Twist = -14, Hips = new(0f, -0.7f, 0f) },
+        new(0.55f, new(62, 12, 112, 35), new(76, 14, 126, 35), Pressed, Pressed) { Pitch = 60, Bend = 14, Nod = -14, Hips = new(0f, -0.62f, 0f) },
+        new(0.82f, new(4, 8, 14, 45), new(12, 8, 26, 40), Flat, Flat) { Pitch = 80, Bend = -2, Nod = -24, Hips = new(0f, -0.8f, 0f) },
+        new(1f, new(0, 7, 4, 50), new(0, 7, 4, 50), Flat, Flat) { Pitch = 90, Bend = -6, Nod = -22, Hips = new(0f, -0.84f, 0f) },
+    };
+
+    // Still on something narrow: one foot in front of the other, knees soft, arms out and working a little
+    private static readonly Arm Level = A(1f, -0.12f, 0.1f, 1f, 0.05f, 0.25f), LevelUp = A(1f, 0.02f, 0.12f, 1f, 0.2f, 0.25f), LevelDown = A(1f, -0.26f, 0.08f, 1f, -0.1f, 0.25f);
+    private static readonly Pose[] BeamIdle =
+    {
+        new(0f, new(24, -5, 26, 0), new(-6, -5, 22, 8), Level, Level) { Bend = 5, Hips = new(0f, -0.03f, 0f) },
+        new(0.25f, new(25, -5, 28, 0), new(-6, -5, 24, 8), LevelUp, LevelDown) { Bend = 5, Side = -2.5f, Hips = new(0f, -0.036f, 0f) },
+        new(0.5f, new(24, -5, 26, 0), new(-6, -5, 22, 8), Level, Level) { Bend = 6, Hips = new(0f, -0.03f, 0f) },
+        new(0.75f, new(25, -5, 28, 0), new(-6, -5, 24, 8), LevelDown, LevelUp) { Bend = 5, Side = 2.5f, Hips = new(0f, -0.036f, 0f) },
+        new(1f, new(24, -5, 26, 0), new(-6, -5, 22, 8), Level, Level) { Bend = 5, Hips = new(0f, -0.03f, 0f) },
+    };
+
+    // Still on a small top: feet side by side and touching, knees soft
+    private static readonly Arm Low = A(0.75f, -0.75f, 0.2f, 0.6f, -0.35f, 0.7f), LowOut = A(0.85f, -0.65f, 0.2f, 0.7f, -0.25f, 0.65f);
+    private static readonly Pose[] FeetTogether =
+    {
+        new(0f, new(18, -4, 34, -1), new(18, -4, 34, -1), Low, Low) { Bend = 9, Hips = new(0f, -0.05f, 0f) },
+        new(0.5f, new(19, -4, 36, -1), new(19, -4, 36, -1), LowOut, LowOut) { Bend = 10, Hips = new(0f, -0.056f, 0f) },
+        new(1f, new(18, -4, 34, -1), new(18, -4, 34, -1), Low, Low) { Bend = 9, Hips = new(0f, -0.05f, 0f) },
+    };
+
+    // Leaning on a wall behind: weight on the shoulders, one foot back against it, breathing
+    private static readonly Pose[] LeanBack =
+    {
+        new(0f, new(8, 4, 6, 0), new(22, 5, 62, 6), Low, Ready) { Bend = -3, Nod = 6 },
+        new(0.5f, new(8, 4, 6, 0), new(22, 5, 62, 6), LowOut, Ready) { Bend = -1.5f, Nod = 7 },
+        new(1f, new(8, 4, 6, 0), new(22, 5, 62, 6), Low, Ready) { Bend = -3, Nod = 6 },
+    };
+
+    // Leaning on a wall with the right shoulder, that arm folded in, the outside leg crossed in front
+    private static readonly Pose[] LeanSide =
+    {
+        new(0f, new(16, -3, 30, 4), new(4, 2, 6, 0), Low, Tucked) { Side = -3, Nod = 4 },
+        new(0.5f, new(16, -3, 30, 4), new(4, 2, 6, 0), Low, Tucked) { Side = -4.5f, Bend = 1.5f, Nod = 5 },
+        new(1f, new(16, -3, 30, 4), new(4, 2, 6, 0), Low, Tucked) { Side = -3, Nod = 4 },
     };
 
     // Round over the palms on a wall, knees loosely bent
@@ -226,8 +311,38 @@ public static partial class PoseClips
         Add("back_roll", BackRoll, false);
         Add("two_hand_shove", TwoHandShove, false);
         Add("round_off", RoundOff, false);
+        Add("forward_roll", ForwardRoll, false);
+        Add("push_up", PushUp, false);
+        Add("sit_up", SitUp, false);
+        Add("slide_prone", SlideProne, false);
+        Add("beam_idle", BeamIdle, false, true);
+        Add("feet_together", FeetTogether, false, true);
+        Add("lean_back", LeanBack, false, true);
+        Add("lean_side", LeanSide, true, true);
         Add("wall_spin", WallSpin, false);
         foreach (var (name, poses, sides, loop) in Wrestling) Add(name, poses, sides, loop);
+    }
+
+    // Loops a clip, spreading any gap between its last pose and its first over the whole of it, so it doesn't jolt each time round
+    public static void Loop(Animation clip)
+    {
+        clip.LoopMode = Animation.LoopModeEnum.Linear;
+        for (int t = 0; t < clip.GetTrackCount(); t++)
+        {
+            int keys = clip.TrackGetKeyCount(t);
+            if (keys < 3) continue;
+            float Part(int k) => (float)(clip.TrackGetKeyTime(t, k) / clip.Length);
+            if (clip.TrackGetType(t) == Animation.TrackType.Position3D)
+            {
+                Vector3 gap = clip.TrackGetKeyValue(t, 0).AsVector3() - clip.TrackGetKeyValue(t, keys - 1).AsVector3();
+                if (gap.Length() > 0.02f) for (int k = 1; k < keys; k++) clip.TrackSetKeyValue(t, k, clip.TrackGetKeyValue(t, k).AsVector3() + gap * Part(k));
+            }
+            else if (clip.TrackGetType(t) == Animation.TrackType.Rotation3D)
+            {
+                Quaternion gap = (clip.TrackGetKeyValue(t, 0).AsQuaternion() * clip.TrackGetKeyValue(t, keys - 1).AsQuaternion().Inverse()).Normalized();
+                if (Mathf.Abs(gap.W) < 0.9995f) for (int k = 1; k < keys; k++) clip.TrackSetKeyValue(t, k, (Quaternion.Identity.Slerp(gap, Part(k)) * clip.TrackGetKeyValue(t, k).AsQuaternion()).Normalized());
+            }
+        }
     }
 
     public static Animation Build(Skeleton3D sk, string path, Pose[] poses, bool loop = false)

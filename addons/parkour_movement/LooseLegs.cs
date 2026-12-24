@@ -2,8 +2,9 @@ using Godot;
 
 namespace ParkourMovement;
 
-// Lets the legs hang loose from a ledge or bar. Knees and ankles are weights on the end of the thighs and shins:
-// muscles only pull them gently toward the animation, so they swing on after a catch, trail a shimmy and bump the wall.
+// Gives the legs weight while hanging. Knees and ankles are weights on the end of the thighs and shins, pulled toward the
+// animation. On a ledge the muscles hold them: they swing once after a catch and trail a shimmy to balance it, then hang
+// still. From a bar, zip line or pipe they hang looser and swing on.
 // Add it under the Skeleton3D of a Mixamo-style humanoid facing +Z, after any leg IK, and set Motor.
 public partial class LooseLegs : SkeletonModifier3D
 {
@@ -12,6 +13,9 @@ public partial class LooseLegs : SkeletonModifier3D
     public float Damping { get; set; } = 2.4f;
     public float RestBend { get; set; } = 20f;          // the most the knees are bent hanging still, degrees; the clips tuck them up more
     public float MaxBend { get; set; } = 70f;           // however hard they swing
+    public float LedgeStiffness { get; set; } = 150f;
+    public float LedgeDamping { get; set; } = 13f;
+    public float LedgeMaxBend { get; set; } = 38f;
     public float WallGap { get; set; } = 0.09f;         // how close a knee or ankle gets to a wall
 
     // How far the feet are from where the animation would have them, metres
@@ -80,7 +84,9 @@ public partial class LooseLegs : SkeletonModifier3D
     private void Simulate(Leg leg, Vector3 hip, Vector3 knee, Vector3 ankle, float dt, Vector3 ahead)
     {
         float thigh = hip.DistanceTo(knee), shin = knee.DistanceTo(ankle);
-        float pull = Stiffness * Mathf.Lerp(0.6f, 1.5f, Motor.Row.Rating / 20f);
+        bool held = Motor.IsOnLedge;
+        float damping = held ? LedgeDamping : Damping, bendy = held ? LedgeMaxBend : MaxBend;
+        float pull = (held ? LedgeStiffness : Stiffness) * Mathf.Lerp(0.6f, 1.5f, Motor.Row.Rating / 20f);
         bool wall = FindWall(leg.Knee, out Vector3 kneeWall, out Vector3 kneeOut), footWall = FindWall(leg.Ankle, out Vector3 ankleWall, out Vector3 ankleOut);
         int steps = Mathf.CeilToInt(dt * 120f);
         float h = dt / steps;
@@ -88,8 +94,8 @@ public partial class LooseLegs : SkeletonModifier3D
         {
             float t = (float)i / steps;
             Vector3 top = leg.Hip.Lerp(hip, t), wasKnee = leg.Knee, wasAnkle = leg.Ankle;
-            leg.KneeSpeed += ((leg.KneeGoal.Lerp(knee, t) - leg.Knee) * pull - leg.KneeSpeed * Damping) * h;
-            leg.AnkleSpeed += ((leg.AnkleGoal.Lerp(ankle, t) - leg.Ankle) * pull - leg.AnkleSpeed * Damping) * h;
+            leg.KneeSpeed += ((leg.KneeGoal.Lerp(knee, t) - leg.Knee) * pull - leg.KneeSpeed * damping) * h;
+            leg.AnkleSpeed += ((leg.AnkleGoal.Lerp(ankle, t) - leg.Ankle) * pull - leg.AnkleSpeed * damping) * h;
             leg.Knee += leg.KneeSpeed * h;
             leg.Ankle += leg.AnkleSpeed * h;
             if (wall) leg.Knee = Outside(leg.Knee, kneeWall, kneeOut);
@@ -102,7 +108,7 @@ public partial class LooseLegs : SkeletonModifier3D
                 front = front.Normalized();
                 lower -= front * Mathf.Max(lower.Dot(front), 0f);
             }
-            leg.Ankle = leg.Knee + Unbent(along, lower, ahead, MaxBend).Normalized() * shin;
+            leg.Ankle = leg.Knee + Unbent(along, lower, ahead, bendy).Normalized() * shin;
             Vector3 kneeSpeed = (leg.Knee - wasKnee) / h, ankleSpeed = (leg.Ankle - wasAnkle) / h;
             leg.KneeSpeed = wall ? Still(kneeSpeed, leg.KneeSpeed, kneeOut) : kneeSpeed;
             leg.AnkleSpeed = footWall ? Still(ankleSpeed, leg.AnkleSpeed, ankleOut) : ankleSpeed;

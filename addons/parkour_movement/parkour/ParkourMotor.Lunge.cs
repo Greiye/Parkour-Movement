@@ -17,7 +17,7 @@ public partial class ParkourMotor
     public bool IsLunging { get; private set; }
     public float LungeProgress => IsLunging ? Mathf.Clamp(1f - _lungeTimer / ScaleDuration(LungeBaseDuration), 0f, 1f) : 0f;
 
-    private float _lungeTimer;
+    private float _lungeTimer, _lungeSpeed;
     private Vector3 _lungeDir;
 
     private bool DashHeld => Input.IsActionPressed(DashAction);
@@ -28,6 +28,7 @@ public partial class ParkourMotor
         IsLunging = true;
         _lungeDir = _dashDir;
         _lungeTimer = ScaleDuration(LungeBaseDuration);
+        _lungeSpeed = Mathf.Clamp(Flat(Body.Velocity).Length(), 5.5f, LungeSpeed); // on from the dash
         Lunged?.Invoke();
     }
 
@@ -36,9 +37,10 @@ public partial class ParkourMotor
     {
         _lungeTimer -= dt;
         bool blocked = Body.IsOnWall() && _lungeDir.Dot(Body.GetWallNormal()) < -0.7f;
+        if (onFloor && blocked && CrashInto(_lungeDir * _lungeSpeed, ScaleGroundSpeed(CrashSpeed), 0.9f, ref result)) return true;
         if (!onFloor || blocked || JumpPressed) { EndLunge(); return false; }
 
-        float speed = Mathf.Lerp(LungeSpeed, 5.5f, LungeProgress) * Row.MoveSpeed;
+        float speed = Mathf.Lerp(_lungeSpeed, 5.5f, LungeProgress) * Row.MoveSpeed;
         result.Velocity = new Vector3(_lungeDir.X * speed, result.Velocity.Y, _lungeDir.Z * speed);
         result.JumpConsumed = true;
         if (_lungeTimer > 0f) return true;
