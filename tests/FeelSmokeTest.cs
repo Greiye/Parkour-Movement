@@ -35,6 +35,8 @@ public partial class FeelSmokeTest : Node
             await Hurting();
             await Limp();
             await KneesInMoves();
+            await Joined();
+            await Flinches();
             await FaceUp();
             await Tucked();
             await Wall();
@@ -252,6 +254,95 @@ public partial class FeelSmokeTest : Node
         await Watch("jump", 8, async () => { await Tap("jump"); await Frames(70); });
         Motor.Agility.Rating = 8;
         await Place(Open);
+    }
+
+    private static int BoneOf(Skeleton3D skeleton, string ending) { for (int i = 0; i < skeleton.GetBoneCount(); i++) if (skeleton.GetBoneName(i).EndsWith(ending)) return i; return -1; }
+
+    // One clip runs into the next: no hand, foot or knee changes speed too much in a single tick. And feet stay above the floor.
+    private async Task Joined()
+    {
+        var skeleton = _player.Weapons.Skeleton;
+        int[] bones = Array.ConvertAll(new[] { "Head", "LeftHand", "RightHand", "LeftLeg", "RightLeg", "LeftFoot", "RightFoot" }, b => BoneOf(skeleton, b));
+        var at = new Vector3[bones.Length];
+        var speed = new Vector3[bones.Length];
+        float worst = 0f, lowest = 9f;
+        int seen = 0;
+        void Watch()
+        {
+            float jolt = 0f;
+            for (int i = 0; i < bones.Length; i++)
+            {
+                Vector3 now = skeleton.GlobalTransform * skeleton.GetBoneGlobalPose(bones[i]).Origin;
+                if (i >= 5) lowest = Mathf.Min(lowest, now.Y);
+                now -= _player.GlobalPosition;
+                Vector3 v = (now - at[i]) * 60f;
+                if (seen > 1) jolt = Mathf.Max(jolt, (v - speed[i]).Length());
+                (at[i], speed[i]) = (now, v);
+            }
+            seen++;
+            worst = Mathf.Max(worst, jolt);
+        }
+        async Task During(Func<Task> act)
+        {
+            (worst, lowest, seen) = (0f, 9f, 0);
+            skeleton.SkeletonUpdated += Watch;
+            await act();
+            skeleton.SkeletonUpdated -= Watch;
+        }
+        async Task Run(string name, Vector3 from, int rating, int lead, bool sprint, string button)
+        {
+            await Place(from);
+            Motor.Agility.Rating = rating;
+            await Frames(12);
+            Input.ActionPress("forward");
+            if (sprint) Input.ActionPress("sprint");
+            await Frames(lead);
+            await During(async () => { await Tap(button); await Frames(45); });
+            Check($"Runs smoothly into and out of a {name}", worst < 26f, $"{worst:0} m/s in a tick at worst");
+        }
+        await Run("dash", Open, 12, 36, false, "dash");
+        await Run("slide", Open, 12, 40, true, "slide");
+        await Run("mantle", new Vector3(-4f, 0.05f, -6.3f), 8, 3, false, "jump");
+
+        await Place(Open);
+        Motor.Agility.Rating = 8;
+        foreach (string clip in new[] { "takeover", "suplex", "dropkick" })
+        {
+            await Frames(30);
+            await During(async () => { _player.Animator.Wrestle(clip, 1.1f); await Frames(75); });
+            Check($"Feet stay on the floor: {clip}", lowest > 0.04f, $"ankle {lowest:0.00} m up at the lowest");
+        }
+    }
+
+    // Being hit shows, and shows where from
+    private async Task Flinches()
+    {
+        await Place(Open);
+        foreach (var (name, damage, way, clip) in new[] { ("in the head", 20f, 1f, "flinch_head"), ("in the body", 9f, 1f, "flinch_body"), ("from behind", 9f, -1f, "flinch_back") })
+        {
+            var foe = Foe(Open + new Vector3(0f, 0f, -4f));
+            await Frames(20);
+            var skeleton = (Skeleton3D)foe.FindChildren("*", "Skeleton3D", true, false)[0];
+            Vector3 Head() => skeleton.GlobalTransform * skeleton.GetBoneGlobalPose(BoneOf(skeleton, "Head")).Origin;
+            Vector3 rest = Vector3.Zero;
+            float moved = 0f, lowest = 9f;
+            bool started = false;
+            void Watch()
+            {
+                if (!started) (rest, started) = (Head(), true);
+                moved = Mathf.Max(moved, Head().DistanceTo(rest));
+                foreach (string foot in new[] { "LeftFoot", "RightFoot" }) lowest = Mathf.Min(lowest, (skeleton.GlobalTransform * skeleton.GetBoneGlobalPose(BoneOf(skeleton, foot)).Origin).Y);
+            }
+            skeleton.SkeletonUpdated += Watch;
+            await Frames(2);
+            foe.TakeHit(damage, Vector3.Zero, -foe.Combatant.Facing * way);
+            string played = foe.Current;
+            await Frames(45);
+            skeleton.SkeletonUpdated -= Watch;
+            Check($"Reels when hit {name}", played == clip && moved > 0.15f && lowest > 0.04f, $"{played}, head moved {moved:0.00} m, ankle {lowest:0.00} m up");
+            foe.QueueFree();
+            await Frames(2);
+        }
     }
 
     private async Task FaceUp()

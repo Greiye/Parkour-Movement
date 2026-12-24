@@ -29,6 +29,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     private Node3D _model, _knife;
     private AnimationPlayer _anim;
     private Reel _reel;
+    private HandIK _legs;       // keeps the feet on the floor as the knees give
     private Skeleton3D _skeleton;
     private float _attackIn, _down, _lock, _unarmed, _rest, _pace;
     private float _walked;
@@ -61,6 +62,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         foreach (var name in new[] { "idle", "guard", "walk" }) _anim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
         _pace = PoseClips.GaitSpeed(_anim, skeleton, "walk") * _model.Scale.X;
         skeleton.AddChild(_reel = new Reel());
+        skeleton.AddChild(_legs = StepFeet.LegIk());
         _knife = WeaponModels.InHand(skeleton, WeaponModels.Knife());
         Arm();
         AddChild(_mark = new Label3D { Position = Vector3.Up * 2.05f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, PixelSize = 0.004f, FontSize = 48, OutlineSize = 14, Modulate = new Color(1f, 0.45f, 0.3f) });
@@ -102,7 +104,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (result != HitResult.Hit || !Combatant.IsAlive || Combatant.HeldBy != null) return;
         _reel.Hit(hit.Direction, Mathf.Clamp(0.2f + damage / 40f + hit.Knockback / 25f, 0.2f, 0.9f));
         if (_floored || Combatant.Floored > 0f || (damage < 4f && hit.Knockback < 5f)) return;
-        OneShot(damage >= 14f ? "hit_head" : "hit_chest", 0f, 0.95f, 0.45f);
+        bool behind = hit.Direction.Dot(Combatant.Facing) > 0.4f;
+        OneShot(behind ? "flinch_back" : damage >= 14f ? "flinch_head" : "flinch_body", 0f, 0.99f, 0.6f, 0.05f);
     }
 
     // A knife of their own, unlike any other
@@ -242,6 +245,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         // The model faces +Z. Someone who has hold of the body says where it goes
         var own = new Transform3D(GlobalBasis.Orthonormalized() * new Basis(Vector3.Up, Mathf.Pi), GlobalPosition + Vector3.Down * _reel.HipDrop);
         float held = Combatant.HeldPoseWeight;
+        _legs.Floor = held > 0f || !IsOnFloor() ? 0f : 0.07f;
+        _legs.Left.Shift = _legs.Right.Shift = held > 0f ? Vector3.Zero : Vector3.Up * _reel.HipDrop;
         if (held > 0f) own = own.InterpolateWith(Combatant.HeldPose.Orthonormalized(), Mathf.SmoothStep(0f, 1f, held));
         _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f)), own.Origin);
 
