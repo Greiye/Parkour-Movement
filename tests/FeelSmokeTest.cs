@@ -58,10 +58,12 @@ public partial class FeelSmokeTest : Node
     {
         var foes = _scene.GetChildren().OfType<CombatDummy>().ToArray();
         Check("Enemies are there without a class", foes.Length == 5 && Classes.Kit == null, $"{foes.Length}");
-        var mine = (MeshInstance3D)_player.Visual.FindChildren("body_Cube", "MeshInstance3D", true, false)[0];
-        var shirt = (MeshInstance3D)foes[0].FindChildren("body_Cube", "MeshInstance3D", true, false)[0];
-        var red = (shirt.GetSurfaceOverrideMaterial(0) as StandardMaterial3D)?.AlbedoColor ?? Colors.Black;
-        Check("They are the player's model in a red shirt", shirt.Mesh == mine.Mesh && red.R > 3f * red.G && red.R > 3f * red.B, $"{red}");
+        // The player's own mesh is split for first person, so the two are compared by their texture
+        static StandardMaterial3D Paint(Node of) => ((MeshInstance3D)of.FindChildren("KORI", "MeshInstance3D", true, false)[0]).GetActiveMaterial(0) as StandardMaterial3D;
+        StandardMaterial3D mine = Paint(_player.Visual), theirs = Paint(foes[0]);
+        var red = theirs.DetailAlbedo?.GetImage().GetPixel(0, 0) ?? Colors.Black;
+        Check("They are the player's model in red", mine.AlbedoTexture != null && theirs.AlbedoTexture == mine.AlbedoTexture && !mine.DetailEnabled
+            && theirs.DetailEnabled && red.R > 3f * red.G && red.R > 3f * red.B, $"{red}");
         var roamer = foes.Single(f => f.Mode == DummyMode.Roam);
         Vector3 home = roamer.GlobalPosition;
         float far = 0f, still = 0f;

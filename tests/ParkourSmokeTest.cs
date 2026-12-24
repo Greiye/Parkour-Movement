@@ -34,7 +34,7 @@ public partial class ParkourSmokeTest : Node
         int head = -1;
         for (int i = 0; i < skeleton.GetBoneCount(); i++) if (skeleton.GetBoneName(i).EndsWith("HeadTop_End")) head = i;
         float height = (skeleton.GlobalTransform * skeleton.GetBoneGlobalRest(head)).Origin.Y - _player.GlobalPosition.Y;
-        Check("Soldier is human sized", height > 1.7f && height < 1.9f, $"{height:0.00} m");
+        Check("The player is human sized", height > 1.7f && height < 1.9f, $"{height:0.00} m");
 
         // "-- --part=N" runs one of six parts, so they can run at the same time
         int part = 0;
@@ -3246,9 +3246,9 @@ public partial class ParkourSmokeTest : Node
         float shoulder = await Distance();
         await Button(JoyButton.RightStick);
         float first = await Distance();
-        var head = (GeometryInstance3D)_player.Visual.FindChild("head_Cube_016", true, false).GetChild(0);
-        var hand = (GeometryInstance3D)_player.Visual.FindChild("hand_r_Cube_015", true, false).GetChild(0);
-        Check("First person hides only the head", head.CastShadow == GeometryInstance3D.ShadowCastingSetting.ShadowsOnly && hand.CastShadow == GeometryInstance3D.ShadowCastingSetting.On, "body visible");
+        var head = (GeometryInstance3D)_player.Visual.FindChild("KORIHead", true, false);
+        var body = (GeometryInstance3D)_player.Visual.FindChild("KORI", true, false);
+        Check("First person hides only the head", head.CastShadow == GeometryInstance3D.ShadowCastingSetting.ShadowsOnly && body.CastShadow == GeometryInstance3D.ShadowCastingSetting.On, "body visible");
         float eyes = camera.Camera.GlobalPosition.Y;
         await Tap("slide");
         await Frames(40);

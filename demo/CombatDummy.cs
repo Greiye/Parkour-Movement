@@ -6,7 +6,7 @@ using ParkourWeapons;
 
 public enum DummyMode { Idle, Guard, Attack, Roam, Knife }
 
-// Someone to try the classes on: the player's soldier in a red shirt, who stands there, blocks, punches every two seconds,
+// Someone to try the classes on: the player's model, KORI, in red, who stands there, blocks, punches every two seconds,
 // walks about, or has a knife.
 public partial class CombatDummy : CharacterBody3D, IDamageable
 {
@@ -24,7 +24,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     public string Current { get; private set; } = "";
 
     private const float StepLength = 0.68f;
-    private static PackedScene _soldier;
+    private static PackedScene _figure;
     private readonly float _gravity = ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle();
     private Node3D _model, _knife;
     private AnimationPlayer _anim;
@@ -39,6 +39,9 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
 
     // One coat of paint for all of them
     private static readonly Dictionary<Color, StandardMaterial3D> Cloth = new();
+    // Where the coat, sleeves, shirt, collar and lapels are on KORI's 1024 px texture (CELL in Iron Sparrow's tools/make-kori.py)
+    private static readonly Rect2I[] ClothCells = { new(0, 0, 576, 512), new(0, 512, 256, 288), new(512, 512, 192, 256), new(0, 800, 256, 96), new(0, 960, 256, 64) };
+    private const int TextureSize = 1024, MaskSize = 512;
 
     public override void _Ready()
     {
@@ -52,8 +55,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         _attackIn = AttackEvery;
         _home = _goal = GlobalPosition;
 
-        _soldier ??= GD.Load<PackedScene>("res://demo/models/soldier.glb");
-        AddChild(_model = _soldier.Instantiate<Node3D>());
+        _figure ??= GD.Load<PackedScene>("res://demo/models/kori.glb");
+        AddChild(_model = _figure.Instantiate<Node3D>());
         _model.Scale = Vector3.One * (1.8f / 2.79f);
         Dress(_model, Shirt);
         var skeleton = _skeleton = (Skeleton3D)_model.FindChildren("*", "Skeleton3D", true, false)[0];
@@ -74,22 +77,41 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         Striker.Started += strike => OneShot(Combatant.Armed ? "slash" : "punch_cross", 0f, Combatant.Armed ? 0.95f : 0.85f, strike.WindUp + strike.Recover);
     }
 
-    // The player's model, told apart by its shirt
+    // The player's model, told apart by its clothes: dyed through a mask, so the seams and folds still show
     public static void Dress(Node3D model, Color shirt)
     {
         foreach (var node in model.FindChildren("*", "MeshInstance3D", true, false))
         {
             var mesh = (MeshInstance3D)node;
-            string name = mesh.Name.ToString();
-            if (name != "body_Cube" && !name.StartsWith("arm")) continue;
             if (!Cloth.TryGetValue(shirt, out var paint))
             {
-                paint = mesh.Mesh.SurfaceGetMaterial(0) is StandardMaterial3D was ? (StandardMaterial3D)was.Duplicate() : new StandardMaterial3D();
-                (paint.AlbedoColor, paint.AlbedoTexture) = (shirt, null);
+                if (mesh.Mesh.SurfaceGetMaterial(0) is not StandardMaterial3D was) continue;
+                paint = (StandardMaterial3D)was.Duplicate();
+                paint.DetailEnabled = true;
+                paint.DetailBlendMode = BaseMaterial3D.BlendModeEnum.Mul;
+                paint.DetailMask = ClothMask();
+                paint.DetailAlbedo = Dye(shirt);
                 Cloth[shirt] = paint;
             }
             mesh.SetSurfaceOverrideMaterial(0, paint);
         }
+    }
+
+    private static ImageTexture ClothMask()
+    {
+        var mask = Image.CreateEmpty(MaskSize, MaskSize, false, Image.Format.L8);
+        foreach (var cell in ClothCells)
+            mask.FillRect(new Rect2I(cell.Position * MaskSize / TextureSize, cell.Size * MaskSize / TextureSize), Colors.White);
+        return ImageTexture.CreateFromImage(mask);
+    }
+
+    // As bright as the colour goes, since the cloth under it darkens it
+    private static ImageTexture Dye(Color shirt)
+    {
+        float top = Mathf.Max(shirt.R, Mathf.Max(shirt.G, Mathf.Max(shirt.B, 0.01f)));
+        var dye = Image.CreateEmpty(1, 1, false, Image.Format.Rgb8);
+        dye.Fill(new Color(shirt.R / top, shirt.G / top, shirt.B / top));
+        return ImageTexture.CreateFromImage(dye);
     }
 
     public float TakeHit(float damage, Vector3 point, Vector3 direction)
