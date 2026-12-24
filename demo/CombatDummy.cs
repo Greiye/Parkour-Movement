@@ -33,7 +33,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     protected readonly float _gravity = ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle();
     private Node3D _model, _knife;
     protected AnimationPlayer _anim;
-    private Reel _reel;
+    protected Reel _reel;
     private HandIK _legs;       // keeps the feet on the floor as the knees give
     protected Skeleton3D _skeleton;
     protected float _lock;      // seconds a clip played once still has to go
@@ -371,7 +371,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
             else if (Combatant.Guarding || (Mode is DummyMode.Attack or DummyMode.Knife or DummyMode.Sword && Combatant.IsAlive)) Play("guard");
             else Play("idle");
         }
-        _knife.Visible = Combatant.Armed && Sword == null;
+        _knife.Visible = Combatant.Armed && Combatant.Sword is not { Drawn: true } && Sword == null;
 
         // The model faces +Z. Someone who has hold of the body says where it goes
         var own = new Transform3D(GlobalBasis.Orthonormalized() * new Basis(Vector3.Up, Mathf.Pi), GlobalPosition + Vector3.Down * _reel.HipDrop);
