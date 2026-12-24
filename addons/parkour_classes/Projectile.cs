@@ -65,7 +65,7 @@ public partial class Projectile : Node3D
         Vector3 from = GlobalPosition, end = from + Velocity * dt;
         bool wall = Area.Ray(Source, from, end, out Vector3 point, out Vector3 normal, out var what);
 
-        while (Reach(from, point, out Vector3 at) is { } foe)
+        while (Nearest(Source, _done, Thickness, from, point, out Vector3 at) is { } foe)
         {
             _done.Add(foe);
             var result = foe.Take(Hit with { Source = Source, Direction = (Velocity with { Y = 0f }).Normalized(), Ranged = true, At = Hit.On == null ? at : null });
@@ -87,19 +87,19 @@ public partial class Projectile : Node3D
     }
 
     // The nearest one the line passes through, who hasn't been hit yet
-    private Combatant Reach(Vector3 from, Vector3 to, out Vector3 at)
+    internal static Combatant Nearest(Combatant source, HashSet<Combatant> done, float thickness, Vector3 from, Vector3 to, out Vector3 at)
     {
         at = to;
         Combatant best = null;
         float nearest = float.MaxValue;
-        foreach (var node in GetTree().GetNodesInGroup(Combatant.Group))
+        foreach (var node in source.GetTree().GetNodesInGroup(Combatant.Group))
         {
-            if (node is not Combatant other || other == Source || other.Team == Source.Team || !other.IsAlive || _done.Contains(other)) continue;
+            if (node is not Combatant other || other == source || other.Team == source.Team || !other.IsAlive || done.Contains(other)) continue;
             Vector3 feet = other.Body.GlobalPosition;
             float tall = other.Floored > 0f ? 0.5f : other.Height;
             var pair = Geometry3D.GetClosestPointsBetweenSegments(from, to, feet + Vector3.Up * 0.15f, feet + Vector3.Up * Mathf.Max(0.2f, tall - 0.1f));
             float along = from.DistanceSquaredTo(pair[0]);
-            if (pair[0].DistanceTo(pair[1]) > Thickness + other.Radius || along >= nearest) continue;
+            if (pair[0].DistanceTo(pair[1]) > thickness + other.Radius || along >= nearest) continue;
             (best, nearest, at) = (other, along, pair[0]);
         }
         return best;

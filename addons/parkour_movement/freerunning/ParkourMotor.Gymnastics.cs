@@ -361,6 +361,18 @@ public partial class ParkourMotor
         return StartHandspring(Row, Flat(dir).Normalized(), ref step);
     }
 
+    public event Action CartwheelKicked;
+
+    // A kick out of a cartwheel already on its way. Refused once the legs are coming down.
+    public bool CanKickFromCartwheel => IsCartwheel && !_kick && !OnOneHand && FlipProgress < 0.45f;
+    public bool TryKickFromCartwheel()
+    {
+        if (!CanKickFromCartwheel) return false;
+        _kick = true;
+        CartwheelKicked?.Invoke();
+        return true;
+    }
+
     private float _flipUp;  // still to be given to the next step
 
     // Any airborne flip, with the speed given

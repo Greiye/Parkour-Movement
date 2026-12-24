@@ -11,7 +11,7 @@ public enum BodyPart { Torso, Head, Wrists, Ankles }
 public enum EscapeTime { Never, Slow, Normal, Fast }
 
 // Just held, or on the way through one of these
-public enum HoldMove { Front, Suplex, Overhead, BellyToBack, Spinebuster, RockBottom, Takeover, Snapdown, Tackle, AnklePick, ArmDrag, Ram, Swing, FaceSmash, Powerbomb }
+public enum HoldMove { Front, Suplex, Overhead, BellyToBack, Spinebuster, RockBottom, Takeover, Snapdown, Tackle, AnklePick, ArmDrag, Ram, Swing, FaceSmash, Powerbomb, Hurricanrana }
 
 // Keeps a grabbed body in its owner's arms, and flies it when thrown. Put it below the owner's body in the tree, so it runs
 // after the owner has moved.
@@ -217,7 +217,7 @@ public partial class Hold : Node
         not GroundPosition.None => "held_guard",
         _ => Move switch
         {
-            HoldMove.Suplex or HoldMove.BellyToBack or HoldMove.Overhead => "",
+            HoldMove.Suplex or HoldMove.BellyToBack or HoldMove.Overhead or HoldMove.Hurricanrana => "",
             HoldMove.Swing or HoldMove.AnklePick => "held_ankles",
             HoldMove.Powerbomb => "held_bomb",
             HoldMove.FaceSmash => _onTop ? "held_smash" : "held_loose",

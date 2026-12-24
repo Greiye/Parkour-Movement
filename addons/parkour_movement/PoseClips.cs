@@ -438,6 +438,9 @@ public static partial class PoseClips
         Add("flying_kick", FlyingKick, false);
         Add("elbow_strike", ElbowStrike, false);
         foreach (var (name, poses, sides, loop) in Wrestling) Add(name, poses, sides, loop);
+        foreach (var (name, poses) in Lucha) Add(name, poses, false);
+        foreach (var (name, poses, sides) in Staff) Add(name, poses, sides);
+        foreach (var (name, poses, sides, loop) in Capoeira) Add(name, poses, sides, loop);
         foreach (var (name, poses, sides, loop) in Spins) Add(name, poses, sides, loop);
         foreach (var (name, poses, sides, loop) in Gymnastics) Add(name, poses, sides, loop);
         if (library.HasAnimation("backflip") && !library.HasAnimation("backflip_layout")) library.AddAnimation("backflip_layout", Straight(library.GetAnimation("backflip"), Build(skeleton, path, Layout)));

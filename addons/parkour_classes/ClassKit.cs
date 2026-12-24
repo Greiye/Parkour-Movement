@@ -12,10 +12,13 @@ public sealed record ClassDefinition(string Name, int Agility, float SpeedScale,
     public Color Shirt { get; init; } = Colors.Gray;    // what tells the class apart
 }
 
+// A way of standing: the clip, how far through it is, how many times a second it goes round, and whether it walks in it
+public readonly record struct KitStance(string Clip, float At, float Rate, bool Walks = false);
+
 // What the arms are held in. Amount is how far along, 0..1
-public enum KitPoseKind { None, Bow, Cast, CastBoth, Guard, Play }
+public enum KitPoseKind { None, Bow, Cast, CastBoth, Guard, Play, Shield }
 public readonly record struct KitPose(KitPoseKind Kind, float Amount = 1f);
-public enum KitProp { None, Bow, Hatchet, Staff, Lute, Cards, Flute, Violin, Harp, Drum, Pistol }
+public enum KitProp { None, Bow, Hatchet, Staff, Lute, Cards, Flute, Violin, Harp, Drum, Pistol, Shield }
 
 // How one class fights: its buttons, and what they do. Make one per player.
 public abstract class ClassKit
@@ -42,6 +45,11 @@ public abstract class ClassKit
     public virtual void Swept(Vector2 by) { }
     public virtual Hold Hold => null;                   // for a class that takes hold of people
     public virtual bool HandsFull => false;             // holding someone, so there is no hand for a sword
+
+    // How it stands with its weapons out, where that isn't as anyone does: a clip a second long that loops, how far through it is, and whether it walks in it too
+    public virtual KitStance? StandsIn => null;
+    // Dodges to the _left or _right with a clip of its own
+    public virtual string StepClip => null;
 
     public virtual bool KeepsButtons => false;          // still the class's in the parkour move it is in, rather than the motor's
     protected virtual float Memory => PressMemory;      // seconds a press waits for its chance
@@ -186,9 +194,15 @@ public abstract class ClassKit
     protected bool CartwheelKick(Vector3 way, float mult = 1f)
     {
         if (!Host.Motor.TryCartwheel(way, true)) return false;
-        float time = Host.Motor.FlipDuration;
-        Striker.Begin(new Strike(1.9f, 7f, 12f * mult, time * 0.4f, time * 0.45f) { Poise = 18f, Knockback = 3f, Stun = 0.3f, Weapon = ParkourWeapons.WeaponFamiliarity.Unarmed, Moving = true, Whole = true });
+        Striker.Begin(CartwheelBlow(mult));
         return true;
+    }
+
+    // What its legs do from here to the end of it
+    protected Strike CartwheelBlow(float mult = 1f)
+    {
+        float time = Host.Motor.FlipDuration, at = Host.Motor.FlipProgress;
+        return new Strike(1.9f, 7f, 12f * mult, time * Mathf.Max(0.4f - at, 0.08f), time * Mathf.Min(0.45f, 0.85f - at)) { Poise = 18f, Knockback = 3f, Stun = 0.3f, Weapon = ParkourWeapons.WeaponFamiliarity.Unarmed, Moving = true, Whole = true };
     }
 
     // On foot or in the middle of a parkour move

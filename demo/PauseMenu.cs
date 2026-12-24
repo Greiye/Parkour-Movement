@@ -127,6 +127,20 @@ public partial class PauseMenu : CanvasLayer
         MenuSounds.Hear(this);
     }
 
+    // The Luchador's, and whoever else learns them
+    private void AddFlying(Container flying)
+    {
+        Toggle(flying, "Dives find their target", () => LuchaRules.Now.FindTarget, on => LuchaRules.Now.FindTarget = on);
+        Toggle(flying, "A missed dive costs time", () => LuchaRules.Now.MissHurts, on => LuchaRules.Now.MissHurts = on);
+        void Rule(string text, float min, float max, float step, System.Func<LuchaRules, float> now, System.Action<LuchaRules, float> set)
+            => Slide(flying, () => $"{text}: {now(LuchaRules.Now) * 100f:0}%", min * 100f, max * 100f, step * 100f, () => Mathf.Round(now(LuchaRules.Now) * 100f), v => set(LuchaRules.Now, (float)v / 100f));
+        Rule("Damage", 0f, 3f, 0.1f, r => r.Damage, (r, v) => r.Damage = v);
+        Rule("More for each metre fallen", 0f, 0.5f, 0.05f, r => r.PerMetre, (r, v) => r.PerMetre = v);
+        Rule("How far dives carry", 0.5f, 2f, 0.1f, r => r.Reach, (r, v) => r.Reach = v);
+        Rule("Springboard height", 0.5f, 2f, 0.1f, r => r.Height, (r, v) => r.Height = v);
+        Press(flying, "Back to the usual numbers", () => { LuchaRules.Now = new(); Refresh(); });
+    }
+
     // --- the options. One line each, in the group it belongs to
 
     private void AddOptions(Container left)
@@ -160,6 +174,18 @@ public partial class PauseMenu : CanvasLayer
         Toggle(combat, "Infinite knives", () => Player.Weapons.InfiniteKnives, on => Player.Weapons.InfiniteKnives = on);
         Toggle(combat, "Aim sway", () => Player.Camera.AimSway, on => Player.Camera.AimSway = on);
         AddFamiliarity(combat);
+        Slide(combat, () => $"Staff vault height: {StaffFighterKit.VaultHeight:0.0} m", 1, 6, 0.25, () => StaffFighterKit.VaultHeight, v => StaffFighterKit.VaultHeight = (float)v);
+        Slide(combat, () => $"Staff vault speed: {StaffFighterKit.VaultDistance * 100f:0}%", 25, 200, 5, () => Mathf.Round(StaffFighterKit.VaultDistance * 100f), v => StaffFighterKit.VaultDistance = (float)v / 100f);
+        Toggle(combat, "Staff vaults out of parkour moves", () => StaffFighterKit.VaultFromMoves, on => StaffFighterKit.VaultFromMoves = on);
+
+        var shield = Group(left, "Shields");
+        Toggle(shield, "A thrown shield comes back by itself", () => ShieldRules.ComesBack, on => ShieldRules.ComesBack = on);
+        Toggle(shield, "Covers only what it is held in front of", () => ShieldRules.Aimed, on => ShieldRules.Aimed = on);
+        Slide(shield, () => $"Bounces of a thrown shield: {ShieldRules.Bounces}", 0, 8, 1, () => ShieldRules.Bounces, v => ShieldRules.Bounces = (int)v);
+        Slide(shield, () => $"Perfect block window: {ShieldRules.PerfectWindow * 1000f:0} ms", 0, 500, 50, () => Mathf.Round(ShieldRules.PerfectWindow * 1000f), v => ShieldRules.PerfectWindow = (float)v / 1000f);
+        Slide(shield, () => $"Damage through a shield: {ShieldRules.Through * 100f:0}%", 0, 100, 5, () => Mathf.Round(ShieldRules.Through * 100f), v => ShieldRules.Through = (float)v / 100f);
+        Slide(shield, () => $"Stamina a block costs: {ShieldRules.Cost * 100f:0}%", 0, 200, 10, () => Mathf.Round(ShieldRules.Cost * 100f), v => ShieldRules.Cost = (float)v / 100f);
+        Press(shield, "Back to the usual numbers", () => { ShieldRules.Reset(); Refresh(); });
 
         var body = Group(left, "Body parts");
         Toggle(body, "Health for each body part", () => Player.BodyParts, on => Player.BodyParts = on);    // off is one bar for everyone
@@ -184,6 +210,19 @@ public partial class PauseMenu : CanvasLayer
         Rule("Time a joint lock or choke takes", 0.25f, 3f, 0.25f, r => r.LockTime, (r, v) => r.LockTime = v);
         Press(body, "Back to the usual numbers", () => { Wounds.Rules = new(); Refresh(); });
 
+        var capoeira = Group(left, "Capoeirista");
+        var ginga = Ginga.Rules;
+        Toggle(capoeira, "Ginga: sways, and kicks on the beat", () => ginga.Sways, on => ginga.Sways = on);     // off, every kick is on the beat
+        Slide(capoeira, () => $"One sway there and back: {ginga.Sway:0.0} s", 0.6f, 2.4f, 0.1f, () => ginga.Sway, v => ginga.Sway = (float)v);
+        Slide(capoeira, () => $"Time to be on the beat: {ginga.Window:0.00} s", 0.06f, 0.6f, 0.02f, () => ginga.Window, v => ginga.Window = (float)v);
+        Slide(capoeira, () => $"Harder on the beat: {ginga.Bonus * 100f:0}%", 0, 100, 5, () => Mathf.Round(ginga.Bonus * 100f), v => ginga.Bonus = (float)v / 100f);
+        Slide(capoeira, () => $"Quicker for each kick in rhythm: {ginga.PerRhythm * 100f:0}%", 0, 12, 1, () => Mathf.Round(ginga.PerRhythm * 100f), v => ginga.PerRhythm = (float)v / 100f);
+        Toggle(capoeira, "Drum on the beat", () => ginga.Drum, on => ginga.Drum = on);
+        Toggle(capoeira, "Kicks run into each other", () => ginga.Flows, on => ginga.Flows = on);
+        Toggle(capoeira, "High blows pass over low moves", () => ginga.Ducks, on => ginga.Ducks = on);
+        Toggle(capoeira, "Sweeps always trip", () => ginga.AlwaysTrips, on => ginga.AlwaysTrips = on);
+        Slide(capoeira, () => $"Tripped for {ginga.Trip:0.0} s", 0.5f, 4f, 0.1f, () => ginga.Trip, v => ginga.Trip = (float)v);
+
         var impact = Group(left, "Hit impact");
         Toggle(impact, "Hits have impact", () => HitImpact.Enabled, on => HitImpact.Enabled = on);
         Toggle(impact, "When you are hit too", () => HitImpact.WhenHit, on => HitImpact.WhenHit = on);
@@ -196,6 +235,8 @@ public partial class PauseMenu : CanvasLayer
         Feel("Sparks", r => r.Sparks, (r, v) => r.Sparks = v);
         Feel("Thump of heavy hits", r => r.Thump, (r, v) => r.Thump = v);
         Press(impact, "Back to the usual feel", () => { HitImpact.Rules = new(); Refresh(); });
+
+        AddFlying(Group(left, "Flying moves"));
 
         var enemies = Group(left, "Enemies");
         Toggle(enemies, "Practice enemies", () => Player.Enemies, on => Player.Enemies = on);

@@ -1,6 +1,6 @@
 # Parkour classes
 
-Nineteen classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Taekwondo, Brawler, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Grappler, Jiu-Jitsu Fighter and Gunslinger. Each plays differently on the same pad.
+Twenty-three classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Taekwondo, Capoeirista, Brawler, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Grappler, Jiu-Jitsu Fighter, Gunslinger, Shieldbearer, Staff Fighter and Luchador. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -50,6 +50,28 @@ The newer classes. LT and RT work in every move but limb climbing and going limp
 | RT | Finale: spends the crescendo | Cast what is written, or the next prepared | Play: the picked card | Use: the tool in hand, in any move | Stick the landing: spends the routine |
 | L3 | Play freely, see Music | | | | |
 
+| Button | Capoeirista | In a cartwheel | In a handstand |
+|---|---|---|---|
+| X | Crescent kick. Stick forward: push kick | Cartwheel kick | Heel drop on whoever is in front |
+| Y | Compass kick, over both hands | | Leg spin, all round |
+| B | Low sweep | | Down, and into a sweep |
+| RB | Low turn toward the stick | | |
+| LB | Cartwheel toward the stick. Without it: handstand | | Come down |
+| LT | Duck (hold): blows to the head and body pass over | | |
+| RT | Scissor takedown: flies in at the legs. In a parkour move: kick | | |
+
+Any other button pressed in a cartwheel comes out as it ends, quicker and harder.
+
+| Button | Staff Fighter |
+|---|---|
+| X | Long sweep, side to side. The third knocks back |
+| Y | Overhead smash. In the air: drop smash |
+| B | Low sweep: takes the legs. In the air: vault kick |
+| RB | Dodge roll |
+| LB | Whirl: all round |
+| LT | Block (hold). In the air or a parkour move: spinning guard |
+| RT | Pole vault, out of any parkour move too |
+
 | Button | Brawler | Brawler, holding someone | Brawler, with a prop |
 |---|---|---|---|
 | X | Wild swing: wide, one hand and then the other | Headbutt | Swing it. A heavy one can't be |
@@ -62,7 +84,30 @@ The newer classes. LT and RT work in every move but limb climbing and going limp
 
 A class that fights with props says so with `ClassKit.UsesProps` and gives `Host.Props` its orders: `Take`, `Swing`, `Swing(over: true)`, `Throw`, `PutDown`, `Raised`.
 
+| Button | Shieldbearer |
+|---|---|
+| X | Shield bash, backhand, shove. Without the shield: fists |
+| Y | Rim strike: breaks balance |
+| B | Shield charge. In the air: a dive |
+| RB | Dodge roll |
+| LB | Shield slam: a ring round you |
+| LT | Raise shield (hold). Look down to guard the legs |
+| RT | Throw shield. Again: call it back |
+
 Hanging from a ledge, LT or RT pulls whoever stands above off it.
+
+| Button | Luchador | High up, or out of a parkour move |
+|---|---|---|
+| X | Chop, chop, big chop | |
+| Y | Hurricanrana: over they go, legs round the neck | |
+| B | Dropkick. At a run or in the air it flies further | |
+| RB | Tumble | |
+| LB | Leap. By a wall, a table or somebody: springboard off them | |
+| LT | Shooting star | Moonsault off the wall or the ledge |
+| RT | Plancha: a flying body press | Over 1.5 m up: frog splash |
+
+A dive turns toward whoever is ahead and hits 15% harder for each metre it comes down. The ones who dive don't get hurt by the fall. `LuchaRules.Now` has the numbers, and the demo has them under **Flying moves**.
+A table is anything 0.7 to 1.35 m high.
 
 RB while sprinting slides in combat, for every class.
 
@@ -82,6 +127,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Monk | 13 | 100 | Everything | Slips and parries open elbow, knee and palm; strikes in every move; floors, never kills |
 | Boxer | 10 | 100 | Everything | A Monk with hands only: slips, counters, a knockout build-up. Body shots, rolls, feints and a clinch, below |
 | Taekwondo | 13 | 100 | Everything | A Monk who kicks, further and higher, and out of a full turn |
+| Capoeirista | 15 | 100 | Everything | A Monk who never stands still: sways, sweeps from under blows, kicks out of cartwheels and handstands |
 | Gymnast | 17 | 80 | Everything | Links different moves into a routine, bars and walls included, and spends the score on a stuck landing |
 | Brawler | 9 | 120 | Climbs, vaults, rolls, runs up walls | Fights with bottles, chairs and barrels, and sends people into walls, tables and each other. Swinging and rushing don't stop for light blows |
 | Sorcerer | 12 | 90 | Everything | Holds one spell in a ring that closes: let go on the gold. Moving fills it faster |
@@ -94,6 +140,9 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Grappler | 8 | 120 | Climbs, vaults, slides, no wall tricks | Grabs go through guard; walls and other people do the damage |
 | Jiu-Jitsu Fighter | 10 | 105 | Climbs, vaults, slides, no wall tricks | Gets them down, then breaks an arm or a leg, or chokes them out |
 | Gunslinger | 11 | 90 | Everything | Shoots in every move; dives; slows time in the middle of one |
+| Shieldbearer | 8 | 125 | Everything | A raised shield stops blows and shots where it is held. Thrown, it glances from foe to foe and flies home |
+| Staff Fighter | 12 | 105 | Everything | A long staff in both hands: wide sweeps, and pole vaults out of any parkour move |
+| Luchador | 13 | 95 | Everything | Flies at people off walls, tables and ledges. The longer the fall the harder it lands, a table under them breaks, and a miss leaves them on the floor |
 
 The Boxer and Taekwondo, past what the Monk has:
 
@@ -110,6 +159,34 @@ The Boxer and Taekwondo, past what the Monk has:
 
 The Fighter fights with a knife, and carries two to throw.
 
+## The shield
+
+Raised, it takes the whole blow for some stamina. Looking level it covers head, torso and arms; looking down, torso, arms and legs. Crouched, sliding or charging it covers all of you. Nothing covers the back.
+Raised within 0.2 s of a blow, it costs nothing, throws the attacker off balance and sends a shot back to whoever fired it.
+
+Thrown, it flies up to 18 m, glances off walls and on to the next foe in sight within 8 m, three times, then flies back to the hand by itself and hits for half on the way. **RT** calls it back early.
+Until it is back there are fists and no block. It goes round walls, then through them, so it can't be lost.
+
+`ShieldRules`, and *Shields* in the demo's pause menu, sets the bounces, the window, what a block costs and lets through, whether it covers only where it is held, and whether it comes back by itself. If not, it lies where it fell until walked over or called.
+
+## Capoeira
+
+The Capoeirista sways back and forth (`Ginga`). A kick thrown at the end of a sway is on the beat: a third harder, a little quicker, and each one in a row makes the next quicker still, up to five.
+A sweep on the beat, out of a duck or a cartwheel, or under someone's own blow always trips. Kicks run into each other, but not into the same one again.
+Its pause menu group has the sway, the beat, the drum, running on, ducking and tripping, each with a toggle or a slider (`Ginga.Rules`).
+
+Each move is one `Move` in `CapoeiristaKit`, with its own label, cost, strike and method, so it can be taken out of the class by itself. What each one needs beside that:
+
+| Move | Needs |
+|---|---|
+| Crescent, push and compass kick | Nothing. `Ginga` for the beat |
+| Low sweep | Nothing. `Ginga`, a duck or a cartwheel for the sure trip |
+| Scissor takedown | Somebody within 3.8 m to fly at. Without them it goes where you face |
+| Duck, low turn | `Combatant.Ducking`; `ClassKit.StepClip` |
+| Cartwheel, and its kick | Agility 6, two good arms and legs, `ParkourMotor.TryCartwheel` and `TryKickFromCartwheel` |
+| Handstand | Agility 9, `TryHandstand` |
+| Heel drop, leg spin, down into a sweep | The handstand |
+
 ## Getting used to weapons
 
 Strikes with a `Weapon` teach it (`Xp`) and are quicker, stronger and wider the better it is known; see Familiarity in the main README.
@@ -121,7 +198,9 @@ Shoves, bashes, cries, grabs and throws teach nothing.
 | Rogue | Blades x1.5 (daggers, thrown knives) |
 | Fighter | Blades x1.25 (knife), unarmed x1.25 (heavy, spin, leap, left hand) |
 | Grappler, Brawler | Unarmed x1.5 |
+| Luchador | Unarmed x1.3 |
 | Gunslinger | Handguns x1.5 |
+| Staff Fighter | Staffs x1.5 |
 
 ## Pushing
 
@@ -198,6 +277,12 @@ A move of a class can go through the same blade: `Sword.Do(from, work)` is a cut
 | RT | Step-in cut. Within 0.9 s of a block, parry or beat: riposte, twice as fast and 1.8 times the damage | Running slash | Draw the sword |
 
 `DuelistKit.Rules` has the numbers, and the demo a slider for each under **Duelist**. The Fighter uses the sword as anyone does; what stands on these buttons is the Duelist's alone.
+
+## Pole vaults
+
+RT plants the staff and goes up `StaffFighterKit.VaultHeight` metres (3), toward the stick: from a stand, a run, a slide, an obstacle, a bar, a pole, a zip line or a wall climb. From a wall run it goes off the wall, from a ledge straight up and over. In the air it needs ground close under the feet, so vaults chain one into the next.
+It leaves the body flying as after any jump, so ledges, walls and bars catch it. `VaultDistance` scales the speed forward, and `VaultFromMoves` turned off leaves only vaults from the ground; all three are in the demo's pause menu under Combat.
+`StaffArms` draws a staff in the hands of anyone whose kit is an `IStaffUser`.
 
 ## Music
 
