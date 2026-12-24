@@ -74,7 +74,7 @@ public static class PadSheetHtml
         dl { display: grid; grid-template-columns: 17mm 1fr; gap: 0.6mm 2.5mm; align-content: start; }
         dt { border: 0.5mm solid; border-radius: 1.5mm; text-align: center; font-weight: 600; font-size: 8.5pt; align-self: start; white-space: nowrap; }
         .moves { break-before: page; }
-        .list { columns: 2; column-gap: 7mm; font-size: 8pt; line-height: 1.22; }
+        .list { columns: 2; column-gap: 7mm; font-size: 7.2pt; line-height: 1.14; }
         .list h3 { font-size: 10pt; margin: 1.5mm 0 0.5mm; break-after: avoid; }
         table { border-collapse: collapse; width: 100%; }
         tr { break-inside: avoid; }
