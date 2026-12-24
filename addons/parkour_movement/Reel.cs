@@ -36,12 +36,16 @@ public partial class Reel : SkeletonModifier3D
     }
 
     // way: where the upper body is thrown, world space. strength 1 is a good stumble, 0.4 a slap.
-    public void Hit(Vector3 way, float strength)
+    public void Hit(Vector3 way, float strength) => Hit(way, strength, strength);
+
+    // Each on its own: how far they lean, how far the knees give, and how the head is snapped ahead of the rest
+    public void Hit(Vector3 way, float lean, float sink, float whip = 0f)
     {
         way.Y = 0f;
         if (way.LengthSquared() < 0.0001f) return;
-        _leanSpeed += way.Normalized() * 9f * strength;
-        _sinkSpeed += 5f * strength;
+        _leanSpeed += way.Normalized() * 9f * lean;
+        _lateSpeed += way.Normalized() * 16f * whip;
+        _sinkSpeed += 5f * sink;
         _time = 0f;
     }
 
