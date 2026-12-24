@@ -21,7 +21,7 @@ public partial class StaffView : Control
     }
 
     public const float Wide = 500f, High = 192f, Top = 64f;
-    private const float Gap = 9f, Line = 82f, PerBeat = 44f, Now = Wide - 58f;     // between lines, the top line, a beat's width, where the pen is
+    private const float Gap = 9f, Line = 82f, PerBeat = 56f, Now = Wide - 58f;     // between lines, the top line, a beat's width, where the pen is
     private const int TopStep = 38;                                                 // F5
     private static readonly Color Back = new(0.05f, 0.07f, 0.1f, 0.78f), Ink = new(0.95f, 0.95f, 0.92f), Faint = new(1f, 1f, 1f, 0.45f), Lit = new(0.56f, 0.82f, 0.86f);
     private static readonly int[] SharpSteps = [38, 35, 39, 36, 33, 37, 34], FlatSteps = [34, 37, 33, 36, 32, 35, 31];

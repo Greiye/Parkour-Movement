@@ -160,7 +160,7 @@ public partial class MusicTest : Node
         Check("D-pad up is an octave, a held bow goes on and stops when let go", high == "C5" && goesOn && Heard == "", $"{high}, then '{Heard}'");
         await Tap(JoyButton.DpadDown);
         var given = new List<string>();
-        foreach (var _ in new int[5]) { await Tap(JoyButton.DpadRight); await Down(JoyButton.X); given.Add($"{Kit.Stage.Sounding.Last().Instrument} {Kit.Prop}"); await Up(JoyButton.X); await Frames(12); }
+        foreach (var _ in new int[5]) { await Tap(JoyButton.DpadRight); await Down(JoyButton.X); given.Add($"{Kit.Stage.Latest.Instrument} {Kit.Prop}"); await Up(JoyButton.X); await Frames(12); }
         Check("D-pad right goes through the instruments, each in hand", given.SequenceEqual(["Harp Harp", "Drum Drum", "Lute Lute", "Flute Flute", "Violin Violin"]), string.Join(", ", given));
         Check("The D-pad did nothing else", !_player.Classes.SwordOut && Engine.TimeScale == 1.0, $"sword {_player.Classes.SwordOut}, time {Engine.TimeScale}");
         await Frames(360);
@@ -224,7 +224,7 @@ public partial class MusicTest : Node
         BardKit.Band = BardBand.Off;
         await Frames(120);
         var pitches = new List<int>();
-        foreach (var button in new[] { JoyButton.B, JoyButton.Y, JoyButton.X }) { await Note(button); pitches.Add(Kit.Stage.Sounding.Any() ? Kit.Stage.Sounding.Last().Pitch.Midi : 0); }
+        foreach (var button in new[] { JoyButton.B, JoyButton.Y, JoyButton.X }) { await Note(button); pitches.Add(Kit.Stage.Latest.Pitch.Midi); }
         Check("Low, middle and high rise", pitches[0] > 0 && pitches.All(p => BardKit.Key.Spell(p).Alter == 0), string.Join(" ", pitches));
         int before = Kit.Stage.Staff.Count;
         foreach (var button in new[] { JoyButton.Y, JoyButton.Y, JoyButton.X }) await Note(button);

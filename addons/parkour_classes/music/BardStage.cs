@@ -52,6 +52,8 @@ public partial class BardStage : Node3D
     // Everything that sounds just now, for tests
     public IEnumerable<(Instrument Instrument, Pitch Pitch)> Sounding => _voices.Where(v => v.Player.Playing && !v.Ending).Select(v => (v.Instrument, v.Pitch));
 
+    public (Instrument Instrument, Pitch Pitch) Latest { get; private set; }
+
     public void Play(Instrument instrument, Pitch pitch, float volume = 0f, object heldBy = null, double seconds = 0.3)
     {
         volume -= 5f;                                   // room for a band and a few chords at once
@@ -66,6 +68,7 @@ public partial class BardStage : Node3D
         voice.Player.Stream = BandSounds.Get(instrument, pitch.Midi);
         voice.Player.VolumeDb = volume;
         voice.Player.Play();
+        Latest = (instrument, pitch);
     }
 
     public void LetGo(object heldBy) { foreach (var voice in _voices) if (Equals(voice.HeldBy, heldBy)) voice.HeldBy = null; }
