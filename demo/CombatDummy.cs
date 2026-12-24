@@ -8,7 +8,7 @@ using ParkourWeapons;
 
 public enum DummyMode { Idle, Guard, Attack, Roam, Knife, Sword }
 
-// Someone to try the classes on: the player's model, KORI, in red, who stands there, blocks, punches every two seconds,
+// Someone to try the classes on: a soldier in a red shirt, who stands there, blocks, punches every two seconds,
 // walks about, has a knife, or fights with a sword.
 public partial class CombatDummy : CharacterBody3D, IDamageable
 {
@@ -26,14 +26,15 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     public SwordDrill Drill { get; private set; }
     public event System.Action<string> Stepped;      // on what, for footsteps
     public Color? Pants { get; init; }
+    public float Size { get; init; } = 1f;        
     public string Current { get; private set; } = "";
 
     private const float StepLength = 0.68f;
-    private static PackedScene _figure;
+    private static PackedScene _soldier;
     protected readonly float _gravity = ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle();
     private Node3D _model, _knife;
     protected AnimationPlayer _anim;
-    private Reel _reel;
+    protected Reel _reel;
     private HandIK _legs;       // keeps the feet on the floor as the knees give
     protected Skeleton3D _skeleton;
     protected float _lock;      // seconds a clip played once still has to go
@@ -46,19 +47,19 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     private Label3D _mark;
 
     // One coat of paint for all of them
-    private static readonly Dictionary<(Color Coat, Color? Pants), StandardMaterial3D> Cloth = new();
+    private static readonly Dictionary<Color, StandardMaterial3D> Cloth = new(), Uniform = new();
     // Where the coat, sleeves, shirt, collar and lapels are on KORI's 1024 px texture (CELL in Iron Sparrow's tools/make-kori.py)
     private static readonly Rect2I[] ClothCells = { new(0, 0, 576, 512), new(0, 512, 256, 288), new(512, 512, 192, 256), new(0, 800, 256, 96), new(0, 960, 256, 64) };
-    private static readonly Rect2I PantsCell = new(256, 512, 256, 512);
     private const int TextureSize = 1024, MaskSize = 512;
-    private static (ImageTexture Undyed, ImageTexture Mask)? _coat, _both;
+    private static ImageTexture _undyed, _mask, _undyedUniform;
 
     public override void _Ready()
     {
         SetMeta("surface", "body");     // for the sound of hits
         CollisionLayer = Combatant.FighterLayer;
         CollisionMask = 1 | Combatant.FighterLayer;
-        AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.35f, Height = 1.8f }, Position = Vector3.Up * 0.9f });
+        AddChild(_collider = new CollisionShape3D { Shape = _capsule = new CapsuleShape3D { Radius = 0.35f * Size, Height = 1.8f * Size }, Position = Vector3.Up * 0.9f * Size });
+        if (Size != 1f) (Combatant.Size, Combatant.Height, Combatant.Radius) = (Size, 1.8f * Size, 0.35f * Size);
         AddChild(Combatant);
         AddChild(Striker);
         Striker.Fighter = Combatant;
@@ -66,14 +67,14 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         _attackIn = AttackEvery;
         _home = _goal = GlobalPosition;
 
-        _figure ??= GD.Load<PackedScene>("res://demo/models/kori.glb");
-        AddChild(_model = _figure.Instantiate<Node3D>());
-        _model.Scale = Vector3.One * (1.8f / 2.79f);
-        Dress(_model, Shirt, Pants);
+        _soldier ??= GD.Load<PackedScene>("res://demo/models/soldier.glb");
+        AddChild(_model = _soldier.Instantiate<Node3D>());
+        _model.Scale = Vector3.One * (1.8f / 2.79f * Size);
+        DressSoldier(_model, Shirt, Pants);
         var skeleton = _skeleton = (Skeleton3D)_model.FindChildren("*", "Skeleton3D", true, false)[0];
         _anim = (AnimationPlayer)_model.FindChildren("*", "AnimationPlayer", true, false)[0];
         PoseClips.AddTo(_anim, skeleton);
-        foreach (var name in new[] { "idle", "guard", "walk" }) _anim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
+        foreach (var name in new[] { "idle", "guard", "walk", "crawl", "prone_aim" }) _anim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
         _pace = PoseClips.GaitSpeed(_anim, skeleton, "walk") * _model.Scale.X;
         WoundMarks.On(Combatant, skeleton);
         skeleton.AddChild(_reel = new Reel());
@@ -88,80 +89,114 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
             AddChild(new SwordArms { Sword = Sword, Ik = hands, Skeleton = skeleton, Offset = () => Vector3.Down * _reel.HipDrop, Owns = true });
         }
         Arm();
-        AddChild(_mark = new Label3D { Position = Vector3.Up * 2.05f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, PixelSize = 0.004f, FontSize = 48, OutlineSize = 14, Modulate = new Color(1f, 0.45f, 0.3f) });
+        AddChild(_mark = new Label3D { Position = Vector3.Up * 2.05f * Size, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, PixelSize = 0.004f, FontSize = 48, OutlineSize = 14, Modulate = new Color(1f, 0.45f, 0.3f) });
+        LastOn(skeleton);
         Play("idle");
         _anim.Advance(GD.Randf() * 2f);
 
-        Combatant.Died += () => { _down = DownTime; Striker.Cancel(); CollisionLayer = 0; if (Combatant.HeldPoseWeight > 0.5f) LieAsHeld(); else if (!_floored) OneShot("fall_back", 0.06f, 0.56f, 0.6f); _floored = true; };
+        Combatant.Died += () => { _down = DownTime; Striker.Cancel(); CollisionLayer = 0; if (IsCrawling) { StopCrawling(); _onFront = true; OneShot("fall_front", 3.84f, 3.85f, 0.05f, 0.3f); } else if (Combatant.HeldPoseWeight > 0.5f) LieAsHeld(); else if (!_floored) OneShot("fall_back", 0.06f, 0.56f, 0.6f); _floored = true; };
         Combatant.Struck += Feel;
         Striker.Started += Swing;
     }
 
-    protected virtual void Swing(Strike strike) => OneShot(Combatant.Armed ? "slash" : "punch_cross", 0f, Combatant.Armed ? 0.95f : 0.85f, strike.WindUp + strike.Recover);
+    // The loose limbs go after whatever else poses the body
+    protected virtual void LastOn(Skeleton3D skeleton) => LimpLimbs.On(Combatant, skeleton);
 
-    // The player's model, told apart by its coat, and an enemy by its pants: dyed through a mask, so the seams and folds still show.
+    protected virtual void Swing(Strike strike)
+    {
+        if (OwnClip(strike)) return;
+        OneShot(Combatant.Armed ? "slash" : "punch_cross", 0f, Combatant.Armed ? 0.95f : 0.85f, strike.WindUp + strike.Recover);
+    }
+
+    // On the floor it is always one of the low ones
+    protected bool OwnClip(Strike strike)
+    {
+        if (!IsCrawling && strike.Clip == null) return false;
+        string clip = IsCrawling && strike.Clip?.StartsWith("prone") != true ? strike.Left ? "prone_swipe_left" : "prone_swipe_right" : strike.Clip;
+        OneShot(clip, 0f, 0.99f, strike.WindUp + strike.Recover);
+        return true;
+    }
+
+    // The player's model, told apart by its coat: dyed through a mask, so the seams and folds still show.
     // Without a coat's color it has its own look
-    public static void Dress(Node3D model, Color? shirt, Color? pants = null)
+    public static void Dress(Node3D model, Color? shirt)
     {
         foreach (var node in model.FindChildren("*", "MeshInstance3D", true, false))
         {
             var mesh = (MeshInstance3D)node;
             if (!mesh.Name.ToString().StartsWith("KORI")) continue;     // not what it holds
             if (shirt is not { } coat) { mesh.SetSurfaceOverrideMaterial(0, null); continue; }
-            if (!Cloth.TryGetValue((coat, pants), out var paint))
+            if (!Cloth.TryGetValue(coat, out var paint))
             {
                 if (mesh.Mesh.SurfaceGetMaterial(0) is not StandardMaterial3D was) continue;
                 paint = (StandardMaterial3D)was.Duplicate();
-                var (undyed, mask) = pants == null ? _coat ??= Bleach(was.AlbedoTexture, false) : _both ??= Bleach(was.AlbedoTexture, true);
-                paint.AlbedoTexture = undyed;
+                paint.AlbedoTexture = _undyed ??= Bleach(was.AlbedoTexture, ClothCells);
                 paint.DetailEnabled = true;
                 paint.DetailBlendMode = BaseMaterial3D.BlendModeEnum.Mul;
-                paint.DetailMask = mask;
-                paint.DetailAlbedo = Dye(coat, pants);
-                Cloth[(coat, pants)] = paint;
+                paint.DetailMask = _mask ??= ClothMask();
+                paint.DetailAlbedo = Dye(coat);
+                Cloth[coat] = paint;
             }
             mesh.SetSurfaceOverrideMaterial(0, paint);
         }
     }
 
-    // KORI's texture with the cloth to dye bleached, so that white comes out white and black black, and where that cloth is
-    private static (ImageTexture, ImageTexture) Bleach(Texture2D worn, bool pants)
+    // The soldier's clothes are pieces of their own that share one texture. Without a color for the pants they keep theirs
+    private static void DressSoldier(Node3D model, Color shirt, Color? pants)
     {
+        foreach (var node in model.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            var mesh = (MeshInstance3D)node;
+            string name = mesh.Name.ToString();
+            Color? dye = name.StartsWith("body_Cube") || name.StartsWith("arm_") ? shirt : name.StartsWith("hips_Cube") || name.StartsWith("leg_") ? pants : null;
+            if (dye is not { } color || mesh.Mesh.SurfaceGetMaterial(0) is not StandardMaterial3D was) continue;
+            if (!Uniform.TryGetValue(color, out var paint))
+            {
+                paint = (StandardMaterial3D)was.Duplicate();
+                paint.AlbedoTexture = _undyedUniform ??= Bleach(was.AlbedoTexture, new Rect2I(Vector2I.Zero, (Vector2I)was.AlbedoTexture.GetSize()));
+                paint.AlbedoColor = color;
+                Uniform[color] = paint;
+            }
+            mesh.SetSurfaceOverrideMaterial(0, paint);
+        }
+    }
+
+    // A texture with the cloth to dye bleached, so that white comes out white and black black
+    private static ImageTexture Bleach(Texture2D worn, params Rect2I[] cells)
+    {
+        const float lit = 0.76f;        // how bright the lit cloth is. The darker cloth comes up to it
         var image = worn.GetImage();
         if (image.IsCompressed()) image.Decompress();
         image.ClearMipmaps();
         image.Convert(Image.Format.Rgb8);
         byte[] data = image.GetData();
         int width = image.GetWidth();
-        var mask = Image.CreateEmpty(MaskSize, MaskSize, false, Image.Format.L8);
-        void Cell(Rect2I cell, float lit)       // how bright the lit cloth is. The darker cloth comes up to it
-        {
-            mask.FillRect(OnMask(cell), Colors.White);
-            var bleached = Enumerable.Range(0, 256).Select(v => (byte)(255f * Mathf.Min(1f, Mathf.Pow(v / 255f / lit, 0.7f)))).ToArray();
+        var bleached = Enumerable.Range(0, 256).Select(v => (byte)(255f * Mathf.Min(1f, Mathf.Pow(v / 255f / lit, 0.7f)))).ToArray();
+        foreach (var cell in cells)
             for (int y = cell.Position.Y; y < cell.End.Y; y++)
                 for (int x = cell.Position.X; x < cell.End.X; x++)
                 {
                     int i = (y * width + x) * 3;
                     data[i] = data[i + 1] = data[i + 2] = bleached[Math.Max(data[i], Math.Max(data[i + 1], data[i + 2]))];
                 }
-        }
-        foreach (var cell in ClothCells) Cell(cell, 0.76f);
-        if (pants) Cell(PantsCell, 0.28f);
         image = Image.CreateFromData(width, image.GetHeight(), false, Image.Format.Rgb8, data);
         image.GenerateMipmaps();
-        return (ImageTexture.CreateFromImage(image), ImageTexture.CreateFromImage(mask));
+        return ImageTexture.CreateFromImage(image);
     }
 
-    private static ImageTexture Dye(Color coat, Color? pants)
+    private static ImageTexture ClothMask()
     {
-        int size = pants == null ? 1 : MaskSize;
-        var dye = Image.CreateEmpty(size, size, false, Image.Format.Rgb8);
+        var mask = Image.CreateEmpty(MaskSize, MaskSize, false, Image.Format.L8);
+        foreach (var cell in ClothCells) mask.FillRect(new Rect2I(cell.Position * MaskSize / TextureSize, cell.Size * MaskSize / TextureSize), Colors.White);
+        return ImageTexture.CreateFromImage(mask);
+    }
+
+    private static ImageTexture Dye(Color coat)
+    {
+        var dye = Image.CreateEmpty(1, 1, false, Image.Format.Rgb8);
         dye.Fill(coat);
-        if (pants is { } color) dye.FillRect(OnMask(PantsCell), color);
         return ImageTexture.CreateFromImage(dye);
     }
-
-    private static Rect2I OnMask(Rect2I cell) => new(cell.Position * MaskSize / TextureSize, cell.Size * MaskSize / TextureSize);
 
     public float TakeHit(float damage, Vector3 point, Vector3 direction) => Take(damage, point, direction, true);
     public float TakeCut(float damage, Vector3 point, Vector3 direction, Vector3 along) => Take(damage, point, direction, true, along);
@@ -177,7 +212,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     private void Feel(HitInfo hit, HitResult result, float damage)
     {
         if (result != HitResult.Hit || !Combatant.IsAlive || Combatant.HeldBy != null) return;
-        _reel.Hit(hit.Direction, Mathf.Clamp(0.2f + damage / 40f + hit.Knockback / 25f, 0.2f, 0.9f));
+        HitImpact.React(_reel, Combatant.LastHit, hit.Direction, Mathf.Clamp(0.2f + damage / 40f + hit.Knockback / 25f, 0.2f, 0.9f));
         if (_floored || Combatant.Floored > 0f || (damage < 4f && hit.Knockback < 5f)) return;
         bool behind = hit.Direction.Dot(Combatant.Facing) > 0.4f;
         OneShot(behind ? "flinch_back" : damage >= 14f ? "flinch_head" : "flinch_body", 0f, 0.99f, 0.6f, 0.05f);
@@ -196,13 +231,15 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     {
         float dt = (float)delta;
         Rise(dt);
+        KeepLow(dt);
         bool able = Combatant.IsAlive && Combatant.Stunned <= 0f && Combatant.HeldBy == null && !_floored && Combatant.Yielded <= 0f;
-        if (Mode == DummyMode.Guard) Combatant.Guarding = able;
-        if (Mode is DummyMode.Attack or DummyMode.Knife && able) Attack(dt);
-        if (Sword != null) Fence(dt, able);
+        if (Mode == DummyMode.Guard) Combatant.Guarding = able && !IsCrawling;
+        if (Mode is DummyMode.Attack or DummyMode.Knife && able && !IsCrawling) Attack(dt);
+        if (Sword != null) Fence(dt, able && !IsCrawling);
         if (Mode is DummyMode.Knife or DummyMode.Sword && !Combatant.Armed && Combatant.IsAlive && (_unarmed += dt) > RearmTime) Arm();
-        Vector3 walk = able && Combatant.Lured > 0f ? Go(Combatant.LuredTo, dt) : Mode == DummyMode.Roam && able ? Roam(dt) : Vector3.Zero;
+        Vector3 walk = able && IsCrawling ? CrawlAbout(dt) : able && Combatant.Lured > 0f ? Go(Combatant.LuredTo, dt) : Mode == DummyMode.Roam && able ? Roam(dt) : Vector3.Zero;
         Combatant.Tick(dt);
+        Combatant.Height = (IsCrawling ? 0.5f : 1.8f) * Size;
         Striker.Tick(dt);
         Sword?.Tick(dt);
 
@@ -230,7 +267,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     // A footstep every so many metres
     protected void Tread(float metres)
     {
-        if (IsOnFloor() && !_floored && (_walked += metres) > StepLength)
+        if (IsOnFloor() && !_floored && !IsCrawling && (_walked += metres) > StepLength)
         {
             _walked = 0f;
             string on = GetLastSlideCollision() is { } floor ? HitSounds.SurfaceOf(floor.GetCollider()) : "";
@@ -257,7 +294,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         Vector3 way = (goal - GlobalPosition) with { Y = 0f };
         if (way.Length() < 0.3f) return Vector3.Zero;
         Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-way.X, -way.Z), 4f * dt), 0f);
-        return Combatant.Facing * RoamSpeed * Combatant.Pace;
+        return Combatant.Facing * (IsCrawling ? CrawlSpeed : RoamSpeed * Combatant.Pace);
     }
 
     // Whoever is near, once turned a little more toward them
@@ -275,7 +312,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     // Bare-handed until the sword is back
     private void Fence(float dt, bool able)
     {
-        Sword.Drawn = Combatant.Armed && Combatant.IsAlive;
+        Sword.Drawn = Combatant.Armed && Combatant.IsAlive && !IsCrawling && !Combatant.Limp(BodyZone.RightArm);
         Sword.Able = able || Sword.Other != null;
         if (able && Watch(dt) is var foe) Drill.Tick(dt, foe);
     }
@@ -296,7 +333,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         Vector3 At(int bone) => _skeleton.GetBoneGlobalPose(bone).Origin * _skeleton.GlobalBasis.Scale.X;
         Basis turned = Combatant.HeldPose.Basis.Orthonormalized();
         Vector3 middle = Combatant.HeldPose.Origin + turned * At(hips), spine = At(neck) - At(hips);
-        if (Combatant.FaceDown) OneShot("fall_front", 3.84f, 3.85f, 0.05f, 0f); else OneShot("fall_back", 0.55f, 0.56f, 0.05f, 0f);
+        _onFront = Combatant.FaceDown;
+        if (_onFront) OneShot("fall_front", 3.84f, 3.85f, 0.05f, 0f); else OneShot("fall_back", 0.55f, 0.56f, 0.05f, 0f);
         _anim.Advance(0);
         turned *= new Basis(new Quaternion((At(neck) - At(hips)).Normalized(), spine.Normalized()));
         Combatant.HeldPose = new Transform3D(turned, middle - turned * At(hips));
@@ -330,10 +368,10 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (Combatant is { HeldBy: not null, HeldClip: not "", IsAlive: true })
         {
             (_floored, _lock) = (false, 0f);
-            Play(Combatant.HeldClip, 0.7f + Combatant.HeldPoseWeight * 0.5f, 0.12f);
+            Play(Combatant.HeldClip, Combatant.HeldPace > 0f ? Combatant.HeldPace : 0.7f + Combatant.HeldPoseWeight * 0.5f, 0.12f);
             _lock = 0.02f;
         }
-        if ((Combatant.Floored > 0f || flying) && !_floored && Combatant.HeldBy == null)
+        if ((Combatant.Floored > 0f || flying) && !_floored && !IsCrawling && Combatant.HeldBy == null)
         {
             (_floored, _onFront) = (true, Combatant.FaceDown);
             if (Combatant.HeldPoseWeight > 0.5f) LieAsHeld();
@@ -341,11 +379,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
             else OneShot("fall_back", flying ? 0.25f : 0.4f, 0.56f, flying ? 0.35f : 0.15f);
         }
         if (_floored && Combatant.FaceDown && !_onFront && Combatant.HeldPoseWeight <= 0.5f) { _onFront = true; OneShot("fall_front", 1.7f, 3.85f, 0.6f, 0.15f); }
-        if (_floored && !flying && Combatant.IsAlive && Combatant.Floored <= 0f && Combatant.HeldBy == null) 
-        {
-            _floored = false;
-            if (_onFront) OneShot("fall_front", 3.85f, 1.2f, 1.2f); else OneShot("get_up", 0.2f, 1.54f, 1.1f);
-        }
+        if (_floored && !flying && Combatant.IsAlive && Combatant.Floored <= 0f && Combatant.HeldBy == null && !Combatant.Crawling) GetUpFrom(_onFront);
 
         Vector3 flat = Velocity with { Y = 0f };
         if (_floored) { if (_lock <= 0f) _anim.SpeedScale = 0f; }
@@ -353,21 +387,24 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         {
             float walking = (flat - Combatant.Push).Dot(Combatant.Facing);
             if (Combatant.Yielded > 0f && Combatant.IsAlive) Play("yield");
+            else if (IsCrawling) CrawlClip(flat.Length() < 0.05f ? 0f : (flat - Combatant.Push).Length());
             else if (Gait(flat - Combatant.Push)) { }
             else if ((Mode == DummyMode.Roam || Combatant.Lured > 0f) && walking > 0.2f && _pace > 0f) Play("walk", walking / _pace);
             else if (Combatant.Guarding || (Mode is DummyMode.Attack or DummyMode.Knife or DummyMode.Sword && Combatant.IsAlive)) Play("guard");
             else Play("idle");
         }
-        _knife.Visible = Combatant.Armed && Sword == null;
+        _knife.Visible = Combatant.Armed && Combatant.Sword is not { Drawn: true } && Sword == null;
 
         // The model faces +Z. Someone who has hold of the body says where it goes
         var own = new Transform3D(GlobalBasis.Orthonormalized() * new Basis(Vector3.Up, Mathf.Pi), GlobalPosition + Vector3.Down * _reel.HipDrop);
         float held = Combatant.HeldPoseWeight;
-        _legs.Floor = held > 0f || !IsOnFloor() ? 0f : 0.07f;
+        _legs.Floor = held > 0f || IsCrawling || !IsOnFloor() ? 0f : 0.07f;
         _legs.Left.Shift = _legs.Right.Shift = held > 0f ? Vector3.Zero : Vector3.Up * _reel.HipDrop;
         own = Moved(Combatant.Leaning(own));
+        if (_over > 0f) own *= new Transform3D(Basis.Identity, Vector3.Up * (0.15f + 0.1f * Mathf.Sin(Mathf.Pi * _over))) * new Transform3D(new Basis(Vector3.Back, Mathf.Pi * Mathf.SmoothStep(0f, 1f, _over)), Vector3.Zero).TranslatedLocal(Vector3.Down * 0.15f);
+        own.Origin += _slip;
         if (held > 0f) own = own.InterpolateWith(Combatant.HeldPose.Orthonormalized(), Mathf.SmoothStep(0f, 1f, held));
-        _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f)), own.Origin);
+        _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f * Size)), own.Origin + Combatant.Shiver);
 
         _mark.Text = Thought + (!Combatant.IsAlive ? "" : Combatant.Staggered > 0f ? "staggered" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : Wounds.Enabled ? Combatant.Wounds.Summary() : "");
     }

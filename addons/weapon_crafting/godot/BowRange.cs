@@ -48,7 +48,7 @@ public partial class BowRange : Node3D
         Meshes.Box(this, new(6, 2.6f, 0.2f), new(0, 1.3f, -30), 0x8f7a55); Solid(this, "straw", new(6, 2.6f, 0.2f), new(0, 1.3f, -30));
 
         AddChild(Arrows = new ArrowFlock { Name = "Arrows" });
-        Arrows.Hit += Landed; Arrows.Broke += a => Bench.Message += " The arrow broke.";
+        Arrows.Hit += Landed; Arrows.Broke += _ => { Bench.Message += " The arrow broke."; Bench.Hear("arrow_break"); };
         AddChild(_hold = new Node3D { Name = "Held", Visible = false }); _hold.AddChild(_bow = new MeshInstance3D()); _hold.AddChild(_arrow = new MeshInstance3D());
         foreach (var m in new[] { _bow, _arrow }) m.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         AddChild(_pop = new Label3D { Visible = false, TopLevel = true, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = 0.0011f, FontSize = 44, OutlineSize = 12, NoDepthTest = true });
@@ -98,6 +98,7 @@ public partial class BowRange : Node3D
         if (It.Broken) { Bench.Message = "The string has worn through. Fit a new one at the bow bench."; return false; }
         if (Quiver[ArrowId] <= 0) { Bench.Message = $"No {Kind.Name.ToLowerInvariant()} arrows left. Walk up to one and press F."; return false; }
         if (Drawing) return false;
+        Bench.Hear("bow_draw");
         Drawing = true; _loose = false; _held = 0; return true;
     }
     public void Release() { if (Drawing) _loose = true; }
@@ -106,6 +107,7 @@ public partial class BowRange : Node3D
     {
         var got = Arrows.PickNear(ToGlobal(Feet + new Vector3(0, 0.9f, 0)), 1.9f);
         foreach (var k in got) Quiver[k.Id]++;
+        if (got.Count > 0) Bench.Hear("arrow_nock");
         Bench.Message = got.Count == 0 ? "No arrows in reach." : $"Picked up {got.Count}. {Quiver["broadhead"]} broadhead, {Quiver["blunt"]} blunt.";
         return got.Count;
     }
@@ -147,12 +149,14 @@ public partial class BowRange : Node3D
     {
         var (speed, damage) = It.Loose(Drawn, Kind); var c = Bench.Camera.GlobalTransform; Vector3 ahead = -c.Basis.Z, from = c.Origin + ahead * 0.35f - c.Basis.Y * 0.05f;
         Arrows.Fire(Kind, from, ahead * (float)speed + Vector3.Up * (Arrows.Gravity * Sighted / (float)speed / 2), damage);     // on the dot at ten metres
+        Bench.Hear("bow_shot");
         Quiver[ArrowId]--; It.Shots++; Stamina = Math.Max(0, Stamina - 0.06); _kick = 1; Drawing = _loose = false; _held = 0; Drawn = 0;
         if (It.Broken) Bench.Message = "The string wore through on that shot.";
     }
 
     private void Landed(ArrowFlock.Arrow a, Node3D on, string surface, Vector3 at)
     {
+        Bench.Hear(surface switch { "wood" when a.Kind.Sticks => "stick_wood", "body" or "straw" => "arrow_straw", _ => "arrow_stone" });
         bool good = surface is "body" or "straw" or "wood"; Bench.Practice.Earn(It.Id, good);
         float far = at.DistanceTo(ToGlobal(Feet + new Vector3(0, _eye, 0)));
         Bench.Message = surface switch { "body" => $"Hit the dummy for {a.Damage:F0} at {far:F0} m.", "straw" => $"Into the straw at {far:F0} m.", "wood" => a.Kind.Sticks ? $"Stuck in the post at {far:F0} m." : "It bounced off the post.", "stone" => "It glanced off the rock.", _ => $"In the ground at {far:F0} m." };

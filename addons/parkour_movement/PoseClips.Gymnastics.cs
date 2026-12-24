@@ -123,7 +123,7 @@ public static partial class PoseClips
 
     // Down on one foot and both hands, the other leg straight and round the full circle
     private static Pose Circling(float at, float turn) =>
-        new(at, new(116, 18, 146, 14), new(76, 42, 0, 24), A(0.3f, -0.3f, 0.95f, 0.15f, -0.4f, 0.95f), A(0.3f, -0.3f, 0.95f, 0.15f, -0.4f, 0.95f)) { Bend = 58, Nod = -34, Turn = turn, Hips = new(0f, -0.64f, 0f) };
+        new(at, new(116, 18, 146, 14), new(76, 42, 0, 24), A(0.3f, -0.3f, 0.95f, 0.15f, -0.4f, 0.95f), A(0.3f, -0.3f, 0.95f, 0.15f, -0.4f, 0.95f)) { Bend = 58, Nod = -34, Round = turn, Hips = new(0f, -0.64f, 0f) };
     private static readonly Pose[] LegCircles =
         [Circling(0f, 0f), Circling(0.12f, 20f), Circling(0.3f, 105f), Circling(0.48f, 195f), Circling(0.66f, 280f), Circling(0.82f, 345f), Circling(1f, 360f)];
 

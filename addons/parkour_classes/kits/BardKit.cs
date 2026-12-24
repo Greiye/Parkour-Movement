@@ -105,11 +105,13 @@ public partial class BardKit : ClassKit
         else if (Pressed("bard_low")) Play('B');
     }
 
+    protected override string BlastSound => "spell_burst";
+
     private void OnTheBeat()
     {
         Vector3 feet = Self.Body.GlobalPosition + Vector3.Up * 0.05f;
         CombatFx.Ring(Self.Body, feet, 1.1f, new Color(Crescendo > 66f ? CombatFx.Gold : CombatFx.Arcane, 0.7f), Beat * 0.6f);
-        if (Band == BardBand.Off) Host.Sound("punch", feet, -14f, 0.6f);
+        if (Band == BardBand.Off) Host.Sound("beat", feet, -3f);
         else if (_beats % 4 == 0) BandBar();
         if (_drums <= 0f) return;
         _drums -= Beat;

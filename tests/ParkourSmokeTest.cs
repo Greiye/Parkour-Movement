@@ -1544,7 +1544,7 @@ public partial class ParkourSmokeTest : Node
         // Every sound has a recording
         var recorded = MoveRecordings.Load(sounds.Recordings);
         int takes = recorded.Values.Select(r => r.Stream).OfType<AudioStreamRandomizer>().Sum(r => r.StreamsCount);
-        Check("Recordings are found", recorded.Count == 55 && takes > recorded.Count, $"{recorded.Count} sounds, {takes} takes");
+        Check("Recordings are found", recorded.Count == 78 && takes > recorded.Count, $"{recorded.Count} sounds, {takes} takes");
         Check("Without the folder nothing is recorded", MoveRecordings.Load("res://nowhere").Count == 0, "falls back to synthesised");
 
         // The slide goes on for as long as the character slides
@@ -2121,6 +2121,7 @@ public partial class ParkourSmokeTest : Node
         string keys = menu.MovesText;
         Check("Moves list shows keys and unlocks", keys.Contains("Hold C, or Z") && keys.Contains("Agility 14") && !keys.Contains("{") && !keys.Contains("not bound"), $"{MoveList.All.Length} moves");
         async Task Down(int times) { for (int i = 0; i < times; i++) await Button(JoyButton.DpadDown); }
+        async Task ToGroup(string name) { for (int i = 0; i < 20 && Lit() != name; i++) await Button(JoyButton.DpadDown); }     // however many come before it
         await Down(3); // past the class and the moves list, to Movement
         await Button(JoyButton.DpadRight);
         await Down(3);
@@ -2150,14 +2151,14 @@ public partial class ParkourSmokeTest : Node
         // Pick a station and the slow motion speed, by gamepad
         GetNode<TestStations>("ParkourTest/Stations").Go(0);
         await Button(JoyButton.Start);
-        await Down(10); // Practice
+        await ToGroup("Practice");
         for (int i = 0; i < 4; i++) await Button(JoyButton.DpadRight);
         await Button(JoyButton.A); // straight from the slider
         await Frames(3);
         var third = TestStations.All[3];
         Check("Picks a test station in the menu", !menu.Visible && _player.Motor.Row.Rating == third.Rating && _player.GlobalPosition.DistanceTo(third.Position) < 0.3f, third.Title);
         await Button(JoyButton.Start);
-        await Down(10);
+        await ToGroup("Practice");
         await Button(JoyButton.A);
         await Down(4);
         for (int i = 0; i < 3; i++) await Button(JoyButton.DpadRight);

@@ -33,8 +33,8 @@ public partial class AllClassesTest : Node
         _player.Enemies = false;
         Wounds.Roll = () => 0.95f; // nothing bleeds, so damage is to the point
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--class="))?[8..] ?? "";
-        (string Name, Func<Task> Test)[] all = [("Ranger", Ranger), ("Monk", Monk), ("Boxer", Boxer), ("Taekwondo", Taekwondo), ("Gymnast", Gymnast),
-            ("Sorcerer", Sorcerer), ("Trapper", Trapper), ("Tinkerer", Tinkerer), ("Bard", Bard), ("Wizard", Wizard), ("Cartomancer", Cartomancer), ("Generalist", Generalist)];
+        (string Name, Func<Task> Test)[] all = [("Ranger", Ranger), ("Monk", Monk), ("Boxer", Boxer), ("Taekwondo", Taekwondo), ("Brawler", Brawler), ("Gymnast", Gymnast),
+            ("Sorcerer", Sorcerer), ("Trapper", Trapper), ("Tinkerer", Tinkerer), ("Bard", Bard), ("Wizard", Wizard), ("Cartomancer", Cartomancer), ("Generalist", Generalist), ("Gunslinger", Gunslinger)];
         try
         {
             foreach (var (name, test) in all)
@@ -276,6 +276,164 @@ public partial class AllClassesTest : Node
         }
     }
 
+    private async Task Brawler()
+    {
+        await Face(Vector3.Forward * 1.2f);
+        for (int i = 0; i < 2; i++) await Press("brawl_swing", 22);
+        float two = Dealt;
+        await Press("brawl_haymaker", 20);
+        Check("X X Y string", two > 12f && Dealt - two > 18f, $"{two} then {Dealt - two}");
+
+        async Task<float> Kicked(StaticBody3D wall) { await Face(Vector3.Forward * 1.4f); await Press("brawl_boot", 60); wall?.QueueFree(); await Frames(2); return Dealt; }
+        float open = await Kicked(null), wall = await Kicked(Block(new(0f, 1.5f, -3f), new(4f, 3f, 0.4f)));
+        Check("Booted into a wall", wall > open + 10f && open > 5f, $"{open} in the open, {wall} into a wall");
+        await Face(Vector3.Forward * 1.4f);
+        var other = new CombatDummy { Position = Open + Vector3.Forward * 2.9f, Mode = DummyMode.Idle };
+        _scene.AddChild(other);
+        await Frames(10);
+        await Press("brawl_boot", 60);
+        Check("Booted into somebody else", other.Combatant.Health < other.Combatant.MaxHealth && Dealt > open + 4f, $"{Dealt}, the other {other.Combatant.MaxHealth - other.Combatant.Health}");
+        other.QueueFree();
+
+        await Face(Vector3.Forward * 3f);
+        var far = Block(new(0f, 1.5f, -5f), new(4f, 3f, 0.4f));
+        await Press("brawl_rush", 60);
+        Check("Rushed into the wall", Dealt > 17f && Foe.Floored > 0f, $"{Dealt}, floored {Foe.Floored:0.0}, {_player.GlobalPosition.DistanceTo(Open):0.0} m on");
+        far.QueueFree();
+        await Place(Open);
+        await Frames(60);
+
+        var behind = Block(new(0f, 1.5f, 0.9f), new(4f, 3f, 0.4f));
+        await Face(Vector3.Forward * 3.5f);
+        string said = Kit<BrawlerKit>().Label(PadSlot.Y);
+        await Press("brawl_haymaker", 60);
+        Check("Off the wall", said == "Off the wall" && Dealt > 18f, $"{said}, {Dealt}");
+        behind.QueueFree();
+
+        async Task Grab() { await Press("brawl_grab", 30); }
+        await Face(Vector3.Forward * 1.1f);
+        await Grab();
+        Check("By the scruff", Kit<BrawlerKit>().Hold.Victim == Foe && Kit<BrawlerKit>().Hold.Part == BodyPart.Head, $"{Kit<BrawlerKit>().Hold.Part}");
+        float before = Dealt;
+        await Press("brawl_swing", 30);
+        Check("Headbutt", Dealt > before + 8f && Foe.HeldBy == Self, $"{Dealt - before}");
+        before = Dealt;
+        await Press("brawl_dodge", 60);
+        Check("Throw", Foe.HeldBy == null && Foe.Body.GlobalPosition.DistanceTo(_player.GlobalPosition) > 3f, $"{Foe.Body.GlobalPosition.DistanceTo(_player.GlobalPosition):0.0} m");
+
+        await Face(Vector3.Forward * 1.1f);
+        var table = Block(new(0f, 0.45f, -2.1f), new(2f, 0.9f, 0.9f));
+        await Frames(2);
+        Foe.Body.GlobalPosition = Open + Vector3.Forward * 1.1f;
+        await Grab();
+        said = Kit<BrawlerKit>().Label(PadSlot.Y);
+        before = Dealt;
+        await Press("brawl_haymaker", 60);
+        Check("Face into the table", said == "Face smash" && Dealt > before + 18f, $"{said}, {Dealt - before}");
+        table.QueueFree();
+
+        await SlideAt("brawl_rush", 4.5f);
+        Check("Diving tackle out of a slide", Dealt > 8f && Foe.Floored > 0f && _wasRunning, $"{Dealt}, floored {Foe.Floored:0.0}");
+        await WallRunAt("brawl_guard", 3.5f);
+        Check("Flying boot out of a wall run", Dealt > 8f && _wasRunning, $"{Dealt}, running {_wasRunning}");
+
+        await Face(Vector3.Forward * 1.7f);
+        Classes.StandDown();
+        var ledge = Block(new(0f, 1.3f, -2.8f), new(4f, 2.6f, 4f));
+        Foe.Body.GlobalPosition = Open + new Vector3(0f, 2.65f, -1.5f);
+        Hold("forward");
+        await Tap("jump");
+        bool hung = await Until(() => Motor.IsOnLedge, 90);
+        Free();
+        await Frames(20);
+        said = Kit<BrawlerKit>().Label(PadSlot.RT);
+        await Press("brawl_rush", 60);
+        Check("Hanging, pulls them off the edge", hung && said == "Pull them off" && Foe.Body.GlobalPosition.Y < 1f, $"{said}, foe at {Foe.Body.GlobalPosition - Open}");
+        ledge.QueueFree();
+
+        await Face(Vector3.Forward * 1.4f);
+        var oak = Prop.Spawn(_scene, PropKind.Table, Open + Vector3.Forward * 3.4f);
+        await Frames(12);
+        await Press("brawl_boot", 60);
+        Check("Booted through a table", (!IsInstanceValid(oak) || oak.IsBroken) && Dealt > open + 10f, $"{Dealt}, {(IsInstanceValid(oak) ? oak.Health : 0f)} left of it");
+
+        // With props
+        var kit = Kit<BrawlerKit>();
+        var hands = _player.PropHands;
+        async Task<Prop> With(PropKind kind, float foe)
+        {
+            hands.PutDown();
+            foreach (var old in GetTree().GetNodesInGroup(Prop.Group)) if (old is Prop p && p.GlobalPosition.DistanceTo(Open) < 6f) p.QueueFree();
+            await Face(Vector3.Forward * 6f);
+            var prop = Prop.Spawn(_scene, kind, Open + Vector3.Forward * 0.9f);
+            await Frames(12);
+            said = kit.Label(PadSlot.LB);
+            await Press("brawl_grab", 25);
+            Foe.Body.GlobalPosition = Open + Vector3.Forward * foe;
+            await Frames(3);
+            return prop;
+        }
+        bool Whole(Prop p) => IsInstanceValid(p) && !p.IsBroken;
+        var chair = await With(PropKind.Chair, 1.6f);
+        Check("Picks up a chair in the stance", said == "Pick up chair" && hands.Held == chair && Classes.InCombat, said);
+        await Press("brawl_swing", 45);
+        Check("Swings it", Dealt > 14f && Whole(chair) && chair.Health < chair.Kind.Health, $"{Dealt}, {(Whole(chair) ? chair.Health : 0f)} of {PropKind.Chair.Health} left");
+        await Press("brawl_boot", 45);
+        Check("Boots with it in hand", hands.Held == chair && Dealt > 22f, $"{Dealt}");
+        await Press("brawl_grab", 20);
+        Check("Puts it down", hands.Held == null && Whole(chair), $"{chair.GlobalPosition - Open}");
+
+        chair = await With(PropKind.Chair, 1.6f);
+        await Press("brawl_haymaker", 60);
+        Check("Smashes it over them", Dealt > 28f && !Whole(chair) && Foe.Floored > 0f, $"{Dealt}, floored {Foe.Floored:0.0}");
+
+        foreach (var kind in new[] { PropKind.Bottle, PropKind.Stool, PropKind.Barrel })
+        {
+            var prop = await With(kind, 4.5f);
+            said = kit.Label(PadSlot.RT);
+            await Press("brawl_rush", 60);
+            Check($"Throws a {kind.Name}", said == $"Throw {kind.Name}" && hands.Held == null && Dealt > kind.Blow * 0.5f, $"{Dealt}");
+        }
+        var crate = await With(PropKind.Crate, 1.7f);
+        await Press("brawl_swing", 20);
+        bool still = hands.Held == crate;
+        await Press("brawl_haymaker", 60);
+        Check("A crate is slammed down, never swung", still && hands.Held == null && Dealt > 10f, $"{Dealt}");
+
+        crate = await With(PropKind.Crate, 3f);
+        Hold("brawl_guard");
+        await Frames(15);
+        float own = Self.Health, was = crate.Health;
+        var blow = new HitInfo { Source = Foe, Direction = Vector3.Back, Damage = 20f };
+        var stopped = Self.Take(blow);
+        bool kept = Self.Health == own && Whole(crate) && crate.Health < was;
+        for (int i = 0; i < 3; i++) Self.Take(blow);
+        await Frames(2);
+        Check("Hides behind a crate until it breaks", stopped == HitResult.Blocked && kept && !Whole(crate) && hands.Held == null, $"{stopped}, health {own} to {Self.Health}");
+        Free();
+
+        // Nobody about, and out of a parkour move
+        chair = await With(PropKind.Chair, 30f);
+        await Press("brawl_swing", 45);
+        await Press("brawl_haymaker", 60);
+        bool lasts = Whole(chair) && hands.Held == chair;
+        await Press("brawl_rush", 40);
+        Check("Swings, smashes and throws at nobody", lasts && hands.Held == null, $"kept until thrown {lasts}");
+        var bottle = Prop.Spawn(_scene, PropKind.Bottle, Open + new Vector3(0.5f, 0f, -9.9f));
+        await SlideAt("brawl_rush", 5f);
+        Check("Snatches a bottle in a slide", hands.Held?.Kind == PropKind.Bottle && _wasRunning, $"{hands.Held?.Kind.Name}, bottle at {(IsInstanceValid(bottle) ? bottle.GlobalPosition - Open : default)}, player {_player.GlobalPosition - Open}");
+        hands.PutDown();
+    }
+
+    // Something solid to send people into, placed from Open
+    private StaticBody3D Block(Vector3 at, Vector3 size)
+    {
+        var body = new StaticBody3D { Position = Open + at };
+        body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
+        _scene.AddChild(body);
+        return body;
+    }
+
     private async Task Sorcerer()
     {
         var kit = Kit<SorcererKit>();
@@ -500,6 +658,107 @@ public partial class AllClassesTest : Node
     private bool _wasRunning;
 
     // Runs along the long wall and presses the button with a foe that far ahead
+    private async Task Gunslinger()
+    {
+        var kit = Kit<GunslingerKit>();
+        var guns = _player.Weapons;
+        var slow = _player.SlowMotion;
+        int Left() => guns.Ammo;
+
+        await Face(Vector3.Forward * 6f);
+        Check("The pistol comes out with the stance", guns.Current == ParkourWeapons.Weapon.Pistol, $"{guns.Current}");
+        await Frames(20);
+        await Press("gunslinger_shoot", 40);
+        Check("Shoots", Dealt >= 30f && Left() == guns.MagazineSize - 1, $"{Dealt}, {Left()} left");
+
+        await Face(Vector3.Forward * 6f);
+        guns.Restock();
+        await Press("gunslinger_fan", 60);
+        Check("Fans six rounds", Left() == guns.MagazineSize - 6 && !kit.IsFanning, $"{Left()} left");
+        await Press("gunslinger_reload", 10);
+        Check("Reloads", guns.IsReloading, "");
+        await Until(() => !guns.IsReloading, 200);
+        Check("To the full", Left() == guns.MagazineSize, $"{Left()}");
+
+        await Face(Vector3.Forward * 1.1f);
+        await Press("gunslinger_whip", 30);
+        Check("Pistol-whips", Dealt is >= 10f and <= 14f, $"{Dealt}");
+
+        // Out of a slide
+        await SlideAt("gunslinger_shoot", 3f);
+        Check("Shoots from a slide", _wasRunning && Dealt >= 30f, $"{_wasRunning} {Dealt}");
+        foreach (var (name, stick, back) in new[] { ("ahead", "forward", false), ("aside", "right", false), ("back", "backward", true) })
+        {
+            await Face(Vector3.Forward * 8f);
+            guns.Restock();
+            await Until(() => kit.Focus >= 1f, 700);
+            Vector3 was = _player.GlobalPosition;
+            Hold(stick);
+            Hold("gunslinger_aim");
+            await Frames(20);
+            Check($"Aiming on foot leaves time alone ({name})", !slow.IsSlow, "");
+            was = _player.GlobalPosition;
+            await Tap("gunslinger_dive");
+            bool off = await Until(() => Motor.IsDiving, 20);
+            await Frames(8);
+            Check($"Dives {name}, and time slows", off && slow.IsSlow && kit.IsSlowing && Motor.IsSupine == back, $"{off} {slow.IsSlow} on the back {Motor.IsSupine}");
+            await Tap("gunslinger_shoot");
+            await Frames(15);
+            await Tap("gunslinger_shoot");
+            bool stillUp = Motor.IsDiving;
+            float high = _player.GlobalPosition.Y;
+            await Until(() => !Motor.IsDiving, 300);
+            await Frames(20);
+            float far = (_player.GlobalPosition - was).Length();
+            Check($"Hits from the dive ({name})", stillUp && Dealt >= 60f, $"{stillUp} {Dealt}, {high:0.00} up");
+            Check($"Comes down lying, {far:0.0} m on ({name})", Motor.IsProne && !Motor.IsRagdolling && far is > 3f and < 8f, $"{far}");
+            Check($"Time is back ({name})", !slow.IsSlow && kit.Focus < 1f, $"{kit.Focus:0.00}");
+            Free();
+            await Until(() => Engine.TimeScale > 0.99, 100);
+        }
+
+        // It runs out, and gives way to the player's own button
+        await Face(Vector3.Forward * 8f);
+        (GunslingerKit.FocusSeconds, float usual) = (0.4f, GunslingerKit.FocusSeconds);
+        Hold("gunslinger_aim");
+        await Tap("gunslinger_dive");
+        await Until(() => slow.IsSlow, 20);
+        await Until(() => !slow.IsSlow, 60);
+        Check("Focus runs out in the air", Motor.IsDiving && !slow.IsSlow && kit.Focus < 0.05f, $"{Motor.IsDiving} {kit.Focus:0.00}");
+        GunslingerKit.FocusSeconds = usual;
+        Free();
+        await Face(Vector3.Forward * 8f);
+        slow.IsSlow = true;
+        await Tap("gunslinger_dive");
+        Hold("gunslinger_aim");
+        await Until(() => Motor.IsDiving, 20);
+        await Until(() => !Motor.IsDiving, 300);
+        Check("Slow motion that was already on stays on", slow.IsSlow, "");
+        slow.IsSlow = false;
+        Free();
+        await Frames(60);
+        GunslingerKit.SlowsTime = false;
+        await Face(Vector3.Forward * 8f);
+        Hold("gunslinger_aim");
+        await Tap("gunslinger_dive");
+        await Until(() => Motor.IsDiving, 20);
+        await Frames(5);
+        Check("Switched off, a dive is at full speed", Motor.IsDiving && !slow.IsSlow, "");
+        GunslingerKit.SlowsTime = true;
+        Free();
+
+        // Standing down puts everything back
+        await Face(Vector3.Forward * 8f);
+        Hold("gunslinger_aim");
+        await Tap("gunslinger_dive");
+        await Until(() => slow.IsSlow, 20);
+        Classes.StandDown();
+        await Frames(3);
+        Check("Standing down lets go of time and the pistol", !slow.IsSlow && guns.Current == ParkourWeapons.Weapon.None, $"{slow.IsSlow} {guns.Current}");
+
+        Free();
+    }
+
     private async Task WallRunAt(string action, float ahead, Func<Task> act = null)
     {
         await NewFoe(new Vector3(30.9f, 0.05f, 10f - ahead));

@@ -177,7 +177,7 @@ public partial class SoldierAnimator : Node
         else OneShot(way.X < 0f ? "side_step_left" : "side_step_right", 0f, 0.99f, time);
     }
 
-    private ParkourClasses.Hold Wrestled => (Player.Classes.Kit as ParkourClasses.GrapplerKit)?.Hold;
+    private ParkourClasses.Hold Wrestled => Player.Classes.Kit?.Hold;
 
     private bool FacesView => Player.Camera.View == CameraView.FirstPerson || Player.Weapons.IsRaised || Player.Classes.FacesView;
 
@@ -263,8 +263,9 @@ public partial class SoldierAnimator : Node
         ShapeFlip(motor);
         if (motor.IsFallen || motor.IsFlipping || motor.IsRagdolling) { _moveTime = 0f; return; }
         if ((_moveTime -= dt) > 0f) { _wasAirborne |= !onFloor; return; }
-        if (Wrestled is { Victim: not null } hold && (hold.Ground != ParkourClasses.GroundPosition.None || hold.Move == ParkourClasses.HoldMove.Swing))
+        if (Wrestled is { Victim: not null } hold && (hold.Ground != ParkourClasses.GroundPosition.None || hold.Locked != null || hold.Move == ParkourClasses.HoldMove.Swing))
         {
+            if (hold.Locked is { } locked) { _lock = 0f; Play(locked.Clip, 1f / hold.LockTime, 0.22f); return; }
             if (Current.StartsWith("ground_") && _lock > 0f) return;
             _lock = 0f;
             Play(hold.Ground switch
@@ -274,7 +275,7 @@ public partial class SoldierAnimator : Node
             }, hold.Ground == ParkourClasses.GroundPosition.None ? 1f + 1.5f * hold.MoveProgress : 0.7f, 0.18f);
             return;
         }
-        if (Current.StartsWith("mount_") || Current is "swing_round" or "elbow_drop" && onFloor) _lock = 0f;
+        if (Current.StartsWith("mount_") || Current.StartsWith("lock_") || Current is "swing_round" or "elbow_drop" && onFloor) _lock = 0f;
         if (shoving && onFloor && Current != "two_hand_shove") { OneShot("two_hand_shove", 0f, 0.99f, shover.Duration * (1f - shover.Progress)); return; }
         if (motor.IsLimbClimbing)
         {
@@ -312,6 +313,8 @@ public partial class SoldierAnimator : Node
             if (_lock > 0f && Current == (motor.IsProne ? "slide_prone" : "sit_up")) return;
             _lock = 0f;
             _crawlTime = motor.IsCrawling ? _crawlTime + dt : 0f;
+            if (motor.IsDiving) { Play(motor.IsSupine ? "back_dive" : "prone_aim", 1f, 0.12f); return; }
+            if (Current == "back_dive" && motor.IsSupine) { (_yaw, _supine) = (_yaw + Mathf.Pi, 1f); Play("supine_aim", 1f, 0f); return; }     // the same pose, as GetUp has it
             // Lying still holds the pose, but only once it has blended in: at rate 0 the blend would never finish
             if (motor.IsSupine) { if (speed > 0.1f) Play("supine_crawl", speed * 1.6f, 0.3f); else Play("supine_aim", 1f, 0.4f); }
             else if (motor.IsProne && speed <= 0.1f && _crawlTime > 0.35f) Play("prone_aim", 1f, 0.3f);
@@ -547,6 +550,7 @@ public partial class SoldierAnimator : Node
             _yaw -= _turned;
             if (speed < 0.1f) return;
             Vector3 way = Player.GlobalBasis.Inverse() * velocity;
+            if (motor.IsDiving) { _yaw = Mathf.LerpAngle(_yaw, Mathf.Atan2(-way.X, -way.Z), 1f - Mathf.Exp(-TurnSpeed * dt)); return; }    // feet last
             float along = Mathf.Atan2(way.X, way.Z);
             if (Mathf.Abs(Mathf.AngleDifference(_yaw, along)) > Mathf.Pi / 2f) along += Mathf.Pi;
             _yaw = Mathf.LerpAngle(_yaw, along, 1f - Mathf.Exp(-0.3f * TurnSpeed * dt));
@@ -619,7 +623,7 @@ public partial class SoldierAnimator : Node
         }
         else if (!motor.IsFallen && !motor.IsOnLedge) roll = motor.Sway * 0.16f * Mathf.Min(speed / 2f, 1f);
         // Over onto the back: a roll along the body's length, the head staying where it is
-        _supine = Mathf.MoveToward(_supine, motor.IsSupine ? 1f : 0f, dt / (motor.IsProne ? 0.55f : 0.3f));
+        _supine = Mathf.MoveToward(_supine, motor.IsSupine && !motor.IsDiving ? 1f : 0f, dt / (motor.IsProne ? 0.55f : 0.3f));
         float over = Mathf.SmoothStep(0f, 1f, _supine);
         if (_supine > 0f) pivot = 0.17f;
         // A flip that lands or meets a wall early finishes its turn quickly instead of snapping upright
