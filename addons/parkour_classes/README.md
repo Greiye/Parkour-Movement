@@ -412,12 +412,13 @@ Every button of every class is a skill of its own, and any of them can go on any
 - A `Skill` is one button of one class. `SkillBook.Of(kit)` reads them from the kit's `Sheet`, so a new class is mixable once it is a kit. It needs only its name in `SkillBook.Types`, the class types the page (and later the skill tree) is grouped by.
 - `Skill.Requires` is for a skill tree to fill in, from `SkillBook.Prerequisites`. Nothing reads it yet.
 - A `Loadout` says which skill is on which button. It begins as a class, which gives the body: speed, health, weight, parkour moves. `loadout.Kit(make)` is that class's own kit while nothing is changed, and otherwise a `MixKit`.
-- A `MixKit` runs each class that has a skill on the pad as a whole, with its own mana, arrows, stance and weapon, and lets it hear only its own buttons. The weapon in hand is that of whoever acted last.
-- When a skill opens up more buttons (a drawn bow's arrow, a hold's throws, a palette, a list to pick from), its class has those buttons until it ends. It says which in `TakesOver`.
+- A `MixKit` runs each class that has a skill on the pad as a whole, with its own mana, arrows, stance and weapon, and lets it hear only its own buttons. The weapon in hand is that of whoever acted last: a Duelist's sword comes out with the first press of a sword skill, and goes away as another class acts.
+- When a skill opens up more buttons (a drawn bow's arrow, a hold's throws, a palette, a list to pick from), its class has those buttons until it ends. It says which in `TakesOver`, or lends them all with `HandsFull`.
+- Mixed skills sit on the pad's buttons, so they follow what the player changed on the Buttons page.
 
-To keep a kit mixable, ask `Pressed`, `Held` and `JustPressed` with its own action names and never `Input`, hand the weapons module `InputOf(action)`, look for a kit with `Kit.As<T>()` rather than `Kit is T`, and override `TakesOver` for buttons that mean something else for a while.
+To keep a kit mixable, ask `Pressed`, `Held` and `JustPressed` with its own action names and never `Input`, hand the weapons module `InputOf(action)`, look for a kit with `Kit.As<T>()` rather than `Kit is T` (`Kit.InHand` is the one whose weapon is out), and override `TakesOver` for buttons that mean something else for a while.
 
-`tests/mix_test.tscn` plays mixes (`-- --part=fuzz --seed=N` mashes random ones), and `-- --mixed` runs `class_test`, `all_classes_test`, `grappling_test` and `no_enemy_test` on classes whose skills have changed buttons.
+`tests/mix_test.tscn` plays mixes (`-- --part=fuzz --seed=N` mashes random ones), and `-- --mixed` runs `class_test`, `all_classes_test`, `grappling_test`, `jiu_jitsu_test`, `duelist_test` and `no_enemy_test` on classes whose skills have changed buttons.
 
 ## Enemies with classes
 
