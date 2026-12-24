@@ -630,7 +630,8 @@ public partial class AllClassesTest : Node
         bool lasts = Whole(chair) && hands.Held == chair;
         await Press("brawl_rush", 40);
         Check("Swings, smashes and throws at nobody", lasts && hands.Held == null, $"kept until thrown {lasts}");
-        var bottle = Prop.Spawn(_scene, PropKind.Bottle, Open + new Vector3(0.5f, 0f, -9.9f));
+        if (IsInstanceValid(chair)) chair.QueueFree();      // still in the air, and would knock the next one back
+        var bottle = Prop.Spawn(_scene, PropKind.Bottle, Open + new Vector3(0.5f, 0f, -9.3f));      // in reach where SlideAt presses
         await SlideAt("brawl_rush", 5f);
         Check("Snatches a bottle in a slide", hands.Held?.Kind == PropKind.Bottle && _wasRunning, $"{hands.Held?.Kind.Name}, bottle at {(IsInstanceValid(bottle) ? bottle.GlobalPosition - Open : default)}, player {_player.GlobalPosition - Open}");
         hands.PutDown();
