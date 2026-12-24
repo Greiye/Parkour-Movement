@@ -18,6 +18,7 @@ public partial class Combatant : Node3D
     [Export] public float StaminaRegrowth { get; set; } = 24f;      // per second
     [Export] public float GuardRegrowth { get; set; } = 8f;
     [Export] public float GuardBreakStun { get; set; } = 0.9f;
+    [Export] public CharacterStats Stats { get; set; } = new();     // strength, endurance, wisdom, charisma
 
     public float Health { get; set; } = 100f;
     public float Stamina { get; set; } = 100f;
@@ -33,6 +34,7 @@ public partial class Combatant : Node3D
     public float Exposed { get; set; }              // off balance after a shove: blows hurt far more
     public float Floored { get; set; }              // on their back after a throw. For the body's owner to show and to get up from
     public bool Armed { get; set; }                 // has a blade that can be taken away
+    public ParkourWeapons.WeaponItem Holding { get; set; }     // which one. Null is a knife of no note
 
     public bool Hidden { get; set; }                // opponents shouldn't notice it from a distance
 
@@ -97,6 +99,7 @@ public partial class Combatant : Node3D
     // The last move can cost more than is left, but not twice what is left.
     public bool Spend(float stamina)
     {
+        stamina *= Stats.StaminaCost;
         if (Stamina < stamina * 0.5f) return false;
         Stamina = Mathf.Max(0f, Stamina - stamina);
         return true;
@@ -113,7 +116,7 @@ public partial class Combatant : Node3D
         Exposed = Mathf.Max(0f, Exposed - dt);
         Floored = Mathf.Max(0f, Floored - dt);
         if (HeldBy == null) HeldPoseWeight = Mathf.MoveToward(HeldPoseWeight, 0f, dt * 3.5f);
-        if (Resting && IsAlive) Stamina = Mathf.Min(100f, Stamina + (Guarding ? GuardRegrowth : StaminaRegrowth) * dt);
+        if (Resting && IsAlive) Stamina = Mathf.Min(100f, Stamina + (Guarding ? GuardRegrowth : StaminaRegrowth) * Stats.Regrowth * dt);
     }
 
     public void Restore()

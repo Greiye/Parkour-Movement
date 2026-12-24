@@ -93,7 +93,7 @@ public static class MoveList
         if (gamepad && action == "sprint" && InputMap.HasAction("sprint_toggle")) action = "sprint_toggle";
         if (!InputMap.HasAction(action)) return "(not bound)";
         // A gamepad steps through the weapons with one button
-        if (gamepad && action is ("pistol" or "knife") && InputMap.HasAction("weapon_next") && !InputMap.ActionGetEvents(action).Any(e => e is InputEventJoypadButton)) action = "weapon_next";
+        if (gamepad && action is ("pistol" or "knife" or "hammer") && InputMap.HasAction("weapon_next") && !InputMap.ActionGetEvents(action).Any(e => e is InputEventJoypadButton)) action = "weapon_next";
         foreach (var e in InputMap.ActionGetEvents(action))
         {
             if (gamepad && e is InputEventJoypadButton b) return PadButtons.Name(b.ButtonIndex);

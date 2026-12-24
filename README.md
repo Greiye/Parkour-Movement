@@ -110,7 +110,7 @@ The demo names gamepad buttons as on a Nintendo-style pad: B at the bottom, A on
 | Turn face up or face down while prone | E | Left |
 | Ragdoll while held, recover on release | G | LB |
 | Move one limb while limp or limb climbing: left hand, right hand, left leg, right leg | Left mouse, right mouse, Q, E | LT, RT, left, top |
-| Pistol / knife (again to put away) | 1 / 2 | D-pad right cycles |
+| Pistol / knife / hammer (again to put away) | 1 / 2 / 3 | D-pad right cycles, taken weapons too |
 | Attack / aim | Left / right mouse | RT / LT |
 | Slow motion on and off | X | D-pad left |
 | Pause menu and moves list | Esc | Start |
@@ -156,24 +156,31 @@ Standing or walking close to a wall, the near hand goes to it and walks along. `
 - **Pistol:** 12 rounds, reloads itself. Works in every move, limp included: where a move needs a hand, the left one does it. From a ledge you hang by the left hand and turn out to aim, which tires you faster (`OneHandedDrain`, 1.6). Only lying knocked down stops it.
 - **Knife:** attack slashes twice, then stabs. Aiming holds it by the blade beside the ear, and attack then throws it; you carry three, or any number with `InfiniteKnives` (the last `MostKnivesOut`, 20, stay in the world). A knife drops out of a target after 3 seconds.
 - **Hit sounds:** `HitSounds` plays recordings (CC0) for hits: anything with metadata `surface` set to `metal` rings, bodies thud, blocked blades clang. Pass it `Weapons.HitAt`, as in `demo/DemoPlayer.cs`.
+- **Hammer:** slow and heavy, 45 damage. It cannot be thrown.
 - **Knife as a handhold:** a knife stuck in a wall can be grabbed like a ledge. Jump again to reach the next knife or ledge, or to spring up. Attack beside it, or while hanging from it, pulls it out. Knives on the ground are picked up by walking over them.
 
 Implement `IDamageable` on whatever can be hurt, as in `demo/Target.cs` (which can slide on a rail with `Travel`) and `demo/SpinnerTarget.cs` (two turning wheels of paddles that count hits). Physics layer 2 (`TargetLayers`) is for things that can be hit but not bumped into or climbed. For other handholds, call `AddHandhold(point, normal)` and `RemoveHandhold()` on the motor.
 
 ### Familiarity
-`WeaponFamiliarity` is optional: set `Weapons.Familiarity`, and `Classes.Striker.Familiarity` for class attacks. Left null, every weapon stays as it was made. Each weapon has a level from 0 to 100%, and 50% changes nothing.
+`WeaponFamiliarity` is optional: set `Weapons.Familiarity`, and `Classes.Striker.Familiarity` for class attacks. Left null, every weapon stays as it was made. Each single weapon, not each kind, has a level from 0 to 100%. 50% changes nothing but the circle.
 
 | | New, 0% | 50% | Mastered, 100% |
 |---|---|---|---|
-| Sway and recoil | x2 | x1 | x0.5 |
+| Shot circle, middle to edge, standing still | 3° | 1.1° | 0.4° |
+| Recoil | x2 | x1 | x0.5 |
 | Reload, swing, wind-up and recovery time | x1.25 | x1 | x0.8 |
 | Damage (not guns) and reach to the sides | x0.87 | x1 | x1.15 |
 
 - **Learning:** a hit teaches 10 to 25 XP, once a swing however many it hits. Attacks that hurt nobody teach half, and only up to 25%. 3000 XP is mastery, and half of that is already 66%.
-- **Family:** a weapon drawn for the first time starts at half the best level in its family (handguns, blades, unarmed). A class can learn a family faster (`ClassDefinition.Learns`).
+- **Shot circle:** shots and throws land anywhere in the circle on screen, which is drawn at its true size. Running or in the air makes it 2.5 times as wide, crouching x0.7, prone x0.5 (`MovingSpread`, `CrouchSpread`, `ProneSpread`). Prone and still at 75% or more it closes to a dot.
+- **Items:** `Weapons.Items` holds what is carried. A `WeaponItem` has its own `Id`, and so its own level: `WeaponItem.New(Weapon.Knife)` is a knife unlike the character's own.
+- **Taken from an enemy:** `Classes.TakeWeapon(foe)` disarms them and hands over `foe.Holding`. It starts at 0%, with nothing carried over. One of each sort can be carried besides one's own.
+- **Skills:** `SkillSpeed` scales learning. `Classes.SkillSpeed` gives heavy weapons (`WeaponFamiliarity.Heavy`) to Strength and light ones to Agility: x0.6 at 1, x1 at 8, x1.8 at 20.
+- **Family:** a weapon drawn for the first time starts at half the best level in its family (handguns, blades, hammers, unarmed). A class can learn a family faster (`ClassDefinition.Learns`).
 - **Weight:** call `SetWeight` when a mod changes how heavy a weapon is. The level drops by half the change in percent, 15 points at most, and comes back with use.
-- **Sway and recoil** belong to the camera: scale them by `Sway(weapon)`, as `demo/DemoPlayer.cs` does.
-- **Testing:** the demo's pause menu has the rate of gain (Off, Normal, x10, x100, Max), a level and a weight for each weapon, and a reset. Nothing is saved on quitting.
+- **Parts:** call `SetPart(weapon, slot, part)` for each slot, and again when a mod changes one. Each new part costs 5 points, on top of its weight, until use wears it in or the old part goes back.
+- **Recoil** belongs to the camera: scale it by `Kick(weapon)`, as `demo/DemoPlayer.cs` does.
+- **Testing:** the demo's pause menu has the rate of gain (Off, Normal, x10, x100, Max), a level, a weight and a number of changed parts for each weapon, and a reset. Nothing is saved on quitting.
 
 Adapted from [Weapon Mastery](https://github.com/AhHanie/Weapon-Mastery) (MIT, notice beside the code).
 
@@ -389,7 +396,7 @@ Drives the demo player through mantle, dash, slide, wall run, wall kick, ledges,
 ## Install
 Copy `addons/parkour_movement/` (and `addons/parkour_weapons/` if wanted) into your Godot C# project, or add this repo as a git submodule at that path. The `.csproj` in this repo exists only to build-check the module.
 
-Add input actions `jump`, `dash`, `slide` and `flip`, and optionally `limb_left_hand`, `limb_right_hand`, `limb_left_leg`, `limb_right_leg` (bound for you if missing), `freerun`, `ragdoll`, `prone`, `slowmo`, `attack`, `aim`, `pistol`, `knife` and `weapon_next`. The names can be changed on the motor.
+Add input actions `jump`, `dash`, `slide` and `flip`, and optionally `limb_left_hand`, `limb_right_hand`, `limb_left_leg`, `limb_right_leg` (bound for you if missing), `freerun`, `ragdoll`, `prone`, `slowmo`, `attack`, `aim`, `pistol`, `knife`, `hammer` and `weapon_next`. The names can be changed on the motor.
 
 ## Use
 1. Add a `ParkourMotor` node as a child of your `CharacterBody3D`. Set `Body` and `Collider` (the body's capsule, lowered while sliding), and assign a `ParkourAgility` resource with a `Rating`.

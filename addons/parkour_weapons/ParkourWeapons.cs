@@ -6,7 +6,7 @@ using ParkourMovement;
 
 namespace ParkourWeapons;
 
-public enum Weapon { None, Pistol, Knife }
+public enum Weapon { None, Pistol, Knife, Hammer }
 
 // Anything that can be hurt by a shot, a slash or a thrown knife
 public interface IDamageable
@@ -14,7 +14,7 @@ public interface IDamageable
     float TakeHit(float damage, Vector3 point, Vector3 direction);  // the damage done: 0 if it missed its mark or was already down
 }
 
-// A pistol and throwing knives that work alongside every ParkourMotor move. The right arm is posed by HandIK over
+// A pistol, throwing knives and a hammer that work alongside every ParkourMotor move. The right arm is posed by HandIK over
 // whatever the body is doing, so no weapon animations are needed. Where a move needs a hand, the left one does it.
 public partial class ParkourWeapons : Node3D
 {
@@ -28,6 +28,7 @@ public partial class ParkourWeapons : Node3D
     public StringName AimAction { get; set; } = "aim";
     public StringName PistolAction { get; set; } = "pistol";
     public StringName KnifeAction { get; set; } = "knife";
+    public StringName HammerAction { get; set; } = "hammer";
     public StringName NextAction { get; set; } = "weapon_next";
 
     public int MagazineSize { get; set; } = 12;
@@ -40,39 +41,54 @@ public partial class ParkourWeapons : Node3D
     public float ThrowDamage { get; set; } = 60f;
     public float ThrowSpeed { get; set; } = 24f;
     public float KnifeReach { get; set; } = 1.3f;       // from the shoulder
+    public float HammerDamage { get; set; } = 45f;
+    public float HammerReach { get; set; } = 1.45f;
     public float Range { get; set; } = 120f;
+    public float MovingSpread { get; set; } = 1.5f;     // how much wider the shot circle is at a run or in the air: 1.5 is two and a half times
+    public float CrouchSpread { get; set; } = 0.7f;     // times
+    public float ProneSpread { get; set; } = 0.5f;
 
     public event Action Fired;
-    public event Action<int> Slashed;                   // 1 and 2 are slashes, 3 a stab
+    public event Action<Vector3, Vector3> Shot;         // where the bullet's line starts and ends
+    public event Action<int> Slashed;                   // 1 and 2 are slashes or hammer swings, 3 a stab
     public event Action KnifeThrown;
     public event Action KnifeStuck;
     public event Action KnifeTaken;
+    public event Action<WeaponItem> TookFromEnemy;
     public event Action<GodotObject, float> Hit;        // what was hit, damage
     public event Action<GodotObject, Vector3, float> HitAt;     // and where
 
     public WeaponFamiliarity Familiarity { get; set; }  // optional: practice makes them steadier, faster and, for the knife, stronger
-    public const float ShotXp = 10f, SlashXp = 10f, StabXp = 15f, ThrowXp = 20f;
+    public const float ShotXp = 10f, SlashXp = 10f, StabXp = 15f, ThrowXp = 20f, HammerXp = 20f;
 
     public Weapon Current { get; private set; }
-    public int Ammo { get; private set; }
-    public int Knives { get; private set; }
+    public List<WeaponItem> Items { get; } = [WeaponItem.Own(Weapon.Pistol), WeaponItem.Own(Weapon.Knife)];    // what is carried. The next-weapon button steps through it
+    public WeaponItem Item { get; private set; }        // the one in hand
+    public int Ammo { get => Pick(Weapon.Pistol)?.Rounds ?? 0; private set { if (Pick(Weapon.Pistol) is { } gun) gun.Rounds = value; } }
+    public int Knives => Pick(Weapon.Knife)?.Count ?? 0;
     public int MostKnivesOut { get; set; } = 20;        // with InfiniteKnives, the oldest thrown one goes when there are more
     public uint TargetLayers { get; set; } = 2;         // physics layers that can be hit besides the motor's WorldMask
 
     public bool InfiniteKnives
     {
         get => _infinite;
-        set { _infinite = value; if (value) Knives = KnivesCarried; }
+        set { _infinite = value; if (value) foreach (var item in Items) item.Count = MostOf(item); }
     }
     private bool _infinite;
     public bool IsReloading => _reload > 0f;
-    public bool IsAiming => Current != Weapon.None && CanUse && Input.IsActionPressed(AimAction);
+    public bool IsAiming => Current is Weapon.Pistol or Weapon.Knife && CanUse && Input.IsActionPressed(AimAction);
     public bool IsRaised => _raise > 0f || _swing > 0;  // the arm is up, or swinging
     public bool IsShown => Current != Weapon.None && CanUse;
     public Vector3 AimPoint { get; private set; }
     public Vector3? AimOverride { get; set; }           // aims here instead of where the camera looks, for a lock-on
     public Vector2 Sway { get; set; }                   // set by the host: how far a hand aiming at AimOverride wanders, radians right and up
     public float FirstPerson { get; set; }              // set by the host, 0..1: the weapon is then held to the view instead of the bobbing body
+
+    public float Spread { get; private set; }           // degrees from the middle of the aim to the edge of the circle a shot or throw can land in. 0 without Familiarity
+    public RandomNumberGenerator Rng { get; } = new();
+
+    // Used to the weapon, lying down and still: shots land on the point aimed at
+    public bool IsPinpoint => Item != null && Familiarity != null && Motor.IsProne && Pace < 0.04f && Familiarity.Level(Item.Id) >= WeaponFamiliarity.PinpointLevel;
 
     // One hand is enough for every move here: the other holds on. Only lying flat out stops it.
     public bool CanUse => !Motor.IsFallen;
@@ -82,15 +98,17 @@ public partial class ParkourWeapons : Node3D
         new("Weapons", "Pistol", null, "{pistol} draws it, {attack} fires, {aim} aims"),
         new("Weapons", "Knife", null, "{knife} draws it, {attack} slashes twice, then stabs"),
         new("Weapons", "Throw knife", null, "{aim} and {attack} with the knife. Sticks into walls"),
+        new("Weapons", "Hammer", null, "{hammer} draws it, {attack} swings. Slow and heavy: strength learns it faster"),
         new("Weapons", "Climb a stuck knife", Maneuver.LedgeGrab, "{jump} at it to hang, {jump} again to spring up"),
         new("Weapons", "Pull out a knife", null, "{attack} beside it"),
     };
 
     private readonly List<ThrownKnife> _thrown = new();
-    private Node3D _pistol, _knife;
+    private Node3D _pistol, _knife, _hammer;
     private OmniLight3D _flash;
     private AudioStreamPlayer3D _bang, _thunk;
-    private ColorRect _dot;
+    private AimCircle _circle;
+    private readonly Dictionary<Weapon, WeaponItem> _picked = new();     // of each sort, the one that is drawn
     private int _upperArm, _hand, _head;
     private float _arm;             // shoulder to wrist, metres
     private float _raise, _hot, _cooldown, _reload, _kick;
@@ -104,16 +122,13 @@ public partial class ParkourWeapons : Node3D
     {
         ProcessPriority = 1; // after LedgeHands has placed the hands
         TopLevel = true;
-        Ammo = MagazineSize;
-        Knives = KnivesCarried;
+        Refill();
         AddChild(_flash = new OmniLight3D { LightColor = new Color(1f, 0.8f, 0.5f), LightEnergy = 3f, OmniRange = 5f, Visible = false });
         AddChild(_bang = new AudioStreamPlayer3D { Stream = WeaponModels.Shot(), MaxPolyphony = 4 });
         AddChild(_thunk = new AudioStreamPlayer3D { Stream = WeaponModels.Thunk(), MaxPolyphony = 4 });
         var layer = new CanvasLayer();
         AddChild(layer);
-        layer.AddChild(_dot = new ColorRect { Color = new Color(1f, 1f, 1f, 0.8f), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore });
-        _dot.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
-        (_dot.OffsetLeft, _dot.OffsetTop, _dot.OffsetRight, _dot.OffsetBottom) = (-2f, -2f, 2f, 2f);
+        layer.AddChild(_circle = new AimCircle { Visible = false });
     }
 
     // The skeleton's size is only settled once the host has run
@@ -129,34 +144,92 @@ public partial class ParkourWeapons : Node3D
 
         _pistol = WeaponModels.InHand(Skeleton, WeaponModels.Pistol());
         _knife = WeaponModels.InHand(Skeleton, WeaponModels.Knife());
+        _hammer = WeaponModels.InHand(Skeleton, WeaponModels.Hammer());
         _knifeGrip = _knife.Transform;
     }
 
+    // The one last picked of a sort, or a knife that isn't thrown away
     public void Draw(Weapon weapon)
     {
-        if (weapon == Weapon.Knife && Knives == 0) weapon = Weapon.None;
-        if (weapon == Current) return;
-        Current = weapon;
-        Familiarity?.Drawn(IdOf(weapon));
+        if (weapon == Weapon.Knife && Knives == 0 && Items.Find(i => i.Slot == Weapon.Knife && i.Count > 0) is { } spare) _picked[Weapon.Knife] = spare;
+        var item = Pick(weapon);
+        if (item is { Slot: Weapon.Knife, Count: 0 }) item = null;
+        if (item == Item) return;
+        (Item, Current) = (item, item?.Slot ?? Weapon.None);
+        Familiarity?.Drawn(IdInHand);
         _swing = 0;
         _queued = false;
         _hot = _reload = 0f;
-        if (weapon == Weapon.Pistol && Ammo == 0) _reload = ReloadTime * Handling(Weapon.Pistol);
+        Spread = WantedSpread();
+        if (Current == Weapon.Pistol && Ammo == 0) _reload = ReloadTime * Handling;
     }
 
-    public static string IdOf(Weapon weapon) => weapon switch { Weapon.Pistol => WeaponFamiliarity.Pistol, Weapon.Knife => WeaponFamiliarity.Knife, _ => null };
+    public void Draw(WeaponItem item)
+    {
+        if (!Items.Contains(item)) return;
+        _picked[item.Slot] = item;
+        Draw(item.Slot);
+    }
 
-    private float Handling(Weapon weapon) => Familiarity?.Time(IdOf(weapon)) ?? 1f;
-    private float KnifePower => Familiarity?.Damage(WeaponFamiliarity.Knife) ?? 1f;
+    private void DrawNext()
+    {
+        int next = Items.FindIndex(Items.IndexOf(Item) + 1, i => i.Slot != Weapon.Knife || i.Count > 0);
+        if (next < 0) Draw(Weapon.None); else Draw(Items[next]);
+    }
+
+    public WeaponItem Pick(Weapon weapon)
+    {
+        if (weapon == Weapon.None) return null;
+        if (_picked.TryGetValue(weapon, out var item) && Items.Contains(item)) return item;
+        return _picked[weapon] = Items.Find(i => i.Slot == weapon);
+    }
+
+    // For familiarity
+    public string IdInHand => Item?.Id;
+    public string IdOf(Weapon weapon) => Pick(weapon)?.Id;
+
+    // Call with what an enemy was holding. It starts at nothing in familiarity, and is the one drawn next of its sort. One of each sort
+    // can be carried besides one's own: the last one is dropped.
+    public void TakeFromEnemy(WeaponItem item)
+    {
+        Items.RemoveAll(old => { if (!old.Taken || old.Slot != item.Slot || old == item) return false; Forget(old); return true; });
+        if (!Items.Contains(item)) Items.Add(item);
+        item.Taken = true;
+        item.Count = MostOf(item);
+        item.Rounds = MagazineSize;
+        Familiarity?.TakenFromEnemy(item.Id);
+        _picked[item.Slot] = item;
+        if (Current == item.Slot) Draw(item.Slot);
+        TookFromEnemy?.Invoke(item);
+    }
+
+    // Leaves everything taken from enemies behind
+    public void DropTaken()
+    {
+        if (Item is { Taken: true }) Draw(Weapon.None);
+        Items.RemoveAll(item => { if (item.Taken) Forget(item); return item.Taken; });
+    }
+
+    // Its thrown ones go with it
+    private void Forget(WeaponItem item)
+    {
+        foreach (var knife in _thrown.ToArray()) if (knife.Item == item) { _thrown.Remove(knife); if (IsInstanceValid(knife)) knife.Take(); }
+    }
+
+    private int MostOf(WeaponItem item) => item.Taken || item.Slot != Weapon.Knife ? 1 : KnivesCarried;
+
+    private float Handling => Familiarity?.Time(IdInHand) ?? 1f;
+    private float Power => Familiarity?.Damage(IdInHand) ?? 1f;
 
     // Everything back in place, for a respawn
     public void Restock()
     {
         foreach (var knife in _thrown.ToArray()) { _thrown.Remove(knife); if (IsInstanceValid(knife)) knife.Take(); } // gone if what it stuck in is
-        Knives = KnivesCarried;
-        Ammo = MagazineSize;
+        Refill();
         _reload = 0f;
     }
+
+    private void Refill() { foreach (var item in Items) (item.Count, item.Rounds) = (MostOf(item), MagazineSize); }
 
     private static bool Pressed(StringName action) => InputMap.HasAction(action) && Input.IsActionJustPressed(action);
 
@@ -166,9 +239,12 @@ public partial class ParkourWeapons : Node3D
         if (_pistol == null) Attach();
         if (Pressed(PistolAction)) Draw(Current == Weapon.Pistol ? Weapon.None : Weapon.Pistol);
         if (Pressed(KnifeAction)) Draw(Current == Weapon.Knife ? Weapon.None : Weapon.Knife);
-        if (Pressed(NextAction)) Draw(Current == Weapon.None ? Weapon.Pistol : Current == Weapon.Pistol && Knives > 0 ? Weapon.Knife : Weapon.None);
+        if (Pressed(HammerAction)) Draw(Current == Weapon.Hammer ? Weapon.None : Weapon.Hammer);
+        if (Pressed(NextAction)) DrawNext();
 
         FindAim();
+        float wanted = WantedSpread();
+        Spread = wanted == 0f && Spread < 0.05f ? 0f : Mathf.Lerp(Spread, wanted, 1f - Mathf.Exp(-8f * dt));
         PickUp();
         if (_cooldown > 0f) _cooldown -= dt;
         if (_comboTimer > 0f && (_comboTimer -= dt) <= 0f) _combo = 0;
@@ -193,7 +269,7 @@ public partial class ParkourWeapons : Node3D
     {
         _swing = kind;
         _swingTime = 0f;
-        _swingLength = Motor.ScaleDuration(seconds) * Handling(Weapon.Knife);
+        _swingLength = Motor.ScaleDuration(seconds) * Handling;
         _released = _taught = false;
         _struck.Clear();
     }
@@ -206,6 +282,12 @@ public partial class ParkourWeapons : Node3D
         {
             _hot = 0.7f; // the arm stays up a moment after a shot from the hip
             if (_reload <= 0f) _queued = true;
+        }
+        else if (Current == Weapon.Hammer && _swing == 0)
+        {
+            BeginSwing(_combo % 2 + 1, 0.6f);
+            (_combo, _comboTimer) = (_swing, 1.4f);
+            Slashed?.Invoke(_swing);
         }
         else if (Current == Weapon.Knife && _swing == 0)
         {
@@ -231,6 +313,39 @@ public partial class ParkourWeapons : Node3D
         if (AimPoint.DistanceTo(Shoulder) < 0.8f) AimPoint = Shoulder + way * 0.8f;
     }
 
+    // Share of a run, 1 in the air. Hanging from something counts as standing
+    private float Pace => Motor.Body.IsOnFloor() || Motor.IsGripping ? Mathf.Clamp(Motor.Body.Velocity.Length() / 5f, 0f, 1f) : 1f;
+
+    private float WantedSpread()
+    {
+        if (Item == null || Familiarity == null || IsPinpoint) return 0f;
+        return Familiarity.Spread(Item.Id) * (1f + MovingSpread * Pace) * (Motor.IsProne ? ProneSpread : Motor.IsCrouching ? CrouchSpread : 1f);
+    }
+
+    // Anywhere in the circle, every spot as likely
+    private Vector3 Scatter(Vector3 way)
+    {
+        if (Spread <= 0f) return way;
+        float far = Mathf.Tan(Mathf.DegToRad(Spread)) * Mathf.Sqrt(Rng.Randf()), turn = Rng.Randf() * Mathf.Tau;
+        Vector3 side = way.Cross(Mathf.Abs(way.Y) > 0.95f ? Vector3.Right : Vector3.Up).Normalized();
+        return (way + (side * Mathf.Cos(turn) + side.Cross(way) * Mathf.Sin(turn)) * far).Normalized();
+    }
+
+    // The cone starts at the shoulder and the camera sees it from elsewhere, so the size on screen allows for both
+    private void ShowCircle()
+    {
+        _circle.Visible = Current != Weapon.None;
+        if (!_circle.Visible) return;
+        Vector2 screen = GetViewport().GetVisibleRect().Size;
+        float depth = -(Camera.GlobalTransform.AffineInverse() * AimPoint).Z, radius = 0f;
+        bool flies = Current == Weapon.Pistol || (Current == Weapon.Knife && (IsAiming || _swing == 4 || AimOverride != null)); // blows go where the arm does
+        if (flies && depth > 0.1f)
+            radius = Mathf.Tan(Mathf.DegToRad(Spread)) * AimPoint.DistanceTo(Shoulder) / depth * screen.Y * 0.5f / Mathf.Tan(Mathf.DegToRad(Camera.Fov) * 0.5f);
+        _circle.Set(AimOverride != null && depth > 0.1f ? Camera.UnprojectPosition(AimPoint) : screen * 0.5f, radius < 2f ? 0f : radius);
+    }
+
+    public float CircleRadius => _circle.Radius;        // pixels
+
     private Vector3 Shoulder => Skeleton.GlobalTransform * Skeleton.GetBoneGlobalPose(_upperArm).Origin;
 
     internal bool Cast(Vector3 from, Vector3 to, out Vector3 point, out Vector3 normal, out GodotObject what)
@@ -253,7 +368,8 @@ public partial class ParkourWeapons : Node3D
         bool shown = IsShown;
         _pistol.Visible = shown && Current == Weapon.Pistol;
         _knife.Visible = shown && Current == Weapon.Knife && !(_swing == 4 && _released);
-        _dot.Visible = Current != Weapon.None;
+        _hammer.Visible = shown && Current == Weapon.Hammer;
+        ShowCircle();
 
         bool up = shown && _reload <= 0f && (IsAiming || (Current == Weapon.Pistol && _hot > 0f));
         _raise = Mathf.MoveToward(_raise, up ? 1f : 0f, dt * 9f);
@@ -360,6 +476,7 @@ public partial class ParkourWeapons : Node3D
         // Limp, the arm may not get there: the shot goes where the pistol points
         Vector3 barrel = -_pistol.GlobalBasis.Z.Normalized();
         if (Motor.IsRagdolling && barrel.Dot(way) < 0.9f) (from, way) = (muzzle, barrel);
+        way = Scatter(way);
 
         Vector3 end = from + way * Range;
         bool hurt = false;
@@ -369,13 +486,14 @@ public partial class ParkourWeapons : Node3D
             hurt = Strike(what, ShotDamage, point, way);
             Mark(point, normal);
         }
+        Shot?.Invoke(from, end);
         Tracer(muzzle, end);
         _flash.GlobalPosition = _bang.GlobalPosition = muzzle;
         _flash.Visible = true;
         CreateTween().TweenCallback(Callable.From(() => _flash.Visible = false)).SetDelay(0.05);
         _bang.Play();
-        if (--Ammo <= 0) _reload = ReloadTime * Handling(Weapon.Pistol);
-        Familiarity?.Earn(WeaponFamiliarity.Pistol, ShotXp, hurt);
+        if (--Ammo <= 0) _reload = ReloadTime * Handling;
+        Familiarity?.Earn(IdInHand, ShotXp, hurt);
         Fired?.Invoke();
     }
 
@@ -467,9 +585,9 @@ public partial class ParkourWeapons : Node3D
         {
             Vector3 ahead = -Camera.GlobalBasis.Z, from = Shoulder;
             Vector3 way = _swing == 3 ? ahead : SlashWay(Mathf.SmoothStep(0.15f, 0.75f, t), ahead, Camera.GlobalBasis.X, Camera.GlobalBasis.Y);
-            if (Cast(from, from + way * KnifeReach, out Vector3 point, out Vector3 normal, out GodotObject what) && _struck.Add(what))
+            if (Cast(from, from + way * (Current == Weapon.Hammer ? HammerReach : KnifeReach), out Vector3 point, out Vector3 normal, out GodotObject what) && _struck.Add(what))
             {
-                if (Strike(what, (_swing == 3 ? StabDamage : SlashDamage) * KnifePower, point, way)) Teach(true);
+                if (Strike(what, (Current == Weapon.Hammer ? HammerDamage : _swing == 3 ? StabDamage : SlashDamage) * Power, point, way)) Teach(true);
                 Mark(point, normal);
                 Thunk(point);
             }
@@ -477,7 +595,7 @@ public partial class ParkourWeapons : Node3D
         if (t < 1f) return;
         if (_swing != 4) Teach(false);
         _swing = 0;
-        if (Knives == 0) Draw(Weapon.None);
+        if (Current == Weapon.Knife && Knives == 0) Draw(Weapon.Knife); // another, or none
     }
 
     // Once a swing: as soon as it hurts someone, or at its end
@@ -485,7 +603,7 @@ public partial class ParkourWeapons : Node3D
     {
         if (_taught) return;
         _taught = true;
-        Familiarity?.Earn(WeaponFamiliarity.Knife, _swing == 3 ? StabXp : SlashXp, hurt);
+        Familiarity?.Earn(IdInHand, Current == Weapon.Hammer ? HammerXp : _swing == 3 ? StabXp : SlashXp, hurt);
     }
 
     private bool _taught;
@@ -493,13 +611,14 @@ public partial class ParkourWeapons : Node3D
     private void Throw()
     {
         _released = true;
-        if (!InfiniteKnives) Knives--;
+        if (!InfiniteKnives) Item.Count--;
         else if (_thrown.Count >= MostKnivesOut && _thrown.Find(k => IsInstanceValid(k) && (k.Hold == null || k.Hold != Motor.HeldHandhold)) is { } oldest) Lost(oldest);
         Vector3 from = Shoulder + (AimPoint - Shoulder).Normalized() * 0.35f, way = AimPoint - from;
+        way = Scatter(way.Normalized()) * way.Length();
         float time = Mathf.Min(way.Length() / ThrowSpeed, 1f);
         var knife = new ThrownKnife
         {
-            Owner_ = this, Damage = ThrowDamage * KnifePower,
+            Owner_ = this, Item = Item, Damage = ThrowDamage * Power,
             // Lobbed just enough to land where it is aimed
             Velocity = way.Normalized() * ThrowSpeed + Vector3.Up * 0.5f * ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle() * time,
         };
@@ -517,12 +636,12 @@ public partial class ParkourWeapons : Node3D
         if (knife.IsStuck) KnifeStuck?.Invoke();
     }
 
-    private void GainKnife() => Knives = Mathf.Min(Knives + 1, KnivesCarried);
+    private void GainKnife(WeaponItem item) => item.Count = Mathf.Min(item.Count + 1, MostOf(item));
 
     internal void Lost(ThrownKnife knife)
     {
         _thrown.Remove(knife);
-        GainKnife();
+        GainKnife(knife.Item);
         knife.Take();
     }
 
@@ -556,7 +675,7 @@ public partial class ParkourWeapons : Node3D
         for (int i = _thrown.Count - 1; i >= 0; i--)
         {
             var knife = _thrown[i];
-            if (!IsInstanceValid(knife)) { _thrown.RemoveAt(i); GainKnife(); continue; }
+            if (!IsInstanceValid(knife)) { _thrown.RemoveAt(i); GainKnife(knife.Item); continue; }
             if ((knife.IsLying || (knife.IsStuck && knife.Hold == null)) && knife.GlobalPosition.DistanceTo(Motor.Body.GlobalPosition) < 0.9f) Take(knife);
         }
     }

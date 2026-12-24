@@ -29,8 +29,8 @@ public partial class PauseMenu : CanvasLayer
     private Label _agilityLabel, _stationLabel, _slowLabel;
     private Button _go;
     private OptionButton _rate, _weapon;
-    private HSlider _familiar, _weight;
-    private Label _familiarLabel, _weightLabel;
+    private HSlider _familiar, _weight, _parts;
+    private Label _familiarLabel, _weightLabel, _partsLabel;
     private readonly List<(CheckButton Button, System.Func<bool> Now)> _more = new();
     private bool _stationPressed;
     private readonly List<(CheckButton Button, MoveSet Set)> _sets = new();
@@ -251,7 +251,9 @@ public partial class PauseMenu : CanvasLayer
         _station.SetValueNoSignal(Stations.Current);
         ShowStation();
         ClassPicker.Select(Mathf.Max(0, System.Array.IndexOf(DemoPlayer.ClassNames, Player.Classes.Kit?.Definition.Name)));
-        if (Player.WeaponInHand is { } held) _weapon.Select(WeaponIds.IndexOf(held));
+        string picked = Player.WeaponInHand ?? PickedWeapon;
+        ListWeapons();
+        _weapon.Select(Mathf.Max(0, WeaponIds.IndexOf(picked)));
         ShowFamiliarity();
         ShowMoves();
         _moves.ScrollToLine(0);
@@ -287,7 +289,8 @@ public partial class PauseMenu : CanvasLayer
 
     // --- weapon familiarity, for testing
 
-    private static readonly List<string> WeaponIds = DemoPlayer.WeaponNames.Keys.ToList();
+    private const int Parts = 4;
+    private readonly List<string> WeaponIds = new();
     private string PickedWeapon => WeaponIds[_weapon.Selected];
 
     private void AddFamiliarity(Container left)
@@ -299,7 +302,7 @@ public partial class PauseMenu : CanvasLayer
         _rate.ItemSelected += i => { known.Rate = (GainRate)(int)i; ShowFamiliarity(); };
         left.AddChild(_rate);
         _weapon = new OptionButton();
-        foreach (var id in WeaponIds) _weapon.AddItem(DemoPlayer.WeaponNames[id]);
+        ListWeapons();
         _weapon.ItemSelected += _ => ShowFamiliarity();
         left.AddChild(_weapon);
         _familiarLabel = new Label();
@@ -312,9 +315,30 @@ public partial class PauseMenu : CanvasLayer
         _weight = new HSlider { MinValue = 50, MaxValue = 150, Step = 10 };
         _weight.ValueChanged += value => { known.SetWeight(PickedWeapon, (float)value / 100f); ShowFamiliarity(); };
         left.AddChild(_weight);
+        _partsLabel = new Label();
+        left.AddChild(_partsLabel);
+        _parts = new HSlider { MinValue = 0, MaxValue = Parts, Step = 1 };
+        _parts.ValueChanged += value => { for (int i = 1; i <= Parts; i++) Fit(PickedWeapon, $"part {i}", i <= (int)value ? "new" : "stock"); ShowFamiliarity(); };
+        left.AddChild(_parts);
         var reset = new Button { Text = "Reset familiarity" };
         reset.Pressed += () => { known.Reset(); ShowFamiliarity(); };
         left.AddChild(reset);
+    }
+
+    // Everyone's, then those taken from enemies
+    private void ListWeapons()
+    {
+        WeaponIds.Clear();
+        WeaponIds.AddRange(DemoPlayer.WeaponNames.Keys);
+        WeaponIds.AddRange(Player.Weapons.Items.Where(i => i.Taken).Select(i => i.Id));
+        _weapon.Clear();
+        foreach (var id in WeaponIds) _weapon.AddItem(Player.NameOf(id));
+    }
+
+    private void Fit(string weapon, string slot, string part)
+    {
+        if (Player.Familiarity.PartOf(weapon, slot) == null) Player.Familiarity.SetPart(weapon, slot, "stock");
+        Player.Familiarity.SetPart(weapon, slot, part);
     }
 
     private void ShowFamiliarity()
@@ -326,6 +350,9 @@ public partial class PauseMenu : CanvasLayer
         _familiarLabel.Text = Player.FamiliarityText(PickedWeapon);
         _weight.SetValueNoSignal(known.WeightOf(PickedWeapon) * 100f);
         _weightLabel.Text = $"Weight, as if modded: {known.WeightOf(PickedWeapon) * 100f:0}%";
+        int changed = Enumerable.Range(1, Parts).Count(i => known.PartOf(PickedWeapon, $"part {i}") == "new");
+        _parts.SetValueNoSignal(changed);
+        _partsLabel.Text = $"Changed parts: {changed}";
     }
 
     private void GoToStation() { Close(); Stations.Go((int)_station.Value); }
