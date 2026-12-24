@@ -2,7 +2,7 @@ using Godot;
 
 namespace ParkourClasses;
 
-// What a class carries, in the right hand while the stance lasts: a bow, a hatchet, a staff, a lute, a fan of cards.
+// What a class carries, in the right hand while the stance lasts: a bow, a hatchet, a staff, an instrument, a fan of cards.
 public partial class KitProps : Node
 {
     public ClassController Classes { get; init; }
@@ -60,6 +60,27 @@ public partial class KitProps : Node
                 Add(new SphereMesh { Radius = 0.17f, Height = 0.22f, RadialSegments = 12, Rings = 6 }, pale, new(0f, 0.02f, 0.12f), new(0f, 0f, 90f));
                 Box(new(0.035f, 0.05f, 0.5f), wood, new(0f, 0.02f, -0.24f));
                 Box(new(0.03f, 0.09f, 0.1f), wood, new(0f, 0.05f, -0.52f), new(-40f, 0f, 0f));
+                break;
+            case KitProp.Flute:
+                Box(new(0.03f, 0.03f, 0.62f), pale, new(0f, 0.02f, -0.16f));
+                Box(new(0.045f, 0.035f, 0.06f), wood, new(0f, 0.02f, 0.12f));
+                for (int i = 0; i < 6; i++) Box(new(0.012f, 0.006f, 0.012f), wood, new(0f, 0.037f, -0.42f + i * 0.055f));
+                break;
+            case KitProp.Violin:
+                foreach (var (at, wide) in new[] { (0.2f, 0.1f), (0.02f, 0.08f) }) Add(new CylinderMesh { TopRadius = wide, BottomRadius = wide, Height = 0.045f, RadialSegments = 14, Rings = 1 }, CombatFx.Matt(new(0.5f, 0.2f, 0.07f)), new(0f, 0.02f, at));
+                Box(new(0.11f, 0.045f, 0.12f), CombatFx.Matt(new(0.5f, 0.2f, 0.07f)), new(0f, 0.02f, 0.11f));
+                Box(new(0.026f, 0.03f, 0.42f), wood, new(0f, 0.05f, -0.2f));
+                Box(new(0.012f, 0.012f, 0.62f), pale, new(0.02f, 0.085f, 0.06f), new(0f, 75f, 0f));
+                break;
+            case KitProp.Harp:
+                Box(new(0.035f, 0.62f, 0.05f), pale, new(0f, 0.3f, -0.28f));
+                Box(new(0.06f, 0.68f, 0.09f), wood, new(0f, 0.24f, 0.05f), new(-28f, 0f, 0f));
+                Box(new(0.035f, 0.05f, 0.5f), pale, new(0f, 0.57f, -0.05f), new(-8f, 0f, 0f));
+                for (int i = 0; i < 7; i++) Box(new(0.004f, 0.52f - i * 0.06f, 0.004f), CombatFx.Matt(new(0.95f, 0.93f, 0.85f)), new(0f, 0.3f + i * 0.028f, -0.23f + i * 0.055f));
+                break;
+            case KitProp.Drum:
+                Add(new CylinderMesh { TopRadius = 0.17f, BottomRadius = 0.14f, Height = 0.16f, RadialSegments = 16, Rings = 1 }, wood, new(0f, 0.02f, -0.05f));
+                Add(new CylinderMesh { TopRadius = 0.172f, BottomRadius = 0.172f, Height = 0.012f, RadialSegments = 16, Rings = 1 }, CombatFx.Matt(new(0.93f, 0.88f, 0.76f)), new(0f, 0.105f, -0.05f));
                 break;
             case KitProp.Cards:
                 for (int i = -2; i <= 2; i++) Box(new(0.07f, 0.11f, 0.004f), CombatFx.Matt(i % 2 == 0 ? new(0.95f, 0.93f, 0.88f) : new(0.75f, 0.12f, 0.15f)), new(i * 0.025f, 0.07f, -0.04f + i * 0.004f), new(0f, 0f, i * -14f));
