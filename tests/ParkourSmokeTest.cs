@@ -1539,7 +1539,7 @@ public partial class ParkourSmokeTest : Node
         // Every sound has a recording
         var recorded = MoveRecordings.Load(sounds.Recordings);
         int takes = recorded.Values.Select(r => r.Stream).OfType<AudioStreamRandomizer>().Sum(r => r.StreamsCount);
-        Check("Recordings are found", recorded.Count == 48 && takes > recorded.Count, $"{recorded.Count} sounds, {takes} takes");
+        Check("Recordings are found", recorded.Count == 55 && takes > recorded.Count, $"{recorded.Count} sounds, {takes} takes");
         Check("Without the folder nothing is recorded", MoveRecordings.Load("res://nowhere").Count == 0, "falls back to synthesised");
 
         // The slide goes on for as long as the character slides
@@ -3088,6 +3088,17 @@ public partial class ParkourSmokeTest : Node
         bool down = motor.IsFallen;
         await Frames(120);
         Check("Falls down, then gets up", down && !motor.IsFallen, "up again");
+
+        // Moved away while limp: the next fall is an ordinary one, here onto the back
+        motor.StartRagdoll(Vector3.Zero);
+        await Frames(10);
+        bool limp = motor.IsRagdolling;
+        await Place(new Vector3(20f, 0.1f, 20f), 1);
+        await Frames(10);
+        motor.FallOver(false);
+        await Frames(10);
+        Check("Falls normally after a cancelled ragdoll", limp && _player.Animator.Current == "fall_back", _player.Animator.Current);
+        await Frames(170);
 
         falls = 0;
         await Place(new Vector3(-16f, 4.1f, -12.3f), 1, Mathf.Pi);

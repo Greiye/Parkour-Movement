@@ -34,8 +34,8 @@ public partial class MoveSounds : Node3D
     private readonly Dictionary<string, (AudioStreamPlayer3D Player, float Level)> _loops = new();
     private Dictionary<string, (AudioStream Stream, float Trim)> _recorded = new();
     private int _next;
-    private float _sinceStep, _breath, _sinceVoice = 10f, _sinceKnock = 10f, _knock;
-    private bool _in, _wasLimp;
+    private float _sinceStep, _breath, _sinceVoice = 10f, _sinceKnock = 10f, _knock, _crawled;
+    private bool _in;
     private ParkourRagdoll _ragdoll;
     private PhysicsRayQueryParameters3D _ray;
 
@@ -63,16 +63,14 @@ public partial class MoveSounds : Node3D
         Motor.SlideStarted += () => { FindSurface(); Play("skid", 2f, 0.8f, "slide_start_" + SlideSurface); };
         Motor.SlideEnded += () => { if (Motor.Body.IsOnFloor()) Play("slide_end_" + SlideSurface, -3f); };
         Motor.Crashed += () => { Play("crash", 6f, take: "land_hard"); Say("grunt"); };
-        Motor.Fell += _ => { if (!_wasLimp) { Play("crash", 0f, take: "land_hard"); Say("grunt"); } _wasLimp = false; };
+        Motor.Fell += _ => { if (!Motor.IsPronedOut) { Play("crash", 0f, take: "land_hard"); Say("grunt"); } };
         Motor.RagdollStarted += ListenToRagdoll;
-        Motor.RagdollEnded += () => _wasLimp = true;
-        Motor.RagdollRecovered += () => _wasLimp = false;
         Motor.Braced += () => Play("grab", 2f);
         Motor.LedgeGrabbed += () => Play("grab", 2f);
-        Motor.BarGrabbed += () => Play("grab", 0f, 1.3f);
-        Motor.PoleGrabbed += () => Play("grab", 0f, 1.3f);
-        Motor.PipeGrabbed += () => Play("grab", 0f, 1.3f);
-        Motor.ZipStarted += () => Play("grab", 0f, 1.3f);
+        Motor.BarGrabbed += () => Play("grab", 0f, 1.3f, "bar_grab");
+        Motor.PoleGrabbed += () => Play("grab", 0f, 1.3f, "bar_grab");
+        Motor.PipeGrabbed += () => Play("grab", 0f, 1.3f, "bar_grab");
+        Motor.ZipStarted += () => Play("grab", 0f, 1.3f, "bar_grab");
         Motor.CornerSwung += () => Play("grab", 0f);
         Motor.MantleStarted += () => { Play("grab", 0f); Play("cloth", -2f); Say("effort"); };
         Motor.LedgeClimbStarted += () => { Play("climb", 0f); Say("effort"); };
@@ -84,6 +82,17 @@ public partial class MoveSounds : Node3D
         Motor.Dashed += () => { Play("cloth", 2f); Play("whoosh", 0f); };
         Motor.FlipStarted += _ => { Play("cloth", 2f, 0.8f); Play("whoosh", -2f); };
         Motor.PushedOff += () => Play("cloth", -8f);
+        Motor.LimbClimbStarted += () => Play("grab", 0f, take: "hold");
+        Motor.LimbPlaced += limb => { if (Motor.Limbs[limb].IsHand) Play("hold", 0f); else Play("step_stone", -10f, take: "wall_step"); };
+        Motor.LedgeSlipped += () => { Play("slip", 0f); Say("effort"); };
+        Motor.BalanceLost += () => Say("effort");
+        Motor.CrouchStarted += () => Play("cloth", -10f);
+        Motor.CrouchEnded += () => Play("cloth", -10f);
+        Motor.ProneStarted += () => Play("cloth", 0f, take: "prone");
+        Motor.RolledOver += () => Play("cloth", 0f, take: "crawl");
+        Motor.Rising += _ => Play("cloth", 0f, take: "crawl");
+        Motor.CoverTaken += () => Play("cloth", 0f, take: "cover");
+        Motor.Hurt += (amount, _) => { if (amount >= 8f) Say("grunt"); };
         Motor.CatLeaped += () => { Play("cloth", 2f); Say("jump_grunt"); };
     }
 
@@ -94,6 +103,7 @@ public partial class MoveSounds : Node3D
         _sinceVoice += dt;
         _sinceKnock += dt;
         Steps(dt);
+        Crawl(dt);
         Breathe(dt);
         Loops(dt);
     }
@@ -124,6 +134,15 @@ public partial class MoveSounds : Node3D
         }
     }
 
+    // Elbows and knees along the floor
+    private void Crawl(float dt)
+    {
+        if (!Motor.IsCrawling || !Motor.Body.IsOnFloor()) { _crawled = 0f; return; }
+        if ((_crawled += (Motor.Body.Velocity with { Y = 0f }).Length() * dt) < 0.55f) return;
+        _crawled = 0f;
+        Play("crawl", -2f);
+    }
+
     private void Breathe(float dt)
     {
         float tired = Mathf.Clamp((Motor.Exertion - 0.45f) / 0.55f, 0f, 1f);
@@ -142,6 +161,7 @@ public partial class MoveSounds : Node3D
     {
         if (_ragdoll == Motor.Ragdoll) return;
         _ragdoll = Motor.Ragdoll;
+        _ragdoll.Grabbed += (_, _) => Play("grab", 0f);
         _ragdoll.Impact += (part, knock) =>
         {
             if (part is "LeftHand" or "RightHand" || (_sinceKnock < 0.2f && knock < _knock * 1.5f)) return; // a light touch doesn't hide the real blow
@@ -151,8 +171,8 @@ public partial class MoveSounds : Node3D
         };
     }
 
-    // The voice doesn't talk over itself, or comment on every move of a quick run
-    private void Say(string name)
+    // "grunt", "effort" or "jump_grunt". The voice doesn't talk over itself, or comment on every move of a quick run
+    public void Say(string name)
     {
         if (!Voice || _sinceVoice < 1.2f) return;
         _sinceVoice = 0f;
@@ -169,13 +189,14 @@ public partial class MoveSounds : Node3D
         Loop("wind_fall", fall, dt);
         Loop("wind_run", wind && floor ? over(6f, 10f, v.Length()) : 0f, dt);
         Loop("wind_fast", wind && !floor ? over(7f, 13f, (v with { Y = 0f }).Length()) * (1f - fall) : 0f, dt);
+        Loop("zip", Enabled && Motor.IsOnZip ? 0.25f + 0.75f * over(1.5f, 9f, Motor.ZipSpeed) : 0f, dt, 0.85f + 0.3f * over(1.5f, 9f, Motor.ZipSpeed));
         string slide = Enabled && Motor.IsSliding ? "slide_loop_" + SlideSurface : null;
         foreach (var name in SlideLoops) Loop(name, name == slide ? 0.7f : 0f, dt);
     }
 
     private static readonly string[] SlideLoops = { "slide_loop_stone", "slide_loop_grass", "slide_loop_gravel", "slide_loop_metal", "slide_loop_wood", "slide_loop_wet" };
 
-    private void Loop(string name, float level, float dt)
+    private void Loop(string name, float level, float dt, float pitch = 1f)
     {
         if (!_loops.TryGetValue(name, out var loop))
         {
@@ -188,6 +209,7 @@ public partial class MoveSounds : Node3D
         loop.Player.GlobalPosition = Motor.Body.GlobalPosition + Vector3.Up * (name.StartsWith("wind") ? 1.6f : 0.2f);
         var (stream, trim, _) = Find(name, null);
         loop.Player.VolumeDb = VolumeDb + trim + Mathf.LinearToDb(loop.Level);
+        loop.Player.PitchScale = pitch;
         if (loop.Player.Playing) return;
         loop.Player.Stream = stream;
         loop.Player.Play();
@@ -214,15 +236,28 @@ public partial class MoveSounds : Node3D
     public void Play(string name, float louder = 0f, float pitch = 1f, string take = null)
     {
         if (!Enabled || !IsInsideTree()) return;
+        if (!Sound(Motor.Body.GlobalPosition, name, louder, pitch, take)) return;
+        Played?.Invoke(name, _voices[_next].GlobalPosition);
+    }
+
+    // Someone else's footstep or the like, with the same recordings. Played doesn't tell about it.
+    public void PlayFor(Node3D other, string name, float louder = 0f)
+    {
+        if (!Enabled || !IsInsideTree() || GetViewport().GetCamera3D() is not { } ear || ear.GlobalPosition.DistanceTo(other.GlobalPosition) > 20f) return;
+        Sound(other.GlobalPosition, name, louder, 1f, null);
+    }
+
+    private bool Sound(Vector3 feet, string name, float louder, float pitch, string take)
+    {
         var (stream, trim, real) = Find(name, take);
-        if (stream == null) return;
+        if (stream == null) return false;
         var voice = _voices[_next = (_next + 1) % _voices.Length];
-        voice.GlobalPosition = Motor.Body.GlobalPosition + Vector3.Up * (name.StartsWith("breath") || name is "grunt" or "effort" or "jump_grunt" ? 1.6f : 0.2f);
+        voice.GlobalPosition = feet + Vector3.Up * (name.StartsWith("breath") || name is "grunt" or "effort" or "jump_grunt" ? 1.6f : 0.2f);
         voice.Stream = stream;
         voice.VolumeDb = LastVolumeDb = VolumeDb + louder + trim;
         voice.PitchScale = real ? _rng.RandfRange(0.96f, 1.04f) : pitch * _rng.RandfRange(0.92f, 1.08f);
         voice.Play();
-        Played?.Invoke(name, voice.GlobalPosition);
+        return true;
     }
 
     // Your own first, then the recordings, then a synthesised one

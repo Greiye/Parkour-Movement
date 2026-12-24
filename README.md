@@ -160,7 +160,7 @@ Standing or walking close to a wall, the near hand goes to it and walks along. `
 
 - **Pistol:** 12 rounds, reloads itself. Works in every move, limp included: where a move needs a hand, the left one does it. From a ledge you hang by the left hand and turn out to aim, which tires you faster (`OneHandedDrain`, 1.6). Only lying knocked down stops it.
 - **Knife:** attack slashes twice, then stabs. Aiming holds it by the blade beside the ear, and attack then throws it; you carry three, or any number with `InfiniteKnives` (the last `MostKnivesOut`, 20, stay in the world). A knife drops out of a target after 3 seconds.
-- **Hit sounds:** `HitSounds` plays recordings (CC0) for hits: anything with metadata `surface` set to `metal` rings, bodies thud, blocked blades clang. Pass it `Weapons.HitAt`, as in `demo/DemoPlayer.cs`.
+- **Weapon and fight sounds:** `HitSounds` plays recordings (CC0, see `sounds/CREDITS.md`). Set `Weapons.Sounds` to one and shots, reloading, drawing, swings, thrown knives, the hammer and whatever they hit are heard by themselves. What is hit goes by metadata `surface` on it or its parents: `metal`, `wood`, `body` (someone), or else stone. Voices, scuffles and falls are for the host to play with `Play` and `Say`, as in `demo/DemoPlayer.cs`. `HitSounds.Names` lists them all.
 - **Hammer:** slow and heavy, 45 damage. It cannot be thrown.
 - **Knife as a handhold:** a knife stuck in a wall can be grabbed like a ledge. Jump again to reach the next knife or ledge, or to spring up. Attack beside it, or while hanging from it, pulls it out. Knives on the ground are picked up by walking over them.
 
@@ -278,12 +278,12 @@ Turn it off with **Stamina** in the pause menu, or `UseStamina`. `StaminaUse`, `
 
 ## Looking, breathing, sound and impact
 - **`UpperBody`** turns the head, neck and chest toward `ViewDirection`, glances up at a wall ahead, and breathes harder the more tired they are. Add it to the skeleton before any `HandIK`. Set `Attention` to 0 while aiming or in first person.
-- **`MoveSounds`** plays footsteps when a foot really comes down, landings, slides, cloth, grabs, wind, effort and tired breathing. Set metadata `surface` on a collider or its parent to `stone`, `metal`, `wood`, `grass`, `gravel` or `wet`. `Played` gives each sound's name and place, e.g. for guards to hear. `Voice` and `Wind` turn those two off. The motor doesn't make the jump itself, so call `Play("jump")` when your controller does.
+- **`MoveSounds`** plays footsteps when a foot really comes down, landings, slides, cloth, grabs, climbing holds, crawling, zip lines, wind, effort and tired breathing. Set metadata `surface` on a collider or its parent to `stone`, `metal`, `wood`, `grass`, `gravel` or `wet`. `Played` gives each sound's name and place, e.g. for guards to hear. `Voice` and `Wind` turn those two off. The motor doesn't make the jump itself, so call `Play("jump")` when your controller does. `PlayFor(someone, "step_stone")` gives others footsteps too.
   - The recordings are in `addons/parkour_movement/sounds`, all CC0 (see its `CREDITS.md`). Each sound picks from numbered takes (`roll_01.wav`, `roll_02.wav`…), so add or delete takes freely. `MoveRecordings.cs` lists them with their levels.
   - Put a stream in `Replace` to override one sound. Clear `Recordings` or delete the folder to go back to simple synthesised sounds.
 - **`ImpactFx`** adds dust, a small camera knock and controller rumble to landings, skids and crashes. `Dust` and `Shake` turn them off.
 
-The pause menu has switches for sounds, and for shake and rumble.
+The pause menu has switches for sounds, grunts, the hall's ambience, and for shake and rumble.
 
 ## Input forgiveness
 A jump pressed up to 0.12 s after running off an edge still counts (`LateJumpTime`), and a jump or slide pressed up to 0.15 s before landing happens on landing (`EarlyPressTime`). This covers every move that starts with the button on the ground. Your controller should do its plain jump when `Step()` returns `Jump`.

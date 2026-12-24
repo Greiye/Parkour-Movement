@@ -61,7 +61,7 @@ public partial class ThrownKnife : Node3D
             else if (what is not PhysicsBody3D or StaticBody3D or AnimatableBody3D && Mathf.Abs(normal.Y) < 0.3f)
                 Hold = Owner_.Motor.AddHandhold(point + Vector3.Up * 0.02f, normal);
             Teach(dealt > 0f);
-            Owner_.KnifeLanded(this);
+            Owner_.KnifeLanded(this, what);
             return;
         }
         Teach(false);
@@ -72,7 +72,7 @@ public partial class ThrownKnife : Node3D
         IsLying = true;
         Face(new Vector3(way.X, 0f, way.Z));
         GlobalPosition = point + Vector3.Up * 0.015f;
-        Owner_.KnifeLanded(this);
+        Owner_.KnifeLanded(this, what);
     }
 
     // Whoever threw it learns from where it first lands

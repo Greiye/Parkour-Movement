@@ -48,6 +48,8 @@ public partial class ParkourWeapons : Node3D
     public float CrouchSpread { get; set; } = 0.7f;     // times
     public float ProneSpread { get; set; } = 0.5f;
 
+    public HitSounds Sounds { get; set; }               // optional: recordings instead of the simple built-in shot and thud
+
     public event Action Fired;
     public event Action<Vector3, Vector3> Shot;         // where the bullet's line starts and ends
     public event Action<int> Slashed;                   // 1 and 2 are slashes or hammer swings, 3 a stab
@@ -157,13 +159,28 @@ public partial class ParkourWeapons : Node3D
         var item = Pick(weapon);
         if (item is { Slot: Weapon.Knife, Count: 0 }) item = null;
         if (item == Item) return;
+        var was = Current;
         (Item, Current) = (item, item?.Slot ?? Weapon.None);
+        if (was != Current) HearDraw(was);
         Familiarity?.Drawn(IdInHand);
         _swing = 0;
         _queued = false;
         _hot = _reload = 0f;
         Spread = WantedSpread();
-        if (Current == Weapon.Pistol && Ammo == 0) _reload = ReloadTime * Handling;
+        if (Current == Weapon.Pistol && Ammo == 0) Reload();
+    }
+
+    private void Reload()
+    {
+        _reload = ReloadTime * Handling;
+        Sounds?.Play("reload", Shoulder, 0f, Mathf.Clamp(1f / Handling, 0.75f, 1.25f));
+    }
+
+    private void HearDraw(Weapon was)
+    {
+        if (was == Weapon.Pistol) Sounds?.Stop("reload");
+        string sound = Current switch { Weapon.Pistol => "pistol_draw", Weapon.Knife => "knife_draw", Weapon.Hammer => "seize", _ => was switch { Weapon.Pistol => "pistol_away", Weapon.Knife => "knife_away", _ => "" } };
+        Sounds?.Play(sound, Shoulder);
     }
 
     public void Draw(WeaponItem item)
@@ -289,12 +306,14 @@ public partial class ParkourWeapons : Node3D
         {
             BeginSwing(_combo % 2 + 1, 0.6f);
             (_combo, _comboTimer) = (_swing, 1.4f);
+            Sounds?.Play("hammer_swing", Shoulder);
             Slashed?.Invoke(_swing);
         }
         else if (Current == Weapon.Knife && _swing == 0)
         {
             bool toss = Input.IsActionPressed(AimAction);
             BeginSwing(toss ? 4 : _combo % 3 + 1, toss ? 0.4f : 0.32f);
+            if (_swing < 4) Sounds?.Play("swing", Shoulder, -4f, _swing == 3 ? 1.2f : 1.05f);
             if (_swing < 4) { _combo = _swing; _comboTimer = 0.9f; Slashed?.Invoke(_swing); }
         }
     }
@@ -490,14 +509,15 @@ public partial class ParkourWeapons : Node3D
             end = point;
             hurt = Strike(what, ShotDamage, point, way);
             Mark(point, normal);
+            Sounds?.Meet(Weapon.Pistol, what, point, ShotDamage);
         }
         Shot?.Invoke(from, end);
         Tracer(muzzle, end);
         _flash.GlobalPosition = _bang.GlobalPosition = muzzle;
         _flash.Visible = true;
         CreateTween().TweenCallback(Callable.From(() => _flash.Visible = false)).SetDelay(0.05);
-        _bang.Play();
-        if (--Ammo <= 0) _reload = ReloadTime * Handling;
+        if (Sounds?.Has("shot") == true) Sounds.Play("shot", muzzle, 1f); else _bang.Play();
+        if (--Ammo <= 0) Reload();
         Familiarity?.Earn(IdInHand, ShotXp, hurt);
         Fired?.Invoke();
     }
@@ -597,7 +617,7 @@ public partial class ParkourWeapons : Node3D
                 if (Strike(what, damage * Power, point, way)) Teach(true);
                 made?.Struck?.Invoke(what);
                 Mark(point, normal);
-                Thunk(point);
+                Thunk(point, what, Current == Weapon.Hammer ? HammerDamage : SlashDamage);
             }
         }
         if (t < 1f) return;
@@ -633,17 +653,19 @@ public partial class ParkourWeapons : Node3D
         _thrown.Add(knife);
         knife.Position = from;
         Motor.Body.GetParent().AddChild(knife);
+        Sounds?.Play("swing", from, -3f, 1.25f);
         KnifeThrown?.Invoke();
     }
 
     internal void KnifeHit(GodotObject what, Vector3 at, float damage) { Hit?.Invoke(what, damage); HitAt?.Invoke(what, at, damage); }
 
-    internal void KnifeLanded(ThrownKnife knife)
+    internal void KnifeLanded(ThrownKnife knife, GodotObject what)
     {
-        Thunk(knife.GlobalPosition);
+        if (knife.IsStuck || Sounds?.Has("knife_drop") != true) Thunk(knife.GlobalPosition, what, ThrowDamage, true);
+        else Sounds.Play("knife_drop", knife.GlobalPosition);
         if (!knife.IsStuck) return;
         KnifeStuck?.Invoke();
-        knife.Item?.Made?.Struck?.Invoke(null);
+        knife.Item?.Made?.Struck?.Invoke(what);
     }
 
     private void GainKnife(WeaponItem item) => item.Count = Mathf.Min(item.Count + 1, MostOf(item));
@@ -658,6 +680,7 @@ public partial class ParkourWeapons : Node3D
     private void Take(ThrownKnife knife)
     {
         Lost(knife);
+        Sounds?.Play("knife_draw", knife.GlobalPosition, -5f);
         KnifeTaken?.Invoke();
     }
 
@@ -690,8 +713,9 @@ public partial class ParkourWeapons : Node3D
         }
     }
 
-    private void Thunk(Vector3 at)
+    private void Thunk(Vector3 at, GodotObject what, float damage, bool thrown = false)
     {
+        if (Sounds?.Has("stick_stone") == true) { Sounds.Meet(thrown ? Weapon.Knife : Current, what, at, damage, thrown); return; }
         _thunk.GlobalPosition = at;
         _thunk.Play();
     }
