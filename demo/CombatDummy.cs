@@ -51,6 +51,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         AddChild(Combatant);
         AddChild(Striker);
         Striker.Fighter = Combatant;
+        Striker.Aim = _ => Wounds.Any();
         _attackIn = AttackEvery;
         _home = _goal = GlobalPosition;
 
@@ -63,6 +64,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         PoseClips.AddTo(_anim, skeleton);
         foreach (var name in new[] { "idle", "guard", "walk" }) _anim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
         _pace = PoseClips.GaitSpeed(_anim, skeleton, "walk") * _model.Scale.X;
+        WoundMarks.On(Combatant, skeleton);
         skeleton.AddChild(_reel = new Reel());
         skeleton.AddChild(_legs = StepFeet.LegIk());
         _knife = WeaponModels.InHand(skeleton, WeaponModels.Knife());
@@ -103,10 +105,14 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         }
     }
 
-    public float TakeHit(float damage, Vector3 point, Vector3 direction)
+    public float TakeHit(float damage, Vector3 point, Vector3 direction) => Take(damage, point, direction, true);
+    public float TakeCut(float damage, Vector3 point, Vector3 direction, Vector3 along) => Take(damage, point, direction, true, along);
+    public float TakeBlow(float damage, Vector3 point, Vector3 direction) => Take(damage, point, direction, false);
+
+    private float Take(float damage, Vector3 point, Vector3 direction, bool cuts, Vector3? along = null)
     {
         float health = Combatant.Health;
-        Combatant.Take(new HitInfo { Damage = damage, Direction = new Vector3(direction.X, 0f, direction.Z).Normalized(), BackstabMult = 1.5f });
+        Combatant.Take(new HitInfo { Damage = damage, Direction = new Vector3(direction.X, 0f, direction.Z).Normalized(), BackstabMult = 1.5f, At = point, Cuts = cuts, Along = along });
         return health - Combatant.Health;
     }
 
@@ -284,6 +290,6 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (held > 0f) own = own.InterpolateWith(Combatant.HeldPose.Orthonormalized(), Mathf.SmoothStep(0f, 1f, held));
         _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f)), own.Origin);
 
-        _mark.Text = !Combatant.IsAlive ? "" : Combatant.Staggered > 0f ? "staggered" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : "";
+        _mark.Text = !Combatant.IsAlive ? "" : Combatant.Staggered > 0f ? "staggered" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : Wounds.Enabled ? Combatant.Wounds.Summary() : "";
     }
 }

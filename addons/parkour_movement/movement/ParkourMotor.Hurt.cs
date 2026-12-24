@@ -46,7 +46,7 @@ public partial class ParkourMotor
         if (part is not ("Hips" or "Chest" or "Head")) return;
         float hurt = Mathf.Max(0f, speed - 4.5f) * (part == "Head" ? 5f : 4f);
         if (hurt <= _knockHurt) return;
-        Pain(hurt - _knockHurt, "impact");
+        Pain(hurt - _knockHurt, part == "Head" ? "knock on the head" : "impact");
         _knockHurt = hurt;
     }
 
