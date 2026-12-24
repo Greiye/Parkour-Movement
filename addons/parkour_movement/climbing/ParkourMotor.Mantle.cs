@@ -33,16 +33,20 @@ public partial class ParkourMotor
     private bool TimeToMantle(Vector3 velocity, Vector3 top)
     {
         if (velocity.Y <= 0.5f) return true;
-        float up = top.Y - Body.GlobalPosition.Y, rise = velocity.Y * velocity.Y / (2f * ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle());
+        float up = top.Y - Body.GlobalPosition.Y, rise = RiseLeft(velocity);
         return up <= 1.05f && rise < up + 0.05f;
     }
 
-    private bool TryFindLedge(AgilityRow row, out Vector3 top)
+    // How much further up this jump goes
+    private static float RiseLeft(Vector3 velocity) => velocity.Y * velocity.Y / (2f * ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle());
+
+    // lift: looks from this much higher up than the body is
+    private bool TryFindLedge(AgilityRow row, out Vector3 top, float lift = 0f)
     {
         top = default;
         if (!row.Has(Maneuver.Mantle)) return false;
 
-        Vector3 feet = Body.GlobalPosition;
+        Vector3 feet = Body.GlobalPosition + Vector3.Up * lift;
         Vector3 fwd = -Body.GlobalBasis.Z;
         fwd = new Vector3(fwd.X, 0f, fwd.Z).Normalized();
 
