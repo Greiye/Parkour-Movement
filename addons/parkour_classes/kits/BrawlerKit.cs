@@ -226,8 +226,14 @@ public partial class BrawlerKit : ClassKit
     // Something solid, or somebody else, right in front of a body on its way there
     private bool Meets(Combatant foe, Vector3 way)
     {
-        Vector3 middle = Area.Middle(foe);
-        if (Area.Ray(Self, middle, middle + way * (foe.Radius + 0.35f), out var at, out var normal, out var what) && Mathf.Abs(normal.Y) < 0.6f) { ParkourClasses.Prop.Rammed(what, 50f, at, way); Crash(foe, way, 14f, 1.3f); return true; }
+        using var touch = new KinematicCollision3D();
+        // The whole body, not a ray from its middle: a table's top is thin and under it
+        if (foe.Body.TestMove(foe.Body.GlobalTransform.Translated(Vector3.Up * 0.2f), way * 0.35f, touch) && Mathf.Abs(touch.GetNormal().Y) < 0.6f && touch.GetCollider() is var what and not CharacterBody3D)
+        {
+            ParkourClasses.Prop.Rammed(what, 70f, touch.GetPosition(), way);     // enough for a table
+            Crash(foe, way, 14f, 1.3f);
+            return true;
+        }
         foreach (var other in Host.Foes(9f))
         {
             Vector3 to = (other.Body.GlobalPosition - foe.Body.GlobalPosition) with { Y = 0f };

@@ -267,6 +267,12 @@ public partial class AllClassesTest : Node
         Check("Hanging, pulls them off the edge", hung && said == "Pull them off" && Foe.Body.GlobalPosition.Y < 1f, $"{said}, foe at {Foe.Body.GlobalPosition - Open}");
         ledge.QueueFree();
 
+        await Face(Vector3.Forward * 1.4f);
+        var oak = Prop.Spawn(_scene, PropKind.Table, Open + Vector3.Forward * 3.4f);
+        await Frames(12);
+        await Press("brawl_boot", 60);
+        Check("Booted through a table", (!IsInstanceValid(oak) || oak.IsBroken) && Dealt > open + 10f, $"{Dealt}, {(IsInstanceValid(oak) ? oak.Health : 0f)} left of it");
+
         // With props
         var kit = Kit<BrawlerKit>();
         var hands = _player.PropHands;
