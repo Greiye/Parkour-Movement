@@ -62,16 +62,40 @@ public sealed class FirstPersonBody
             if (headBones.Contains(_skeleton.FindBone(held.BoneName))) _heads.Add(instance);
             return;
         }
-        if (instance.Mesh is not ArrayMesh mesh || instance.Skin == null || mesh.GetBlendShapeCount() > 0) return;
-        var inHead = new bool[instance.Skin.GetBindCount()];
-        for (int i = 0; i < inHead.Length; i++)
+        if (Cut(instance, _skeleton, headBones) is not var (body, bodyMaterials, headMesh, headMaterials)) return;
+        if (headMesh.GetSurfaceCount() == 0) return;
+        if (body.GetSurfaceCount() == 0) { _heads.Add(instance); return; }
+
+        var headInstance = Beside(instance, _skeleton, headMesh, "Head");
+        for (int s = 0; s < headMaterials.Count; s++) headInstance.SetSurfaceOverrideMaterial(s, headMaterials[s]);
+        for (int s = 0; s < instance.GetSurfaceOverrideMaterialCount(); s++) instance.SetSurfaceOverrideMaterial(s, null);
+        instance.Mesh = body;
+        for (int s = 0; s < bodyMaterials.Count; s++) instance.SetSurfaceOverrideMaterial(s, bodyMaterials[s]);
+        _heads.Add(headInstance);
+    }
+
+    // Another mesh on the same bones
+    public static MeshInstance3D Beside(MeshInstance3D instance, Skeleton3D skeleton, Mesh mesh, string name)
+    {
+        var other = new MeshInstance3D { Name = instance.Name + name, Mesh = mesh, Skin = instance.Skin, Transform = instance.Transform };
+        instance.GetParent().AddChild(other);
+        other.Skeleton = other.GetPathTo(skeleton);
+        return other;
+    }
+
+    // Cuts a skinned mesh in two: what those bones move, and the rest. With what each surface wore over its own material
+    public static (ArrayMesh Others, List<Material> OthersWore, ArrayMesh Part, List<Material> PartWore)? Cut(MeshInstance3D instance, Skeleton3D skeleton, HashSet<int> ofPart)
+    {
+        if (instance.Mesh is not ArrayMesh mesh || instance.Skin == null || mesh.GetBlendShapeCount() > 0) return null;
+        var inPart = new bool[instance.Skin.GetBindCount()];
+        for (int i = 0; i < inPart.Length; i++)
         {
             string name = instance.Skin.GetBindName(i);
-            inHead[i] = headBones.Contains(name != "" ? _skeleton.FindBone(name) : instance.Skin.GetBindBone(i));
+            inPart[i] = ofPart.Contains(name != "" ? skeleton.FindBone(name) : instance.Skin.GetBindBone(i));
         }
 
-        ArrayMesh body = new(), headMesh = new();
-        List<Material> bodyMaterials = new(), headMaterials = new();
+        ArrayMesh rest = new(), cut = new();
+        List<Material> restWore = new(), partWore = new();
         for (int s = 0; s < mesh.GetSurfaceCount(); s++)
         {
             var arrays = mesh.SurfaceGetArrays(s);
@@ -80,18 +104,18 @@ public sealed class FirstPersonBody
             int count = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length, per = bones.Length / Mathf.Max(count, 1);
             int[] indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
             if (indices.Length == 0) indices = Enumerable.Range(0, count).ToArray();
-            bool Head(int vertex)
+            bool Moved(int vertex)
             {
                 float sum = 0f;
-                for (int k = vertex * per; k < (vertex + 1) * per; k++) if (inHead[bones[k]]) sum += weights[k];
+                for (int k = vertex * per; k < (vertex + 1) * per; k++) if (inPart[bones[k]]) sum += weights[k];
                 return sum > 0.5f;
             }
 
-            List<int> keep = new(), cut = new();
+            List<int> keep = new(), take = new();
             for (int t = 0; t + 2 < indices.Length; t += 3)
-                (Head(indices[t]) && Head(indices[t + 1]) && Head(indices[t + 2]) ? cut : keep).AddRange(new[] { indices[t], indices[t + 1], indices[t + 2] });
+                (Moved(indices[t]) && Moved(indices[t + 1]) && Moved(indices[t + 2]) ? take : keep).AddRange(new[] { indices[t], indices[t + 1], indices[t + 2] });
             var flags = per == 8 ? Mesh.ArrayFormat.FlagUse8BoneWeights : 0;
-            foreach (var (part, target, materials) in new[] { (keep, body, bodyMaterials), (cut, headMesh, headMaterials) })
+            foreach (var (part, target, materials) in new[] { (keep, rest, restWore), (take, cut, partWore) })
             {
                 if (part.Count == 0) continue;
                 arrays[(int)Mesh.ArrayType.Index] = part.ToArray();
@@ -100,16 +124,6 @@ public sealed class FirstPersonBody
                 materials.Add(instance.GetSurfaceOverrideMaterial(s));
             }
         }
-        if (headMesh.GetSurfaceCount() == 0) return;
-        if (body.GetSurfaceCount() == 0) { _heads.Add(instance); return; }
-
-        var headInstance = new MeshInstance3D { Name = instance.Name + "Head", Mesh = headMesh, Skin = instance.Skin, Transform = instance.Transform };
-        instance.GetParent().AddChild(headInstance);
-        headInstance.Skeleton = headInstance.GetPathTo(_skeleton);
-        for (int s = 0; s < headMaterials.Count; s++) headInstance.SetSurfaceOverrideMaterial(s, headMaterials[s]);
-        for (int s = 0; s < instance.GetSurfaceOverrideMaterialCount(); s++) instance.SetSurfaceOverrideMaterial(s, null);
-        instance.Mesh = body;
-        for (int s = 0; s < bodyMaterials.Count; s++) instance.SetSurfaceOverrideMaterial(s, bodyMaterials[s]);
-        _heads.Add(headInstance);
+        return (rest, restWore, cut, partWore);
     }
 }
