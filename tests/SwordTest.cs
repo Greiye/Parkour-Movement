@@ -351,12 +351,13 @@ public partial class SwordTest : Node
                 if (sides.Count == 0 || sides[^1] != side) sides.Add(side);
                 Lean(-side.X, side.Y);
             }
-            _player.GlobalPosition = _player.GlobalPosition with { X = post.GlobalPosition.X, Z = post.GlobalPosition.Z + 1.35f };
             await Frames(1);
         }
         Self.Struck -= Count;
         Check("The post attacks from every side", SwordDrill.AllSides.All(sides.Contains), string.Join(' ', sides));
         Check("All of them can be stopped", blocked >= SwordDrill.AllSides.Length - 1 && hurt <= 1, $"{blocked} stopped, {hurt} not");
+        float apart = _player.GlobalPosition.DistanceTo(post.GlobalPosition);
+        Check("It leaves whoever trains there within reach", apart is > 1.1f and < 1.8f, $"{apart} m");
         Free();
     }
 

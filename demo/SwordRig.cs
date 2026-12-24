@@ -6,15 +6,15 @@ using ParkourWeapons;
 // A practice post with a pole for a sword. It turns to whoever is near and swings from every side in turn, always the same order.
 public partial class SwordRig : CharacterBody3D
 {
-    public Combatant Combatant { get; } = new() { Team = 1, MaxHealth = 1000f, Weight = 1000f };
-    public Sword Sword { get; } = new() { Parries = false, Catches = false, Damage = 10f, ThrustDamage = 8f, WindUpTime = 0.2f, SwingTime = 0.26f };
+    public Combatant Combatant { get; } = new() { Team = 1, MaxHealth = 1000f, Weight = 1.5f };
+    public Sword Sword { get; } = new() { Parries = false, Catches = false, Damage = 10f, ThrustDamage = 8f, Knockback = 0.4f, WindUpTime = 0.2f, SwingTime = 0.26f };
     public SwordDrill Drill { get; }
 
     private Node3D _pole;
     private MeshInstance3D _arm, _lamp;
     private StandardMaterial3D _light;
 
-    public SwordRig() => Drill = new SwordDrill { Sword = Sword, InTurn = true, Guards = false };
+    public SwordRig() => Drill = new SwordDrill { Sword = Sword, InTurn = true, Guards = false, Every = 1.2f };
 
     public override void _Ready()
     {

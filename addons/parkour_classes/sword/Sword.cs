@@ -18,6 +18,7 @@ public partial class Sword : Node
 {
     [Export] public float Damage { get; set; } = 18f;
     [Export] public float ThrustDamage { get; set; } = 14f;
+    [Export] public float Knockback { get; set; } = 2.5f;
     [Export] public float WindUpTime { get; set; } = 0.14f;
     [Export] public float SwingTime { get; set; } = 0.2f;
     [Export] public float RecoverTime { get; set; } = 0.24f;
@@ -265,7 +266,7 @@ public partial class Sword : Node
     private HitInfo Blow(Combatant foe) => new()
     {
         Source = Fighter, Direction = ((foe.Body.GlobalPosition - Fighter.Body.GlobalPosition) with { Y = 0f }).Normalized(), Swept = true, Poise = 14f, Recover = RecoverTime * _pace,
-        Damage = (_from == Vector2.Zero ? ThrustDamage : Damage) * (Familiarity?.Damage(Item.Id) ?? 1f), Knockback = 2.5f, Stun = 0.15f, BackstabMult = _from == Vector2.Zero ? 2f : 1f,
+        Damage = (_from == Vector2.Zero ? ThrustDamage : Damage) * (Familiarity?.Damage(Item.Id) ?? 1f), Knockback = Knockback, Stun = 0.15f, BackstabMult = _from == Vector2.Zero ? 2f : 1f,
     };
 
     private void Strike(Combatant foe, Vector3 at)
