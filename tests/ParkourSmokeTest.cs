@@ -27,6 +27,7 @@ public partial class ParkourSmokeTest : Node
         _player.Motor.ClumsyMovement = false; // random stumbles are tested on their own
         _player.Motor.AttemptBeyondSkill = _player.Motor.LimitedGrip = false; // likewise attempts and grip
         Check("Stamina is on by default", _player.Motor.UseStamina, "on");
+        Cadence();
         _player.Motor.UseStamina = false; // has its own tests
         _player.Motor.FreerunToggle = false; // held in these tests; the toggle has its own
 
@@ -160,6 +161,35 @@ public partial class ParkourSmokeTest : Node
 
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
         GetTree().Quit(_failures == 0 ? 0 : 1);
+    }
+
+    // The agility speed curve is nonlinear: slow low-to-mid range (Soul Reaver cadence at 8),
+    // very fast top end kept. These anchors lock the shape; speed is a playstyle, not a mandate,
+    // so rating 8 is the viable baseline and 17-20 is expression, not a requirement.
+    private void Cadence()
+    {
+        var motor = _player.Motor;
+        int rating = motor.Agility.Rating;
+        bool Near(float a, float b) => Mathf.Abs(a - b) < 0.005f;
+        bool Anchor(int r, float maneuver, float move) =>
+            Near(AgilityTable.Get(r).ManeuverTime, maneuver) && Near(AgilityTable.Get(r).MoveSpeed, move);
+        Check("Agility curve anchors: slow mid, fast top",
+            Anchor(1, 1.45f, 0.72f) && Anchor(8, 1.18f, 0.92f) && Anchor(12, 0.95f, 1.05f) && Anchor(20, 0.52f, 1.36f),
+            $"maneuver x{AgilityTable.Get(1).ManeuverTime:0.00}/{AgilityTable.Get(8).ManeuverTime:0.00}/{AgilityTable.Get(12).ManeuverTime:0.00}/{AgilityTable.Get(20).ManeuverTime:0.00} at 1/8/12/20");
+        motor.Agility.Rating = 8;
+        Check("Rating 8 is Soul Reaver cadence",
+            Near(motor.ScaleDuration(motor.MantleBaseDuration), 0.531f)
+            && Near(motor.ScaleDuration(motor.RollBaseDuration), 0.708f)
+            && Near(motor.ScaleDuration(motor.LedgeClimbBaseDuration), 1.298f)
+            && Near(motor.ScaleGroundSpeed(5.5f), 5.06f),
+            $"mantle {motor.ScaleDuration(motor.MantleBaseDuration):0.000} s, roll {motor.ScaleDuration(motor.RollBaseDuration):0.000} s, ledge climb {motor.ScaleDuration(motor.LedgeClimbBaseDuration):0.000} s, run {motor.ScaleGroundSpeed(5.5f):0.00} m/s");
+        motor.Agility.Rating = 20;
+        Check("Rating 20 stays very fast",
+            Near(motor.ScaleDuration(motor.MantleBaseDuration), 0.234f) && Near(motor.ScaleGroundSpeed(5.5f), 7.48f),
+            $"mantle {motor.ScaleDuration(motor.MantleBaseDuration):0.000} s, run {motor.ScaleGroundSpeed(5.5f):0.00} m/s");
+        Check("Timing dials default to the shipped curve", motor.CadenceScale == 1f && motor.PaceScale == 1f,
+            $"{motor.CadenceScale:0.00} / {motor.PaceScale:0.00}");
+        motor.Agility.Rating = rating;
     }
 
     private void Check(string name, bool ok, string detail)

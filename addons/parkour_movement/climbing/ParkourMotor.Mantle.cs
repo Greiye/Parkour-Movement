@@ -86,7 +86,7 @@ public partial class ParkourMotor
         _mantleEnd = top;
         (MantleEdge, MantleNormal) = (_mantleEdge, _mantleNormal);
         _mantleElapsed = 0f;
-        _mantleDuration = MantleBaseDuration * row.ManeuverTime;
+        _mantleDuration = ScaleDuration(MantleBaseDuration);
         _dashTimer = 0f;
         _jumpLock = 0f;
         Body.Velocity = Vector3.Zero;

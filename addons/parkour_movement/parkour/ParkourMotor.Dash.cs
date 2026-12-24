@@ -38,7 +38,7 @@ public partial class ParkourMotor
             _dashDir = dir.Normalized();
             float along = Mathf.Max(Flat(result.Velocity).Dot(_dashDir), 0f);
             _dashKeep = Flat(result.Velocity).Length();
-            _dashTimer = _dashLength = ScaleDuration(onFloor ? GroundDashDuration : DashBaseDuration);
+            _dashTimer = _dashLength = BurstDuration(onFloor ? GroundDashDuration : DashBaseDuration);   // a burst, not cadence: same length, same distance
             _dashPace = onFloor ? Mathf.Max(along + 1.5f, Mathf.Min(Mathf.Max(GroundDashSpeed * row.MoveSpeed, along + GroundDashGain), GroundDashMaxSpeed)) : DashSpeed;
             _dashEnd = Mathf.Max(along, onFloor ? DashExitSpeed : 6f);
             _dashCooldown = row.DashCooldown;

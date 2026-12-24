@@ -203,7 +203,7 @@ public partial class ParkourMotor
 
     private void Shimmy(float dt, Vector3 dir, float sign)
     {
-        float step = ShimmySpeed / Row.ManeuverTime * (OneHanded ? 0.5f : 1f) * dt;
+        float step = ShimmySpeed / (Row.ManeuverTime * CadenceScale) * (OneHanded ? 0.5f : 1f) * dt;
         // The leading hand needs ledge too, so check ahead of the body as well as under it
         if (!EdgeAt(LedgePoint + dir * (step + 0.22f), LedgeNormal, out _, out _)) return;
         if (!EdgeAt(LedgePoint + dir * step, LedgeNormal, out Vector3 edge, out Vector3 normal)) return;

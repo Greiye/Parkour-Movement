@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace ParkourClasses;
@@ -8,6 +9,11 @@ namespace ParkourClasses;
 public partial class Combatant : Node3D
 {
     public const string Group = "combatants";
+
+    // Everyone in the tree, kept by hand so hot paths need no GetNodesInGroup scan or array.
+    // Same membership as the group: in on _EnterTree, out on _ExitTree.
+    private static readonly List<Combatant> _all = new();
+    public static IReadOnlyList<Combatant> All => _all;
     public const uint FighterLayer = 4;     // physics layer 3. Not layer 1: the motor climbs and vaults whatever is on that
 
     [Export] public CharacterBody3D Body { get; set; }      // defaults to the parent
@@ -139,7 +145,10 @@ public partial class Combatant : Node3D
     {
         Body ??= GetParent() as CharacterBody3D;
         AddToGroup(Group);
+        if (!_all.Contains(this)) _all.Add(this);
     }
+
+    public override void _ExitTree() => _all.Remove(this);
 
     public override void _Ready() => (Health, Poise) = (MaxHealth, MostPoise);
 

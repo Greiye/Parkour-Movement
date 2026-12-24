@@ -92,9 +92,11 @@ public partial class Projectile : Node3D
         at = to;
         Combatant best = null;
         float nearest = float.MaxValue;
-        foreach (var node in source.GetTree().GetNodesInGroup(Combatant.Group))
+        var all = Combatant.All;   // the registry, not a group scan: this runs every physics frame a shot flies
+        for (int i = 0; i < all.Count; i++)
         {
-            if (node is not Combatant other || other == source || other.Team == source.Team || !other.IsAlive || done.Contains(other)) continue;
+            var other = all[i];
+            if (other == source || other.Team == source.Team || !other.IsAlive || done.Contains(other)) continue;
             Vector3 feet = other.Body.GlobalPosition;
             float tall = other.Floored > 0f ? 0.5f : other.Height;
             var pair = Geometry3D.GetClosestPointsBetweenSegments(from, to, feet + Vector3.Up * 0.15f, feet + Vector3.Up * Mathf.Max(0.2f, tall - 0.1f));

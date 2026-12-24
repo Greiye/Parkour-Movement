@@ -16,6 +16,13 @@ public partial class ParkourMotor : Node
     [Export] public CharacterBody3D Body { get; set; }
     [Export] public ParkourAgility Agility { get; set; }
 
+    // Extra timing dials for a host game. The shipped cadence lives in the agility curve itself
+    // (AgilityTable: slow low-to-mid range, very fast top end), so these default to 1 and 1.
+    // See docs/timing-cadence.md for the numbers and the comparison behind them.
+    [ExportGroup("Timing")]
+    [Export] public float CadenceScale { get; set; } = 1f;   // multiplies maneuver and recovery durations, on top of the curve
+    [Export] public float PaceScale { get; set; } = 1f;      // multiplies ground speeds, on top of the curve
+
     [ExportGroup("Input actions")]
     [Export] public StringName JumpAction { get; set; } = "jump";
     [Export] public StringName DashAction { get; set; } = "dash";
@@ -34,10 +41,12 @@ public partial class ParkourMotor : Node
     private Vector3 _standingShapePosition;
 
     // Scale a controller's base speed by agility. Pass the unscaled value every time.
-    public float ScaleGroundSpeed(float baseSpeed) => baseSpeed * Row.MoveSpeed * (1f + MomentumBonus * Momentum);
+    public float ScaleGroundSpeed(float baseSpeed) => baseSpeed * Row.MoveSpeed * PaceScale * (1f + MomentumBonus * Momentum);
     public float ScaleSprintSpeed(float baseSpeed) => ScaleGroundSpeed(baseSpeed) * SprintBoost;
     public float ScaleAirControl(float baseLerp) => baseLerp * Row.AirControl;
-    public float ScaleDuration(float baseSeconds) => baseSeconds * Row.ManeuverTime;
+    public float ScaleDuration(float baseSeconds) => baseSeconds * Row.ManeuverTime * CadenceScale;
+    // A burst keeps its old length whatever the cadence: stretching it would stretch how far it carries.
+    internal float BurstDuration(float baseSeconds) => baseSeconds * Row.ManeuverTime;
 
     public struct StepResult
     {
