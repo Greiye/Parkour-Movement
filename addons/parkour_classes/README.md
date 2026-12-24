@@ -1,6 +1,6 @@
 # Parkour classes
 
-Fourteen classes on top of `ParkourMotor`: Fighter, Rogue, Ranger, Monk, Boxer, Taekwondo, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist and Grappler. Each plays differently on the same pad.
+Fifteen classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Taekwondo, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist and Grappler. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -61,6 +61,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | | Agility | Health | On foot | In a fight |
 |---|---|---|---|---|
 | Fighter | 9 | 130 | Climbs, vaults, rolls, runs up walls | Guards, three skills with cooldowns |
+| Duelist | 11 | 100 | Everything | The sword is the class. A cut stopped with the blade opens a riposte, two beats take the weapon |
 | Rogue | 12 | 85 | Wall-runs, cat leaps, air dash | Alternate X and Y for up to +40%; double damage from behind; knives stick in walls and can be climbed |
 | Ranger | 11 | 95 | Everything | Arrows that stick in walls as climbing holds and zip lines anyone can use |
 | Monk | 13 | 100 | Everything | Slips and parries open elbow, knee and palm; strikes in every move; floors, never kills |
@@ -84,6 +85,7 @@ Shoves, bashes, cries, grabs and throws teach nothing.
 
 | | Learns faster |
 |---|---|
+| Duelist | Swords x2.5 |
 | Rogue | Blades x1.5 (daggers, thrown knives) |
 | Fighter | Blades x1.25 (knife), unarmed x1.25 (heavy, spin, leap, left hand) |
 | Grappler | Unarmed x1.5 |
@@ -129,10 +131,26 @@ While it is out it has LT and X, and B when blades are locked or caught. The cla
 | Blade lock | Both swing at once | Mash X. Strength decides, or B shoves free for stamina |
 | Crossguard | Catch the cut close to the hilt | Their blade is held. B wrenches it from their hand. Caught yourself, mash X |
 
-It is learned like any weapon, fastest by the Fighter. Taken from someone's hand it is a strange one. Knocked from yours, it is back at the hip after `FetchTime`.
+It is learned like any weapon, fastest by the Duelist. Taken from someone's hand it is a strange one. Knocked from yours, it is back at the hip after `FetchTime`.
 **Sword yard** in the demo has a swordsman, and a practice post that attacks from every side in turn. Its lamp shows which side is next.
 
 In your own game: `Sword` is a node with `Steering`, `Steer`, `Swing`, `Break` and `Tick`, for players and enemies alike. `SwordArms` draws it in a humanoid's hands and `SwordDrill` fences for an enemy. Times, damage and how forgiving blocks and parries are, are its exports.
+
+A move of a class can go through the same blade: `Sword.Do(from, work)` is a cut from any side with its own damage, pace and stamina (`SwordWork`), one with `Beats` knocks a blade aside or disarms, and `Feint` calls a cut off. A kit that says `Fences` draws the sword as its own weapon.
+
+### The Duelist
+
+| | Sword drawn | In a parkour move | Bare hands |
+|---|---|---|---|
+| LT | Steer the blade, 25% faster, and parry a moment longer | Deflect | Hand parry |
+| X | Swing from where the blade is | | Punch |
+| Y | Lunge: a thrust from 2.6 m further off | | Front kick |
+| B | Beat: knocks a guard aside. On someone open it disarms | | Take the weapon of someone open |
+| RB | Step, with the blade still up | | Step |
+| LB | Feint: shows a cut, then the blade is on the other side. In a swing it calls it off | | |
+| RT | Step-in cut. Within 0.9 s of a block, parry or beat: riposte, twice as fast and 1.8 times the damage | Running slash | Draw the sword |
+
+`DuelistKit.Rules` has the numbers, and the demo a slider for each under **Duelist**. The Fighter uses the sword as anyone does; what stands on these buttons is the Duelist's alone.
 
 ## Wrestling
 

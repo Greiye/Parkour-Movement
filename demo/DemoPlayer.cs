@@ -314,7 +314,7 @@ public partial class DemoPlayer : CharacterBody3D
     private static string SwordWord(BladeMeeting kind, bool mine) => kind switch
     {
         BladeMeeting.Lock => "Blades locked", BladeMeeting.Wall => "Hit the wall", BladeMeeting.Block => mine ? "Blocked" : "Block",
-        BladeMeeting.Parry => mine ? "Parried" : "Parry", _ => mine ? "Your blade is caught" : "Crossguard catch",
+        BladeMeeting.Parry => mine ? "Parried" : "Parry", BladeMeeting.Beat => mine ? "Beat" : "Your blade is beaten aside", _ => mine ? "Your blade is caught" : "Crossguard catch",
     };
 
     private void HearSword(Sword sword)
@@ -351,9 +351,9 @@ public partial class DemoPlayer : CharacterBody3D
         return sound;
     }
 
-    public static readonly string[] ClassNames = { "None", "Fighter", "Rogue", "Ranger", "Monk", "Boxer", "Taekwondo", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Grappler" };
+    public static readonly string[] ClassNames = { "None", "Fighter", "Duelist", "Rogue", "Ranger", "Monk", "Boxer", "Taekwondo", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Grappler" };
 
-    public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(),
+    public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Duelist" => new DuelistKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(),
         "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Taekwondo" => new TaekwondoKit(),
         "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), _ => null };
 
