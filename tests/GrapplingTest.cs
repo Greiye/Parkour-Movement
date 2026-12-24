@@ -339,8 +339,16 @@ public partial class GrapplingTest : Node
     private async Task Lights()
     {
         var glow = _player.FindChildren("*", "Node", true, false).OfType<GrabGlow>().First();
-        string Lit() => string.Join(" ", _foe.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Where(m => m.MaterialOverlay != null).Select(m => m.Name.ToString()).Order());
-        foreach (var (pitch, part, mesh) in new[] { (Level, BodyPart.Torso, "body"), (Head, BodyPart.Head, "head"), (Wrists, BodyPart.Wrists, "hand"), (Ankles, BodyPart.Ankles, "foot") })
+        // The middle of what is lit, against the bone that part hangs from
+        string Lit()
+        {
+            if (_foe.FindChildren("KORILit", "MeshInstance3D", true, false).OfType<MeshInstance3D>().FirstOrDefault(m => !m.IsQueuedForDeletion()) is not { } lit) return "";
+            var at = lit.Mesh.SurfaceGetArrays(0);
+            var points = at[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            float middle = at[(int)Mesh.ArrayType.Index].AsInt32Array().Average(i => points[i].Y) / 2.815f;
+            return $"{middle:0.00}";
+        }
+        foreach (var (pitch, part, low, high) in new[] { (Level, BodyPart.Torso, 0.5f, 0.75f), (Head, BodyPart.Head, 0.87f, 1f), (Wrists, BodyPart.Wrists, 0.5f, 0.7f), (Ankles, BodyPart.Ankles, 0f, 0.25f) })
         {
             await Face(Near);
             Look(pitch);
@@ -348,7 +356,7 @@ public partial class GrapplingTest : Node
             string lit = Lit();
             var aimed = glow.Lit?.Part;
             await Press("grap_grab", 40);
-            Check($"Lights up the {part.ToString().ToLower()}, and that is what is grabbed", aimed == part && lit.Contains(mesh) && Hold.Victim == _foe.Combatant && Hold.Part == part, lit);
+            Check($"Lights up the {part.ToString().ToLower()}, and that is what is grabbed", aimed == part && float.TryParse(lit, out float middle) && middle > low && middle < high && Hold.Victim == _foe.Combatant && Hold.Part == part, $"{aimed} lit, {lit} of the way up");
             Check("Dark once they are held", Lit() == "", $"{Hold.Part}");
         }
         // Lit exactly where a grab closes on someone, out to beyond arm's reach
