@@ -37,6 +37,12 @@ public partial class Hold : Node
     public Combatant Victim { get; private set; }
     public bool Pinning { get; set; }
     public BodyPart Part { get; private set; }
+
+    // Tied up, leaning on each other: the holder gets breath back and the held one loses it
+    public bool Clinching { get => _clinching && Victim != null && Move == HoldMove.Front && Ground == GroundPosition.None; set => _clinching = value; }
+    private bool _clinching;
+    public static float ClinchRest { get; set; } = 20f;             // stamina a second, on top of what grows back anyway
+    public static float ClinchDrain { get; set; } = 14f;
     public bool Behind { get; private set; }                        // at their back
     public EscapeTime EscapeTime { get; set; } = EscapeTime.Normal;
     public HoldMove Move { get; private set; }
@@ -72,7 +78,7 @@ public partial class Hold : Node
         victim.Carried = true;
         victim.Guarding = false;
         (victim.Floored, victim.FaceDown, victim.Yielded) = (0f, false, 0f);
-        Pinning = Follow = false;
+        Pinning = Follow = Clinching = false;
         Escape = HeldFor = _moveTime = 0f;
         Move = HoldMove.Front;
         Ignore(victim, true);
@@ -163,6 +169,13 @@ public partial class Hold : Node
         }
         else if (tires && !IsBusy && Ground == GroundPosition.None && HeldFor > LongestHold * Fighter.Stats.HoldTime) { Release(); return; }
 
+        if (Clinching)
+        {
+            Fighter.Stamina = Mathf.Min(100f, Fighter.Stamina + ClinchRest * dt);
+            Victim.Stamina = Mathf.Max(0f, Victim.Stamina - ClinchDrain * dt);
+            Victim.Breathless = Mathf.Max(Victim.Breathless, 0.2f);
+        }
+
         _moveTime += dt;
         Victim.HeldClip = ClipHeld;
         if (Falls.TryGetValue(Move, out var fall)) { Falling(fall); return; }
@@ -186,12 +199,13 @@ public partial class Hold : Node
     }
 
     // Where the holder's arms keep each part, past a hug
-    private float Reach => Part switch { BodyPart.Head => 0.25f, BodyPart.Wrists => 0.3f, BodyPart.Ankles => 0.65f, _ => 0f };
+    private float Reach => Clinching ? 0.12f : Part switch { BodyPart.Head => 0.25f, BodyPart.Wrists => 0.3f, BodyPart.Ankles => 0.65f, _ => 0f };
 
     // How they look meanwhile. Empty is their own business
     private string ClipHeld => Ground switch
     {
         GroundPosition.BackControl => "held_front",
+        GroundPosition.None when Clinching && !Behind => "tie_up",
         not GroundPosition.None => "held_guard",
         _ => Move switch
         {

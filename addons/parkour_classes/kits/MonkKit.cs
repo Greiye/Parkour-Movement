@@ -71,8 +71,8 @@ public class MonkKit : ClassKit
 
     public override string Status => $"{(Iron ? "Iron" : "Flow")}   String {Combo}: {_string}{(Opening ? "   OPENING" : "")}{(_bounce > 0f ? "   JUMP to bounce" : "")}";
 
-    public override void Equip() { Self.Struck += OnStruck; Self.Parried += OnParried; }
-    public override void Unequip() { Self.Struck -= OnStruck; Self.Parried -= OnParried; Self.Armour = 0f; }
+    public override void Equip() { base.Equip(); Self.Struck += OnStruck; Self.Parried += OnParried; }
+    public override void Unequip() { base.Unequip(); Self.Struck -= OnStruck; Self.Parried -= OnParried; Self.Armour = 0f; }
     public override void Exit() { (_opening, _parry, _bounce, _string) = (0f, 0f, 0f, ""); Self.Armour = 0f; Self.Guarding = false; }
 
     // Only a blow that would have landed opens them up
@@ -101,11 +101,12 @@ public class MonkKit : ClassKit
         if (_parry > 0f && (_parry -= dt) <= 0f) { Self.Spend(8f); Host.Recover(ParryMiss); }
         Self.Armour = Armoured ? 15f : 0f;
         Bounce(dt);
+        Toward = Host.KitHasButtons ? wishDir.Dot(Host.LookFlat) : 0f;
         Always(dt);
 
         if (Slip(wishDir)) return;
         if (Defend()) return;
-        if (Host.KitHasButtons && Pressed("monk_stance")) { Swap(); _string = ""; }
+        if (Host.KitHasButtons && Pressed("monk_stance")) Stance();
         if (Striker.IsBusy && Striker.HasLanded && !Iron && Input.IsActionJustPressed(Host.JumpAction)) Striker.Cancel();
         if (!CanActAnywhere) return;
         if (InMotion && Pressed("monk_power")) { MotionStrike(); return; }
@@ -116,6 +117,8 @@ public class MonkKit : ClassKit
 
     protected virtual bool Armoured => Iron && Striker.IsBusy;
     protected virtual void Always(float dt) { }
+    protected float Toward { get; private set; }    // how far the stick is pushed the way they look. Under 0 is back
+    protected virtual void Stance() { Swap(); _string = ""; }
     protected virtual void Swap() => Iron = !Iron;
 
     protected virtual bool Defend()
@@ -143,6 +146,8 @@ public class MonkKit : ClassKit
         return true;
     }
     protected virtual float SlipCost => 5f;
+    protected void Untouchable(float seconds) => (Self.Invulnerable, _slipping) = (Mathf.Max(Self.Invulnerable, seconds), seconds + 0.02f);
+    protected void DropParry() => Self.Parrying = _parry = 0f;
     protected bool Slipped => _slipping > 0f;
 
     protected virtual void Fight(Vector3 wishDir)
@@ -224,7 +229,7 @@ public class MonkKit : ClassKit
         else Fly(motor.IsWallRunning ? 6f : 4.5f);
     }
 
-    private void Fly(float range)
+    protected virtual void Fly(float range)
     {
         if (!Self.Spend(15f)) return;
         var foe = Ahead(range, 60f);

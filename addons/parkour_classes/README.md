@@ -62,8 +62,8 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Rogue | 12 | 85 | Wall-runs, cat leaps, air dash | Alternate X and Y for up to +40%; double damage from behind; knives stick in walls and can be climbed |
 | Ranger | 11 | 95 | Everything | Arrows that stick in walls as climbing holds and zip lines anyone can use |
 | Monk | 13 | 100 | Everything | Slips and parries open elbow, knee and palm; strikes in every move; floors, never kills |
-| Boxer | 10 | 100 | Everything | A Monk with hands only: slips, counters, a knockout build-up |
-| Taekwondo | 13 | 100 | Everything | A Monk who kicks, further and higher |
+| Boxer | 10 | 100 | Everything | A Monk with hands only: slips, counters, a knockout build-up. Body shots, rolls, feints and a clinch, below |
+| Taekwondo | 13 | 100 | Everything | A Monk who kicks, further and higher, and out of a full turn |
 | Sorcerer | 12 | 90 | Everything | Holds one spell in a ring that closes: let go on the gold. Moving fills it faster |
 | Trapper | 10 | 100 | Everything | Bear trap, tripwire, launcher and grease, set, thrown or stuck to a wall; a lure to bring them in |
 | Tinkerer | 10 | 90 | Everything | A Trapper whose traps are machines: a scout that shoots, a squire that holds, parts to fit |
@@ -72,6 +72,19 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Cartomancer | 10 | 95 | Everything | A real deck of 52: suits, court cards that fight, and hands |
 | Generalist | 9 | 105 | Everything | Bow, blade, bolt and snare. A different tool right after another hits harder |
 | Grappler | 8 | 120 | Climbs, vaults, slides, no wall tricks | Grabs go through guard; walls and other people do the damage |
+
+The Boxer and Taekwondo, past what the Monk has:
+
+| Buttons | Move |
+|---|---|
+| Boxer: stick back + X, Y or B | Body jab, cross or hook. Drains stamina; at nothing they fold |
+| Boxer: LT + X, Y or B, or RT let go before a loaded punch lands | Feint. They guard high over nothing, and body shots go under it |
+| Boxer: RB held | Rolls under whatever is coming, blades included. A punch out of it comes up as a rising hook |
+| Boxer: LB held | Clinch: own breath back, theirs lost. Let go, or punch, to break. The Grappler's is LT in a headlock |
+| Taekwondo: B | Spinning back kick |
+| Taekwondo: stick back + Y | Spinning hook kick, to the head |
+| Taekwondo: stick forward + Y | Tornado kick, with room to jump. Up close it stays a round kick |
+| Taekwondo: B at a run, RT in a wall run | 540 kick |
 
 The Fighter fights with a knife, and carries two to throw.
 

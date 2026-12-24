@@ -16,7 +16,7 @@ public partial class GrapplerKit : ClassKit
         new("grap_suplex", PadSlot.RB), new("grap_lift", PadSlot.RT), new("grap_disarm", PadSlot.LB), new("grap_taunt", PadSlot.LB), new("grap_shoulder", PadSlot.LB),
     ];
 
-    public Hold Hold { get; } = new();
+    public override Hold Hold { get; } = new();
 
     private static readonly Strike
         Grab = new(1.15f, 1.3f, 2f, 0.12f, 0.45f) { Knockback = 0f, Unblockable = true, Left = true },
@@ -54,7 +54,7 @@ public partial class GrapplerKit : ClassKit
             (PadSlot.LB, "Taunt. Disarm, if they are armed"), (PadSlot.LT, "Guard (hold)"), (PadSlot.RT, "Command grab")),
         PadLayer.Of("Running", "at a sprint, or as named", (PadSlot.X, "Clothesline"), (PadSlot.Y, "Dropkick. Off a height: flying elbow"), (PadSlot.B, "Running tackle. Off a dodge: Rock Bottom. At someone down: mount")),
         PadLayer.Of("Holding", "someone in your arms", (PadSlot.X, "Throw"), (PadSlot.Y, "Slam"), (PadSlot.B, "Drop"), (PadSlot.RB, "Suplex. From behind: belly-to-back throw"), (PadSlot.LB, "Spinebuster"), (PadSlot.LT, "Pin (hold)"), (PadSlot.RT, "Lift overhead")),
-        PadLayer.Of("Head", "a headlock", (PadSlot.X, "Headbutt"), (PadSlot.Y, "Snapdown"), (PadSlot.B, "Drop"), (PadSlot.RB, "Headlock takeover"), (PadSlot.RT, "Ram ahead, into a wall")),
+        PadLayer.Of("Head", "a headlock", (PadSlot.X, "Headbutt"), (PadSlot.Y, "Snapdown"), (PadSlot.B, "Drop"), (PadSlot.RB, "Headlock takeover"), (PadSlot.LT, "Clinch (hold): get your breath back, and lean on theirs"), (PadSlot.RT, "Ram ahead, into a wall")),
         PadLayer.Of("Wrists", "both wrists", (PadSlot.X, "Whip"), (PadSlot.Y, "Arm drag, to their back"), (PadSlot.B, "Drop"), (PadSlot.LB, "Take the weapon")),
         PadLayer.Of("Ankles", "dragged along the floor", (PadSlot.X, "Giant swing. Again: let go"), (PadSlot.B, "Drop")),
         PadLayer.Of("Ground", "on top of someone", (PadSlot.X, "Punch"), (PadSlot.Y, "Elbow"), (PadSlot.B, "Stand up"), (PadSlot.RB, "Next position, up to full mount"), (PadSlot.LB, "Pull them up"), (PadSlot.LT, "Hold down (hold)"), (PadSlot.RT, "Take the back")),
@@ -63,38 +63,12 @@ public partial class GrapplerKit : ClassKit
     public override string SheetNote => "No jumping while holding someone. Keep the button of a takedown held to go down with them.";
 
     public override string Status => Warning + (Holding
-        ? $"{(Hold.Pinning ? "PINNING" : Hold.Ground != GroundPosition.None ? Hold.NameOf(Hold.Ground) : $"Holding {Hold.HeldFor:0.0}/{Hold.LongestHold:0} s")}   They escape: {(Hold.EscapeTime == EscapeTime.Never ? "never" : $"{100f * Hold.Escape / Hold.EscapeAt:0}%")}"
+        ? $"{(Hold.Pinning ? "PINNING" : Hold.Clinching ? "CLINCH" : Hold.Ground != GroundPosition.None ? Hold.NameOf(Hold.Ground) : $"Holding {Hold.HeldFor:0.0}/{Hold.LongestHold:0} s")}   They escape: {(Hold.EscapeTime == EscapeTime.Never ? "never" : $"{100f * Hold.Escape / Hold.EscapeAt:0}%")}"
         : Cooling("command grab", "taunt"));
-
-    public override void Equip()
-    {
-        Hold.Fighter = Self;
-        Hold.Released += OnReleased;
-        Host.AddChild(Hold);
-    }
-
-    public override void Unequip()
-    {
-        Hold.Released -= OnReleased;
-        Hold.QueueFree();
-        Host.RemoveChild(Hold);
-    }
 
     public override void Exit() { _slamIn = _dodged = 0f; _elbow = false; Hold.Release(); }
 
-    // Nobody vaults or climbs with a body in their arms
-    private bool Seize(Combatant victim, BodyPart part = BodyPart.Torso) => Hold.Take(victim, part) && Carry();
-
-    private bool Carry()
-    {
-        Striker.Cancel();
-        Host.Motor.TryStand();
-        Host.Motor.Moves = MoveSet.Movement;
-        Host.Motor.AlsoAllow = new Godot.Collections.Array<Maneuver>();
-        return true;
-    }
-
-    private void OnReleased() { _slamIn = 0f; Host.ApplyMoves(); }
+    protected override void OnReleased() { _slamIn = 0f; base.OnReleased(); }
 
     public override void Tick(float dt, Vector3 wishDir)
     {

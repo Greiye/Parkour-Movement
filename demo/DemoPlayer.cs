@@ -172,6 +172,7 @@ public partial class DemoPlayer : CharacterBody3D
             else if (strike.Both) Animator.ShoveOff(strike.WindUp + strike.Recover);
         };
         Classes.Heard += (name, at, volume, pitch) => HitSounds.Play(name, at, volume, pitch);
+        Classes.Performed += Animator.PlayMove;
         Motor.Ragdoll.Grabbed += (what, _) => { Flash("Grab"); if (what is CombatDummy foe) _grabbed.Add(foe.Combatant); };
         Motor.Ragdoll.LetGo += _ => { if (!Motor.Ragdoll.IsHolding(0) && !Motor.Ragdoll.IsHolding(1)) _grabbed.Clear(); };
         self.Struck += (hit, result, damage) =>
@@ -347,8 +348,10 @@ public partial class DemoPlayer : CharacterBody3D
     {
         Classes.Use(KitNamed(name));
         CombatDummy.Dress(Visual, Classes.Kit?.Definition.Shirt);
+        if (Classes.Kit?.Hold is not { } hold) return;
+        hold.Taken += () => HitSounds.Play("seize", GlobalPosition + Vector3.Up * 1.2f);
+        hold.Broke += () => { Flash("They got loose"); HitSounds.Play("scuffle", GlobalPosition + Vector3.Up, 2f, 1.1f); };
         if (Classes.Kit is not GrapplerKit grappler) return;
-        grappler.Hold.Taken += () => HitSounds.Play("seize", GlobalPosition + Vector3.Up * 1.2f);
         grappler.Hold.MoveStarted += move =>
         {
             HitSounds.Play("scuffle", GlobalPosition + Vector3.Up);
@@ -358,7 +361,6 @@ public partial class DemoPlayer : CharacterBody3D
             else if (grappler.Hold.ClipOf(move) is { } clip) Animator.Wrestle(clip, grappler.Hold.TimeOf(move) / 0.55f);
         };
         grappler.Hold.Shifted += place => { Flash(Hold.NameOf(place)); HitSounds.Play("scuffle", GlobalPosition + Vector3.Up * 0.3f); };
-        grappler.Hold.Broke += () => { Flash("They got loose"); HitSounds.Play("scuffle", GlobalPosition + Vector3.Up, 2f, 1.1f); };
         grappler.Performed += (clip, seconds) =>
         {
             Animator.Wrestle(clip, seconds);

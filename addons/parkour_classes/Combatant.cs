@@ -46,6 +46,28 @@ public partial class Combatant : Node3D
     // Balance. Heavy blows wear it down, and at nothing they stagger: open to a finisher until it is back
     public float Poise { get; set; } = CombatRules.PoisePool;
     public float MostPoise => CombatRules.PoisePool * Mathf.Sqrt(Weight);
+    public float Breathless { get; set; }           // seconds until stamina grows back again
+    public float Fooled { get; private set; }       // seconds left of guarding against a blow that isn't coming
+    private float _wary;
+    public const float WindedStun = 0.9f, Wary = 2.5f;
+
+    // Falls for a feint, but not twice running
+    public bool Fool(float seconds)
+    {
+        if (!IsAlive || Stunned > 0f || HeldBy != null || _wary > 0f) return false;
+        (Fooled, _wary) = (seconds, seconds + Wary);
+        return true;
+    }
+
+    // Loses this much breath. The last of it leaves them bent over
+    public void Wind(float stamina)
+    {
+        Breathless = Mathf.Max(Breathless, 1.5f);
+        if (Stamina <= 0f || (Stamina = Mathf.Max(0f, Stamina - stamina)) > 0f) return;
+        Stunned = Mathf.Max(Stunned, WindedStun);
+        Guarding = false;
+    }
+
     public float Armour { get; set; }               // blows with less poise than this don't interrupt or unbalance
     public float Staggered { get; private set; }
 
@@ -104,7 +126,7 @@ public partial class Combatant : Node3D
             Struck?.Invoke(hit, HitResult.Evaded, 0f);
             return HitResult.Evaded;
         }
-        bool blocked = hit.OnBlade || blade || (Guarding && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing));
+        bool blocked = hit.OnBlade || blade || (Guarding && !hit.Unblockable && !(hit.Drain > 0f && Fooled > 0f) && CombatRules.GuardCovers(from, here, Facing));
         float damage = hit.OnBlade ? 0f : CombatRules.Damage(hit, CombatRules.IsBehind(from, here, Facing), blocked, hit.Source is { Buffed: > 0f }, Marked > 0f);
         if (Exposed > 0f) damage = Mathf.Round(damage * CombatRules.ExposedMult);
         float soaked = Mathf.Min(Shield, damage);
@@ -127,6 +149,7 @@ public partial class Combatant : Node3D
             if (hit.Floor > 0f) (Floored, Stunned) = (Mathf.Max(Floored, hit.Floor), Mathf.Max(Stunned, hit.Floor));
             if (stun > 0f) Guarding = false;
         }
+        if (hit.Drain > 0f) Wind(hit.Drain * (blocked ? 0.5f : 1f));
         var result = blocked ? HitResult.Blocked : HitResult.Hit;
         Struck?.Invoke(hit, result, damage);
         if (!IsAlive) { Guarding = false; Died?.Invoke(); }
@@ -181,6 +204,9 @@ public partial class Combatant : Node3D
         Rooted = Mathf.Max(0f, Rooted - dt);
         Hasted = Mathf.Max(0f, Hasted - dt);
         Lured = Mathf.Max(0f, Lured - dt);
+        Breathless = Mathf.Max(0f, Breathless - dt);
+        Fooled = Mathf.Max(0f, Fooled - dt);
+        _wary = Mathf.Max(0f, _wary - dt);
         if (Staggered > 0f) { if ((Staggered = Mathf.Max(0f, Staggered - dt)) <= 0f) Poise = MostPoise; }
         else Poise = Mathf.Min(MostPoise, Poise + CombatRules.PoiseRegrowth * dt);
         if (Burning > 0f)
@@ -190,7 +216,7 @@ public partial class Combatant : Node3D
         }
         Yielded = Mathf.Max(0f, Yielded - dt);
         if (HeldBy == null) HeldPoseWeight = Mathf.MoveToward(HeldPoseWeight, 0f, dt * 3.5f);
-        if (Resting && IsAlive) Stamina = Mathf.Min(100f, Stamina + (Guarding ? GuardRegrowth : StaminaRegrowth) * Stats.Regrowth * dt);
+        if (Resting && Breathless <= 0f && IsAlive) Stamina = Mathf.Min(100f, Stamina + (Guarding ? GuardRegrowth : StaminaRegrowth) * Stats.Regrowth * dt);
     }
 
     public void Restore()

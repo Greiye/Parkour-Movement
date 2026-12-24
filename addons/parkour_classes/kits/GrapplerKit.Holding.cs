@@ -42,6 +42,7 @@ public partial class GrapplerKit
             (BodyPart.Head, PadSlot.X) => "Headbutt",
             (BodyPart.Head, PadSlot.Y) => "Snapdown",
             (BodyPart.Head, PadSlot.RB) => "Headlock takeover",
+            (BodyPart.Head, PadSlot.LT) => "Clinch (hold)",
             (BodyPart.Head, PadSlot.RT) => "Ram",
             (BodyPart.Wrists, PadSlot.X) => "Whip",
             (BodyPart.Wrists, PadSlot.Y) => "Arm drag",
@@ -84,6 +85,7 @@ public partial class GrapplerKit
         bool high = Hold.Move == HoldMove.Overhead;
         if (high && !Hold.IsLifted) return;
         Hold.Pinning = !high && Hold.Part == BodyPart.Torso && Held("grap_guard_pin");
+        Hold.Clinching = !high && Hold.Part == BodyPart.Head && Held("grap_guard_pin");
         bool settled = Hold.HeldFor > 0.2f;
         if (settled && Pressed("grap_drop")) { Hold.Release(); return; }
         switch (high ? BodyPart.Torso : Hold.Part)

@@ -134,7 +134,10 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (_down > 0f && (_down -= dt) <= 0f) { Combatant.Restore(); Arm(); CollisionLayer = Combatant.FighterLayer; }
         bool able = Combatant.IsAlive && Combatant.Stunned <= 0f && Combatant.HeldBy == null && !_floored && Combatant.Yielded <= 0f;
         if (Mode == DummyMode.Guard) Combatant.Guarding = able;
-        if (Mode is DummyMode.Attack or DummyMode.Knife && able) Attack(dt);
+        // Covers up against a feint, and forgets what it was about to do
+        if (Combatant.Fooled > 0f && able && Sword == null) { Striker.Cancel(); Combatant.Guarding = true; }
+        else if (Mode != DummyMode.Guard && Sword == null) Combatant.Guarding = false;
+        if (Mode is DummyMode.Attack or DummyMode.Knife && able && Combatant.Fooled <= 0f) Attack(dt);
         if (Sword != null) Fence(dt, able);
         if (Mode is DummyMode.Knife or DummyMode.Sword && !Combatant.Armed && Combatant.IsAlive && (_unarmed += dt) > RearmTime) Arm();
         Vector3 walk = able && Combatant.Lured > 0f ? Go(Combatant.LuredTo, dt) : Mode == DummyMode.Roam && able ? Roam(dt) : Vector3.Zero;
@@ -194,7 +197,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     {
         Sword.Drawn = Combatant.Armed && Combatant.IsAlive;
         Sword.Able = able || Sword.Other != null;
-        if (able && Watch(dt) is var foe) Drill.Tick(dt, foe);
+        if (able && Combatant.Fooled <= 0f && Watch(dt) is var foe) Drill.Tick(dt, foe);
     }
 
     private void Attack(float dt)
@@ -284,6 +287,6 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (held > 0f) own = own.InterpolateWith(Combatant.HeldPose.Orthonormalized(), Mathf.SmoothStep(0f, 1f, held));
         _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f)), own.Origin);
 
-        _mark.Text = !Combatant.IsAlive ? "" : Combatant.Staggered > 0f ? "staggered" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : "";
+        _mark.Text = !Combatant.IsAlive ? "" : Combatant.Staggered > 0f ? "staggered" : Combatant.Fooled > 0f ? "fooled" : Combatant.Stamina <= 0f ? "winded" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : "";
     }
 }

@@ -44,8 +44,40 @@ public abstract class ClassKit
     public virtual bool Aims => Pose.Kind is KitPoseKind.Bow or KitPoseKind.Cast or KitPoseKind.CastBoth;     // shows where a shot would go
     public virtual KitProp Prop => KitProp.None;        // what is in the hand
 
-    public virtual void Equip() { }                     // this class is chosen
-    public virtual void Unequip() { }                   // another one is
+    public virtual Hold Hold => null;                   // for those who take hold of people
+
+    // This class is chosen
+    public virtual void Equip()
+    {
+        if (Hold == null) return;
+        Hold.Fighter = Self;
+        Hold.Released += OnReleased;
+        Host.AddChild(Hold);
+    }
+
+    // Another one is
+    public virtual void Unequip()
+    {
+        if (Hold == null) return;
+        Hold.Released -= OnReleased;
+        Hold.QueueFree();
+        Host.RemoveChild(Hold);
+    }
+
+    // Nobody vaults or climbs with a body in their arms
+    protected bool Seize(Combatant victim, BodyPart part = BodyPart.Torso) => Hold.Take(victim, part) && Carry();
+
+    protected bool Carry()
+    {
+        Striker.Cancel();
+        Host.Motor.TryStand();
+        Host.Motor.Moves = MoveSet.Movement;
+        Host.Motor.AlsoAllow = new Godot.Collections.Array<Maneuver>();
+        return true;
+    }
+
+    protected virtual void OnReleased() => Host.ApplyMoves();
+
     public virtual void Enter() { }                     // the combat stance begins
     public virtual void Exit() { }                      // it ends, or the class changes
     public abstract void Tick(float dt, Vector3 wishDir);   // every physics frame of the combat stance

@@ -21,6 +21,8 @@ public sealed record HitInfo
     public bool Swept { get; init; }                // a steered sword's: it has already got past any blade in its way
     public bool OnBlade { get; init; }              // and this one didn't: a steered blade stopped it
 
+    public float Drain { get; init; }               // breath knocked out of them, half as much through a guard. Goes under one that a feint drew
+
     // Seconds of each, when it isn't blocked
     public float Slow { get; init; }
     public float Root { get; init; }
