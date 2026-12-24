@@ -136,7 +136,7 @@ The soldier is animated with CC0 clips from Mesh2Motion (see `demo/models/CREDIT
 ## Pause menu
 The panel at the bottom right shows what each button does at that moment, with a class or without.
 
-The options are in groups on the left: Movement, Combat, Enemies, Stats, Camera and screen, Sound and Practice. The group you stand on shows on the right. Right or the bottom button goes into it, the right button goes back, and LB and RB (Page Up and Page Down) turn to the next group. To add an option, add a line to its group in `AddOptions` in `demo/PauseMenu.cs`: `Toggle(combat, "Parry", () => x.Parry, on => x.Parry = on);`, or `Slide` or `Choice` for a slider or a list.
+The options are in groups on the left: Movement, Combat, Props, Enemies, Stats, Camera and screen, Sound and Practice. The group you stand on shows on the right. Right or the bottom button goes into it, the right button goes back, and LB and RB (Page Up and Page Down) turn to the next group. To add an option, add a line to its group in `AddOptions` in `demo/PauseMenu.cs`: `Toggle(combat, "Parry", () => x.Parry, on => x.Parry = on);`, or `Slide` or `Choice` for a slider or a list.
 
 On the station slider in Practice, the bottom button (or Enter) goes straight to that station.
 
@@ -193,6 +193,33 @@ Implement `IDamageable` on whatever can be hurt, as in `demo/Target.cs` (which c
 - **Testing:** the demo's pause menu has the rate of gain (Off, Normal, x10, x100, Max), a level, a weight and a number of changed parts for each weapon, and a reset. Nothing is saved on quitting.
 
 Adapted from [Weapon Mastery](https://github.com/AhHanie/Weapon-Mastery) (MIT, notice beside the code).
+
+## Props
+Bottles, stools, chairs, boxes, crates and barrels to pick up, and tables and cabinets that are too big to lift. All of them break, into pieces cut from their own mesh round the spot that was hit. Some stand in the yard by the start.
+
+With the hands free (weapons away), the one in reach glows:
+
+| Button | Light: bottle, stool, chair | Heavy: box, crate, barrel |
+|---|---|---|
+| Attack (RT) | pick up, then swing | pick up, then throw |
+| Aim (LT), hold | get ready to throw, attack throws | |
+| Aim (LT), tap | put down | put down |
+
+Punches, blades, bullets, blasts, falls and people thrown into them wear them down. A thrown one goes for the enemy nearest the middle of the view, hurts, and a heavy one knocks down. The Props group in the pause menu switches them, breaking and the glow on and off, and sets toughness, throwing speed, damage, pieces, how long pieces lie and when a new one comes.
+
+From code, in `addons/parkour_classes/props/`:
+
+```csharp
+var chair = Prop.Spawn(level, PropKind.Chair, floorPoint, yaw);     // PropKind.All lists them
+chair.Broke += _ => door.Open();
+var spots = new PropSpots();                                        // puts a new one back after a while (Prop.Rules.Back)
+level.AddChild(spots);
+spots.Add(PropKind.Table, floorPoint);
+spots.Scatter(new[] { PropKind.Bottle, PropKind.Stool }, 12, new Aabb(corner, size), seed);   // clear of walls and each other, after a physics step
+player.PropHands.Take(chair); player.PropHands.Swing(); player.PropHands.Throw(point); player.PropHands.PutDown();
+```
+
+A new sort is one more line in `PropKind.cs`: a model (or a size and a form), its weight, its health and its blow. `res://tests/prop_test.tscn` tests them (parts 1 to 3).
 
 ## Weapon crafting
 `addons/weapon_crafting/` needs only `WeaponFamiliarity.cs` from `parkour_weapons`: pull a handle to length, whittle it or a club head, knap a flint blade or groove a hammerstone, and bind them. Or pull and string a bow. The **Weapon crafting** module opens its workshop (`demo/Workshop.cs`).

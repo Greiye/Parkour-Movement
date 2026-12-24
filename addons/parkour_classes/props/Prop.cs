@@ -39,7 +39,7 @@ public partial class Prop : RigidBody3D, IDamageable
     private static readonly Queue<Node3D> Lying = new();
     private Vector3 _last;
     private bool _ours = true;              // the speed was changed by a blow rather than by what it ran into
-    private float _loose;
+    private float _loose, _careful;         // seconds in which it was only put down
 
     public static Prop Spawn(Node parent, PropKind kind, Vector3 floor, float yaw = 0f)
     {
@@ -100,6 +100,7 @@ public partial class Prop : RigidBody3D, IDamageable
         if (Carrier?.Body is PhysicsBody3D body) Forgive(body);
         Carrier = null;
         Thrower = thrownBy;
+        _careful = thrownBy == null && velocity.Length() < 2f ? 0.8f : 0f;
         Collide(true);
         Freeze = Sleeping = false;
         LinearVelocity = velocity;
@@ -182,12 +183,12 @@ public partial class Prop : RigidBody3D, IDamageable
         (_last, _ours) = (state.LinearVelocity, false);
         if (ours || IsBroken || state.GetContactCount() == 0) return;
         for (int i = 0; i < state.GetContactCount(); i++)
-            if (speed > Safe && state.GetContactColliderObject(i) is Node node && PersonOf(node) is { } person && person != Thrower)
+            if (speed > Safe && _careful <= 0f && state.GetContactColliderObject(i) is Node node && PersonOf(node) is { } person && person != Thrower)
             {
                 Callable.From(() => Hit(person, was)).CallDeferred();
                 return;
             }
-        if (change <= Safe) return;
+        if (change <= Safe || _careful > 0f) return;
         Vector3 at = state.GetContactColliderPosition(0);
         object other = state.GetContactColliderObject(0);
         Callable.From(() => Knock(change, was, at, other as Prop)).CallDeferred();
@@ -227,7 +228,7 @@ public partial class Prop : RigidBody3D, IDamageable
         Wear(Kind.Blow * 1.6f * hard, was * 0.35f);
     }
 
-    public override void _PhysicsProcess(double delta) => _loose -= (float)delta;
+    public override void _PhysicsProcess(double delta) => (_loose, _careful) = (_loose - (float)delta, _careful - (float)delta);
 
     // --- the end
 

@@ -41,7 +41,12 @@ public partial class PropHands : Node
     private Combatant Self => Classes.Self;
     private ParkourMotor Motor => Classes.Motor;
 
-    public override void _Ready() => ProcessPriority = 1;
+    public override void _Ready()
+    {
+        ProcessPriority = 1;
+        // Ahead of the class, which would draw its weapons at the same press
+        Classes.Taken = slot => Listens && slot switch { PadSlot.RT => Held != null || Near != null, PadSlot.LT => Held != null, _ => false };
+    }
 
     // Nothing else in them
     public bool HandsFree => Self.IsAlive && Self.HeldBy == null && Self.Stunned <= 0f && Self.Floored <= 0f && !Classes.InCombat && Classes.Weapons is not { Current: not Weapon.None }
@@ -54,7 +59,7 @@ public partial class PropHands : Node
         Vector3 from = Self.Body.GlobalPosition;
         foreach (var node in GetTree().GetNodesInGroup(Prop.Group))
         {
-            if (node is not Prop { CanLift: true } prop) continue;
+            if (node is not Prop { CanLift: true } prop || prop.LinearVelocity.LengthSquared() > 9f) continue;       // not out of the air
             Vector3 to = prop.GlobalPosition - from, flat = to with { Y = 0f };
             float gap = flat.Length() - prop.Radius, side = flat.LengthSquared() > 0.01f ? Self.Facing.AngleTo(flat) : 0f;
             if (gap > Reach || to.Y - prop.Extent.Y > 1.9f || to.Y + prop.Extent.Y < -0.3f || (side > 1f && gap > 0.1f)) continue;
@@ -181,9 +186,26 @@ public partial class PropHands : Node
     // As fast as its weight allows, on the low arc that comes down on the target
     private void Fling()
     {
-        Vector3 from = Held.Skin.GlobalPosition, to = _target ?? Classes.Weapons.AimPoint;
+        Vector3 from = Held.Skin.GlobalPosition, to = _target ?? Aimed(from);
         float speed = Mathf.Clamp(18f - Held.Kind.Mass * 0.36f, 7.5f, 16f) * Mathf.Sqrt(Self.Stats.ThrowPower) * Prop.Rules.Throw;
         Let(Lob(from, to, speed, Held.GravityScale * ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle()), Self);
+    }
+
+    // The chest of whoever is nearest the middle of the view, or what is looked at, no further off than it could fly fairly flat
+    private Vector3 Aimed(Vector3 from)
+    {
+        var (eye, look) = Classes.View;
+        Vector3? best = null;
+        float least = 0.16f;
+        foreach (var node in GetTree().GetNodesInGroup(Combatant.Group))
+        {
+            if (node is not Combatant { IsAlive: true } c || c == Self || c.Team == Self.Team) continue;
+            Vector3 chest = c.Body.GlobalPosition + Vector3.Up * Mathf.Min(1.1f, c.Height * 0.65f);
+            float off = look.AngleTo(chest - eye);
+            if (off >= least || chest.DistanceTo(from) > 16f || Area.Ray(Self, eye, chest, out _, out _, out var what) && what is not Prop && what != c.Body) continue;
+            (best, least) = (chest, off);
+        }
+        return best ?? from + (Classes.AimPoint(from) - from).LimitLength(10f);
     }
 
     // Out of reach it goes as far as it can
@@ -192,7 +214,7 @@ public partial class PropHands : Node
         Vector3 flat = (to - from) with { Y = 0f };
         float x = flat.Length(), y = to.Y - from.Y, s = speed * speed, root = s * s - gravity * (gravity * x * x + 2f * y * s);
         if (x < 0.1f) return (to - from).Normalized() * speed;
-        float angle = root < 0f ? Mathf.Pi * 0.22f : Mathf.Atan((s - Mathf.Sqrt(root)) / (gravity * x));
+        float angle = root < 0f ? Mathf.Pi * 0.17f : Mathf.Atan((s - Mathf.Sqrt(root)) / (gravity * x));
         return flat / x * Mathf.Cos(angle) * speed + Vector3.Up * Mathf.Sin(angle) * speed;
     }
 

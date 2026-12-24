@@ -1,6 +1,6 @@
 	
 
-	KayKit : Prototype Bits (1.0)
+	KayKit : Prototype Bits (1.0) and Furniture Bits (1.0)
 
 	Created/distributed by Kay Lousberg (www.kaylousberg.com)
 	Creation date: 14/09/2023 09:00

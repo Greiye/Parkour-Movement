@@ -99,7 +99,9 @@ public partial class PropSpots : Node3D
     private bool Crowded(Spot spot)
     {
         foreach (var node in GetTree().GetNodesInGroup(Combatant.Group)) if (node is Combatant c && c.Body.GlobalPosition.DistanceTo(spot.At) < 2f) return true;
-        foreach (var node in GetTree().GetNodesInGroup(Prop.Group)) if (node is Prop { Carrier: null } p && p.GlobalPosition.DistanceTo(spot.At + Vector3.Up * p.Extent.Y) < p.Radius + 0.3f) return true;
-        return false;
+        // A little smaller than it is, as it may stand against another or on it
+        Vector3 size = spot.Kind.Mesh.GetAabb().Size;
+        using var room = new PhysicsShapeQueryParameters3D { Shape = new BoxShape3D { Size = size * 0.85f }, Transform = new Transform3D(new Basis(Vector3.Up, spot.Yaw), spot.At + Vector3.Up * (size.Y * 0.5f + 0.02f)), CollisionMask = 1 | 2 | Combatant.FighterLayer };
+        return GetWorld3D().DirectSpaceState.IntersectShape(room, 1).Count > 0;
     }
 }
