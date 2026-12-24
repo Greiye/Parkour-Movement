@@ -20,7 +20,7 @@ public partial class ThrownKnife : Node3D
 
     public override void _Ready()
     {
-        AddChild(WeaponModels.Knife());
+        AddChild(Item?.Made is { } made ? new MeshInstance3D { Mesh = made.Mesh } : WeaponModels.Knife());
         Face(Velocity);
     }
 

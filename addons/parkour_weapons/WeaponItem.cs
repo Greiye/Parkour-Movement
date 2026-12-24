@@ -1,6 +1,19 @@
 using System;
+using Godot;
 
 namespace ParkourWeapons;
+
+// A blade or hammer with its own shape and numbers, such as a crafted one. Whoever makes it keeps these up to date as it wears.
+public sealed class MadeWeapon
+{
+    public Mesh Mesh { get; set; }              // in the hand: the grip at the origin, -Z along it, the striking side down
+    public float Swing { get; set; }            // damage
+    public float Stab { get; set; }
+    public float Throw { get; set; }
+    public float Reach { get; set; }            // from the shoulder, metres
+    public float Pace { get; set; } = 1f;       // times the usual length of a swing
+    public Action<GodotObject> Struck { get; init; }    // each blow that lands, and on what
+}
 
 // One particular weapon. Familiarity belongs to it by its Id, not to every weapon like it.
 public sealed class WeaponItem
@@ -11,6 +24,7 @@ public sealed class WeaponItem
     public bool Taken { get; internal set; }    // from an enemy
     public int Count { get; internal set; } = 1;    // knives: how many of it are in hand
     public int Rounds { get; internal set; }        // pistols
+    public MadeWeapon Made { get; init; }           // null for a usual one
 
     private static string KindOf(Weapon slot) => slot switch { Weapon.Pistol => WeaponFamiliarity.Pistol, Weapon.Hammer => WeaponFamiliarity.Hammer, _ => WeaponFamiliarity.Knife };
 
