@@ -81,6 +81,7 @@ public partial class MoveSounds : Node3D
         Motor.WallClimbStarted += () => Say("effort");
         Motor.Dashed += () => { Play("cloth", 2f); Play("whoosh", 0f); };
         Motor.FlipStarted += _ => { Play("cloth", 2f, 0.8f); Play("whoosh", -2f); };
+        Motor.HandPlanted += _ => Play("hold", Motor.IsHandstanding ? -8f : -2f);
         Motor.PushedOff += () => Play("cloth", -8f);
         Motor.LimbClimbStarted += () => Play("grab", 0f, take: "hold");
         Motor.LimbPlaced += limb => { if (Motor.Limbs[limb].IsHand) Play("hold", 0f); else Play("step_stone", -10f, take: "wall_step"); };

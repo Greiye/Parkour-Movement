@@ -151,6 +151,7 @@ public partial class ParkourMotor : Node
         if (IsTicTac && StepTicTac(dt, ref result)) return result;
         if (IsCornerSwinging && StepCornerSwing(dt, wishDir, ref result)) return result;
         KeepHop(dt, onFloor, ref result);
+        if (IsHandstanding && StepHandstand(dt, onFloor, row, wishDir, ref result)) return result;
         if (IsFlipping && StepFlip(dt, onFloor, row, wishDir, ref result)) return result;
         if ((IsPrecisionJumping || IsPrecisionLanding) && StepPrecision(dt, onFloor, ref result)) return result;
         UpdateCover(dt, onFloor, wishDir, result.Velocity);
@@ -271,6 +272,8 @@ public partial class ParkourMotor : Node
         EndRoll();
         EndLunge();
         EndFlip();
+        EndHandstand();
+        _onBack = false;
         _landGrace = 0f;
         EndVault();
         IsSteppingUp = IsDropping = IsCatLeaping = IsTicTac = IsCornerSwinging = false;

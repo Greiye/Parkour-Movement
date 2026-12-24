@@ -103,11 +103,19 @@ public partial class DemoPlayer : CharacterBody3D
         {
             FlipKind.RoundOff => "Round-off",
             FlipKind.WallSpin => "Wallspin",
+            FlipKind.CartLeft or FlipKind.CartRight => Motor.IsCartwheelKick ? "Cartwheel kick" : Motor.OnOneHand ? "One-handed cartwheel" : "Cartwheel",
+            FlipKind.Handspring => "Handspring",
+            FlipKind.Webster => "Webster",
+            FlipKind.KipUp => "Kip-up",
+            FlipKind.Flyaway => Motor.IsReleaseMove ? "Release move" : "Flyaway",
+            FlipKind.KongSpring => "Kong handspring",
             FlipKind.Front => Motor.FlipChain > 1 ? $"Front flip x{Motor.FlipChain}" : "Front flip",
             FlipKind.Back when Motor.FlipChain > 1 => $"Backflip x{Motor.FlipChain}",
             FlipKind.Back => Motor.IsWallFlip ? "Wall backflip" : "Backflip",
             _ => Motor.IsWallFlip ? "Wall aerial" : "Side aerial",
         });
+        Motor.HandstandStarted += () => Flash("Handstand");
+        Motor.GiantTurned += () => Flash(Motor.GiantTurns > 1 ? $"Giant swing x{Motor.GiantTurns}" : "Giant swing");
         Motor.WallClimbStarted += () => Flash("Wall climb");
         Motor.PrecisionJumped += () => Flash("Precision jump");
         Motor.BalanceStarted += () => Flash("Balance");
@@ -132,7 +140,7 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.SlideHopped += () => Flash("Slide-hop");
         Motor.SqueezeStarted += () => Flash("Squeeze");
         Motor.SteppedUp += () => Flash("Step up");
-        Motor.VaultStarted += () => Flash(Motor.Vault switch { VaultKind.Flip => "Vault flip", VaultKind.Spin => "Spin vault", VaultKind.Kong => "Kong vault", VaultKind.Lazy => "Lazy vault", VaultKind.Step => "Step vault", _ => "Speed vault" });
+        Motor.VaultStarted += () => Flash(Motor.Vault switch { VaultKind.Flip => "Vault flip", VaultKind.Handspring => "Handspring vault", VaultKind.Spin => "Spin vault", VaultKind.Kong => "Kong vault", VaultKind.Lazy => "Lazy vault", VaultKind.Step => "Step vault", _ => "Speed vault" });
         Motor.Stumbled += () => Flash("Stumble");
         Motor.Fell += _ => Flash("Fall");
         Motor.JumpBotched += () => Flash("Weak jump");

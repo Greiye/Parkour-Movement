@@ -112,6 +112,8 @@ public partial class ParkourMotor
         bool slide = Input.IsActionJustPressed(SlideAction), prone = PronePressed();
         bool stand = JumpPressed || _crouchAir > 0.15f || (IsProne ? prone : slide);
         Vector3 feet = Body.GlobalPosition;
+        if (stand && !slide && CanKipUp) { StartKipUp(ref result); return; }
+        if (!IsProne && onFloor && Input.IsActionJustPressed(FlipAction) && AttemptRow().Has(Maneuver.Handstand) && StartHandstand(Flat(-Body.GlobalBasis.Z).Normalized(), ref result)) return;
         if (stand && Fits(feet)) { if (IsProne && onFloor) Rise(); else EndCrouch(); return; }
         if (IsProne && Input.IsActionJustPressed(DashAction)) TryTurnOver();
         if (IsProne) IsProne = !stand && !slide; // rises as far as there is room for

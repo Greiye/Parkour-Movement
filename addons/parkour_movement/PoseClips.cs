@@ -427,6 +427,8 @@ public static partial class PoseClips
         Add("flying_kick", FlyingKick, false);
         Add("elbow_strike", ElbowStrike, false);
         foreach (var (name, poses, sides, loop) in Wrestling) Add(name, poses, sides, loop);
+        foreach (var (name, poses, sides, loop) in Gymnastics) Add(name, poses, sides, loop);
+        if (library.HasAnimation("backflip") && !library.HasAnimation("backflip_layout")) library.AddAnimation("backflip_layout", Straight(library.GetAnimation("backflip"), Build(skeleton, path, Layout)));
     }
 
     // Loops a clip, spreading any gap between its last pose and its first over the whole of it, so it doesn't jolt each time round
