@@ -19,6 +19,7 @@ public static class Area
     public static List<Combatant> Hit(Combatant self, Vector3 at, float radius, HitInfo hit, float arc = 7f, Vector3 facing = default, Action<Combatant> each = null)
     {
         var struck = new List<Combatant>();
+        Prop.Blast(self, at, radius, hit.Damage, arc, facing);
         foreach (var foe in Within(self, at, radius))
         {
             Vector3 out_ = (foe.Body.GlobalPosition - at) with { Y = 0f };

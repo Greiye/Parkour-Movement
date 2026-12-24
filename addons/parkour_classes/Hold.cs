@@ -281,11 +281,14 @@ public partial class Hold : Node
         if (body.MoveAndCollide(along) is { } hit)
         {
             if (FighterOf(hit.GetCollider()) is { } other) { Crash(other); return; }
+            // Through what breaks, only slower
+            if (Prop.Rammed(hit.GetCollider(), 45f, hit.GetPosition(), along.Normalized())) { _flight = _flight with { X = _flight.X * 0.6f, Z = _flight.Z * 0.6f }; Hurt(_thrown, 6f, 0f, -along.Normalized()); return; }
             if (hit.GetNormal().Y < 0.5f) { Land(Landing.Splat, 14f, 0.8f); return; }
             body.MoveAndCollide(hit.GetRemainder().Slide(hit.GetNormal())); // up a slope
         }
         if (body.MoveAndCollide(Vector3.Up * _flight.Y * dt) is not { } ground) return;
         if (FighterOf(ground.GetCollider()) is { } under) { Crash(under); return; }
+        if (_flight.Y < -3f && Prop.Rammed(ground.GetCollider(), 60f, ground.GetPosition(), Vector3.Down)) { _flight.Y *= 0.5f; return; }
         _flight.Y = 0f;
         if (_flown >= _flightTime) Land(Landing.Thud, 10f + Mathf.Max(0f, _from - body.GlobalPosition.Y - SafeDrop) * DropDamage / _power, 0.4f);
     }

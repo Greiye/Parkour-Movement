@@ -142,6 +142,7 @@ public partial class Hold
             victim.Floored = 1.7f;
             Slump(victim, ahead);
             if (other != null) Hurt(other, 10f, 0.6f, ahead, 7f);
+            else Prop.Rammed(hit.GetCollider(), 45f, hit.GetPosition(), ahead);
             Landed?.Invoke(other == null ? Landing.Splat : Landing.Crash);
         }
         else if (MoveProgress >= 1f) Move = HoldMove.Front;
@@ -166,7 +167,8 @@ public partial class Hold
 
         Vector3 from = Fighter.Body.GlobalPosition + Vector3.Up * 0.9f, along = Vector3.Up.Cross(_out);
         var ray = PhysicsRayQueryParameters3D.Create(from, from + _out * 1.9f, 1, new Godot.Collections.Array<Rid> { Fighter.Body.GetRid(), Victim.Body.GetRid() });
-        if (_moveTime > 0.3f && Fighter.Body.GetWorld3D().DirectSpaceState.IntersectRay(ray).Count > 0)
+        using var met = _moveTime > 0.3f ? Fighter.Body.GetWorld3D().DirectSpaceState.IntersectRay(ray) : null;
+        if (met is { Count: > 0 } && !Prop.Rammed(met["collider"].AsGodotObject(), 60f, met["position"].AsVector3(), along))
         {
             var victim = Victim;
             Release();
