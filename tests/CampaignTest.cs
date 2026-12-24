@@ -118,6 +118,10 @@ public partial class CampaignTest : Node
         await Frames(10);
         _player.GlobalPosition = TavernCampaign.Site + new Vector3(0f, 0.1f, 17f);
         await Frames(10);
+        Self.Invulnerable = 1000f;
+        _game.Boss.GlobalPosition = _player.GlobalPosition + Vector3.Up * 1.9f;
+        int perched = await Until(() => _game.Boss.GlobalPosition.Y < 0.6f, 200);
+        Check("Nobody stays standing on the player's head", perched < 90, $"{perched} frames");
         Finish(_game.Boss, 0.6f);
         await Frames(10);
         Self.Invulnerable = 0f;
