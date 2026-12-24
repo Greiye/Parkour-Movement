@@ -17,6 +17,7 @@ public partial class Projectile : Node3D
     public float Life { get; init; } = 3f;
     public bool Sticks { get; init; }                       // stays in the wall, for its owner to remove
     public Combatant Homing { get; init; }
+    public BodyZone? HomesOn { get; init; }         // the middle of them, without
     public float Turn { get; init; } = 3f;                  // radians per second, when homing
     public Color? Trail { get; init; }
 
@@ -57,7 +58,7 @@ public partial class Projectile : Node3D
         if ((_age += dt) > Life) { Spent?.Invoke(this); QueueFree(); return; }
         if (IsInstanceValid(Homing) && Homing.IsAlive && Homing.IsInsideTree())
         {
-            Vector3 way = Velocity.Normalized(), to = (Area.Middle(Homing) - GlobalPosition).Normalized();
+            Vector3 way = Velocity.Normalized(), to = ((HomesOn is { } part ? Homing.PointOn(part) : Area.Middle(Homing)) - GlobalPosition).Normalized();
             float angle = way.AngleTo(to);
             if (angle > 0.001f) Velocity = way.Slerp(to, Mathf.Min(1f, Turn * dt / angle)).Normalized() * Velocity.Length();
         }
@@ -71,7 +72,7 @@ public partial class Projectile : Node3D
             var result = foe.Take(Hit with { Source = Source, Direction = (Velocity with { Y = 0f }).Normalized(), Ranged = true, At = Hit.On == null ? at : null });
             if (result == HitResult.None) continue;
             if (IsInstanceValid(this) && !IsQueuedForDeletion()) Struck?.Invoke(this, foe, result);
-            if (result == HitResult.Evaded && foe.Invulnerable > 0f) continue;     // it passes them by
+            if (result == HitResult.Evaded && (foe.Invulnerable > 0f || foe.HeadOffLine)) continue;     // it passes them by
             if (Pierces-- > 0) continue;
             QueueFree();
             return;

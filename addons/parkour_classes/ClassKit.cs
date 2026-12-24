@@ -49,7 +49,7 @@ public abstract class ClassKit
     // How it stands with its weapons out, where that isn't as anyone does: a clip a second long that loops, how far through it is, and whether it walks in it too
     public virtual KitStance? StandsIn => null;
     // Dodges to the _left or _right with a clip of its own
-    public virtual string StepClip => null;
+    public virtual string StepClip => null;     // "": too small a step for a clip
 
     public virtual bool KeepsButtons => false;          // still the class's in the parkour move it is in, rather than the motor's
     protected virtual float Memory => PressMemory;      // seconds a press waits for its chance
@@ -59,6 +59,7 @@ public abstract class ClassKit
 
     public virtual bool TriggersInMotion => false;      // LT and RT stay the class's during every parkour move
     public virtual KitPose Pose => default;             // what the arms are doing, beyond striking
+    public virtual BodyLean Lean => default;            // how far the upper body is out of the way of something
     public virtual bool Aims => Pose.Kind is KitPoseKind.Bow or KitPoseKind.Cast or KitPoseKind.CastBoth;     // shows where a shot would go
     public virtual KitProp Prop => KitProp.None;        // what is in the hand
     public virtual Control Overlay => null;             // something of its own on the screen. The kit makes it and frees it
@@ -274,7 +275,7 @@ public abstract class ClassKit
         Host.StayInCombat();
         return Projectile.Fire(new Projectile
         {
-            Source = Self, Velocity = way * speed, Gravity = gravity, Hit = hit with { Ranged = true }, Thickness = Mathf.Max(0.12f, size), Pierces = pierces, Homing = homing, Trail = color,
+            Source = Self, Velocity = way * speed, Gravity = gravity, Hit = hit with { Ranged = true }, Thickness = Mathf.Max(0.12f, size), Pierces = pierces, Homing = homing, HomesOn = homing == Host.Target ? Host.Called : null, Trail = color,
             Struck = (shot, foe, result) =>
             {
                 CombatFx.Burst(shot.GetParent(), Area.Middle(foe), color, 18);

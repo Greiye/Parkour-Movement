@@ -110,18 +110,9 @@ public partial class ClassController : Node
         PadLayout.Register(LockAction, JoyButton.RightStick, key: Key.Tab, use: ButtonUse.ClassMoving | ButtonUse.ClassFighting);
         Self.Struck += (_, result, _) => { if (Kit != null && result != HitResult.None) { _quiet = 0f; if (!InCombat && Self.IsAlive && (Kit.UsesProps || Taken?.Invoke(PadSlot.LT) != true)) Draw(); } };
         Striker.Started += _ => _quiet = 0f;
-        Striker.Aim = Aimed;
+        Striker.Aim = strike => ZoneFor(false, strike.Left);
         ReadySword();
     }
-
-    // Where the camera looks picks the part, as it does for a grab: level is the torso. A right hand reaches their left side.
-    private BodyZone Aimed(Strike strike) => GrapplerKit.PartAt(AimPitch) switch
-    {
-        BodyPart.Head => BodyZone.Head,
-        BodyPart.Wrists => strike.Left ? BodyZone.RightArm : BodyZone.LeftArm,
-        BodyPart.Ankles => strike.Left ? BodyZone.RightLeg : BodyZone.LeftLeg,
-        _ => BodyZone.Torso,
-    };
 
     // Null goes back to plain parkour.
     public void Use(ClassKit kit)
@@ -233,6 +224,7 @@ public partial class ClassController : Node
         {
             KeepTarget();
             Flick();
+            TickCalls(dt);
             if (Target != null) _quiet = 0f;
             else if ((_quiet += dt) > StandDownTime && StandDownTime > 0f) StandDown();
         }
@@ -246,6 +238,7 @@ public partial class ClassController : Node
         string slide = SlideButton();
         if (slide != null) { Kit.Forget(PadSlot.RB); Striker.Cancel(); Self.Guarding = false; }
         if (InCombat) Kit.Tick(dt, wishDir);
+        Self.HeadShift = Kit.Lean.Head(Self.Facing);
         TickSword(dt);
         Striker.Tick(dt);
 
@@ -289,7 +282,7 @@ public partial class ClassController : Node
     {
         var foe = IsInstanceValid(Target) ? Target : UnderCrosshair();
         Vector3 at;
-        if (foe != null) at = foe.Body.GlobalPosition + Vector3.Up * Mathf.Min(1.2f, foe.Height * 0.65f);
+        if (foe != null) at = ZoneFor(true) is var zone && zone != BodyZone.Torso ? foe.PointOn(zone) : foe.Body.GlobalPosition + Vector3.Up * Mathf.Min(1.2f, foe.Height * 0.65f);
         else
         {
             var (eye, look) = View;
@@ -313,12 +306,11 @@ public partial class ClassController : Node
 
     private Combatant UnderCrosshair()
     {
-        var (eye, look) = View;
         Combatant best = null;
         float closest = Mathf.DegToRad(5f);
         foreach (var foe in Foes(45f))
         {
-            float off = look.AngleTo(foe.Body.GlobalPosition + Vector3.Up * 1.1f - eye);
+            InView(foe, out float off);
             if (off < closest) (best, closest) = (foe, off);
         }
         return best;

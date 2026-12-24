@@ -174,6 +174,7 @@ public partial class PauseMenu : CanvasLayer
 
         var combat = Group(left, "Combat");
         Toggle(combat, "Infinite knives", () => Player.Weapons.InfiniteKnives, on => Player.Weapons.InfiniteKnives = on);
+        Toggle(combat, "Aim at body parts with small stick movements", () => Player.Classes.CalledShots, on => Player.Classes.CalledShots = on);
         Toggle(combat, "Aim sway", () => Player.Camera.AimSway, on => Player.Camera.AimSway = on);
         AddFamiliarity(combat);
         Slide(combat, () => $"Staff vault height: {StaffFighterKit.VaultHeight:0.0} m", 1, 6, 0.25, () => StaffFighterKit.VaultHeight, v => StaffFighterKit.VaultHeight = (float)v);

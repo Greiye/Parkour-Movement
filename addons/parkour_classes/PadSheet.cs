@@ -85,7 +85,7 @@ public static class PadSheet
         var layers = kit.Sheet.ToArray();
         var shared = new List<(PadPart, string)>
         {
-            (PadPart.LeftStick, "Move, aim dodges and throws"), (PadPart.RightStick, "Flick: next target"),
+            (PadPart.LeftStick, "Move, aim dodges and throws"), (PadPart.RightStick, "Nudge: body part, flick: target"),
         };
         void Bound(string action, string text) { if (PartOf(action) is { } part) shared.Add((part, text)); }
         Bound("jump", "Jump, vault, climb");

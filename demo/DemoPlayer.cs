@@ -223,7 +223,10 @@ public partial class DemoPlayer : CharacterBody3D
         foreach (var weapon in WeaponNames.Keys) Familiarity.SetWeight(weapon, 1f);
         UseFamiliarity = true;
         WoundMarks.On(Classes.Self, Weapons.Skeleton);
-        AddChild(new StrikeArms { Classes = Classes, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton });
+        Animator.Slip.Classes = Classes;
+        AddChild(new PartGlow { Classes = Classes });
+        Classes.PartCalled += part => Flash($"Aim: {Wounds.Name(part)}");
+        AddChild(new StrikeArms { Classes = Classes, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Slip = Animator.Slip });
         AddChild(new GrabGlow { Classes = Classes });
         LimpLimbs.On(Classes.Self, Weapons.Skeleton);
         SetUpProps();
@@ -518,6 +521,7 @@ public partial class DemoPlayer : CharacterBody3D
         {
             if (Classes.TakesLook) { Classes.Kit.Swept(m.Relative); return; }
             if (Classes.Steering) { Classes.SteerBy(m.Relative); return; }
+            if (Classes.Calling) { Classes.CallBy(m.Relative); return; }
             if (!Motor.IsWallJumping && !Classes.FacesTarget) RotateY(-m.Relative.X * MouseSensitivity);
             Camera.AddPitch(-m.Relative.Y * MouseSensitivity);
         }
@@ -630,8 +634,14 @@ public partial class DemoPlayer : CharacterBody3D
             Vector3 aim = Classes.Aim;
             Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-aim.X, -aim.Z), LockTurnSpeed * dt), 0f);
         }
-        else if (!Motor.IsWallJumping) RotateY(-stick.X * StickLookSpeed.X * dt);
-        Camera.AddPitch(-stick.Y * StickLookSpeed.Y * dt);
+        else if (!Motor.IsWallJumping && !Classes.Calling) RotateY(-stick.X * StickLookSpeed.X * dt);
+        if (Classes.Called is { } part && Classes.Calling)
+        {
+            // The stick picks the part, and the camera keeps them in view, a little toward it
+            Vector3 to = (Classes.Target.PointOn(part) + Classes.Target.PointOn(BodyZone.Torso)) * 0.5f - Camera.Camera.GlobalPosition;
+            Camera.AddPitch((Mathf.Atan2(to.Y, (to with { Y = 0f }).Length()) - Camera.Pitch) * (1f - Mathf.Exp(-5f * dt)));
+        }
+        else if (!Classes.Calling) Camera.AddPitch(-stick.Y * StickLookSpeed.Y * dt);
     }
 
     // How far the stick is pushed sets the gait: slow walk, walk, then run. Keys always push fully.

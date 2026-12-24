@@ -25,7 +25,7 @@ public partial class JiuJitsuKit : ClassKit, IHolds
     public override bool BlocksJump => Holding;
     public override float MoveScale => !Holding ? 1f : Hold.IsBusy || Hold.Ground != GroundPosition.None ? 0f : Hold.Locked != null ? 0.2f : 0.55f * Mathf.Clamp(Mathf.Sqrt(Hold.Haul), 0.65f, 1.25f);
 
-    public BodyPart AimedPart => GrapplerKit.PartAt(Host.AimPitch);
+    public BodyPart AimedPart => Host.AimedPart;
 
     public string NameOf(HoldMove move) => move switch { HoldMove.Tackle => "Double leg", HoldMove.Takeover => Hold.Part == BodyPart.Torso ? "Hip throw" : "Headlock takeover", HoldMove.Snapdown => Hold.Part == BodyPart.Torso ? "Dragged down" : "Snapdown", HoldMove.ArmDrag => "To their back", _ => Hold.NameOf(move) };
 

@@ -253,6 +253,12 @@ Every fighter's `Combatant.Wounds` keeps the health of the head, torso, arms and
 - **Off:** `Wounds.Enabled = false` leaves the single health bar. Joint locks still break limbs then, and those hang limp; blows no longer break any. It is a switch in the demo's pause menu.
 - **Harsher or milder:** `Wounds.Rules` has the damage to heads and limbs, toughness, bleeding, breaks, how much wounds hold you back, and healing. The demo has a slider for each under **Body parts**.
 
+## Called shots
+With a target locked, a small push of the right stick, or 40 pixels of mouse, moves the aim to the next part of them that way and it stays there: up from the torso is the head, aside an arm, down a leg. A full push aside still changes target. Blows, shots, grabs and sword swings go for that part, and `PartGlow` lights it. With no lock, the crosshair picks it. While LT steers the sword, the stick is the blade's.
+
+- **In your own game:** `ClassController.Called` is the part picked and `PartCalled` says when it changes. Send mouse movement to `CallBy` while `Calling`, and keep the camera still. `CalledShots = false` turns it off.
+- **Slips:** a kit's `Lean` bends the body through `SlipBody`. While that takes the head off the line (`Combatant.HeadOffLine`), blows and shots at the head go past it.
+
 ## Hit impact
 `HitImpact` makes blows land. Damage, stun and knockback stay as they are; it is only what is seen, heard and felt, and it grows with the blow (`Strength`, 0 to 1).
 

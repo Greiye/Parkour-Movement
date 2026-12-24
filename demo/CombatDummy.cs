@@ -35,6 +35,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     private Node3D _model, _knife;
     protected AnimationPlayer _anim;
     protected Reel _reel;
+    protected SlipBody _bend;           // a class fighter's
+    protected float Sunk => _reel.HipDrop + (_bend?.HipDrop ?? 0f);
     private HandIK _legs;       // keeps the feet on the floor as the knees give
     protected Skeleton3D _skeleton;
     protected float _lock;      // seconds a clip played once still has to go
@@ -88,7 +90,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
             Drill = new SwordDrill { Sword = Sword };
             var hands = new HandIK();
             skeleton.AddChild(hands);
-            AddChild(new SwordArms { Sword = Sword, Ik = hands, Skeleton = skeleton, Offset = () => Vector3.Down * _reel.HipDrop, Owns = true });
+            AddChild(new SwordArms { Sword = Sword, Ik = hands, Skeleton = skeleton, Offset = () => Vector3.Down * Sunk, Owns = true });
         }
         Arm();
         AddChild(_mark = new Label3D { Position = Vector3.Up * 2.05f * Size, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, PixelSize = 0.004f, FontSize = 48, OutlineSize = 14, Modulate = MarkColor });
@@ -399,10 +401,10 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         _knife.Visible = Combatant.Armed && Combatant.Sword is not { Drawn: true } && Sword == null;
 
         // The model faces +Z. Someone who has hold of the body says where it goes
-        var own = new Transform3D(GlobalBasis.Orthonormalized() * new Basis(Vector3.Up, Mathf.Pi), GlobalPosition + Vector3.Down * _reel.HipDrop);
+        var own = new Transform3D(GlobalBasis.Orthonormalized() * new Basis(Vector3.Up, Mathf.Pi), GlobalPosition + Vector3.Down * Sunk);
         float held = Combatant.HeldPoseWeight;
         _legs.Floor = held > 0f || IsCrawling || !IsOnFloor() ? 0f : 0.07f;
-        _legs.Left.Shift = _legs.Right.Shift = held > 0f ? Vector3.Zero : Vector3.Up * _reel.HipDrop;
+        _legs.Left.Shift = _legs.Right.Shift = held > 0f ? Vector3.Zero : Vector3.Up * Sunk;
         own = Moved(Combatant.Leaning(own));
         if (_over > 0f) own *= new Transform3D(Basis.Identity, Vector3.Up * (0.15f + 0.1f * Mathf.Sin(Mathf.Pi * _over))) * new Transform3D(new Basis(Vector3.Back, Mathf.Pi * Mathf.SmoothStep(0f, 1f, _over)), Vector3.Zero).TranslatedLocal(Vector3.Down * 0.15f);
         own.Origin += _slip;
