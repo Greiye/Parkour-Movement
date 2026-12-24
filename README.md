@@ -114,10 +114,10 @@ The demo names gamepad buttons as on a Nintendo-style pad: B at the bottom, A on
 | Attack / aim | Left / right mouse | RT / LT |
 | Slow motion on and off | X | D-pad left |
 | Pause menu and moves list | Esc | Start |
-| Camera: third person, over the shoulder, first person | T | R3 |
+| Camera: third person, over the shoulder, first person | T | Back |
 | Agility down / up | `[` / `]` | Slider in the pause menu |
 | Photo / start or stop recording | P / V | D-pad up / down |
-| Reset | R | Back |
+| Reset | R | Hold Back |
 | Hide on-screen text | H | – |
 
 Wall runs start on their own: jump alongside a wall while holding forward, then Space to leap off. The on-screen readout shows the current rating, unlocked maneuvers and the last maneuver fired.

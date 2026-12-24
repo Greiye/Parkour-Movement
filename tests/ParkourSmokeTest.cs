@@ -3272,10 +3272,10 @@ public partial class ParkourSmokeTest : Node
             return camera.Camera.GlobalPosition.DistanceTo(head);
         }
         float third = await Distance();
-        await Button(JoyButton.RightStick);
+        await Button(JoyButton.Back);
         float early = camera.Arm.SpringLength;
         float shoulder = await Distance();
-        await Button(JoyButton.RightStick);
+        await Button(JoyButton.Back);
         float first = await Distance();
         var head = (GeometryInstance3D)_player.Visual.FindChild("head_Cube_016", true, false).GetChild(0);
         var hand = (GeometryInstance3D)_player.Visual.FindChild("hand_r_Cube_015", true, false).GetChild(0);
@@ -3286,11 +3286,36 @@ public partial class ParkourSmokeTest : Node
         Check("First person sinks with the body", camera.Camera.GlobalPosition.Y < eyes - 0.3f && _player.Motor.IsCrouching, $"{eyes:0.0} to {camera.Camera.GlobalPosition.Y:0.0} m");
         await Tap("slide");
         await Frames(20);
-        await Button(JoyButton.RightStick);
+        await Button(JoyButton.Back);
         float back = await Distance();
         Check("Camera morphs between views", early > 1.7f && early < 4f, $"passing {early:0.0} m");
         Check("Camera views", third > 3.5f && shoulder > 1.2f && shoulder < 2f && first < 0.25f && back > 3.5f,
             $"{third:0.0} m, {shoulder:0.0} m, {first:0.00} m, {back:0.0} m");
+
+        // Back is the view with a class too, and R3 never is
+        var view = camera.View;
+        await Button(JoyButton.RightStick);
+        bool still = camera.View == view;
+        _player.UseClass("Fighter");
+        await Button(JoyButton.RightStick);
+        still &= camera.View == view;
+        await Button(JoyButton.Back);
+        Check("Back changes the view with a class, R3 only locks on", still && camera.View != view, $"{view} to {camera.View}");
+
+        // Held, it starts over and leaves the view alone
+        view = camera.View;
+        Vector3 away = _player.GlobalPosition;
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Pressed = true });
+        await Frames(20);
+        bool early20 = _player.GlobalPosition.DistanceTo(away) < 0.5f;
+        await Frames(30);
+        float moved = _player.GlobalPosition.DistanceTo(away);
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Pressed = false });
+        await Frames(2);
+        Check("Holding Back starts over", early20 && moved > 3f && camera.View == view, $"moved {moved:0.0} m, still {camera.View}");
+        _player.UseClass("None");
+        while (camera.View != CameraView.ThirdPerson) camera.Cycle();
+        await Frames(30);
     }
 
     private async Task<float> RunSpeed(int rating)
