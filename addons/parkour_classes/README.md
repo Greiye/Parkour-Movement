@@ -1,6 +1,6 @@
 # Parkour classes
 
-Fifteen classes on top of `ParkourMotor`: Fighter, Rogue, Ranger, Monk, Boxer, Taekwondo, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist and Grappler. Each plays differently on the same pad.
+Sixteen classes on top of `ParkourMotor`: Fighter, Rogue, Ranger, Monk, Boxer, Taekwondo, Capoeirista, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist and Grappler. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -50,6 +50,18 @@ The newer classes. LT and RT work in every move but limb climbing and going limp
 | RT | Finale: spends the crescendo | Cast what is written, or the next prepared | Play: the picked card | Use: the tool in hand, in any move | Stick the landing: spends the routine |
 | L3 | Play freely, see Music | | | | |
 
+| Button | Capoeirista | In a cartwheel | In a handstand |
+|---|---|---|---|
+| X | Crescent kick. Stick forward: push kick | Cartwheel kick | Heel drop on whoever is in front |
+| Y | Compass kick, over both hands | | Leg spin, all round |
+| B | Low sweep | | Down, and into a sweep |
+| RB | Low turn toward the stick | | |
+| LB | Cartwheel toward the stick. Without it: handstand | | Come down |
+| LT | Duck (hold): blows to the head and body pass over | | |
+| RT | Scissor takedown: flies in at the legs. In a parkour move: kick | | |
+
+Any other button pressed in a cartwheel comes out as it ends, quicker and harder.
+
 RB while sprinting slides in combat, for every class.
 
 These tables are in the demo's pause menu and in [a sheet to print](../../docs/gamepad-sheet.pdf), both made from each kit's `Sheet`. `PadSheetView` shows a page in your own menu.
@@ -67,6 +79,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Monk | 13 | 100 | Everything | Slips and parries open elbow, knee and palm; strikes in every move; floors, never kills |
 | Boxer | 10 | 100 | Everything | A Monk with hands only: slips, counters, a knockout build-up |
 | Taekwondo | 13 | 100 | Everything | A Monk who kicks, further and higher |
+| Capoeirista | 15 | 100 | Everything | A Monk who never stands still: sways, sweeps from under blows, kicks out of cartwheels and handstands |
 | Gymnast | 17 | 80 | Everything | Links different moves into a routine, bars and walls included, and spends the score on a stuck landing |
 | Sorcerer | 12 | 90 | Everything | Holds one spell in a ring that closes: let go on the gold. Moving fills it faster |
 | Trapper | 10 | 100 | Everything | Bear trap, tripwire, launcher and grease, set, thrown or stuck to a wall; a lure to bring them in |
@@ -78,6 +91,24 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Grappler | 8 | 120 | Climbs, vaults, slides, no wall tricks | Grabs go through guard; walls and other people do the damage |
 
 The Fighter fights with a knife, and carries two to throw.
+
+## Capoeira
+
+The Capoeirista sways back and forth (`Ginga`). A kick thrown at the end of a sway is on the beat: a third harder, a little quicker, and each one in a row makes the next quicker still, up to five.
+A sweep on the beat, out of a duck or a cartwheel, or under someone's own blow always trips. Kicks run into each other, but not into the same one again.
+Its pause menu group has the sway, the beat, the drum, running on, ducking and tripping, each with a toggle or a slider (`Ginga.Rules`).
+
+Each move is one `Move` in `CapoeiristaKit`, with its own label, cost, strike and method, so it can be taken out of the class by itself. What each one needs beside that:
+
+| Move | Needs |
+|---|---|
+| Crescent, push and compass kick | Nothing. `Ginga` for the beat |
+| Low sweep | Nothing. `Ginga`, a duck or a cartwheel for the sure trip |
+| Scissor takedown | Somebody within 3.8 m to fly at. Without them it goes where you face |
+| Duck, low turn | `Combatant.Ducking`; `ClassKit.StepClip` |
+| Cartwheel, and its kick | Agility 6, two good arms and legs, `ParkourMotor.TryCartwheel` and `TryKickFromCartwheel` |
+| Handstand | Agility 9, `TryHandstand` |
+| Heel drop, leg spin, down into a sweep | The handstand |
 
 ## Getting used to weapons
 

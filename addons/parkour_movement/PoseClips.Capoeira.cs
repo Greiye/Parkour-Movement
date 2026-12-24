@@ -14,8 +14,8 @@ public static partial class PoseClips
     private static Pose[] Ginga => Standing(GingaWide, GingaBack, GingaWide with { At = 0.5f }, GingaBack.Mirrored() with { At = 0.75f }, GingaWide with { At = 1f });
 
     // Under a blow: sunk over the left knee, the right leg long behind, a hand by the floor and the other over the face
-    private static Pose Ducked => new(0f, new(104, 14, 122), new(-22, 16, 34, 30), A(0.55f, -0.8f, 0.4f, 0.2f, -1f, 0.2f), Shield) { Bend = 46, Side = 20, Twist = 14, Nod = -34, Hips = new(0.08f, 0f, 0f) };
-    private static Pose[] Duck => Standing(Ducked, Ducked with { At = 0.5f, Bend = 50, Side = 24 }, Ducked with { At = 1f });
+    private static Pose Ducked => new(0f, new(112, 22, 138, 18), new(104, 26, 140, 22), Shield, Floor) { Bend = 44, Side = 14, Twist = 10, Nod = -30, Hips = new(0f, -0.6f, -0.05f) };
+    private static Pose[] Duck => Standing(Ducked, Ducked with { At = 0.5f, Bend = 48, Side = 18 }, Ducked with { At = 1f });
 
     // Low over the hands and right round, chest to the floor half way
     private static Pose[] LowTurn => new Pose[]
@@ -71,9 +71,32 @@ public static partial class PoseClips
         new(1f, new(38, 24, 66), new(38, 24, 66), Loose, Loose) { Bend = 20, Hips = new(0f, -0.16f, 0f) },
     };
 
+    // The next two are upside down on the hands: the host has turned the body over, so forward and back are the other way round.
+    // The right heel down over the head on whoever is in front, the left leg held back against it
+    private static Pose[] HeelDrop => new Pose[]
+    {
+        new(0f, new(-8, 6, 9, 37), new(-8, 6, 9, 37), Overhead, Overhead) { Bend = -7, Nod = -30 },
+        new(0.2f, new(-14, 8, 10, 30), new(52, 8, 50, 10), Overhead, Overhead) { Bend = 2, Nod = -28 },
+        new(0.42f, new(40, 8, 24, 20), new(-82, 6, 3, 0), Overhead, Overhead) { Bend = 6, Pitch = 12, Nod = -30 },
+        new(0.62f, new(38, 8, 26, 20), new(-46, 8, 30, 10), Overhead, Overhead) { Bend = 2, Pitch = 8, Nod = -30 },
+        new(1f, new(-8, 6, 9, 37), new(-8, 6, 9, 37), Overhead, Overhead) { Bend = -7, Nod = -30 },
+    };
+
+    // Legs split wide and swung round over the hands, each half the circle
+    private static Pose[] LegSpin => new Pose[]
+    {
+        new(0f, new(-8, 6, 9, 37), new(-8, 6, 9, 37), Overhead, Overhead) { Bend = -7, Nod = -30 },
+        new(0.16f, new(-48, 22, 8, 20), new(74, 22, 6, 20), Overhead, Overhead) { Turn = 45, Bend = -4, Nod = -28 },
+        new(0.34f, new(-10, 78, 4, 25), new(14, 78, 4, 25), Overhead, Overhead) { Turn = 10, Bend = -4, Nod = -28 },
+        new(0.5f, new(74, 22, 6, 20), new(-48, 22, 8, 20), Overhead, Overhead) { Turn = -45, Bend = -4, Nod = -28 },
+        new(0.68f, new(20, 74, 6, 25), new(-8, 74, 6, 25), Overhead, Overhead) { Turn = -10, Bend = -4, Nod = -28 },
+        new(1f, new(-8, 6, 9, 37), new(-8, 6, 9, 37), Overhead, Overhead) { Bend = -7, Nod = -30 },
+    };
+
     private static (string Name, Pose[] Poses, bool Sides, bool Loop)[] Capoeira =>
     [
         ("ginga", Ginga, false, true), ("capoeira_duck", Duck, true, true), ("low_turn", LowTurn, true, false), ("crescent_kick", Crescent, true, false),
         ("compass_kick", Compass, true, false), ("low_sweep", LowSweep, true, false), ("scissor_takedown", Scissors, true, false),
+        ("handstand_heel", HeelDrop, true, false), ("handstand_spin", LegSpin, true, false),
     ];
 }

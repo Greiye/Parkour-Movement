@@ -37,8 +37,8 @@ public partial class NoEnemyTest : Node
         _player.Enemies = false;
         await Frames(2);
         Classes.Striker.Started += _ => _seen.Add("strike");
-        // The Bard's beat goes on by itself
-        Classes.Heard += (name, _, volume, _) => { if (volume != -14f || name != "punch") _seen.Add(name); };
+        // The Bard's beat and the Capoeirista's drum go on by themselves
+        Classes.Heard += (name, _, volume, _) => { if ((name, volume) is not (("punch", -14f) or ("slam", -22f))) _seen.Add(name); };
         GetTree().NodeAdded += node => { if ((node.GetParent() == scene && node is Node3D) || (node.GetParent() == _player && node is CpuParticles3D)) _seen.Add(node.GetType().Name); };
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--class="))?[8..] ?? "";
         try

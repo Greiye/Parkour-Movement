@@ -158,9 +158,15 @@ public abstract class ClassKit
     protected bool CartwheelKick(Vector3 way, float mult = 1f)
     {
         if (!Host.Motor.TryCartwheel(way, true)) return false;
-        float time = Host.Motor.FlipDuration;
-        Striker.Begin(new Strike(1.9f, 7f, 12f * mult, time * 0.4f, time * 0.45f) { Poise = 18f, Knockback = 3f, Stun = 0.3f, Weapon = ParkourWeapons.WeaponFamiliarity.Unarmed, Moving = true, Whole = true });
+        Striker.Begin(CartwheelBlow(mult));
         return true;
+    }
+
+    // What its legs do from here to the end of it
+    protected Strike CartwheelBlow(float mult = 1f)
+    {
+        float time = Host.Motor.FlipDuration, at = Host.Motor.FlipProgress;
+        return new Strike(1.9f, 7f, 12f * mult, time * Mathf.Max(0.4f - at, 0.08f), time * Mathf.Min(0.45f, 0.85f - at)) { Poise = 18f, Knockback = 3f, Stun = 0.3f, Weapon = ParkourWeapons.WeaponFamiliarity.Unarmed, Moving = true, Whole = true };
     }
 
     // On foot or in the middle of a parkour move

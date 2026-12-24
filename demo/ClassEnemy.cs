@@ -36,6 +36,7 @@ public partial class ClassEnemy : CombatDummy
         Combatant.MaxHealth = Combatant.Health = kit.Definition.Health * Squad.Tuning.Health;
         Motor.Dashed += StepAside;
         Motor.Rolled += () => OneShot(Motor.Roll == RollKind.Back ? "back_roll" : "forward_roll", 0f, 0.99f, Motor.ScaleDuration(Motor.RollBaseDuration));
+        Motor.CartwheelKicked += () => { var (clip, _, to, blend) = FlipPose.Of(Motor); OneShot(clip, Motor.FlipProgress, to, Motor.FlipDuration * (1f - Motor.FlipProgress), blend); };
         Motor.FlipStarted += _ => { var (clip, from, to, blend) = FlipPose.Of(Motor); OneShot(clip, from, to, Motor.FlipDuration, blend); };
         Combatant.Died += () => { Classes.StandDown(); Motor.CancelAll(); };
 

@@ -113,7 +113,7 @@ public class MonkKit : ClassKit
 
         if (Slip(wishDir)) return;
         if (Defend()) return;
-        if (Host.KitHasButtons && Pressed("monk_stance")) { Swap(); _string = ""; }
+        if (HasStances && Host.KitHasButtons && Pressed("monk_stance")) { Swap(); _string = ""; }
         if (Striker.IsBusy && Striker.HasLanded && !Iron && Host.IsJumpJustPressed) Striker.Cancel();
         if (!CanActAnywhere) return;
         if (InMotion && Pressed("monk_power")) { MotionStrike(); return; }
@@ -125,6 +125,7 @@ public class MonkKit : ClassKit
     protected virtual bool Armoured => Iron && Striker.IsBusy;
     protected virtual void Always(float dt) { }
     protected virtual void Swap() => Iron = !Iron;
+    protected virtual bool HasStances => true;      // otherwise LB is free for something else
 
     protected virtual bool Defend()
     {

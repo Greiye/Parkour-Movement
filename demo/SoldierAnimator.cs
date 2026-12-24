@@ -89,6 +89,7 @@ public partial class SoldierAnimator : Node
             OneShot(clip, from, to, motor.FlipDuration, blend);
             _wasAirborne = true;
         };
+        motor.CartwheelKicked += () => { var (clip, _, to, blend) = FlipPose.Of(motor); OneShot(clip, motor.FlipProgress, to, motor.FlipDuration * (1f - motor.FlipProgress), blend); };
         motor.VaultStarted += () => { _lock = 0f; if (motor.IsVaultFlip) OneShot("backflip", 1.12f, 0f, motor.VaultDuration); };
         motor.PrecisionJumped += () => Leap(true);
         motor.PrecisionLanded += () => { Play("feet_together", 1f, 0.15f); _wasAirborne = false; _together = true; };
@@ -294,6 +295,7 @@ public partial class SoldierAnimator : Node
             float over = motor.GymTurn / Mathf.Pi;
             if (over < 0.99f) Hold("handstand_up", over);
             else if (over > 1.01f) Hold("handstand_over", over - 1f);
+            else if (_moveTime > 0f && _lock > 0f) return;  // a kick thrown from it
             else Play("handstand", 0.25f + 1.1f * speed, 0.2f);
             (_lock, _wasAirborne) = (0f, false);
             return;
