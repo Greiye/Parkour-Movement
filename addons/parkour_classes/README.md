@@ -48,6 +48,7 @@ The newer classes. LT and RT work in every move but limb climbing and going limp
 | LB | Next song: tap. Hold to pick | Earth: stuns, lasting, ward | Next card: tap. Hold to pick | Next tool: tap. Hold to pick |
 | LT | Play again: a song you have played, for 20 | Prepared spells (hold) | Trick: throw and draw | Last tool: swap back |
 | RT | Finale: spends the crescendo | Cast what is written, or the next prepared | Play: the picked card | Use: the tool in hand, in any move |
+| L3 | Play freely, see Music | | | |
 
 RB while sprinting slides in combat, for every class.
 
@@ -70,7 +71,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Sorcerer | 12 | 90 | Everything | Holds one spell in a ring that closes: let go on the gold. Moving fills it faster |
 | Trapper | 10 | 100 | Everything | Bear trap, tripwire, launcher and grease, set, thrown or stuck to a wall; a lure to bring them in |
 | Tinkerer | 10 | 90 | Everything | A Trapper whose traps are machines: a scout that shoots, a squire that holds, parts to fit |
-| Bard | 9 | 100 | Everything | Three notes make a song. On the beat they hit three times as hard |
+| Bard | 9 | 100 | Everything | Three notes make a song. On the beat they hit three times as hard. L3 plays any instrument for real |
 | Wizard | 6 | 85 | Everything | Writes spells a glyph at a time, casts them again, and prepares them for later |
 | Cartomancer | 10 | 95 | Everything | A real deck of 52: suits, court cards that fight, and hands |
 | Generalist | 9 | 105 | Everything | Bow, blade, bolt and snare. A different tool right after another hits harder |
@@ -151,6 +152,22 @@ A move of a class can go through the same blade: `Sword.Do(from, work)` is a cut
 | RT | Step-in cut. Within 0.9 s of a block, parry or beat: riposte, twice as fast and 1.8 times the damage | Running slash | Draw the sword |
 
 `DuelistKit.Rules` has the numbers, and the demo a slider for each under **Duelist**. The Fighter uses the sword as anyone does; what stands on these buttons is the Duelist's alone.
+
+## Music
+
+The Bard's notes are real ones, written on a staff in the top right corner. Fighting notes are the root, third and fifth of the bar's chord (C, Am, F, G), and each song is a tune.
+**L3** (Z) turns the buttons into an instrument, with or without an enemy near, and back. The first four notes of a song cast it: March 1 3 4 5, Anthem 3 3 4 5, Lullaby 3 3 5 3, Drums 1 5 1 5, from any note.
+
+| | Pad | Keyboard |
+|---|---|---|
+| Notes | X Y B RB: steps 1 to 4 of the scale. With LB: 5 to 8 | A to K white keys from C, W E T Y U black |
+| Flat, sharp | LT, RT held | The black keys |
+| Octave | D-pad up, down | C, X |
+| Notes, chords of the key, major, minor | D-pad left | V |
+| Lute, flute, violin, harp, drum | D-pad right | B |
+| Walk | Left stick | Arrow keys |
+
+Key, scale, band and staff are in the demo's pause menu under Sound (`BardKit.Key`, `Band`, `ShowStaff`). `BandSounds` makes every note in code, in tune, `MusicKey` spells them and `StaffView` draws them; none of the three needs a Bard.
 
 ## Wrestling
 

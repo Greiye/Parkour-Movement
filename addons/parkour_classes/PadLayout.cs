@@ -3,7 +3,7 @@ using ParkourMovement;
 
 namespace ParkourClasses;
 
-// The buttons a class may use, named as on an Xbox pad: X left, Y top, B right. The bottom one always jumps, R3 always locks on, and the D-pad, Start and Back are never a class's.
+// The buttons a class may use, named as on an Xbox pad: X left, Y top, B right. The bottom one always jumps, R3 always locks on, and the D-pad, Start and Back are never a class's, but for the D-pad while a Bard plays freely.
 public enum PadSlot { X, Y, B, RB, LB, LT, RT, L3 }
 
 public sealed record KitAction(string Name, PadSlot Slot);
