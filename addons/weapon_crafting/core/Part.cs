@@ -16,22 +16,31 @@ public sealed class Part
     public Blank Blank { get; }
     public Material Material { get; }
     public int Seed { get; }
-    public double Length { get; }
+    public double Length { get; private set; }     // of the blank, before any saw cut
+    public Size Size { get; internal set; }         // locked when a pull or a saw cut ends, never by wear
     public string WeaponId;             // the weapon it last belonged to
     public double Crack;                // 0 sound, 1 broken
     public readonly List<Op> Ops = new();
-    private readonly List<(List<Face>[] faces, double[] dull)> _past = new();
-    public readonly Solid[] Slices;
-    public readonly double[] Dull;      // per slice, 0 fresh, 1 blunt
+    private readonly List<(List<Face>[] faces, double[] dull, Size size)> _past = new();
+    public Solid[] Slices { get; private set; }
+    public double[] Dull { get; private set; }      // per slice, 0 fresh, 1 blunt
     public double Step => Length / Slices.Length;
     public int Grain => (Seed & 1) == 0 ? 1 : -1;   // the direction that shaves cleanly
 
-    public Part(Blank blank, string material, int seed)
+    // length 0 is the blank as it comes. Only wooden billets pull to another length.
+    public Part(Blank blank, string material, int seed, double length = 0)
     {
         Blank = blank; Material = Catalog.Materials[material]; Seed = seed;
-        var r = new Random(seed);
-        (Length, int n) = blank switch
+        Make(length);
+    }
+
+    private void Make(double length)
+    {
+        Reshaped();
+        var r = new Random(Seed);
+        (Length, int n) = Blank switch
         {
+            Blank.Billet when length > 0 => (Math.Clamp(length, MinPull, MaxPull), Math.Max(8, (int)Math.Round(Math.Clamp(length, MinPull, MaxPull) / 0.62 * 24))),
             Blank.Billet => (0.62, 24),
             Blank.ClubBlock => (0.20, 14),
             Blank.Flake => (0.105 + 0.03 * r.NextDouble(), 16),
@@ -40,6 +49,23 @@ public sealed class Part
         Slices = new Solid[n];
         Dull = new double[n];
         Rough();
+        Size = Forms.Of(Length);
+    }
+
+    public const double MinPull = 0.20, MaxPull = 2.0, PullStep = 0.05;
+    public static double Snap(double length) => Math.Round(Math.Clamp(Math.Round(length / PullStep) * PullStep, MinPull, MaxPull), 3);
+
+    // Pulls the ends in or out. Strokes already on it move along in proportion, so the thickness stays.
+    public void Pull(double length)
+    {
+        if (Blank != Blank.Billet) return;
+        var (lo, hi) = Ends; var was = Size; var ops = Ops.ToArray();
+        double k = length / (hi - lo), whole = Length * k;
+        if (whole > MaxPull) { whole = MaxPull; k = whole / Length; }       // a sawn-off end still counts as part of the blank
+        else if (whole < MinPull) { whole = MinPull; k = whole / Length; }
+        Make(Math.Round(whole, 4)); Ops.Clear(); _past.Clear();
+        foreach (var o in ops) Do(o with { Y = Math.Round(o.Y * k, 5), Half = Math.Round(o.Half * k, 5) });
+        (lo, hi) = Ends; Size = Forms.Of(hi - lo, was);
     }
 
     // Measurements that are asked for many times between strokes. Every stroke clears them.
@@ -137,12 +163,13 @@ public sealed class Part
     public double Do(Op op)
     {
         // Faces are never changed once made, so keeping the lists is enough to step back
-        _past.Add((Slices.Select(s => s.Faces).ToArray(), (double[])Dull.Clone()));
+        _past.Add((Slices.Select(s => s.Faces).ToArray(), (double[])Dull.Clone(), Size));
         if (_past.Count > 200) _past.RemoveAt(0);
         double before = Volume;
         Apply(op);
         Reshaped();
         Ops.Add(op);
+        if (op.Kind == 's') { var (lo, hi) = Ends; Size = Forms.Of(hi - lo, Size); }
         return before - Volume;
     }
 
@@ -216,9 +243,9 @@ public sealed class Part
     public bool Undo()
     {
         if (_past.Count == 0) return false;
-        var (faces, dull) = _past[^1];
+        var (faces, dull, size) = _past[^1];
         _past.RemoveAt(_past.Count - 1);
-        Ops.RemoveAt(Ops.Count - 1);
+        Ops.RemoveAt(Ops.Count - 1); Size = size;
         for (int i = 0; i < Slices.Length; i++) { Slices[i].Faces = faces[i]; Dull[i] = dull[i]; }
         Reshaped();
         return true;
@@ -238,11 +265,10 @@ public sealed class Part
         get
         {
             if (_ends is { } known) return known;
-            double lo = 0, hi = 0; bool any = false;
-            foreach (var s in Slices) foreach (var f in s.Faces) foreach (var p in f.P)
-            { if (!any) { lo = hi = p.Y; any = true; } lo = Math.Min(lo, p.Y); hi = Math.Max(hi, p.Y); }
-            _ends = (lo, hi);
-            return (lo, hi);
+            double lo = double.MaxValue, hi = double.MinValue;
+            foreach (var s in Slices) if (!s.Empty) { lo = Math.Min(lo, s.Low); hi = Math.Max(hi, s.High); }
+            _ends = lo > hi ? (0, 0) : (lo, hi);
+            return _ends.Value;
         }
     }
 

@@ -36,7 +36,7 @@ public partial class MenuTest : Node
         GetTree().Quit(_bad == 0 ? 0 : 1);
     }
 
-    private static void Clear() { foreach (var f in WeaponBench.Newest(CraftedWeapons.Folder, 99)) DirAccess.RemoveAbsolute(f); }
+    private static void Clear() { foreach (var ending in new[] { WeaponBench.Ending, WeaponBench.BowEnding }) foreach (var f in WeaponBench.Newest(CraftedWeapons.Folder, 99, ending)) DirAccess.RemoveAbsolute(f); }
 
     private async Task Play()
     {
@@ -100,6 +100,37 @@ public partial class MenuTest : Node
         bench.Handle = Recipes.Handle("hickory", 21, 0.56, 0.0150); bench.Head = Recipes.ClubHead("hickory", 22); var club = bench.Bind(0.9);
         bench.Handle = Recipes.Handle("hickory", 31, 0.42, 0.0155); bench.Head = Recipes.HammerHead(32); var hammer = bench.Bind(0.9);
         Check("A club and a hammer too", club != null && hammer != null, bench.Message);
+        // A blank pulled long with the pad and finished as it is
+        bench.Go(Station.Bench); await Wait(2);
+        bench.Take(Blank.Billet, "ash"); await Wait(2);
+        for (int i = 0; i < 24; i++) await Pad(JoyButton.RightShoulder, 1);
+        Check("The pad pulls a blank long", bench.PullLength > 1.7, $"{bench.PullLength:F2} m");
+        Recipes.Round(bench.Current, 0.016, bench.Current.Ends.lo, bench.Current.Ends.hi);
+        await Pad(JoyButton.Y);
+        var staff = bench.Held;
+        Check("And finishes it as a staff", staff is { Head: null } && staff.Form.Name == "staff", $"{staff?.Name}, {bench.Message}");
+        Check("Each weapon has its own file", WeaponBench.Newest(CraftedWeapons.Folder, 9).Count() == 4);
+        // A bow, shot on the range beside the bench
+        await Pad(JoyButton.DpadRight);
+        Check("D-pad goes on to the bow", bench.At == Station.Bow, bench.At.ToString());
+        for (int i = 0; i < 4; i++) await Pad(JoyButton.LeftShoulder, 1);
+        double limbs = bench.Bow.Length;
+        Now<Workshop>().Fight(); await Wait(2);
+        Check("A bow stays here for now", Now<Workshop>() != null, bench.Message);
+        await Pad(JoyButton.DpadRight); await Wait(4);
+        Check("Then to the range", bench.At == Station.Range, bench.At.ToString());
+        float yaw = bench.Range.Yaw;
+        Send(new InputEventJoypadMotion { Axis = JoyAxis.RightX, AxisValue = 0.7f }); await Wait(10); Send(new InputEventJoypadMotion { Axis = JoyAxis.RightX, AxisValue = 0f }); await Wait(2);
+        Check("The right stick looks", bench.Range.Yaw < yaw - 0.02f, $"{yaw:F2} to {bench.Range.Yaw:F2}"); bench.Range.Yaw = yaw;
+        Vector3 feet = bench.Range.Feet;
+        Send(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = -0.9f }); await Wait(20); Send(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = 0f }); await Wait(4);
+        Vector3 stood = bench.Range.Feet; await Wait(6);
+        Check("The left stick walks, and stops", stood.Z < feet.Z - 0.2f && bench.Range.Feet == stood, $"{feet.Z:F2} to {stood.Z:F2}");
+        await Pad(JoyButton.A, 60); await Wait(30);
+        Check("Held and let go, it shoots", bench.Range.Quiver["broadhead"] == 11 && bench.Bow.Shots == 1, bench.Message);
+        await Pad(JoyButton.Start); await Wait(2);
+        Check("Pause leaves the range first", Now<Workshop>() != null && bench.At == Station.Bow);
+        Check("The bow is kept", WeaponBench.Newest(CraftedWeapons.Folder, 9, WeaponBench.BowEnding).Count() == 1);
         bench.Hold(made);
 
         Now<Workshop>().Fight();
@@ -109,7 +140,7 @@ public partial class MenuTest : Node
         var weapons = hero.Weapons;
         var crafted = tree.CurrentScene.GetNode<CraftedWeapons>("CraftedWeapons");
         Check("The knife is in hand on the range", weapons.Item?.Made != null && weapons.Item.Id == "knife#" + made.Id && weapons.Current == Slot.Knife, weapons.Item?.Name);
-        Check("All three are carried", weapons.Items.Count(i => i.Made != null) == 3, string.Join(", ", weapons.Items.Select(i => i.Name)));
+        Check("All four are carried", weapons.Items.Count(i => i.Made != null) == 4, string.Join(", ", weapons.Items.Select(i => i.Name)));
         foreach (var (w, i) in crafted.Carried)
         {
             var s = w.Measure();
@@ -146,6 +177,10 @@ public partial class MenuTest : Node
         float swing = stone.Value.Made.Swing; dealt = await Blows(stone.Value, 1);
         Check("The hammer hits with its own weight", weapons.Current == Slot.Hammer && Mathf.Abs(dealt - swing) < 0.5f, $"{dealt:F1} of {swing:F1}");
 
+        var pole = crafted.Carried.First(c => c.Key.Id == staff.Id);
+        swing = pole.Value.Made.Swing; dealt = await Blows(pole.Value, 1);
+        Check("The staff hits, and reaches further than the hammer", Mathf.Abs(dealt - swing) < 0.5f && pole.Value.Made.Reach > stone.Value.Made.Reach + 0.5f, $"{dealt:F1} of {swing:F1}, {pole.Value.Made.Reach:F2} m against {stone.Value.Made.Reach:F2} m");
+
         // Thrown, it is the same knife in the air, and there is only one of it
         hero.Weapons.Draw(mine.Value);
         weapons.TryThrow(); await Wait(40);
@@ -168,6 +203,8 @@ public partial class MenuTest : Node
         bench = Now<Workshop>().Bench;
         var again = bench.Weapons.Find(w => w.Id == made.Id);
         Check("Back at the bench it is as worn as the fight left it", again?.Hits == worn && bench.Weapons.Find(w => w.Id == hammer.Id) is { } h && (h.Snapped || h.HeadOff), $"{again?.Hits} blows");
+        Check("The bow is back too", bench.Bow != null && bench.Bow.Length == limbs && bench.Bow.Shots == 1 && bench.At == Station.Bench, $"{bench.Bow?.Length:F2} m");
+        Check("Bench and fight share one familiarity", Mathf.Abs(bench.Practice.Level(made.Id) - StartMenu.Practice.Level("knife#" + made.Id)) < 1e-6 && bench.Practice.Level(made.Id) > 0.5, $"{bench.Practice.Level(made.Id):F2}");
         // A new handle keeps the knife, but the hands notice
         bench.Hold(again); bench.TakeApart(); bench.Handle = Recipes.Handle("hickory", 41, 0.12, 0.0135); bench.Bind(0.9);
         Check("With a new handle it is still that knife", bench.Held.Id == made.Id, bench.Message);
