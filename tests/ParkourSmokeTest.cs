@@ -19,6 +19,7 @@ public partial class ParkourSmokeTest : Node
         AddChild(scene);
         _player = scene.GetNode<DemoPlayer>("Player");
         await Frames(2);
+        _player.UseFamiliarity = false; // tested on its own
         _player.Enemies = false;
         _player.Motor.FallDamage = false; // tested on its own
         Check("Magic is off by default", !_player.Motor.AllowMagic, "off");

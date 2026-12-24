@@ -158,6 +158,23 @@ Standing or walking close to a wall, the near hand goes to it and walks along. `
 
 Implement `IDamageable` on whatever can be hurt, as in `demo/Target.cs` (which can slide on a rail with `Travel`) and `demo/SpinnerTarget.cs` (two turning wheels of paddles that count hits). Physics layer 2 (`TargetLayers`) is for things that can be hit but not bumped into or climbed. For other handholds, call `AddHandhold(point, normal)` and `RemoveHandhold()` on the motor.
 
+### Familiarity
+`WeaponFamiliarity` is optional: set `Weapons.Familiarity`, and `Classes.Striker.Familiarity` for class attacks. Left null, every weapon stays as it was made. Each weapon has a level from 0 to 100%, and 50% changes nothing.
+
+| | New, 0% | 50% | Mastered, 100% |
+|---|---|---|---|
+| Sway and recoil | x2 | x1 | x0.5 |
+| Reload, swing, wind-up and recovery time | x1.25 | x1 | x0.8 |
+| Damage (not guns) and reach to the sides | x0.87 | x1 | x1.15 |
+
+- **Learning:** a hit teaches 10 to 25 XP, once a swing however many it hits. Attacks that hurt nobody teach half, and only up to 25%. 3000 XP is mastery, and half of that is already 66%.
+- **Family:** a weapon drawn for the first time starts at half the best level in its family (handguns, blades, unarmed). A class can learn a family faster (`ClassDefinition.Learns`).
+- **Weight:** call `SetWeight` when a mod changes how heavy a weapon is. The level drops by half the change in percent, 15 points at most, and comes back with use.
+- **Sway and recoil** belong to the camera: scale them by `Sway(weapon)`, as `demo/DemoPlayer.cs` does.
+- **Testing:** the demo's pause menu has the rate of gain (Off, Normal, x10, x100, Max), a level and a weight for each weapon, and a reset. Nothing is saved on quitting.
+
+Adapted from [Weapon Mastery](https://github.com/AhHanie/Weapon-Mastery) (MIT, notice beside the code).
+
 ## Classes
 `addons/parkour_classes/` is optional and needs `parkour_movement` and `parkour_weapons`. It adds a Fighter, a Rogue and a Grappler, each with its own gamepad layout in combat, its own parkour moves and its own weight. Pick one in the demo's pause menu, then press R3 (Tab) to lock on. See [its guide](addons/parkour_classes/README.md).
 
@@ -362,7 +379,7 @@ While `IsWallJumping` is true, ignore look input in your controller, as `demo/De
 ```
 godot --headless --fixed-fps 60 --path . res://tests/smoke_test.tscn
 ```
-Drives the demo player through mantle, dash, slide, wall run, wall kick, ledges, flips, backflip chains, vaults, free-running, wallspin, wall climb at any timing, stopping at and crashing into walls, skids, turning on the spot, starts and landings, feet on slopes, late and early presses, steady aiming, stamina, looking round, footsteps, the climbing-only starter, precision jumps, balance, crouch and crawl, bars, poles, momentum, the ragdoll, clumsiness, magic, attempts, grip, weapons, steps, round and sloped obstacles, motion smoothing, rolls by direction of fall, lunges, loose legs, one-handed shooting, moving targets, cat leaps, tic-tacs, zip lines, pipes, corner swings, tight gaps, vault styles, dropping to hang, slide-hops, move sets, the random course, slow motion, the pause menu, test stations, roll, sprint, gamepad input, camera views and speed at several ratings, checks that the matching animations play, and prints PASS/FAIL. It exits with code 1 on any failure. Add `-- --part=1` to `6` to run one part; the six can run at the same time. `res://tests/class_test.tscn` tests the classes the same way, `res://tests/building_test.tscn` tests the building loader and drives the player through the building yard, and `res://tests/feel_test.tscn` tests getting hurt, limb control, lying face up, limb climbing, pushing, wrestling and aim sway.
+Drives the demo player through mantle, dash, slide, wall run, wall kick, ledges, flips, backflip chains, vaults, free-running, wallspin, wall climb at any timing, stopping at and crashing into walls, skids, turning on the spot, starts and landings, feet on slopes, late and early presses, steady aiming, stamina, looking round, footsteps, the climbing-only starter, precision jumps, balance, crouch and crawl, bars, poles, momentum, the ragdoll, clumsiness, magic, attempts, grip, weapons, steps, round and sloped obstacles, motion smoothing, rolls by direction of fall, lunges, loose legs, one-handed shooting, moving targets, cat leaps, tic-tacs, zip lines, pipes, corner swings, tight gaps, vault styles, dropping to hang, slide-hops, move sets, the random course, slow motion, the pause menu, test stations, roll, sprint, gamepad input, camera views and speed at several ratings, checks that the matching animations play, and prints PASS/FAIL. It exits with code 1 on any failure. Add `-- --part=1` to `6` to run one part; the six can run at the same time. `res://tests/class_test.tscn` tests the classes the same way, `res://tests/building_test.tscn` tests the building loader and drives the player through the building yard, and `res://tests/feel_test.tscn` tests getting hurt, limb control, lying face up, limb climbing, pushing, wrestling and aim sway. `res://tests/familiarity_test.tscn` tests the rules of weapon familiarity and `res://tests/familiarity_play_test.tscn` tests them in play. The other tests run without it.
 
 ## Install
 Copy `addons/parkour_movement/` (and `addons/parkour_weapons/` if wanted) into your Godot C# project, or add this repo as a git submodule at that path. The `.csproj` in this repo exists only to build-check the module.

@@ -100,6 +100,11 @@ public partial class ClassController : Node
             _feet = (Motor.SkidBaseDuration, Motor.SkidPerSpeed, Motor.StartBaseDuration);
         }
         Kit = kit;
+        if (Striker.Familiarity is { } known)
+        {
+            known.LearnSpeed.Clear();
+            if (kit != null) foreach (var (family, speed) in kit.Definition.Learns) known.LearnSpeed[family] = speed;
+        }
         if (kit == null)
         {
             Motor.Agility.Rating = _rating;
