@@ -362,10 +362,10 @@ public partial class DemoPlayer : CharacterBody3D
         return sound;
     }
 
-    public static readonly string[] ClassNames = { "None", "Fighter", "Duelist", "Rogue", "Ranger", "Monk", "Boxer", "Taekwondo", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Grappler", "Jiu-Jitsu Fighter", "Gunslinger" };
+    public static readonly string[] ClassNames = { "None", "Fighter", "Duelist", "Rogue", "Ranger", "Monk", "Boxer", "Taekwondo", "Brawler", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Grappler", "Jiu-Jitsu Fighter", "Gunslinger" };
 
     public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Duelist" => new DuelistKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(), "Jiu-Jitsu Fighter" => new JiuJitsuKit(), "Gunslinger" => new GunslingerKit(),
-        "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Taekwondo" => new TaekwondoKit(),
+        "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Taekwondo" => new TaekwondoKit(), "Brawler" => new BrawlerKit(),
         "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), _ => null };
 
     public void UseClass(string name)
@@ -373,18 +373,26 @@ public partial class DemoPlayer : CharacterBody3D
         Classes.Use(KitNamed(name));
         CombatDummy.Dress(Visual, Classes.Kit?.Definition.Shirt);
         if (Classes.Kit is GunslingerKit gunslinger) gunslinger.Time = SlowMotion;
-        if (Classes.Kit is not IHolds grappler) return;
-        grappler.Hold.Taken += () => HitSounds.Play("seize", GlobalPosition + Vector3.Up * 1.2f);
-        grappler.Hold.MoveStarted += move =>
+        if (Classes.Kit?.Hold is not { } hold) return;
+        hold.Taken += () => HitSounds.Play("seize", GlobalPosition + Vector3.Up * 1.2f);
+        hold.MoveStarted += move =>
         {
             HitSounds.Play("scuffle", GlobalPosition + Vector3.Up);
             Animator.Sounds.Say("effort");
-            Flash(grappler.NameOf(move));
-            if (move is HoldMove.Suplex or HoldMove.BellyToBack) Animator.Suplex(grappler.Hold.SuplexTime);
-            else if (grappler.Hold.ClipOf(move) is { } clip) Animator.Wrestle(clip, grappler.Hold.TimeOf(move) / 0.55f);
+            Flash((Classes.Kit as IHolds)?.NameOf(move) ?? Hold.NameOf(move));
+            if (move is HoldMove.Suplex or HoldMove.BellyToBack) Animator.Suplex(hold.SuplexTime);
+            else if (hold.ClipOf(move) is { } clip) Animator.Wrestle(clip, hold.TimeOf(move) / 0.55f);
         };
-        grappler.Hold.Shifted += place => { Flash(Hold.NameOf(place)); HitSounds.Play("scuffle", GlobalPosition + Vector3.Up * 0.3f); };
-        grappler.Hold.Broke += () => { Flash("They got loose"); HitSounds.Play("scuffle", GlobalPosition + Vector3.Up, 2f, 1.1f); };
+        hold.Shifted += place => { Flash(Hold.NameOf(place)); HitSounds.Play("scuffle", GlobalPosition + Vector3.Up * 0.3f); };
+        hold.Broke += () => { Flash("They got loose"); HitSounds.Play("scuffle", GlobalPosition + Vector3.Up, 2f, 1.1f); };
+        hold.Yanked += _ => { Flash("Yank"); HitSounds.Play("seize", GlobalPosition + Vector3.Up * 1.2f, 0f, 1.15f); Animator.Sounds.Say("effort"); };
+        hold.Pinned += against => { Flash(against == Against.Wall ? "Wall pin" : "Over the edge"); HitSounds.Play(against == Against.Wall ? "body_fall" : "seize", GlobalPosition + Vector3.Up * 1.2f); };
+        hold.Cracked += foe => { if (foe.Yielded > 0f) Flash("They give up"); };
+        hold.Landed += _ => { HitSounds.Play("slam", GlobalPosition + Vector3.Up * 0.3f, 2f); HitSounds.Play("body_fall", GlobalPosition + Vector3.Up * 0.3f, -2f); };
+        hold.LockedOn += what => { Flash(what.Name); HitSounds.Play("seize", GlobalPosition + Vector3.Up * 0.6f, 0f, 0.85f); Animator.Sounds.Say("effort"); };
+        hold.Snapped += (_, foe, zone) => { Flash(zone switch { BodyZone.LeftArm => "Left arm", BodyZone.RightArm => "Right arm", BodyZone.LeftLeg => "Left leg", _ => "Right leg" } + " broken"); Crack(foe); };
+        hold.Finished += (what, foe) => { Flash(what.Ends == LockEnd.Choke ? "Out cold" : "Neck broken"); if (what.Ends == LockEnd.Twist) Crack(foe); };
+        if (Classes.Kit is not IHolds grappler) return;
         grappler.Performed += (clip, seconds) =>
         {
             Animator.Wrestle(clip, seconds);
@@ -392,13 +400,6 @@ public partial class DemoPlayer : CharacterBody3D
             if (clip is "clothesline" or "dropkick" or "headbutt" or "taunt" or "elbow_drop") Flash(clip == "elbow_drop" ? "Flying elbow" : char.ToUpper(clip[0]) + clip[1..]);
         };
         grappler.Struck += (foe, damage) => HitSounds.Play("punch", foe.Body.GlobalPosition + Vector3.Up, damage >= 14f ? 2f : -1f, damage >= 14f ? 0.85f : 1.05f);
-        grappler.Hold.Yanked += _ => { Flash("Yank"); HitSounds.Play("seize", GlobalPosition + Vector3.Up * 1.2f, 0f, 1.15f); Animator.Sounds.Say("effort"); };
-        grappler.Hold.Pinned += against => { Flash(against == Against.Wall ? "Wall pin" : "Over the edge"); HitSounds.Play(against == Against.Wall ? "body_fall" : "seize", GlobalPosition + Vector3.Up * 1.2f); };
-        grappler.Hold.Cracked += foe => { if (foe.Yielded > 0f) Flash("They give up"); };
-        grappler.Hold.Landed += _ => { HitSounds.Play("slam", GlobalPosition + Vector3.Up * 0.3f, 2f); HitSounds.Play("body_fall", GlobalPosition + Vector3.Up * 0.3f, -2f); };
-        grappler.Hold.LockedOn += what => { Flash(what.Name); HitSounds.Play("seize", GlobalPosition + Vector3.Up * 0.6f, 0f, 0.85f); Animator.Sounds.Say("effort"); };
-        grappler.Hold.Snapped += (_, foe, zone) => { Flash(zone switch { BodyZone.LeftArm => "Left arm", BodyZone.RightArm => "Right arm", BodyZone.LeftLeg => "Left leg", _ => "Right leg" } + " broken"); Crack(foe); };
-        grappler.Hold.Finished += (what, foe) => { Flash(what.Ends == LockEnd.Choke ? "Out cold" : "Neck broken"); if (what.Ends == LockEnd.Twist) Crack(foe); };
         if (grappler is not GrapplerKit wrestler) return;
         wrestler.Slammed += foe => { HitSounds.Play("slam", foe.Body.GlobalPosition, 2f); HitSounds.Play("body_fall", foe.Body.GlobalPosition, -2f); };
         wrestler.Disarmed += foe => { Flash("Disarm"); HitSounds.Play("ring", foe.Body.GlobalPosition + Vector3.Up, -3f, 1.2f); };
@@ -648,7 +649,7 @@ public partial class DemoPlayer : CharacterBody3D
             (Motor.IsBalancing ? $"Balance [{Meter(Motor.Lean)}]\n" : "") +
             (Motor.IsRagdolling ? Say("Limp: {slide} tuck, {jump} spread, hold {ragdoll} to stay limp, let go to recover. {limb_left_hand}, {limb_right_hand}, {limb_left_leg}, {limb_right_leg} move one limb; a hand grabs what it reaches") : "") +
             (Weapons.Current == Weapon.Pistol ? $"Pistol {(Weapons.IsReloading ? "reloading" : $"{Weapons.Ammo} / {Weapons.MagazineSize}")}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Knife ? $"{(Weapons.Item.Made != null ? Weapons.Item.Name : Weapons.Item.Taken ? "Taken knife" : "Knives")} {(Weapons.InfiniteKnives ? "unlimited" : Weapons.Knives)}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Hammer ? $"{Weapons.Item.Name}   {FamiliarityText(WeaponInHand)}\n" : "") +
-            (PropHands.Held is { } prop ? Say(prop.Kind.Heavy ? $"Carrying a {prop.Kind.Name}: {{attack}} throws, tap {{aim}} to put it down" : $"Holding a {prop.Kind.Name}: {{attack}} swings, hold {{aim}} and {{attack}} to throw, tap {{aim}} to put it down") : PropHands.Near is { } near ? Say($"{{attack}} picks up the {near.Kind.Name}") : "") +
+            (!PropHands.Listening ? "" : PropHands.Held is { } prop ? Say(prop.Kind.Heavy ? $"Carrying a {prop.Kind.Name}: {{attack}} throws, tap {{aim}} to put it down" : $"Holding a {prop.Kind.Name}: {{attack}} swings, hold {{aim}} and {{attack}} to throw, tap {{aim}} to put it down") : PropHands.Near is { } near ? Say($"{{attack}} picks up the {near.Kind.Name}") : "") +
             (Classes.Kit != null && UseFamiliarity ? $"{NameOf(WeaponInHand)}   {FamiliarityText(WeaponInHand)}\n" : "") +
             (SlowMotion.IsSlow ? "SLOW MOTION\n" : "") +
             $"Momentum {new string('|', Mathf.RoundToInt(Motor.Momentum * 20f))}\n" +

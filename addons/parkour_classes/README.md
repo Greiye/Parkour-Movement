@@ -1,6 +1,6 @@
 # Parkour classes
 
-Seventeen classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Taekwondo, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Grappler, Jiu-Jitsu Fighter and Gunslinger. Each plays differently on the same pad.
+Eighteen classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Taekwondo, Brawler, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Grappler, Jiu-Jitsu Fighter and Gunslinger. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -50,6 +50,20 @@ The newer classes. LT and RT work in every move but limb climbing and going limp
 | RT | Finale: spends the crescendo | Cast what is written, or the next prepared | Play: the picked card | Use: the tool in hand, in any move |
 | L3 | Play freely, see Music | | | |
 
+| Button | Brawler | Brawler, holding someone | Brawler, with a prop |
+|---|---|---|---|
+| X | Wild swing: wide, one hand and then the other | Headbutt | Swing it. A heavy one can't be |
+| Y | Haymaker, much sooner after two swings. Back to a wall: off the wall | Face smash at a table, rail, car or wall, else a knee | Smash it over them, which breaks it. A heavy one: slam it down |
+| B | Boot, into a wall or a person | Boot them off | Boot |
+| RB | Dodge roll | Throw (toward the stick) | Dodge roll |
+| LB | Pick up the prop in reach, else grab by the scruff | Let go | Put down |
+| LT | Guard (hold). In a parkour move: flying boot | | Hide behind it (hold): it takes the blows until it breaks. In a parkour move: flying boot |
+| RT | Shoulder rush, into a wall. In a parkour move: snatch the prop in reach, else a diving tackle | Bum's rush, head first | Throw it, in a parkour move too |
+
+A class that fights with props says so with `ClassKit.UsesProps` and gives `Host.Props` its orders: `Take`, `Swing`, `Swing(over: true)`, `Throw`, `PutDown`, `Raised`.
+
+Hanging from a ledge, LT or RT pulls whoever stands above off it.
+
 RB while sprinting slides in combat, for every class.
 
 These tables are in the demo's pause menu and in [a sheet to print](../../docs/gamepad-sheet.pdf), both made from each kit's `Sheet`. `PadSheetView` shows a page in your own menu.
@@ -68,6 +82,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Monk | 13 | 100 | Everything | Slips and parries open elbow, knee and palm; strikes in every move; floors, never kills |
 | Boxer | 10 | 100 | Everything | A Monk with hands only: slips, counters, a knockout build-up |
 | Taekwondo | 13 | 100 | Everything | A Monk who kicks, further and higher |
+| Brawler | 9 | 120 | Climbs, vaults, rolls, runs up walls | Fights with bottles, chairs and barrels, and sends people into walls, tables and each other. Swinging and rushing don't stop for light blows |
 | Sorcerer | 12 | 90 | Everything | Holds one spell in a ring that closes: let go on the gold. Moving fills it faster |
 | Trapper | 10 | 100 | Everything | Bear trap, tripwire, launcher and grease, set, thrown or stuck to a wall; a lure to bring them in |
 | Tinkerer | 10 | 90 | Everything | A Trapper whose traps are machines: a scout that shoots, a squire that holds, parts to fit |
@@ -91,7 +106,7 @@ Shoves, bashes, cries, grabs and throws teach nothing.
 | Duelist | Swords x2.5 |
 | Rogue | Blades x1.5 (daggers, thrown knives) |
 | Fighter | Blades x1.25 (knife), unarmed x1.25 (heavy, spin, leap, left hand) |
-| Grappler | Unarmed x1.5 |
+| Grappler, Brawler | Unarmed x1.5 |
 | Gunslinger | Handguns x1.5 |
 
 ## Pushing
@@ -118,7 +133,7 @@ Every fighter's `Combatant.Wounds` keeps the health of the head, torso, arms and
 - **Wounds:** blades, bullets and arrows (`Cuts`) can leave a part bleeding, which drains health until it clots. Hard blows and falls break limbs. A part at 0 is crippled.
 - **What they do:** one hurt leg means no sprinting and 70% speed, two mean 50% and no jumping. Each hurt arm weakens blows and makes aim and reloading worse, and two stop climbing. Rest mends them once the bleeding stops. `Restore` makes everything whole.
 - **On the body:** `WoundMarks.On(fighter, skeleton)` leaves a gash, a hole or a bruise where each hit landed. Bleeding ones run, and all fade as the part heals. `HitInfo.Along` is the way a blade went, without it a cut is a hole. Decals need the Forward+ or Mobile renderer.
-- **Limp limbs:** a broken arm or leg hangs loose while its owner fights on (`LimpLimbs.On(fighter, skeleton)`, which swings it by hand, with no physics bodies). Blows go over to the good arm, and with none left to the forehead. Enemies with two limp arms no longer guard.
+- **Limp limbs:** a broken arm or leg hangs loose while its owner fights on (`LimpLimbs.On(fighter, skeleton)`, which swings it by hand, with no physics bodies). Blows go over to the good arm, and with none left to the forehead. Enemies with two limp arms no longer guard. A sword needs the right arm, and picking things up needs both.
 - **Crawling:** one broken leg, or both with `CrawlLegs = 2`, puts them on the floor. They crawl after you, swipe at your shins, drag at your ankles, or bite with no arm left (`LowBlow`). Mount one, or kick it.
 - **For the player:** neither happens to the player unless `PlayerToo` is on. A player who crawls can't use class moves.
 - **Off:** `Wounds.Enabled = false` leaves the single health bar. Joint locks still break limbs then, and those hang limp; blows no longer break any. It is a switch in the demo's pause menu.
@@ -298,4 +313,4 @@ attacks, blocks, dodges, searches and goes home. Each frame call `Brain.Tick(dt)
 
 - `EnemyPlaybook` has one entry per class: how far off it stands and its attacks as buttons, such as `"X X Y"` or `"LT*0.9 LT+RT"`. A new class without one fights as the Generalist does.
 - `EnemyTuning` has every switch and slider, and changes count at once.
-- They steer round walls and hop over low things, but don't climb or plan a route. Fighters and Rogues don't throw knives, and Grapplers and Jiu-Jitsu Fighters strike but don't grab.
+- They steer round walls and hop over low things, but don't climb or plan a route. Fighters and Rogues don't throw knives, and Grapplers, Jiu-Jitsu Fighters and Brawlers strike and charge but don't grab. A Brawler picks up a prop it is standing by, then swings, smashes or throws it.

@@ -249,6 +249,15 @@ public partial class JiuJitsuTest : Node
         Check("Or crawls too, when that is on", Self.Crawling && Self.Limp(BodyZone.LeftLeg) && _player.Motor.IsProne, $"prone {_player.Motor.IsProne}");
         Self.Restore();
         await Frames(60);
+        Classes.StandDown();
+        await Press("jump", 60);      // mended, it still lies there until told to get up
+        var bottle = Bottle();
+        bool taken = _player.PropHands.Take(bottle);
+        Self.Wounds.Break(BodyZone.LeftArm);
+        await Frames(5);
+        Check("A broken arm drops what it carried", taken && _player.PropHands.Held == null && _player.PropHands.Nearest(99f) == null, $"taken {taken}");
+        Self.Restore();
+        await Frames(60);
         Classes.ToggleSword();
         await Frames(20);
         bool drawn = Classes.Sword.Drawn;
@@ -259,6 +268,8 @@ public partial class JiuJitsuTest : Node
         Self.Restore();
         await Frames(60);
     }
+
+    private Prop Bottle() => GetTree().GetNodesInGroup(Prop.Group).OfType<Prop>().First(p => p.CanLift && !p.Kind.Heavy);
 
     // Each lock needs nothing of the class: only a hold of the right kind
     private async Task Lifted()

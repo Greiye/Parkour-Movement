@@ -61,6 +61,7 @@ public partial class ClassController : Node
     public void Say(string text) => (_notice, _noticeLeft) = (text, 1.4f);
 
     // LT and RT, and X where parkour has no use for it, draw weapons and act in the same press. The rest are parkour's until then
+    public PropHands Props { get; set; }                    // optional: hands that pick up what stands about
     public Func<PadSlot, bool> Taken { get; set; }          // slots that something else answers to, such as a prop in the hands
     public bool DrawsAndActs(PadSlot slot) => !InCombat && Kit != null && Taken?.Invoke(slot) != true && slot is PadSlot.LT or PadSlot.RT or PadSlot.X && Able && !Limp && (Upright || (Kit.TriggersInMotion && slot != PadSlot.X));
     private bool Upright => Motor.FreeToAct || Motor.IsRolling || Motor.IsDashing;
@@ -104,7 +105,7 @@ public partial class ClassController : Node
     {
         PadLayout.Register(Unused);
         PadLayout.Register(LockAction, JoyButton.RightStick, key: Key.Tab);
-        Self.Struck += (_, result, _) => { if (Kit != null && result != HitResult.None) { _quiet = 0f; if (!InCombat && Self.IsAlive && Taken?.Invoke(PadSlot.LT) != true) Draw(); } };
+        Self.Struck += (_, result, _) => { if (Kit != null && result != HitResult.None) { _quiet = 0f; if (!InCombat && Self.IsAlive && (Kit.UsesProps || Taken?.Invoke(PadSlot.LT) != true)) Draw(); } };
         Striker.Started += _ => _quiet = 0f;
         Striker.Aim = Aimed;
         ReadySword();

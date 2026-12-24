@@ -16,7 +16,7 @@ public partial class JiuJitsuKit : ClassKit, IHolds
         new("bjj_submit", PadSlot.RT), new("bjj_neck", PadSlot.LB), new("bjj_drop", PadSlot.B), new("bjj_throw", PadSlot.X), new("bjj_down", PadSlot.Y), new("bjj_back", PadSlot.RB),
     ];
 
-    public Hold Hold { get; } = new();
+    public override Hold Hold { get; } = new();
     public event Action<string, float> Performed;
     public event Action<Combatant, float> Struck;
 

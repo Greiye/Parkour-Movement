@@ -26,6 +26,9 @@ public partial class PropHands : Node
     public bool IsAiming { get; private set; }
     public bool IsThrowing => _throw > 0f;
     public bool Listens { get; set; } = true;               // to the buttons. Off when something else decides
+    public bool Listening => Listens && !Ordered;
+    private bool Ordered => Classes is { InCombat: true, Kit.UsesProps: true };     // by a class that fights with props
+    public bool Raised { get; set; }                        // held up in front as a shield
     public float MoveScale => Held is { Kind.Heavy: true } ? HeavyPace : 1f;
 
     public event Action<Prop> Taken, Thrown, Dropped;
@@ -34,7 +37,7 @@ public partial class PropHands : Node
     private readonly int[] _shoulder = new int[2];
     private Node3D _anchor;
     private Transform3D _from;          // where the skin was when it was picked up, to its place in the hand
-    private float _arm, _taking, _weight, _aimFor, _throw, _raise, _follow;
+    private float _arm, _taking, _weight, _aimFor, _throw, _raise, _follow, _screen;
     private Prop _lit;
     private Strike _swing;
 
@@ -44,12 +47,13 @@ public partial class PropHands : Node
     public override void _Ready()
     {
         ProcessPriority = 1;
+        Classes.Props = this;
         // Ahead of the class, which would draw its weapons at the same press
         Classes.Taken = slot => Listens && slot switch { PadSlot.RT => Held != null || Near != null, PadSlot.LT => Held != null, _ => false };
     }
 
     // Nothing else in them
-    public bool HandsFree => Self.IsAlive && Self.HeldBy == null && Self.Stunned <= 0f && Self.Floored <= 0f && !Classes.InCombat && Classes.Weapons is not { Current: not Weapon.None }
+    public bool HandsFree => Self.IsAlive && Self.LimpArms == 0 && !Self.Crawling && Self.HeldBy == null && Self.Stunned <= 0f && Self.Floored <= 0f && (!Classes.InCombat || Ordered) && Classes.Weapons is not { Current: not Weapon.None }
         && !(Motor.IsRagdolling || Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing || Motor.IsFallen || Motor.IsCrawling);
 
     public Prop Find()
@@ -59,13 +63,23 @@ public partial class PropHands : Node
         Vector3 from = Self.Body.GlobalPosition;
         foreach (var node in GetTree().GetNodesInGroup(Prop.Group))
         {
-            if (node is not Prop { CanLift: true } prop || prop.LinearVelocity.LengthSquared() > 9f) continue;       // not out of the air
+            if (node is not Prop { CanLift: true } prop || (prop.Kind.Heavy && !Motor.FreeToAct) || prop.LinearVelocity.LengthSquared() > 9f) continue;       // not out of the air
             Vector3 to = prop.GlobalPosition - from, flat = to with { Y = 0f };
             float gap = flat.Length() - prop.Radius, side = flat.LengthSquared() > 0.01f ? Self.Facing.AngleTo(flat) : 0f;
             if (gap > Reach || to.Y - prop.Extent.Y > 1.9f || to.Y + prop.Extent.Y < -0.3f || (side > 1f && gap > 0.1f)) continue;
             if (gap + side * 0.8f >= least) continue;
             (best, least) = (prop, gap + side * 0.8f);
         }
+        return best;
+    }
+
+    // Somewhere to go and get one. Null when there is none this near
+    public Prop Nearest(float within)
+    {
+        Prop best = null;
+        if (Self.LimpArms > 0 || Self.Crawling) return null;       // couldn't pick it up
+        foreach (var node in GetTree().GetNodesInGroup(Prop.Group))
+            if (node is Prop { CanLift: true } prop && prop.GlobalPosition.DistanceTo(Self.Body.GlobalPosition) is var far && far < within) (best, within) = (prop, far);
         return best;
     }
 
@@ -86,20 +100,21 @@ public partial class PropHands : Node
 
     public void PutDown() => Let(Self.Body is CharacterBody3D body ? body.Velocity * 0.5f : Vector3.Zero, null);
 
-    // Lands on their head, or on whatever else is there
-    public bool Swing()
+    // Lands on their head, or on whatever else is there. Over: from above in both the arm and the prop, which seldom survives it
+    public bool Swing(bool over = false)
     {
         if (Held is not { Kind.Heavy: false } || IsThrowing || Classes.Striker.IsBusy || _taking < 0.6f) return false;
         var kind = Held.Kind;
-        float slow = 0.85f + kind.Mass * 0.05f;
-        _swing = new Strike(1.45f + kind.Length, 1.9f, kind.Blow * Self.Stats.ThrowPower * Prop.Rules.Hurt, 0.2f * slow, 0.34f * slow)
-            { Whole = true, Knockback = 2f + kind.Mass * 0.5f, Poise = 18f + kind.Mass * 4f, Stun = 0.35f, OnHit = _ => _wear = true };
+        float slow = (0.85f + kind.Mass * 0.05f) * (over ? 1.5f : 1f), hard = over ? 1.7f : 1f;
+        _swing = new Strike(1.45f + kind.Length, over ? 1.2f : 1.9f, kind.Blow * hard * Self.Stats.ThrowPower * Prop.Rules.Hurt, 0.2f * slow, 0.34f * slow)
+            { Whole = true, Knockback = 2f + kind.Mass * 0.5f, Poise = (18f + kind.Mass * 4f) * hard, Stun = 0.35f * hard, Floor = over && !(kind.Mass < 2f) ? 0.9f : 0f, OnHit = _ => _wear = over ? 2f : 0.9f };
         Classes.Striker.Begin(_swing);
-        _swing = Classes.Striker.Current;
+        (_swing, _over) = (Classes.Striker.Current, over);
         return true;
     }
 
-    private bool _wear;
+    private float _wear;        // of its own blow, that it takes itself
+    private bool _over;
 
     // At this point, or at what is being looked at
     public bool Throw(Vector3? at = null)
@@ -137,7 +152,7 @@ public partial class PropHands : Node
         // The bone attachment it hangs from goes with it
         if (IsInstanceValid(_anchor)) (_anchor.GetParent() as BoneAttachment3D ?? _anchor).QueueFree();
         _anchor = null;
-        (IsAiming, _swing) = (false, null);
+        (IsAiming, Raised, _swing) = (false, false, null);
     }
 
     private void Light(Prop prop)
@@ -157,16 +172,14 @@ public partial class PropHands : Node
         {
             if (!free || (Held.Kind.Heavy && !Motor.FreeToAct)) { PutDown(); return; }
             Held.GlobalPosition = Held.Skin.GlobalPosition;
-            if (_wear)
-            {
-                _wear = false;
-                if (Held.Wear(Held.Kind.Blow * 0.9f, Self.Facing * 3f)) return;
-            }
+            float worn = Held.Kind.Blow * _wear;
+            _wear = 0f;
+            if (Held.Wear(worn, Self.Facing * 3f)) return;
         }
-        Near = Held == null && free && Motor.FreeToAct && !Classes.Striker.IsBusy ? Find() : null;
-        Light(Prop.Rules.Glow && Listens ? Near : null);
+        Near = Held == null && free && (Motor.FreeToAct || Ordered) && !Classes.Striker.IsBusy ? Find() : null;
+        Light(Prop.Rules.Glow && (Listens || Ordered) && Classes.Pad == null ? Near : null);
         if (_throw > 0f && (_throw += dt) >= WindUp) { _throw = 0f; _follow = 1f; Fling(); }
-        if (Listens) Buttons(dt);
+        if (Listening) Buttons(dt); else IsAiming = false;
     }
 
     private void Buttons(float dt)
@@ -270,6 +283,13 @@ public partial class PropHands : Node
         Vector3 outAt = ahead * 0.9f - Vector3.Up * 0.05f - right * 0.05f, outWay = (ahead - right * 0.15f).Normalized();
         Vector3 pastAt = ahead * 0.5f - Vector3.Up * 0.35f - right * 0.6f, pastWay = (ahead * 0.35f - right - Vector3.Up * 0.3f).Normalized();
         _raise = Mathf.MoveToward(_raise, IsAiming || IsThrowing ? 1f : 0f, dt * 7f);
+        _screen = Mathf.MoveToward(_screen, Raised && !Classes.Striker.IsBusy ? 1f : 0f, dt * 8f);
+        if (_over)
+        {
+            (backAt, backWay) = (Vector3.Up * 0.8f + right * 0.1f - ahead * 0.1f, (Vector3.Up * 0.5f - ahead).Normalized());
+            (outAt, outWay) = (ahead * 0.85f + Vector3.Up * 0.05f, (ahead - Vector3.Up * 0.1f).Normalized());
+            (pastAt, pastWay) = (ahead * 0.6f - Vector3.Up * 0.55f, (ahead * 0.6f - Vector3.Up).Normalized());
+        }
         if (_swing != null && Classes.Striker.Current == _swing)
         {
             float time = Classes.Striker.Progress * (_swing.WindUp + _swing.Recover), t = time / _swing.WindUp, past = Mathf.Clamp((time - _swing.WindUp) / _swing.Recover, 0f, 1f);
@@ -283,6 +303,7 @@ public partial class PropHands : Node
             (at, way) = Between((at, way), (backAt + Vector3.Up * 0.25f, backWay), Mathf.SmoothStep(0f, 1f, _raise));
             if (IsThrowing) (at, way) = Between((at, way), (outAt + Vector3.Up * 0.25f, outWay), Mathf.SmoothStep(WindUp * 0.55f, WindUp, _throw));
         }
+        if (_screen > 0f) (at, way) = Between((at, way), (ahead * 0.62f - right * 0.1f - Vector3.Up * 0.1f, (Vector3.Up * 0.8f - right * 0.6f + ahead * 0.25f).Normalized()), Mathf.SmoothStep(0f, 1f, _screen));
         Ik.Right = new HandIK.Hand { Target = Shoulder(1) + at.LimitLength(0.96f) * _arm, Weight = _weight, Aim = way, Up = (Vector3.Up * 0.3f - ahead).Normalized(), AimWeight = _weight };
     }
 
@@ -308,6 +329,6 @@ public partial class PropHands : Node
     }
 
     // What the two buttons would do, for a panel. Empty when it is nothing
-    public string AttackText => Held != null ? Held.Kind.Heavy || IsAiming ? "Throw" : "Swing" : Near != null ? $"Pick up {Near.Kind.Name}" : "";
-    public string AimText => Held == null ? "" : IsAiming ? "" : "Aim, tap: put down";
+    public string AttackText => !Listening ? "" : Held != null ? Held.Kind.Heavy || IsAiming ? "Throw" : "Swing" : Near != null ? $"Pick up {Near.Kind.Name}" : "";
+    public string AimText => !Listening || Held == null ? "" : IsAiming ? "" : "Aim, tap: put down";
 }
