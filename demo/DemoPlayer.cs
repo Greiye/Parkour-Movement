@@ -193,14 +193,14 @@ public partial class DemoPlayer : CharacterBody3D
         });
     }
 
-    // Getting used to weapons. Kept through respawns and changes of class, gone on quitting
-    public WeaponFamiliarity Familiarity { get; } = new();
+    // Getting used to weapons. Kept through respawns, changes of class and the start menu, gone on quitting
+    public WeaponFamiliarity Familiarity { get; } = StartMenu.Practice ?? new();
     public static readonly Dictionary<string, string> WeaponNames = new()
     {
         [WeaponFamiliarity.Pistol] = "Pistol", [WeaponFamiliarity.Knife] = "Knife", [WeaponFamiliarity.Daggers] = "Daggers", [WeaponFamiliarity.Unarmed] = "Unarmed", [WeaponFamiliarity.Hammer] = "Hammer",
     };
 
-    public string NameOf(string weapon) => (Weapons.Items.Find(i => i.Id == weapon) is { Taken: true } ? "Taken " : "") + WeaponNames[WeaponFamiliarity.KindOf(weapon)];
+    public string NameOf(string weapon) => Weapons.Items.Find(i => i.Id == weapon) is { Made: not null } made ? made.Name : (Weapons.Items.Find(i => i.Id == weapon) is { Taken: true } ? "Taken " : "") + WeaponNames[WeaponFamiliarity.KindOf(weapon)];
 
     // Off leaves every weapon as it was made
     public bool UseFamiliarity
@@ -492,7 +492,7 @@ public partial class DemoPlayer : CharacterBody3D
             (Motor.IsOnPipe ? Say("On pipe: forward and back move, {jump} climbs on top, or leaps while moving, {slide} drops") : "") +
             (Motor.IsBalancing ? $"Balance [{Meter(Motor.Lean)}]\n" : "") +
             (Motor.IsRagdolling ? Say("Limp: {slide} tuck, {jump} spread, hold {ragdoll} to stay limp, let go to recover. {limb_left_hand}, {limb_right_hand}, {limb_left_leg}, {limb_right_leg} move one limb; a hand grabs what it reaches") : "") +
-            (Weapons.Current == Weapon.Pistol ? $"Pistol {(Weapons.IsReloading ? "reloading" : $"{Weapons.Ammo} / {Weapons.MagazineSize}")}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Knife ? $"{(Weapons.Item.Taken ? "Taken knife" : "Knives")} {(Weapons.InfiniteKnives ? "unlimited" : Weapons.Knives)}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Hammer ? $"Hammer   {FamiliarityText(WeaponInHand)}\n" : "") +
+            (Weapons.Current == Weapon.Pistol ? $"Pistol {(Weapons.IsReloading ? "reloading" : $"{Weapons.Ammo} / {Weapons.MagazineSize}")}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Knife ? $"{(Weapons.Item.Made != null ? Weapons.Item.Name : Weapons.Item.Taken ? "Taken knife" : "Knives")} {(Weapons.InfiniteKnives ? "unlimited" : Weapons.Knives)}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Hammer ? $"{Weapons.Item.Name}   {FamiliarityText(WeaponInHand)}\n" : "") +
             (Classes.Kit != null && UseFamiliarity ? $"{NameOf(WeaponInHand)}   {FamiliarityText(WeaponInHand)}\n" : "") +
             (SlowMotion.IsSlow ? "SLOW MOTION\n" : "") +
             $"Momentum {new string('|', Mathf.RoundToInt(Motor.Momentum * 20f))}\n" +
@@ -514,5 +514,5 @@ public partial class DemoPlayer : CharacterBody3D
         return new string(bar);
     }
 
-    private void Flash(string name) { _lastEvent = name; _eventTimer = 1.2f; }
+    public void Flash(string name) { _lastEvent = name; _eventTimer = 1.2f; }
 }

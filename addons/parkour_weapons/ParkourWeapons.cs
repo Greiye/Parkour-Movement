@@ -105,6 +105,7 @@ public partial class ParkourWeapons : Node3D
 
     private readonly List<ThrownKnife> _thrown = new();
     private Node3D _pistol, _knife, _hammer;
+    private MeshInstance3D _made;   // stands in for the knife or hammer when the one in hand has its own shape
     private OmniLight3D _flash;
     private AudioStreamPlayer3D _bang, _thunk;
     private AimCircle _circle;
@@ -145,6 +146,7 @@ public partial class ParkourWeapons : Node3D
         _pistol = WeaponModels.InHand(Skeleton, WeaponModels.Pistol());
         _knife = WeaponModels.InHand(Skeleton, WeaponModels.Knife());
         _hammer = WeaponModels.InHand(Skeleton, WeaponModels.Hammer());
+        _made = (MeshInstance3D)WeaponModels.InHand(Skeleton, new MeshInstance3D { Name = "Made" });
         _knifeGrip = _knife.Transform;
     }
 
@@ -216,7 +218,7 @@ public partial class ParkourWeapons : Node3D
         foreach (var knife in _thrown.ToArray()) if (knife.Item == item) { _thrown.Remove(knife); if (IsInstanceValid(knife)) knife.Take(); }
     }
 
-    private int MostOf(WeaponItem item) => item.Taken || item.Slot != Weapon.Knife ? 1 : KnivesCarried;
+    private int MostOf(WeaponItem item) => item.Taken || item.Made != null || item.Slot != Weapon.Knife ? 1 : KnivesCarried;
 
     private float Handling => Familiarity?.Time(IdInHand) ?? 1f;
     private float Power => Familiarity?.Damage(IdInHand) ?? 1f;
@@ -269,7 +271,7 @@ public partial class ParkourWeapons : Node3D
     {
         _swing = kind;
         _swingTime = 0f;
-        _swingLength = Motor.ScaleDuration(seconds) * Handling;
+        _swingLength = Motor.ScaleDuration(seconds) * Handling * (Item?.Made?.Pace ?? 1f);
         _released = _taught = false;
         _struck.Clear();
     }
@@ -367,8 +369,11 @@ public partial class ParkourWeapons : Node3D
         float dt = (float)delta;
         bool shown = IsShown;
         _pistol.Visible = shown && Current == Weapon.Pistol;
-        _knife.Visible = shown && Current == Weapon.Knife && !(_swing == 4 && _released);
-        _hammer.Visible = shown && Current == Weapon.Hammer;
+        var made = Item?.Made;
+        bool inHand = shown && !(_swing == 4 && _released);
+        _knife.Visible = inHand && made == null && Current == Weapon.Knife;
+        _hammer.Visible = shown && made == null && Current == Weapon.Hammer;
+        if (_made.Visible = inHand && made != null) (_made.Mesh, _made.Transform) = (made.Mesh, Current == Weapon.Knife ? _knife.Transform : _knifeGrip);
         ShowCircle();
 
         bool up = shown && _reload <= 0f && (IsAiming || (Current == Weapon.Pistol && _hot > 0f));
@@ -585,9 +590,12 @@ public partial class ParkourWeapons : Node3D
         {
             Vector3 ahead = -Camera.GlobalBasis.Z, from = Shoulder;
             Vector3 way = _swing == 3 ? ahead : SlashWay(Mathf.SmoothStep(0.15f, 0.75f, t), ahead, Camera.GlobalBasis.X, Camera.GlobalBasis.Y);
-            if (Cast(from, from + way * (Current == Weapon.Hammer ? HammerReach : KnifeReach), out Vector3 point, out Vector3 normal, out GodotObject what) && _struck.Add(what))
+            var made = Item?.Made;
+            if (Cast(from, from + way * (made?.Reach ?? (Current == Weapon.Hammer ? HammerReach : KnifeReach)), out Vector3 point, out Vector3 normal, out GodotObject what) && _struck.Add(what))
             {
-                if (Strike(what, (Current == Weapon.Hammer ? HammerDamage : _swing == 3 ? StabDamage : SlashDamage) * Power, point, way)) Teach(true);
+                float damage = Current == Weapon.Hammer ? made?.Swing ?? HammerDamage : _swing == 3 ? made?.Stab ?? StabDamage : made?.Swing ?? SlashDamage;
+                if (Strike(what, damage * Power, point, way)) Teach(true);
+                made?.Struck?.Invoke(what);
                 Mark(point, normal);
                 Thunk(point);
             }
@@ -618,7 +626,7 @@ public partial class ParkourWeapons : Node3D
         float time = Mathf.Min(way.Length() / ThrowSpeed, 1f);
         var knife = new ThrownKnife
         {
-            Owner_ = this, Item = Item, Damage = ThrowDamage * Power,
+            Owner_ = this, Item = Item, Damage = (Item.Made?.Throw ?? ThrowDamage) * Power,
             // Lobbed just enough to land where it is aimed
             Velocity = way.Normalized() * ThrowSpeed + Vector3.Up * 0.5f * ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle() * time,
         };
@@ -633,7 +641,9 @@ public partial class ParkourWeapons : Node3D
     internal void KnifeLanded(ThrownKnife knife)
     {
         Thunk(knife.GlobalPosition);
-        if (knife.IsStuck) KnifeStuck?.Invoke();
+        if (!knife.IsStuck) return;
+        KnifeStuck?.Invoke();
+        knife.Item?.Made?.Struck?.Invoke(null);
     }
 
     private void GainKnife(WeaponItem item) => item.Count = Mathf.Min(item.Count + 1, MostOf(item));
