@@ -87,7 +87,7 @@ public partial class CalledShotTest : Node
                 Vector3 mark = Foe.PointOn(zone);
                 if (hand.GlobalPosition.DistanceTo(mark) is var gap && gap < near) (near, off) = (gap, Mathf.RadToDeg((hand.GlobalPosition - shoulder.GlobalPosition).AngleTo(mark - shoulder.GlobalPosition)));
             }
-            Check($"A punch at the {Wounds.Name(zone)}", Foe.LastHit == zone && Foe.Wounds.Health(zone) < 1f && off < 14f, $"{Foe.LastHit}, the arm {off:0} degrees off");
+            Check($"A punch at the {Wounds.Name(zone)}", Foe.LastHit == zone && Foe.Wounds.Health(zone) < 1f && off < 14f, $"{Foe.LastHit}, the arm {off:0} degrees off, the fist {near:0.00} m away");
         }
     }
 

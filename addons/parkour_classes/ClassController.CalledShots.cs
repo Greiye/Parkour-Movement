@@ -105,15 +105,17 @@ public partial class ClassController
         if (next != from) PartCalled?.Invoke(next);
     }
 
-    // How the upper body leans: the class's own, and down after a blow that goes for the legs
+    // How the upper body leans: the class's own, in behind a called blow, and down after one that goes for the legs
     public BodyLean Lean
     {
         get
         {
             var own = Kit?.Lean ?? default;
-            if (Striker.Current is not { Clip: null, Whole: false, Both: false, On: null } strike || ZoneFor(false, strike.Left) is not (BodyZone.LeftLeg or BodyZone.RightLeg)) return own;
+            if (Striker.Current is not { Clip: null, Whole: false, Both: false, On: null } strike) return own;
+            bool low = ZoneFor(false, strike.Left) is BodyZone.LeftLeg or BodyZone.RightLeg;
+            if (!low && (Called == null || BlowPoint(strike) == null)) return own;
             float time = Striker.Progress * (strike.WindUp + strike.Recover);
-            return own + new BodyLean(0f, 0.6f, 0f, 0.24f) * (Mathf.SmoothStep(0f, Mathf.Max(strike.WindUp, 0.05f), time) * (1f - Mathf.SmoothStep(strike.WindUp + strike.Recover * 0.3f, strike.WindUp + strike.Recover, time)));
+            return own + (low ? new BodyLean(0f, 0.6f, 0f, 0.24f) : new BodyLean(0f, 0.32f, strike.Left ? 0.35f : -0.35f, 0.03f)) * (Mathf.SmoothStep(0f, Mathf.Max(strike.WindUp, 0.05f), time) * (1f - Mathf.SmoothStep(strike.WindUp + strike.Recover * 0.3f, strike.WindUp + strike.Recover, time)));
         }
     }
 

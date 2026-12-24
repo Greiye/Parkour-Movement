@@ -13,7 +13,7 @@ public partial class PartGlow : Node
 
     private readonly ShaderMaterial _light = new() { Shader = new Shader { Code = """
         shader_type spatial;
-        render_mode unshaded, blend_add, shadows_disabled;
+        render_mode unshaded, blend_add, shadows_disabled, depth_test_disabled;     // seen past the player, who stands in front of them
         uniform vec3 color : source_color;
         uniform float strength;
         // Along the edges, so what is under it can still be seen
