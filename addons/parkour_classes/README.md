@@ -134,17 +134,28 @@ In your own game: `Sword` is a node with `Steering`, `Steer`, `Swing`, `Break` a
 
 ## Wrestling
 
-Where you aim is what you grab: level for the torso, up for the head, down for the wrists, further down for the ankles.
+Where you aim is what you grab: level for the torso, up for the head, down for the wrists, further down for the ankles. In the demo that part of them lights up (`demo/GrabGlow.cs`) while the grab would connect, from `GrapplerKit.Grabbable`.
 
 | | X | Y | RB | LB | RT |
 |---|---|---|---|---|---|
 | Torso | Throw | Slam | Suplex | Spinebuster | Lift overhead |
-| Head | Headbutt | Snapdown | Headlock takeover | | Ram ahead, into a wall |
+| Head | Headbutt | Snapdown | Headlock takeover | Face into the table, rail or wall ahead | Ram ahead, into a wall |
 | Wrists | Whip into walls and people | Arm drag, to their back | | Take the weapon | |
 | Ankles | Giant swing, X again lets go | | | | |
+| Overhead | Hurl | Slam | Powerbomb | | |
 | On the ground | Punch | Elbow | Next position | Pull them up | Take the back |
 
-B lets go or stands up, and LT pins. Grabbing the ankles takes them off their feet and drags them.
+Whoever you hold on their feet, or by the ankles, trails behind you as you walk. Flick the right stick to yank them that way; pushed slowly it still turns the camera. With a mouse, hold the middle button or Ctrl and flick.
+Your Strength against their `Weight` sets how far and fast (`Hold.Haul`). A wall, a prop or another person in the way hurts and staggers them.
+
+Holding LT on the torso leans on them, and what is ahead decides how (`Hold.Press.cs`, `Hold.Pressed`):
+- A wall: held against it by the collar. X punches the body, Y slams.
+- A drop of `Hold.EdgeDrop` or more: hung out over it. Let go of LT to pull them back, X or B drops them.
+- Neither: a plain pin.
+- From behind: a human shield. Blows from ahead land on them (`Combatant.Cover`). LT with their wrists in hand turns them into it.
+- With RT held too: shaken. They drop their weapon first, then give up. A wall, a drop, low health, Charisma and `Hold.ShakeTime` all bear on how soon.
+
+B lets go or stands up. Grabbing the ankles takes them off their feet and drags them.
 Keep the button of a takedown held to go down with them: half guard, then side control, then full mount. When they buck you off you drop to half guard, and from there they get out.
 No chokes and no joint locks.
 
@@ -153,6 +164,7 @@ No chokes and no joint locks.
 ## Being held and thrown
 
 `Combatant.HeldPose` and `HeldPoseWeight` say where the model of someone being held goes, `HeldClip` how it lies, `Floored` how long they stay down and `FaceDown` which way up.
+`Lean` tips the model as they are dragged and yanked: put its transform through `Leaning`.
 `demo/CombatDummy.cs` shows how to follow them.
 
 ## Weight

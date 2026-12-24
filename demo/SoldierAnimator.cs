@@ -580,7 +580,9 @@ public partial class SoldierAnimator : Node
         _strafe = 0f;
         if (!mantling && !motor.IsFlipping && !motor.IsHandstanding && !motor.IsRolling && !motor.IsWallRunning && !motor.IsSliding && !motor.IsWallJumping && firstPerson)
         {
-            Vector3 way = Player.GlobalBasis.Inverse() * velocity;
+            // Someone held may have swung off to one side: turned to them, with the legs still going the way it walks
+            float aside = Wrestled is { Victim: not null } hold ? Player.Classes.Self.Facing.SignedAngleTo(hold.Toward, Vector3.Up) : 0f;
+            Vector3 way = (Player.GlobalBasis.Inverse() * velocity).Rotated(Vector3.Up, -aside);
             _backward = speed > 0.5f && way.Z > 0.1f && Player.IsOnFloor();
             float turn = speed < 0.5f ? 0f : Mathf.Atan2(way.X, -way.Z);
             if (_backward) turn = Mathf.Wrap(turn + Mathf.Pi, -Mathf.Pi, Mathf.Pi);
@@ -588,7 +590,7 @@ public partial class SoldierAnimator : Node
             else if (!_backward && Player.IsOnFloor() && !motor.IsCrouching && speed > 0.15f && speed < (strafed != 0f ? 3f : 2.6f) && Mathf.Abs(turn) > 1f) (_strafe, turn) = (Mathf.Sign(turn), 0f);
             turn = Mathf.Clamp(turn, _backward ? -0.5f : -0.8f, _backward ? 0.5f : 0.8f);
             Upper.Square = turn;
-            _yaw = Mathf.LerpAngle(_yaw, Mathf.Pi - turn, 1f - Mathf.Exp(-TurnSpeed * dt));
+            _yaw = Mathf.LerpAngle(_yaw, Mathf.Pi - turn + aside, 1f - Mathf.Exp(-TurnSpeed * dt));
             return;
         }
         bool drifting = !Player.IsOnFloor() && !mantling && !motor.IsFlipping && !motor.IsWallRunning && !motor.IsWallJumping && !motor.IsVaulting && motor.AirFacing != Vector3.Zero;
