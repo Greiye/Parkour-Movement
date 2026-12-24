@@ -5,7 +5,8 @@ using ParkourWeapons;
 
 namespace ParkourClasses;
 
-// Fights with whatever is around. Bare-handed that is the walls, the furniture and other people: everything it does sends someone into something.
+// Fights with whatever is around. A bottle, a chair or a barrel is picked up, swung, smashed, hidden behind and thrown.
+// Bare-handed it is the walls, the tables and other people: everything it does sends someone into something.
 public partial class BrawlerKit : ClassKit
 {
     public override ClassDefinition Definition { get; } = new("Brawler", 9, 1f, MoveSet.Climbing | MoveSet.Parkour, [], 120f, 1.2f)
@@ -33,7 +34,10 @@ public partial class BrawlerKit : ClassKit
     private readonly Hold _hold = new();
     public override Hold Hold => _hold;
     private bool Holding => _hold.Victim != null;
-    public override bool HandsFull => Holding;
+    private PropHands Props => Host?.Props;
+    private Prop Armed => Props?.Held;
+    public override bool UsesProps => true;
+    public override bool HandsFull => Holding || Armed != null;
     public override bool BlocksJump => Holding;
     public override bool TriggersInMotion => true;
     public override string WeaponInHand => Fists;
@@ -47,7 +51,7 @@ public partial class BrawlerKit : ClassKit
     private bool InMotion => !Host.Motor.FreeToAct || !Self.Body.IsOnFloor();
     private bool Hanging => Host.Motor.IsOnLedge;
 
-    public override string Label(PadSlot slot) => (slot, Holding) switch
+    public override string Label(PadSlot slot) => Armed is { } prop && ArmedLabel(slot, prop) is { } text ? text : (slot, Holding) switch
     {
         (PadSlot.X, true) => "Headbutt",
         (PadSlot.Y, true) => _hold.CanSmash ? "Face smash" : "Knee",
@@ -60,29 +64,32 @@ public partial class BrawlerKit : ClassKit
         (PadSlot.Y, _) => WallBehind(out _) ? "Off the wall" : "Haymaker",
         (PadSlot.B, _) => "Boot",
         (PadSlot.RB, _) => "Dodge roll",
-        (PadSlot.LB, _) => "Grab: scruff",
+        (PadSlot.LB, _) => InReach() is { } near ? $"Pick up {near.Kind.Name}" : "Grab: scruff",
         (PadSlot.LT, _) => Hanging ? "Pull them off" : InMotion ? "Flying boot" : "Guard (hold)",
-        (PadSlot.RT, _) => Hanging ? "Pull them off" : InMotion ? "Diving tackle" : "Shoulder rush",
+        (PadSlot.RT, _) => Hanging ? "Pull them off" : InMotion && Props?.Near is { } near ? $"Snatch {near.Kind.Name}" : InMotion ? "Diving tackle" : "Shoulder rush",
         _ => "",
     };
 
     public override PadLayer[] Sheet { get; } =
     [
         PadLayer.Of("", "In combat", (PadSlot.X, "Wild swing"), (PadSlot.Y, "Haymaker. Back to a wall: off the wall"), (PadSlot.B, "Boot, into a wall or a person"), (PadSlot.RB, "Dodge roll"),
-            (PadSlot.LB, "Grab: scruff"), (PadSlot.LT, "Guard (hold)"), (PadSlot.RT, "Shoulder rush, into a wall")),
-        PadLayer.Of("Motion", "in a parkour move", (PadSlot.LT, "Flying boot. From a ledge: pull them off"), (PadSlot.RT, "Diving tackle. From a ledge: pull them off")),
+            (PadSlot.LB, "Grab: scruff. By a prop: pick it up"), (PadSlot.LT, "Guard (hold)"), (PadSlot.RT, "Shoulder rush, into a wall")),
+        PadLayer.Of("Motion", "in a parkour move", (PadSlot.LT, "Flying boot. From a ledge: pull them off"), (PadSlot.RT, "Diving tackle. By a prop: snatch it. From a ledge: pull them off")),
+        PadLayer.Of("Armed", "a prop in the hands", (PadSlot.X, "Swing it"), (PadSlot.Y, "Smash it over them. A heavy one: slam it down"), (PadSlot.B, "Boot"), (PadSlot.RB, "Dodge roll"),
+            (PadSlot.LB, "Put down"), (PadSlot.LT, "Hide behind it (hold)"), (PadSlot.RT, "Throw it, also in a parkour move")),
         PadLayer.Of("Holding", "someone by the scruff", (PadSlot.X, "Headbutt"), (PadSlot.Y, "Face smash, at a table, rail, car or wall. Knee, away from them"), (PadSlot.B, "Boot them off"),
             (PadSlot.RB, "Throw"), (PadSlot.LB, "Let go"), (PadSlot.RT, "Bum's rush, head first")),
     ];
     public override string SheetNote => "Two swings and then the haymaker lands it much sooner. Swinging and rushing don't stop for light blows.";
 
-    public override string Status => Holding ? $"Holding {_hold.HeldFor:0.0}/{_hold.LongestHold:0} s" : $"String XXY: {new string('X', _swings)}{(WallBehind(out _) ? "   WALL BEHIND" : "")}";
+    public override string Status => Holding ? $"Holding {_hold.HeldFor:0.0}/{_hold.LongestHold:0} s" : Armed is { } prop ? $"{prop.Kind.Name}: {Mathf.CeilToInt(prop.Health / prop.Kind.Health * 100f)}% whole" : $"String XXY: {new string('X', _swings)}{(WallBehind(out _) ? "   WALL BEHIND" : "")}";
 
     public override void Equip()
     {
         _hold.Fighter = Self;
         _hold.Released += Host.ApplyMoves;
         Host.AddChild(_hold);
+        Self.Screen = Hidden;
     }
 
     public override void Unequip()
@@ -90,7 +97,7 @@ public partial class BrawlerKit : ClassKit
         _hold.Released -= Host.ApplyMoves;
         _hold.QueueFree();
         Host.RemoveChild(_hold);
-        Self.Armour = 0f;
+        (Self.Armour, Self.Screen) = (0f, null);
     }
 
     public override void Exit()
@@ -98,6 +105,7 @@ public partial class BrawlerKit : ClassKit
         _hold.Release();
         (_swings, _stringLeft, _rush, _sent, _caught, _booted) = (0, 0f, 0f, 0f, null, null);
         (Self.Armour, Self.Guarding) = (0f, false);
+        if (Props != null) Props.Raised = false;
     }
 
     public override void Tick(float dt, Vector3 wishDir)
@@ -109,8 +117,10 @@ public partial class BrawlerKit : ClassKit
         if (Holding) { WhileHolding(wishDir); return; }
         if (_rush > 0f) { Rushing(dt); return; }
         if (Dodge("brawl_dodge", wishDir, d => Host.Motor.TryDodgeRoll(d, 3.5f), 0.24f)) return;
+        if (Armed != null) { WhileArmed(); return; }
         if (InMotion && CanActAnywhere)
         {
+            if (!Hanging && Props?.Near is { } near && Pressed("brawl_rush")) { PickUp(near); return; }
             bool boot = Pressed("brawl_guard");
             if (boot || Pressed("brawl_rush")) { if (Hanging) PullOff(); else if (boot) FlyingBoot(); else DivingTackle(); return; }
         }
@@ -120,12 +130,13 @@ public partial class BrawlerKit : ClassKit
         if (Pressed("brawl_swing")) WildSwing();
         else if (Pressed("brawl_haymaker")) { if (WallBehind(out var off)) OffTheWall(off); else ThrowHaymaker(); }
         else if (Pressed("brawl_boot")) KickAway();
-        else if (Pressed("brawl_grab")) GrabScruff();
+        else if (Pressed("brawl_grab")) { if (InReach() is { } prop) PickUp(prop); else GrabScruff(); }
         else if (Pressed("brawl_rush")) StartRush();
     }
 
     // Every move below stands alone: it checks and pays for itself, so it can be handed to any class.
-    // What they share: the string (swing, haymaker), Send (boot, rush, off the wall) and the Hold (everything done to someone held).
+    // What they share: the string (swing, haymaker), Send (boot, rush, off the wall) the Hold (everything done to
+    // someone held) and PropHands (everything done with a prop).
 
     private void WildSwing()
     {
@@ -145,6 +156,61 @@ public partial class BrawlerKit : ClassKit
 
     private void GrabScruff() => Striker.Begin(Scruff with { OnHit = Seize });
 
+    // With a prop. It wears with every blow that it lands or stops, until it breaks
+
+    // A person right in front goes first
+    private Prop InReach() => Props?.Near is { } near && Striker.Reached(Scruff).Count == 0 ? near : null;
+
+    private string ArmedLabel(PadSlot slot, Prop prop) => slot switch
+    {
+        PadSlot.X => prop.Kind.Heavy ? "" : $"Swing {prop.Kind.Name}",
+        PadSlot.Y => prop.Kind.Heavy ? "Slam down" : "Smash over them",
+        PadSlot.LB => "Put down",
+        PadSlot.LT when !InMotion => $"Hide behind {prop.Kind.Name}",
+        PadSlot.RT => $"Throw {prop.Kind.Name}",
+        _ => null,
+    };
+
+    private void WhileArmed()
+    {
+        bool heavy = Armed.Kind.Heavy;
+        if (InMotion && CanActAnywhere)
+        {
+            if (Pressed("brawl_rush")) ThrowProp();
+            else if (Pressed("brawl_guard")) FlyingBoot();
+            return;
+        }
+        Self.Guarding = Props.Raised = Held("brawl_guard") && Host.CanAct;
+        if (!Host.CanAct || Props.IsThrowing) return;
+        if (Pressed("brawl_rush")) ThrowProp();         // out from behind it too
+        else if (Self.Guarding) return;
+        else if (Pressed("brawl_grab")) Props.PutDown();
+        else if (Pressed("brawl_haymaker")) { if (heavy) SlamProp(); else SmashProp(); }
+        else if (!heavy && Pressed("brawl_swing")) SwingProp();
+        else if (Pressed("brawl_boot")) KickAway();
+    }
+
+    private void PickUp(Prop prop)
+    {
+        var motor = Host.Motor;
+        if (!Props.Take(prop) || !motor.IsSliding) return;
+        motor.Launch((Self.Body.Velocity with { Y = 0f }) * 0.8f + Vector3.Up * 2f);     // up with it, or it would be dropped lying down
+        motor.TryStand();
+    }
+    private void SwingProp() { if (Self.Stamina >= 5f && Props.Swing()) Self.Spend(5f); }
+    private void SmashProp() { if (Self.Stamina >= 12f && Props.Swing(over: true)) Self.Spend(12f); }
+    private void ThrowProp() { if (Self.Stamina >= 9f && Props.Throw()) Self.Spend(9f); }
+    private void SlamProp() { if (Self.Stamina >= 12f && Props.Throw(Self.Body.GlobalPosition + Self.Facing * 1.2f)) Self.Spend(12f); }
+
+    // Whatever it stops, it takes itself
+    private bool Hidden(HitInfo hit)
+    {
+        if (!Self.Guarding || Armed is not { } prop) return false;
+        prop.Wear(hit.Damage, hit.Direction * 3f);
+        Host.Sound("clang", Area.Middle(Self), -6f, 0.6f);
+        return true;
+    }
+
     // Boots, throws and rushes: what someone is sent into hurts more than the boot did
 
     private void Send(Combatant foe) => (_booted, _sent, _sentWay) = (foe, Flying, ((foe.Body.GlobalPosition - Self.Body.GlobalPosition) with { Y = 0f }).Normalized());
@@ -161,7 +227,7 @@ public partial class BrawlerKit : ClassKit
     private bool Meets(Combatant foe, Vector3 way)
     {
         Vector3 middle = Area.Middle(foe);
-        if (Area.Ray(Self, middle, middle + way * (foe.Radius + 0.35f), out _, out var normal, out _) && Mathf.Abs(normal.Y) < 0.6f) { Crash(foe, way, 14f, 1.3f); return true; }
+        if (Area.Ray(Self, middle, middle + way * (foe.Radius + 0.35f), out var at, out var normal, out var what) && Mathf.Abs(normal.Y) < 0.6f) { ParkourClasses.Prop.Rammed(what, 50f, at, way); Crash(foe, way, 14f, 1.3f); return true; }
         foreach (var other in Host.Foes(9f))
         {
             Vector3 to = (other.Body.GlobalPosition - foe.Body.GlobalPosition) with { Y = 0f };
@@ -317,6 +383,7 @@ public partial class BrawlerKit : ClassKit
     protected override string WhyNot(string action) => action switch
     {
         "brawl_guard" when Holding => "Both hands are busy",
+        "brawl_swing" when Armed is { Kind.Heavy: true } heavy => $"The {heavy.Kind.Name} is too heavy to swing",
         _ => "",
     };
 }

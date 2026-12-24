@@ -43,6 +43,7 @@ public abstract class ClassKit
     public virtual Hold Hold => null;                   // for a class that takes hold of people
     public virtual bool HandsFull => false;             // holding someone, so there is no hand for a sword
 
+    public virtual bool UsesProps => false;             // fights with what it picks up, and gives PropHands its orders in combat
     public virtual bool TriggersInMotion => false;      // LT and RT stay the class's during every parkour move
     public virtual KitPose Pose => default;             // what the arms are doing, beyond striking
     public virtual bool Aims => Pose.Kind is KitPoseKind.Bow or KitPoseKind.Cast or KitPoseKind.CastBoth;     // shows where a shot would go

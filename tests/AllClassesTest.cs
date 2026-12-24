@@ -266,6 +266,73 @@ public partial class AllClassesTest : Node
         await Press("brawl_rush", 60);
         Check("Hanging, pulls them off the edge", hung && said == "Pull them off" && Foe.Body.GlobalPosition.Y < 1f, $"{said}, foe at {Foe.Body.GlobalPosition - Open}");
         ledge.QueueFree();
+
+        // With props
+        var kit = Kit<BrawlerKit>();
+        var hands = _player.PropHands;
+        async Task<Prop> With(PropKind kind, float foe)
+        {
+            hands.PutDown();
+            foreach (var old in GetTree().GetNodesInGroup(Prop.Group)) if (old is Prop p && p.GlobalPosition.DistanceTo(Open) < 6f) p.QueueFree();
+            await Face(Vector3.Forward * 6f);
+            var prop = Prop.Spawn(_scene, kind, Open + Vector3.Forward * 0.9f);
+            await Frames(12);
+            said = kit.Label(PadSlot.LB);
+            await Press("brawl_grab", 25);
+            Foe.Body.GlobalPosition = Open + Vector3.Forward * foe;
+            await Frames(3);
+            return prop;
+        }
+        bool Whole(Prop p) => IsInstanceValid(p) && !p.IsBroken;
+        var chair = await With(PropKind.Chair, 1.6f);
+        Check("Picks up a chair in the stance", said == "Pick up chair" && hands.Held == chair && Classes.InCombat, said);
+        await Press("brawl_swing", 45);
+        Check("Swings it", Dealt > 14f && Whole(chair) && chair.Health < chair.Kind.Health, $"{Dealt}, {(Whole(chair) ? chair.Health : 0f)} of {PropKind.Chair.Health} left");
+        await Press("brawl_boot", 45);
+        Check("Boots with it in hand", hands.Held == chair && Dealt > 22f, $"{Dealt}");
+        await Press("brawl_grab", 20);
+        Check("Puts it down", hands.Held == null && Whole(chair), $"{chair.GlobalPosition - Open}");
+
+        chair = await With(PropKind.Chair, 1.6f);
+        await Press("brawl_haymaker", 60);
+        Check("Smashes it over them", Dealt > 28f && !Whole(chair) && Foe.Floored > 0f, $"{Dealt}, floored {Foe.Floored:0.0}");
+
+        foreach (var kind in new[] { PropKind.Bottle, PropKind.Stool, PropKind.Barrel })
+        {
+            var prop = await With(kind, 4.5f);
+            said = kit.Label(PadSlot.RT);
+            await Press("brawl_rush", 60);
+            Check($"Throws a {kind.Name}", said == $"Throw {kind.Name}" && hands.Held == null && Dealt > kind.Blow * 0.5f, $"{Dealt}");
+        }
+        var crate = await With(PropKind.Crate, 1.7f);
+        await Press("brawl_swing", 20);
+        bool still = hands.Held == crate;
+        await Press("brawl_haymaker", 60);
+        Check("A crate is slammed down, never swung", still && hands.Held == null && Dealt > 10f, $"{Dealt}");
+
+        crate = await With(PropKind.Crate, 3f);
+        Hold("brawl_guard");
+        await Frames(15);
+        float own = Self.Health, was = crate.Health;
+        var blow = new HitInfo { Source = Foe, Direction = Vector3.Back, Damage = 20f };
+        var stopped = Self.Take(blow);
+        bool kept = Self.Health == own && Whole(crate) && crate.Health < was;
+        for (int i = 0; i < 3; i++) Self.Take(blow);
+        await Frames(2);
+        Check("Hides behind a crate until it breaks", stopped == HitResult.Blocked && kept && !Whole(crate) && hands.Held == null, $"{stopped}, health {own} to {Self.Health}");
+        Free();
+
+        // Nobody about, and out of a parkour move
+        chair = await With(PropKind.Chair, 30f);
+        await Press("brawl_swing", 45);
+        await Press("brawl_haymaker", 60);
+        bool lasts = Whole(chair) && hands.Held == chair;
+        await Press("brawl_rush", 40);
+        Check("Swings, smashes and throws at nobody", lasts && hands.Held == null, $"kept until thrown {lasts}");
+        var bottle = Prop.Spawn(_scene, PropKind.Bottle, Open + new Vector3(0.5f, 0f, -9.9f));
+        await SlideAt("brawl_rush", 5f);
+        Check("Snatches a bottle in a slide", hands.Held?.Kind == PropKind.Bottle && _wasRunning, $"{hands.Held?.Kind.Name}, bottle at {(IsInstanceValid(bottle) ? bottle.GlobalPosition - Open : default)}, player {_player.GlobalPosition - Open}");
+        hands.PutDown();
     }
 
     // Something solid to send people into, placed from Open

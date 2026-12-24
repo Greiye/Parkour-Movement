@@ -24,7 +24,7 @@ public partial class DemoPlayer
     // Afresh, in a row across from where the player starts
     public void SpawnFoes()
     {
-        foreach (var foe in _foes) if (IsInstanceValid(foe)) foe.QueueFree();
+        foreach (var foe in _foes) if (IsInstanceValid(foe)) { foe.Classes.Props?.PutDown(); foe.QueueFree(); }
         _foes.Clear();
         if (!_foesOn) return;
         var squad = new EnemySquad(FoeTuning);
