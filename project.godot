@@ -317,7 +317,7 @@ camera_view={
 "resource_local_to_scene": false,
 "resource_name": "",
 "device": -1,
-"button_index": 8,
+"button_index": 4,
 "pressure": 0.0,
 "pressed": true,
 "script": null
