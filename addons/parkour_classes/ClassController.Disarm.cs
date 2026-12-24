@@ -41,7 +41,7 @@ public partial class ClassController
             what = prop == KitProp.None ? WeaponFamiliarity.KindOf(Kit.WeaponInHand) : prop.ToString().ToLower();
             Weapons?.Draw(Weapon.None);
             Disarmed = PickUpTime;
-            if (prop != KitProp.None) KitProps.Fling(prop, this, PickUpTime);
+            KitProps.Fling(Kit, this, PickUpTime);
         }
         Striker.Cancel();
         Self.Guarding = false;

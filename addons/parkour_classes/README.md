@@ -1,6 +1,6 @@
 # Parkour classes
 
-Twenty-two classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Taekwondo, Capoeirista, Brawler, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Stick Fighter, Grappler, Jiu-Jitsu Fighter, Gunslinger and Shieldbearer. Each plays differently on the same pad.
+Twenty-three classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Taekwondo, Capoeirista, Brawler, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Stick Fighter, Grappler, Jiu-Jitsu Fighter, Gunslinger, Shieldbearer and Staff Fighter. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -61,6 +61,16 @@ The newer classes. LT and RT work in every move but limb climbing and going limp
 | RT | Scissor takedown: flies in at the legs. In a parkour move: kick | | |
 
 Any other button pressed in a cartwheel comes out as it ends, quicker and harder.
+
+| Button | Staff Fighter |
+|---|---|
+| X | Long sweep, side to side. The third knocks back |
+| Y | Overhead smash. In the air: drop smash |
+| B | Low sweep: takes the legs. In the air: vault kick |
+| RB | Dodge roll |
+| LB | Whirl: all round |
+| LT | Block (hold). In the air or a parkour move: spinning guard |
+| RT | Pole vault, out of any parkour move too |
 
 | Button | Brawler | Brawler, holding someone | Brawler, with a prop |
 |---|---|---|---|
@@ -129,6 +139,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Jiu-Jitsu Fighter | 10 | 105 | Climbs, vaults, slides, no wall tricks | Gets them down, then breaks an arm or a leg, or chokes them out |
 | Gunslinger | 11 | 90 | Everything | Shoots in every move; dives; slows time in the middle of one |
 | Shieldbearer | 8 | 125 | Everything | A raised shield stops blows and shots where it is held. Thrown, it glances from foe to foe and flies home |
+| Staff Fighter | 12 | 105 | Everything | A long staff in both hands: wide sweeps, and pole vaults out of any parkour move |
 
 The Boxer and Taekwondo, past what the Monk has:
 
@@ -195,6 +206,7 @@ Shoves, bashes, cries, grabs and throws teach nothing.
 | Stick Fighter | Sticks x1.5 |
 | Grappler, Brawler | Unarmed x1.5 |
 | Gunslinger | Handguns x1.5 |
+| Staff Fighter | Staffs x1.5 |
 
 ## Pushing
 
@@ -271,6 +283,12 @@ A move of a class can go through the same blade: `Sword.Do(from, work)` is a cut
 | RT | Step-in cut. Within 0.9 s of a block, parry or beat: riposte, twice as fast and 1.8 times the damage | Running slash | Draw the sword |
 
 `DuelistKit.Rules` has the numbers, and the demo a slider for each under **Duelist**. The Fighter uses the sword as anyone does; what stands on these buttons is the Duelist's alone.
+
+## Pole vaults
+
+RT plants the staff and goes up `StaffFighterKit.VaultHeight` metres (3), toward the stick: from a stand, a run, a slide, an obstacle, a bar, a pole, a zip line or a wall climb. From a wall run it goes off the wall, from a ledge straight up and over. In the air it needs ground close under the feet, so vaults chain one into the next.
+It leaves the body flying as after any jump, so ledges, walls and bars catch it. `VaultDistance` scales the speed forward, and `VaultFromMoves` turned off leaves only vaults from the ground; all three are in the demo's pause menu under Combat.
+`StaffArms` draws a staff in the hands of anyone whose kit is an `IStaffUser`.
 
 ## Music
 

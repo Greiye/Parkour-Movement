@@ -148,7 +148,8 @@ public partial class StickFighterTest : Node
             if (name == "Monk") Check("Monk: fists are nothing to take", !armed && foe.Classes.Disarmed <= 0f, $"{armed}");
             else
             {
-                Check($"{name}: weapon knocked away", armed && foe.Classes.Disarmed > 0f && !foe.Classes.CanAct, $"{foe.Classes.Disarmed:0.0} s, {Notice}");
+                // The Duelist's is a real sword, gone from the hip as any other is
+                Check($"{name}: weapon knocked away", armed && (name == "Duelist" ? foe.Classes.SwordGone > 0f : foe.Classes.Disarmed > 0f && !foe.Classes.CanAct), $"{foe.Classes.Disarmed + foe.Classes.SwordGone:0.0} s, {Notice}");
                 await Frames(200);
                 Check($"{name}: has it back", foe.Classes.Disarmed <= 0f && ClassController.HasWeapon(foe.Combatant), $"{foe.Classes.Disarmed:0.0}");
             }

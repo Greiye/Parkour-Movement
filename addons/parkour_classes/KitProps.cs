@@ -34,16 +34,18 @@ public partial class KitProps : Node
     }
 
     // Out of the hand and across the floor, for this long
-    public static void Fling(KitProp prop, ClassController from, float seconds)
+    public static void Fling(ClassKit kit, ClassController from, float seconds)
     {
         var self = from.Self;
+        var prop = kit.Prop;
+        if (prop == KitProp.None && kit is not IStaffUser) return;
         for (int i = prop == KitProp.Sticks ? 0 : 1; i < 2; i++)
         {
             float side = i == 0 ? -1f : 1f;
             Vector3 aside = self.Body.GlobalBasis.X * side;
             var loose = new RigidBody3D { CollisionLayer = 0, CollisionMask = 1, Mass = 0.6f, AngularVelocity = aside * 9f + Vector3.Up * 5f * side, LinearVelocity = aside * 2.2f + Vector3.Up * 3.5f - self.Facing };
             loose.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(0.06f, 0.06f, 0.5f) } });
-            loose.AddChild(prop == KitProp.Shield ? ShieldOnArm.Make() : Make(prop));
+            loose.AddChild(prop == KitProp.Shield ? ShieldOnArm.Make() : prop == KitProp.None ? StaffArms.Model() : Make(prop));
             self.Body.GetParent().AddChild(loose);
             loose.GlobalPosition = from.Chest + aside * 0.45f;
             loose.CreateTween().TweenCallback(Callable.From(loose.QueueFree)).SetDelay(seconds);
