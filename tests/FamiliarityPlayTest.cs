@@ -27,6 +27,7 @@ public partial class FamiliarityPlayTest : Node
         _scene = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>();
         AddChild(_scene);
         _player = _scene.GetNode<DemoPlayer>("Player");
+        GetTree().Root.Size = new Vector2I(1152, 648); // headless is 64 x 64, too small to tell a circle from a dot
         await Frames(5);
         _player.Enemies = false;
         _player.Motor.ClumsyMovement = false;
@@ -228,7 +229,7 @@ public partial class FamiliarityPlayTest : Node
             await Frames(40);
             float widest = 0f, allowed = Weapons.Spread;
             Vector3 aim = _player.GlobalPosition + new Vector3(0f, 1.4f, -20f);
-            Action<Vector3, Vector3> onShot = (a, b) => widest = Mathf.Max(widest, Mathf.RadToDeg((b - a).AngleTo(aim - a)));
+            Action<Vector3, Vector3> onShot = (a, b) => widest = Mathf.Max(widest, Mathf.RadToDeg((b - a).AngleTo(Weapons.AimPoint - a)));
             Weapons.AimOverride = aim;
             Weapons.Shot += onShot;
             for (int i = 0; i < shots; i++)
@@ -263,7 +264,7 @@ public partial class FamiliarityPlayTest : Node
         Known.SetLevel(Pistol, 0.5f);
         await Frames(60);
         float prone = Weapons.Spread;
-        Check("Wider at a run", run > stand * 1.5f && drawn > 0f, $"{stand:0.00}, {run:0.00} degrees");
+        Check("Wider at a run", run > stand * 1.5f && drawn > 0f, $"{stand:0.00}, {run:0.00} degrees, {drawn:0.0} px of {GetViewport().GetVisibleRect().Size}");
         Check("A dot when lying still at 75% or more, a smaller circle below", dot && Near(prone, 1.095f * 0.5f, 0.05f), $"{prone:0.00} degrees at 50%");
         await Tap("jump");
         await Frames(60);
