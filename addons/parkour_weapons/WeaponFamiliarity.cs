@@ -28,6 +28,7 @@ public sealed class WeaponFamiliarity
     };
 
     public GainRate Rate { get; set; } = GainRate.Normal;
+    public Dictionary<WeaponFamily, float> LearnSpeed { get; } = new();     // 1 where nothing is set. A class sets its own
 
     // For the host to save and load. UsedToWeight is the weight the hands expect, kg.
     public Dictionary<string, float> Xp { get; } = new();
@@ -40,7 +41,7 @@ public sealed class WeaponFamiliarity
     public static float XpFor(float level) => MaxXp * MathF.Pow(Math.Clamp(level, 0f, 1f), 1f / Curve);
 
     // From XP alone, whatever the weight or the rate
-    public float Learned(string weapon) => MathF.Pow(Math.Clamp(Xp.GetValueOrDefault(weapon) / MaxXp, 0f, 1f), Curve);
+    public float Learned(string weapon) => weapon == null ? 0f : MathF.Pow(Math.Clamp(Xp.GetValueOrDefault(weapon) / MaxXp, 0f, 1f), Curve);
 
     // Familiarity lost to a weight the hands don't expect
     public float LostToWeight(string weapon)
@@ -63,7 +64,7 @@ public sealed class WeaponFamiliarity
     // Call when a weapon is taken in hand: what was learned with its family helps with it
     public void Drawn(string weapon)
     {
-        if (!Families.TryGetValue(weapon, out var family)) return;
+        if (weapon == null || !Families.TryGetValue(weapon, out var family)) return;
         float best = 0f;
         foreach (var (other, kind) in Families) if (kind == family && other != weapon) best = MathF.Max(best, Learned(other));
         float start = XpFor(best * CarryOver);
@@ -71,23 +72,26 @@ public sealed class WeaponFamiliarity
     }
 
     // Call once per attack, whether or not it dealt damage
-    public void Earn(string weapon, float xp, bool hit, float learnSpeed = 1f)
+    public void Earn(string weapon, float xp, bool hit)
     {
-        if (Speed <= 0f || xp <= 0f) return;
+        if (weapon == null || Speed <= 0f || xp <= 0f) return;
         xp *= Speed;
         if (_weight.TryGetValue(weapon, out float real) && UsedToWeight.TryGetValue(weapon, out float used))
             UsedToWeight[weapon] = real + (used - real) * MathF.Exp(-xp / WeightXp);
 
+        float learn = Families.TryGetValue(weapon, out var family) ? LearnSpeed.GetValueOrDefault(family, 1f) : 1f;
         float had = Xp.GetValueOrDefault(weapon), limit = hit ? MaxXp : XpFor(PracticeLimit);
-        if (had < limit) Xp[weapon] = MathF.Min(limit, had + xp * learnSpeed * (hit ? 1f : PracticeShare));
+        if (had < limit) Xp[weapon] = MathF.Min(limit, had + xp * learn * (hit ? 1f : PracticeShare));
     }
 
-    // Call when the weapon is made, and again when a mod changes its weight
+    // Call when the weapon is made, and again when a mod changes its weight. Only the ratio matters, so any unit will do
     public void SetWeight(string weapon, float kg)
     {
         _weight[weapon] = kg;
         UsedToWeight.TryAdd(weapon, kg);
     }
+
+    public float WeightOf(string weapon) => _weight.GetValueOrDefault(weapon);
 
     public void SetLevel(string weapon, float level)
     {
@@ -108,5 +112,5 @@ public sealed class WeaponFamiliarity
     public float Arc(string weapon) => Scale(1.15f, weapon);
     public float Damage(string weapon) => Families.GetValueOrDefault(weapon, WeaponFamily.Unarmed) == WeaponFamily.Handguns ? 1f : Scale(1.15f, weapon);
 
-    private float Scale(float mastered, string weapon) => MathF.Pow(mastered, 2f * Level(weapon) - 1f);
+    private float Scale(float mastered, string weapon) => weapon == null ? 1f : MathF.Pow(mastered, MathF.Round(2f * Level(weapon) - 1f, 4)); // rounded so that halfway is exactly 1
 }

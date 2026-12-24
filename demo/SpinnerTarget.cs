@@ -92,13 +92,14 @@ public partial class Paddle : AnimatableBody3D, IDamageable
 
     public Vector3 Centre => GlobalTransform * _shape.Position;
 
-    public void TakeHit(float damage, Vector3 point, Vector3 direction)
+    public float TakeHit(float damage, Vector3 point, Vector3 direction)
     {
-        if (IsDown) return;
+        if (IsDown) return 0f;
         IsDown = true;
         float back = GlobalBasis.Z.Dot(direction) > 0f ? 1f : -1f;
         CreateTween().TweenProperty(this, "rotation:x", back * 1.4f, 0.12);
         Struck?.Invoke();
+        return damage;
     }
 
     public void StandUp()

@@ -38,6 +38,17 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 
 The Fighter fights with a knife, and carries two to throw.
 
+## Getting used to weapons
+
+Strikes with a `Weapon` teach it (`Xp`) and are quicker, stronger and wider the better it is known; see Familiarity in the main README.
+Shoves, bashes, cries, grabs and throws teach nothing.
+
+| | Learns faster |
+|---|---|
+| Rogue | Blades x1.5 (daggers, thrown knives) |
+| Fighter | Blades x1.25 (knife), unarmed x1.25 (heavy, spin, leap, left hand) |
+| Grappler | Unarmed x1.5 |
+
 ## Pushing
 
 Without a class or with weapons away, running into someone shoves them with both hands (`Shover`). It costs stamina, and for 1.2 s

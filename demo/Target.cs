@@ -43,20 +43,21 @@ public partial class Target : StaticBody3D, IDamageable
     private Vector3 _middle, _side;
     private float _time;
 
-    public void TakeHit(float damage, Vector3 point, Vector3 direction)
+    public float TakeHit(float damage, Vector3 point, Vector3 direction)
     {
-        if (IsDown) return;
+        if (IsDown) return 0f;
         Hits++;
         _left -= damage;
         _paint.AlbedoColor = Colors.White;
         var tween = CreateTween();
         tween.TweenProperty(_paint, "albedo_color", new Color(0.85f, 0.3f, 0.25f), 0.25);
-        if (_left > 0f) return;
+        if (_left > 0f) return damage;
         IsDown = true;
         float back = GlobalBasis.Z.Dot(direction) > 0f ? 1f : -1f;
         tween.TweenProperty(this, "rotation:x", back * 1.5f, 0.3).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
         tween.TweenInterval(2.0);
         tween.TweenProperty(this, "rotation:x", 0f, 0.6);
         tween.TweenCallback(Callable.From(() => { IsDown = false; _left = Health; }));
+        return damage;
     }
 }

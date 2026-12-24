@@ -26,6 +26,7 @@ public partial class FeelSmokeTest : Node
         AddChild(_scene);
         _player = _scene.GetNode<DemoPlayer>("Player");
         await Frames(5);
+        _player.UseFamiliarity = false; // tested on its own
         try
         {
             await Enemies();

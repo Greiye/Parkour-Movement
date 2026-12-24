@@ -82,7 +82,7 @@ public partial class DemoPlayer : CharacterBody3D
 
         Motor.Dashed += () => Flash("Dash");
         Motor.Lunged += () => Flash("Lunge");
-        Weapons.Fired += () => Camera.AddPitch(0.012f);
+        Weapons.Fired += () => Camera.AddPitch(0.012f * (Weapons.Familiarity?.Sway(WeaponFamiliarity.Pistol) ?? 1f));
         Weapons.Slashed += kind => Flash(kind == 3 ? "Stab" : "Slash");
         Weapons.KnifeThrown += () => Flash("Knife throw");
         Weapons.KnifeTaken += () => Flash("Knife back");
@@ -176,6 +176,9 @@ public partial class DemoPlayer : CharacterBody3D
             Motor.StayDown = true;
             Motor.StartRagdoll(-GlobalBasis.X * 2f);
         };
+        // The demo has no weapon mods yet: the pause menu changes these weights instead
+        foreach (var weapon in WeaponNames.Keys) Familiarity.SetWeight(weapon, 1f);
+        UseFamiliarity = true;
         AddChild(new StrikeArms { Classes = Classes, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton });
         Hud.GetParent().AddChild(Pad = new PadPanel
         {
@@ -186,6 +189,30 @@ public partial class DemoPlayer : CharacterBody3D
                 [PadSlot.X] = "E", [PadSlot.Y] = "Q", [PadSlot.B] = "C", [PadSlot.RB] = "F", [PadSlot.LB] = "G", [PadSlot.L3] = "Shift", [PadSlot.LT] = "R mouse", [PadSlot.RT] = "L mouse",
             },
         });
+    }
+
+    // Getting used to weapons. Kept through respawns and changes of class, gone on quitting
+    public WeaponFamiliarity Familiarity { get; } = new();
+    public static readonly Dictionary<string, string> WeaponNames = new()
+    {
+        [WeaponFamiliarity.Pistol] = "Pistol", [WeaponFamiliarity.Knife] = "Knife", [WeaponFamiliarity.Daggers] = "Daggers", [WeaponFamiliarity.Unarmed] = "Unarmed",
+    };
+
+    // Off leaves every weapon as it was made
+    public bool UseFamiliarity
+    {
+        get => Weapons.Familiarity != null;
+        set => Weapons.Familiarity = Classes.Striker.Familiarity = value ? Familiarity : null;
+    }
+
+    // Null with empty hands and no class
+    public string WeaponInHand => Classes.Kit?.WeaponInHand ?? ParkourWeapons.ParkourWeapons.IdOf(Weapons.Current);
+
+    public string FamiliarityText(string weapon)
+    {
+        if (!UseFamiliarity || weapon == null) return "";
+        float lost = Familiarity.Rate == GainRate.Max ? 0f : Familiarity.LostToWeight(weapon);
+        return $"{Familiarity.LevelName(weapon)} {Mathf.FloorToInt(Familiarity.Level(weapon) * 100f + 0.01f)}%{(lost >= 0.005f ? $" (new weight -{lost * 100f:0})" : "")}";
     }
 
     // What the buttons do outside combat, as things stand
@@ -322,6 +349,8 @@ public partial class DemoPlayer : CharacterBody3D
         float speed = GaitSpeed(input) * Classes.MoveScale;
         Camera.Aiming = Weapons.IsAiming;
         Camera.Steady = Weapons.IsRaised;
+        Camera.SwayScale = Weapons.Familiarity?.Sway(ParkourWeapons.ParkourWeapons.IdOf(Weapons.Current)) ?? 1f;
+        Weapons.Sway = Camera.Sway;
         Weapons.FirstPerson = Camera.Inside;
         Camera.Sprinting = IsSprinting && new Vector2(v.X, v.Z).Length() > Motor.ScaleGroundSpeed(BaseRunSpeed) * 1.05f;
         float lerp = IsOnFloor() ? GroundLerp * Classes.Grip : Motor.ScaleAirControl(BaseAirLerp);
@@ -447,7 +476,8 @@ public partial class DemoPlayer : CharacterBody3D
             (Motor.IsOnPipe ? Say("On pipe: forward and back move, {jump} climbs on top, or leaps while moving, {slide} drops") : "") +
             (Motor.IsBalancing ? $"Balance [{Meter(Motor.Lean)}]\n" : "") +
             (Motor.IsRagdolling ? Say("Limp: {slide} tuck, {jump} spread, hold {ragdoll} to stay limp, let go to recover. {limb_left_hand}, {limb_right_hand}, {limb_left_leg}, {limb_right_leg} move one limb; a hand grabs what it reaches") : "") +
-            (Weapons.Current == Weapon.Pistol ? $"Pistol {(Weapons.IsReloading ? "reloading" : $"{Weapons.Ammo} / {Weapons.MagazineSize}")}\n" : Weapons.Current == Weapon.Knife ? $"Knives {(Weapons.InfiniteKnives ? "unlimited" : Weapons.Knives)}\n" : "") +
+            (Weapons.Current == Weapon.Pistol ? $"Pistol {(Weapons.IsReloading ? "reloading" : $"{Weapons.Ammo} / {Weapons.MagazineSize}")}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Knife ? $"Knives {(Weapons.InfiniteKnives ? "unlimited" : Weapons.Knives)}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : "") +
+            (Classes.Kit != null && UseFamiliarity ? $"{WeaponNames[WeaponInHand]}   {FamiliarityText(WeaponInHand)}\n" : "") +
             (SlowMotion.IsSlow ? "SLOW MOTION\n" : "") +
             $"Momentum {new string('|', Mathf.RoundToInt(Motor.Momentum * 20f))}\n" +
             $"Last: {(_eventTimer > 0f ? _lastEvent : "-")}\n" +

@@ -8,6 +8,7 @@ public partial class ThrownKnife : Node3D
 {
     public ParkourWeapons Owner_ { get; set; }
     public Vector3 Velocity { get; set; }
+    public float Damage { get; init; }
 
     public bool IsStuck { get; private set; }
     public bool IsLying { get; private set; }
@@ -42,7 +43,7 @@ public partial class ThrownKnife : Node3D
     private void Meet(Vector3 point, Vector3 normal, GodotObject what)
     {
         Vector3 way = Velocity.Normalized();
-        float speed = Velocity.Length();
+        float speed = Velocity.Length(), dealt = 0f;
         if (speed > 6f && way.Dot(normal) < -0.45f)
         {
             IsStuck = true;
@@ -50,17 +51,19 @@ public partial class ThrownKnife : Node3D
             GlobalPosition = point - (way - normal).Normalized() * 0.13f; // blade buried, handle out
             if (what is IDamageable target)
             {
-                target.TakeHit(Owner_.ThrowDamage, point, way);
-                Owner_.KnifeHit(what, point);
+                dealt = target.TakeHit(Damage, point, way);
+                Owner_.KnifeHit(what, point, Damage);
                 if (what is Node3D body) Reparent(body);
                 _loosens = 3f; // targets move and fall over, so it doesn't stay out of reach
                 _out = normal;
             }
             else if (what is not PhysicsBody3D or StaticBody3D or AnimatableBody3D && Mathf.Abs(normal.Y) < 0.3f)
                 Hold = Owner_.Motor.AddHandhold(point + Vector3.Up * 0.02f, normal);
+            Teach(dealt > 0f);
             Owner_.KnifeLanded(this);
             return;
         }
+        Teach(false);
         // Glanced off: tumble to the ground and lie there
         GlobalPosition = point + normal * 0.03f;
         Velocity = Velocity.Bounce(normal) * 0.3f;
@@ -70,6 +73,16 @@ public partial class ThrownKnife : Node3D
         GlobalPosition = point + Vector3.Up * 0.015f;
         Owner_.KnifeLanded(this);
     }
+
+    // Whoever threw it learns from where it first lands
+    private void Teach(bool hurt)
+    {
+        if (_taught) return;
+        _taught = true;
+        Owner_.Familiarity?.Earn(WeaponFamiliarity.Knife, ParkourWeapons.ThrowXp, hurt);
+    }
+
+    private bool _taught;
 
     private void DropOut()
     {

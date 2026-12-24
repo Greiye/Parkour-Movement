@@ -28,7 +28,8 @@ public partial class FamiliarityTest : Node
     private static WeaponFamiliarity After(int attacks, bool hit = true, GainRate rate = GainRate.Normal, float speed = 1f)
     {
         var known = new WeaponFamiliarity { Rate = rate };
-        for (int i = 0; i < attacks; i++) known.Earn(Knife, 10f, hit, speed);
+        if (speed != 1f) known.LearnSpeed[WeaponFamily.Blades] = speed;
+        for (int i = 0; i < attacks; i++) known.Earn(Knife, 10f, hit);
         return known;
     }
 

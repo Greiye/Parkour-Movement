@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using ParkourWeapons;
 
 namespace ParkourClasses;
 
@@ -14,6 +15,9 @@ public sealed record Strike(float Range, float Arc, float Damage, float WindUp, 
     public bool Left { get; init; }                     // which hand swings
     public bool Both { get; init; }                     // both hands together
     public bool Blade { get; init; }                    // a cut or a stab rather than a blow
+    public string Weapon { get; init; }                 // what it is done with, for familiarity. Null teaches nothing
+    public float Xp { get; init; } = 10f;               // taught by a hit
+    public float Pace { get; init; } = 1f;              // set by the Striker: how much slower than written, for the unpractised
     public Combatant Only { get; init; }                // hits nobody else
     public Action<Combatant> OnHit { get; init; }       // not called when blocked or evaded
 }
@@ -25,6 +29,7 @@ public partial class Striker : Node
     [Export] public float HeightReach { get; set; } = 1.2f;     // how far above or below still counts
 
     public Combatant Fighter { get; set; }
+    public WeaponFamiliarity Familiarity { get; set; }      // optional
     public Strike Current { get; private set; }
     public bool IsBusy => Current != null;
     public bool HasLanded { get; private set; }
@@ -37,10 +42,23 @@ public partial class Striker : Node
 
     public void Begin(Strike strike)
     {
+        if (strike.Weapon != null && Familiarity != null) strike = Practised(strike);
         Current = strike;
         _time = 0f;
         HasLanded = false;
         Started?.Invoke(strike);
+    }
+
+    // A full circle stays one, however clumsy
+    private Strike Practised(Strike strike)
+    {
+        Familiarity.Drawn(strike.Weapon);
+        float pace = Familiarity.Time(strike.Weapon);
+        return strike with
+        {
+            WindUp = strike.WindUp * pace, Recover = strike.Recover * pace, Pace = pace, Damage = strike.Damage * Familiarity.Damage(strike.Weapon),
+            Arc = strike.Arc >= 6.2f ? strike.Arc : strike.Arc * Familiarity.Arc(strike.Weapon),
+        };
     }
 
     public void Cancel() => Current = null;
@@ -57,17 +75,21 @@ public partial class Striker : Node
 
     private void Land(Strike strike)
     {
+        bool hurt = false;
         foreach (var target in Reached(strike))
         {
             Vector3 way = target.Body.GlobalPosition - Fighter.Body.GlobalPosition;
+            float health = target.Health;
             var result = target.Take(new HitInfo
             {
                 Source = Fighter, Direction = new Vector3(way.X, 0f, way.Z).Normalized(), Damage = strike.Damage, Knockback = strike.Knockback,
                 Stun = strike.Stun, BackstabMult = strike.BackstabMult, Unblockable = strike.Unblockable,
             });
+            hurt |= target.Health < health;
             Landed?.Invoke(strike, target, result);
             if (result == HitResult.Hit) strike.OnHit?.Invoke(target);
         }
+        Familiarity?.Earn(strike.Weapon, strike.Xp, hurt);
     }
 
     // Nearest first
