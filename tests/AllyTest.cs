@@ -130,13 +130,9 @@ public partial class AllyTest : Node
         await Frames(120);
         Check("Unless they are told to leave them alone", foe.Brain.Foe != First.Combatant);
         Tuning.DrawFire = true;
-        foreach (var piece in new[] { "body_Cube" })
-        {
-            var paint = (StandardMaterial3D)((MeshInstance3D)First.FindChildren(piece, "MeshInstance3D", true, false)[0]).GetSurfaceOverrideMaterial(0);
-            Check("In their class's shirt", paint.AlbedoColor.IsEqualApprox(new FighterKit().Definition.Shirt));
-        }
-        var legs = (MeshInstance3D)First.FindChildren("leg*", "MeshInstance3D", true, false)[0];
-        Check("Without the red pants", legs.GetSurfaceOverrideMaterial(0) == null);
+        var dye = ((StandardMaterial3D)((MeshInstance3D)First.FindChildren("KORI", "MeshInstance3D", true, false)[0]).GetSurfaceOverrideMaterial(0)).DetailAlbedo.GetImage();
+        Color coat = dye.GetPixel(0, 0), shirt = new FighterKit().Definition.Shirt;
+        Check("In their class's coat, without the red pants", new Vector3(coat.R - shirt.R, coat.G - shirt.G, coat.B - shirt.B).Length() < 0.02f && dye.GetPixel(dye.GetWidth() * 3 / 8, dye.GetHeight() * 3 / 4) == coat, $"{coat}");
     }
 
     private async Task Targets()
