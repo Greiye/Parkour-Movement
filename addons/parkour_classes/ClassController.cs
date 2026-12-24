@@ -382,11 +382,15 @@ public partial class ClassController : Node
         return foe != null && foe != Self && foe.Team != Self.Team && foe.IsAlive && !foe.IsQueuedForDeletion() && !foe.Body.IsQueuedForDeletion();
     }
 
+    public bool TakesLook => Kit is { TakesLook: true };
+    public Vector2 LookStick => InputMap.HasAction(LookLeftAction) && InputMap.HasAction(LookRightAction) && InputMap.HasAction(LookUpAction) && InputMap.HasAction(LookDownAction)
+        ? Input.GetVector(LookLeftAction, LookRightAction, LookUpAction, LookDownAction) : Vector2.Zero;
+
     // The stick has to come back to the middle before it can change target again
     private void Flick()
     {
         if (Steering) { _flicked = true; return; }
-        if (!FlickTargets || !FacesTarget || !InputMap.HasAction(LookLeftAction) || !InputMap.HasAction(LookRightAction)) return;
+        if (!FlickTargets || !FacesTarget || Kit.ClaimsFlick || !InputMap.HasAction(LookLeftAction) || !InputMap.HasAction(LookRightAction)) return;
         float push = Input.GetAxis(LookLeftAction, LookRightAction);
         if (Mathf.Abs(push) < 0.3f) { _flicked = false; return; }
         if (_flicked || Mathf.Abs(push) < 0.7f) return;

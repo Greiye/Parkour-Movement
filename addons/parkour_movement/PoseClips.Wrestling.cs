@@ -161,6 +161,53 @@ public static partial class PoseClips
         OnFront = new(0f, new(16, 16, 40, 30), new(6, 12, 12, 40), Cover, Cover) { Bend = 4, Nod = -8 },
         Beaten = new(0f, new(4, 10, 92, 35), new(4, 10, 92, 35), A(0.6f, 0.5f, 0.4f, 0f, 1f, 0.05f), A(0.6f, 0.5f, 0.4f, 0f, 1f, 0.05f)) { Bend = 14, Nod = 18, Hips = new(0f, -0.46f, 0f) };
 
+    // Pulled along by the shirt, feet hurrying to stay under
+    private static readonly Pose[] Stumble =
+    {
+        new(0f, new(46, 12, 40), new(-14, 10, 34, 20), Offered, Clinch) { Bend = 14, Twist = 10, Nod = -10, Hips = new(0f, -0.09f, 0f) },
+        new(0.25f, new(12, 14, 20), new(24, 14, 74, 10), Clinch, Offered) { Bend = 20, Twist = 2, Side = 6, Hips = new(0f, -0.04f, 0f) },
+        new(0.5f, new(-14, 10, 34, 20), new(46, 12, 40), Clinch, Offered) { Bend = 14, Twist = -10, Nod = -10, Hips = new(0f, -0.09f, 0f) },
+        new(0.75f, new(24, 14, 74, 10), new(12, 14, 20), Offered, Clinch) { Bend = 20, Twist = -2, Side = -6, Hips = new(0f, -0.04f, 0f) },
+        new(1f, new(46, 12, 40), new(-14, 10, 34, 20), Offered, Clinch) { Bend = 14, Twist = 10, Nod = -10, Hips = new(0f, -0.09f, 0f) },
+    };
+
+    // By the scruff: drawn back, then down with the whole weight behind the arm
+    private static readonly Pose[] FaceSmash =
+    {
+        new(0f, new(24, 10, 34), new(8, 10, 22), Clinch, Clinch) { Bend = 10, Hips = new(0f, -0.06f, 0f) },
+        new(0.2f, new(6, 10, 12), new(-8, 10, 16, 12), Clinch, A(0.35f, 0.25f, 0.6f, 0f, 0.3f, 0.95f)) { Bend = -14, Twist = -16 },
+        new(0.385f, new(48, 10, 60), new(-6, 10, 30, 20), Drive, Blow) { Bend = 46, Twist = 14, Nod = -10, Hips = new(0f, -0.17f, 0.1f) },
+        new(0.62f, new(44, 10, 56), new(-4, 10, 28, 20), Drive, Blow) { Bend = 38, Twist = 8, Nod = -8, Hips = new(0f, -0.15f, 0.08f) },
+        Stood,
+    };
+
+    // Short, from the hip, with the other hand still in the collar
+    private static readonly Pose[] GutPunch =
+    {
+        new(0f, new(20, 10, 28), new(-6, 10, 20, 12), Clinch, Fore) { Bend = 8, Hips = new(0f, -0.05f, 0f) },
+        new(0.2f, new(24, 10, 34), new(-4, 10, 24, 12), Clinch, A(0.4f, -0.6f, -0.65f, 0.05f, 0.1f, 1f)) { Bend = 10, Twist = -30, Hips = new(0f, -0.08f, 0f) },
+        new(0.42f, new(30, 10, 40), new(-10, 10, 22, 20), Clinch, A(0.1f, -0.65f, 0.75f, -0.1f, 0.15f, 1f)) { Bend = 18, Twist = 30, Hips = new(0f, -0.09f, 0.07f) },
+        new(1f, new(20, 10, 28), new(-6, 10, 20, 12), Clinch, Fore) { Bend = 8, Hips = new(0f, -0.05f, 0f) },
+    };
+
+    // Both arms up under the thighs, then everything down in front. The floor is at 0.55
+    private static readonly Pose[] Powerbomb =
+    {
+        new(0f, new(16, 14, 24), new(16, 14, 24), Up, Up) { Bend = -4 },
+        new(0.22f, new(14, 16, 22), new(14, 16, 22), A(0.5f, 0.45f, 0.7f, -0.2f, 0.9f, -0.2f), A(0.5f, 0.45f, 0.7f, -0.2f, 0.9f, -0.2f)) { Bend = -10, Nod = -12, Hips = new(0f, -0.04f, 0f) },
+        new(0.34f, new(4, 16, 10, 20), new(4, 16, 10, 20), A(0.45f, 0.7f, 0.55f, -0.1f, 0.8f, 0.5f), A(0.45f, 0.7f, 0.55f, -0.1f, 0.8f, 0.5f)) { Bend = -16, Nod = -10, Hips = new(0f, 0.02f, 0f) },
+        new(0.55f, new(74, 20, 92), new(74, 20, 92), Drive, Drive) { Bend = 52, Nod = -18, Hips = new(0f, -0.4f, -0.12f) },
+        new(0.75f, new(66, 20, 84), new(66, 20, 84), Drive, Drive) { Bend = 40, Nod = -12, Hips = new(0f, -0.34f, -0.1f) },
+        Stood,
+    };
+
+    private static readonly Pose
+        OnToes = new(0f, new(4, 6, 8, 35), new(-2, 6, 6, 35), Cover, Cover) { Bend = -6, Nod = -10 },
+        Hanging = new(0f, new(28, 12, 50, 25), new(-8, 10, 40, 30), Offered, Offered) { Bend = 12, Nod = 14 },
+        AsShield = new(0f, new(20, 12, 26), new(2, 12, 18, 10), Fling, Wide) { Bend = -10, Nod = -14, Hips = new(0f, -0.05f, 0f) },
+        Doubled = new(0f, new(12, 10, 16), new(-4, 10, 12), Wide, Wide) { Pitch = 0, Bend = 84, Nod = -8, Hips = new(0f, -0.06f, -0.1f) },
+        OnShoulders = new(0f, new(86, 26, 70), new(86, 26, 70), Wide, Wide) { Bend = 10, Nod = 14 };
+
     // Kicking and turning under someone
     private static Pose[] Struggle(Pose pose, float by) =>
     [
@@ -176,6 +223,8 @@ public static partial class PoseClips
         ("mount_full", Still(OnChest), false, true), ("mount_side", Still(AtSide), false, true), ("mount_half", Still(InLegs), false, true), ("mount_back", Still(OnBack), false, true),
         ("ground_punch", GroundPunch, true, false), ("ground_elbow", GroundElbow, false, false),
         ("held_head", Struggle(HeadHeld, 8f), false, true), ("held_wrists", Struggle(WristsHeld, 8f), false, true), ("held_ankles", Struggle(AnklesHeld, 10f), false, true),
-        ("held_loose", Struggle(LimpHeld, 6f), false, true), ("held_guard", Struggle(OnGuard, 14f), false, true), ("held_front", Struggle(OnFront, 12f), false, true), ("yield", Still(Beaten), false, true),
+        ("face_smash", FaceSmash, false, false), ("gut_punch", GutPunch, false, false), ("powerbomb", Powerbomb, false, false),
+        ("held_wall", Struggle(OnToes, 9f), false, true), ("held_dangle", Struggle(Hanging, 24f), false, true), ("held_shield", Struggle(AsShield, 8f), false, true), ("held_smash", Still(Doubled), false, true), ("held_bomb", Struggle(OnShoulders, 8f), false, true),
+        ("held_stumble", Stumble, false, true), ("held_loose", Struggle(LimpHeld, 6f), false, true), ("held_guard", Struggle(OnGuard, 14f), false, true), ("held_front", Struggle(OnFront, 12f), false, true), ("yield", Still(Beaten), false, true),
     ];
 }

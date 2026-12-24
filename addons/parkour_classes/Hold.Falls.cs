@@ -26,22 +26,23 @@ public partial class Hold
         [HoldMove.Takeover] = new(0.55f, 20f, 1.1f, 2.2f, new(0.75f, 0f), new(0f, 1f), 0.6f) { Then = GroundPosition.SideControl, Clip = "takeover" },
         [HoldMove.Snapdown] = new(0.35f, 18f, 1f, 1.9f, new(1.35f, 0f), new(-1f, 0f), 0f) { FaceDown = true, Then = GroundPosition.BackControl, Clip = "snapdown" },
         [HoldMove.Tackle] = new(0.4f, 16f, 0.8f, 2f, new(1.5f, 0f), new(1f, 0f), 0.1f) { Then = GroundPosition.FullMount, Clip = "tackle" },
+        [HoldMove.Powerbomb] = new(0.95f, 32f, 1.5f, 2.4f, new(1.3f, 0f), new(1f, 0f), 0f) { Then = GroundPosition.FullMount, Clip = "powerbomb" },
         [HoldMove.AnklePick] = new(0.4f, 6f, 0.3f, 0f, new(1.35f, 0f), new(1f, 0f), 0f) { Clip = "ankle_pick" },
     };
 
     private const float DragTime = 0.3f, RamTime = 0.45f, SwingTime = 2.4f, AnkleTilt = 0.49f, Hips = 0.95f, LieHeight = 0.16f;
 
-    public float TimeOf(HoldMove move) => Falls.TryGetValue(move, out var fall) ? fall.Time : move switch { HoldMove.ArmDrag => DragTime, HoldMove.Ram => RamTime, HoldMove.Swing => SwingTime, _ => LiftTime };
-    public string ClipOf(HoldMove move) => Falls.TryGetValue(move, out var fall) ? fall.Clip : null;
+    public float TimeOf(HoldMove move) => Falls.TryGetValue(move, out var fall) ? fall.Time : move switch { HoldMove.ArmDrag => DragTime, HoldMove.Ram => RamTime, HoldMove.Swing => SwingTime, HoldMove.FaceSmash => SmashTime, _ => LiftTime };
+    public string ClipOf(HoldMove move) => Falls.TryGetValue(move, out var fall) ? fall.Clip : move == HoldMove.FaceSmash ? "face_smash" : null;
 
     public static string NameOf(HoldMove move) => move switch
     {
         HoldMove.BellyToBack => "Belly-to-back throw", HoldMove.Overhead => "Overhead lift", HoldMove.RockBottom => "Rock Bottom", HoldMove.Takeover => "Headlock takeover",
-        HoldMove.AnklePick => "Ankle pick", HoldMove.ArmDrag => "Arm drag", HoldMove.Ram => "Ram", HoldMove.Swing => "Giant swing", _ => move.ToString(),
+        HoldMove.AnklePick => "Ankle pick", HoldMove.ArmDrag => "Arm drag", HoldMove.Ram => "Ram", HoldMove.Swing => "Giant swing", HoldMove.FaceSmash => "Face smash", _ => move.ToString(),
     };
 
     public bool Follow { get; set; }                    // go down with them instead of letting go
-    public Vector3? Faces => Move == HoldMove.Swing ? _out : Ground != GroundPosition.None ? _faces : null;     // where the holder's body points, when not where they look
+    public Vector3? Faces => Pressed != Against.None ? _into : Move == HoldMove.Swing ? _out : Ground != GroundPosition.None ? _faces : null;     // where the holder's body points, when not where they look
 
     private Vector3 _out;           // from the holder to whoever is swung round
     private float _turned;
@@ -60,8 +61,9 @@ public partial class Hold
         Vector3 ahead = Fighter.Facing, right = ahead.Cross(Vector3.Up), floor = Fighter.Body.GlobalPosition;
         Vector3 hips = ahead * fall.At.X + right * fall.At.Y, head = (ahead * fall.Head.X + right * fall.Head.Y).Normalized();
         float t = MoveProgress;
-        Victim.HeldPose = fall.Over ? Over(ahead, right, t) : Arc(Standing(ahead, 0.5f, 0f, Behind), Lying(floor + hips + Vector3.Up * LieHeight, head, fall.FaceDown ? 1f : 0f), t * t * (2f - t), fall.Hump);
-        Victim.HeldPoseWeight = Mathf.Min(1f, _moveTime / 0.12f);
+        Transform3D end = Lying(floor + hips + Vector3.Up * LieHeight, head, fall.FaceDown ? 1f : 0f);
+        Victim.HeldPose = fall.Over ? Over(ahead, right, t) : Move == HoldMove.Powerbomb ? Bomb(ahead, floor, end, t) : Arc(Standing(ahead, 0.5f, 0f, Behind), end, t * t * (2f - t), fall.Hump);
+        Victim.HeldPoseWeight = Move == HoldMove.Powerbomb ? 1f : Mathf.Min(1f, _moveTime / 0.12f);
         Stand(ahead, Behind);
         if (t < 1f) return;
 

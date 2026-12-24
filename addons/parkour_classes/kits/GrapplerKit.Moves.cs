@@ -12,6 +12,9 @@ public partial class GrapplerKit
         RunningTackle = new(1.6f, 1.2f, 2f, 0.1f, 0.5f) { Knockback = 0f, Unblockable = true, Whole = true },
         Dropkick = new(1.7f, 1.1f, 18f, 0.24f, 0.75f) { Knockback = 12f, Stun = 0.9f, Whole = true, Weapon = ParkourWeapons.WeaponFamiliarity.Unarmed, Xp = 20f };
 
+    private static readonly Strike RockBottom = Grab with { Range = 1.7f, Arc = 2.4f, WindUp = 0.06f };
+    private const float TackleCost = 15f;
+
     private float _dodged;          // seconds left in which a grab off a dodge is something else
     private bool _elbow;            // on the way down onto somebody
     private float _from;
@@ -51,13 +54,13 @@ public partial class GrapplerKit
         if (_dodged > 0f && Pressed("grap_grab"))
         {
             _dodged = 0f;
-            Striker.Begin(Grab with { Range = 1.7f, Arc = 2.4f, WindUp = 0.06f, OnHit = v => { if (Seize(v)) Start(HoldMove.RockBottom, "grap_grab", 15f); } });
+            Striker.Begin(RockBottom with { OnHit = v => { if (Seize(v)) Start(HoldMove.RockBottom, "grap_grab", 15f); } });
             return true;
         }
         if (Host.Running && Self.Body.IsOnFloor())
         {
             if (Pressed("grap_palm")) { if (Self.Spend(10f)) Do(Clothesline with { OnHit = v => Fell(v, 1.5f) }, "clothesline"); return true; }
-            if (Pressed("grap_grab")) { if (Self.Spend(15f)) Do(RunningTackle with { OnHit = v => { if (Seize(v)) Hold.Begin(HoldMove.Tackle); } }, "tackle"); return true; }
+            if (Pressed("grap_grab")) { if (Self.Spend(TackleCost)) Do(RunningTackle with { OnHit = v => { if (Seize(v)) Hold.Begin(HoldMove.Tackle); } }, "tackle"); return true; }
             if (Pressed("grap_charge"))
             {
                 if (!Self.Spend(18f)) return true;
