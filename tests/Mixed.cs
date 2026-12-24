@@ -31,6 +31,10 @@ public static class Mixed
         return action;
     }
 
+    // What the pad says on the button that a class's own button has moved to
+    public static string TextFor(PadSlot home)
+        => _player.Pad.TextFor(On && _player.Loadout is { } l ? l.Skills.First(s => s.Value.Class == l.Class && s.Value.Home == home).Key : home);
+
     public static void Press(string action, float strength = 1f) => Input.ActionPress(Key(action), strength);
     public static void Release(string action) => Input.ActionRelease(Key(action));
 }

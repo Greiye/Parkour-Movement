@@ -17,7 +17,7 @@ public partial class StickFighterTest : Node
     private int _failures;
 
     private ClassController Classes => _player.Classes;
-    private StickFighterKit Kit => (StickFighterKit)Classes.Kit;
+    private StickFighterKit Kit => Classes.Kit.As<StickFighterKit>();
     private Combatant Self => Classes.Self;
     private Combatant Foe => _foe.Combatant;
     private float Dealt => Foe.MaxHealth - Foe.Health;
@@ -33,7 +33,7 @@ public partial class StickFighterTest : Node
         _player.Enemies = false;
         Wounds.Roll = () => 0.95f;
         _player.UseFamiliarity = false;
-        _player.UseClass("Stick Fighter");
+        Mixed.Use(_player, "Stick Fighter");
         try { await Strings(); await Beats(); await Disarms(); await Classy(); await Blocks(); await Motion(); }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
@@ -54,7 +54,7 @@ public partial class StickFighterTest : Node
             string label = "";
             for (int i = 0; i < buttons.Length; i++)
             {
-                if (i == buttons.Length - 1) { await Frames(1); label = _player.Pad.TextFor(buttons[i] == 'X' ? PadSlot.X : PadSlot.Y); }
+                if (i == buttons.Length - 1) { await Frames(1); label = Mixed.TextFor(buttons[i] == 'X' ? PadSlot.X : PadSlot.Y); }
                 await Tap(buttons[i] == 'X' ? "stick_left" : "stick_right", 1);
                 await Until(() => Classes.CanAct, 60);
             }
@@ -77,7 +77,7 @@ public partial class StickFighterTest : Node
         await Face(1.2f);
         int hits = 0;
         Foe.Struck += (_, _, _) => hits++;
-        Input.ActionPress("stick_drum");
+        Mixed.Press("stick_drum");
         await Frames(100);
         Free();
         await Frames(30);
@@ -103,7 +103,7 @@ public partial class StickFighterTest : Node
     private async Task Disarms()
     {
         await Face(1.2f);
-        Check("Nothing to take: wrist crack", _player.Pad.TextFor(PadSlot.B) == "Wrist crack", _player.Pad.TextFor(PadSlot.B));
+        Check("Nothing to take: wrist crack", Mixed.TextFor(PadSlot.B) == "Wrist crack", Mixed.TextFor(PadSlot.B));
         float arms = 0f;
         Foe.Struck += (hit, _, d) => { if (hit.On == Wounds.Arms) arms += d; };
         await Tap("stick_disarm", 25);
@@ -111,12 +111,12 @@ public partial class StickFighterTest : Node
 
         foreach (var mode in new[] { DummyMode.Knife, DummyMode.Sword })
         {
-            _player.UseClass("None");
-            _player.UseClass("Stick Fighter");
+            Mixed.Use(_player, "None");
+            Mixed.Use(_player, "Stick Fighter");
             _player.UseFamiliarity = true;
             await Face(1.2f, mode);
             _player.Familiarity.Taken.Clear();
-            Check($"{mode}: B is Disarm", _player.Pad.TextFor(PadSlot.B) == "Disarm", _player.Pad.TextFor(PadSlot.B));
+            Check($"{mode}: B is Disarm", Mixed.TextFor(PadSlot.B) == "Disarm", Mixed.TextFor(PadSlot.B));
             await Tap("stick_disarm", 25);
             Check($"{mode}: taken", !Foe.Armed && Notice.StartsWith("Disarmed"), Notice);
             Check($"{mode}: familiarity with it is zero", _player.Familiarity.Taken.Count > 0 && _player.Familiarity.Taken.All(id => _player.Familiarity.Level(id) == 0f), string.Join(", ", _player.Familiarity.Taken));
@@ -162,7 +162,7 @@ public partial class StickFighterTest : Node
     private async Task Blocks()
     {
         await Face(1.2f);
-        Input.ActionPress("stick_block");
+        Mixed.Press("stick_block");
         await Frames(3);
         Check("Parry as the sticks go up", Self.Parrying > 0f, $"{Self.Parrying:0.00}");
         var result = Self.Take(new HitInfo { Source = Foe, Damage = 10f, Direction = Vector3.Back });
@@ -183,7 +183,7 @@ public partial class StickFighterTest : Node
     {
         await Face(4f);
         await Tap("jump", 10);
-        Check("RT in the air", _player.Pad.TextFor(PadSlot.RT) == "Flying double", _player.Pad.TextFor(PadSlot.RT));
+        Check("RT in the air", Mixed.TextFor(PadSlot.RT) == "Flying double", Mixed.TextFor(PadSlot.RT));
         await Tap("stick_drum", 45);
         Check("Flying double lands", Dealt > 10f, $"{Dealt:0.0}");
         await Face(1.2f);
@@ -193,13 +193,13 @@ public partial class StickFighterTest : Node
 
         await Face(8f);
         _player.Velocity = Vector3.Forward * 8f;
-        Input.ActionPress("sprint");
-        Input.ActionPress("forward");
+        Mixed.Press("sprint");
+        Mixed.Press("forward");
         await Frames(20);
         await Tap("stick_step", 0);
         await Until(() => _player.Motor.IsSliding, 10);
         await Frames(2);
-        string label = _player.Pad.TextFor(PadSlot.RT);
+        string label = Mixed.TextFor(PadSlot.RT);
         await Until(() => _player.GlobalPosition.DistanceTo(_foe.GlobalPosition) < 2.4f || !_player.Motor.IsSliding, 60);
         await Tap("stick_drum", 25);
         Check("Shin rap out of a slide", label == "Shin rap" && Dealt > 4f, $"{label}, {Dealt:0.0}");
@@ -207,15 +207,15 @@ public partial class StickFighterTest : Node
         await Face(6f);
         (_player.GlobalPosition, _player.Velocity) = (new Vector3(13f, 0.05f, -18.6f), Vector3.Zero);
         await Frames(20);
-        Input.ActionPress("forward");
+        Mixed.Press("forward");
         await Tap("jump", 0);
         await Until(() => _player.Motor.IsHanging, 90);
-        Input.ActionRelease("forward");
+        Mixed.Release("forward");
         await Frames(15);
         var motor = _player.Motor;
         _foe.GlobalPosition = motor.LedgePoint - motor.LedgeNormal * 0.8f + Vector3.Up * 0.05f;
         await Frames(10);
-        label = _player.Pad.TextFor(PadSlot.RT);
+        label = Mixed.TextFor(PadSlot.RT);
         await Tap("stick_drum", 25);
         Check("Ankle rap from a ledge", label == "Ankle rap" && Dealt > 4f && motor.IsOnLedge, $"{label}, {Dealt:0.0}, foe at {_foe.GlobalPosition.Y:0.0} m");
     }
@@ -242,7 +242,7 @@ public partial class StickFighterTest : Node
     }
 
     private static void Free() { foreach (var a in InputMap.GetActions()) if (!a.ToString().StartsWith("ui_")) Input.ActionRelease(a); }
-    private async Task Tap(string action, int then) { Input.ActionPress(action); await Frames(1); Input.ActionRelease(action); await Frames(then); }
+    private async Task Tap(string action, int then) { Mixed.Press(action); await Frames(1); Mixed.Release(action); await Frames(then); }
     private async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
     private async Task<bool> Until(Func<bool> done, int most) { await Count(done, most); return done(); }
     private async Task<int> Count(Func<bool> done, int most) { int i = 0; for (; i < most && !done(); i++) await Frames(1); return i; }

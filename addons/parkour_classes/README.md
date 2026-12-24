@@ -439,7 +439,7 @@ Every button of every class is a skill of its own, and any of them can go on any
 
 To keep a kit mixable, ask `Pressed`, `Held` and `JustPressed` with its own action names and never `Input`, hand the weapons module `InputOf(action)`, look for a kit with `Kit.As<T>()` rather than `Kit is T` (`Kit.InHand` is the one whose weapon is out), and override `TakesOver` for buttons that mean something else for a while.
 
-`tests/mix_test.tscn` plays mixes (`-- --part=fuzz --seed=N` mashes random ones), and `-- --mixed` runs `class_test`, `all_classes_test`, `grappling_test`, `jiu_jitsu_test`, `duelist_test` and `no_enemy_test` on classes whose skills have changed buttons.
+`tests/mix_test.tscn` plays mixes (`-- --part=fuzz --seed=N` mashes random ones), and `-- --mixed` runs `class_test`, `all_classes_test`, `grappling_test`, `jiu_jitsu_test`, `duelist_test`, `stick_fighter_test` and `no_enemy_test` on classes whose skills have changed buttons.
 
 ## Enemies with classes
 
