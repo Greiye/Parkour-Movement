@@ -31,7 +31,7 @@ public partial class ClassController
 
     public static void BindSword()
     {
-        PadLayout.Register(SwordAction, JoyButton.DpadRight, key: Key.Key4);
+        PadLayout.Register(SwordAction, JoyButton.DpadRight, key: Key.Key4, use: ParkourMovement.ButtonUse.ClassMoving | ParkourMovement.ButtonUse.ClassFighting);
         PadLayout.Register(SteerAction, PadSlot.LT);
         PadLayout.Register(SwingAction, PadSlot.X);
         PadLayout.Register(BreakAction, PadSlot.B);
