@@ -161,6 +161,7 @@ public partial class PauseMenu : CanvasLayer
         Toggle(enemies, "Practice enemies", () => Player.Enemies, on => Player.Enemies = on);
         Toggle(enemies, "Push enemies by running", () => Player.Classes.Shover.Enabled, on => Player.Classes.Shover.Enabled = on);
         Choice(enemies, () => "Held enemies escape", ["Never", "Slowly", "Normally", "Fast"], () => (int)Player.Classes.EscapeTime, i => Player.Classes.EscapeTime = (EscapeTime)i);
+        AddFightingEnemies(enemies);
 
         var boxing = Group(left, "Boxing and clinch");
         Slide(boxing, () => $"Roll under lasts {BoxerKit.RollTime:0.00} s", 0.3, 1, 0.05, () => BoxerKit.RollTime, v => BoxerKit.RollTime = (float)v);
@@ -190,6 +191,10 @@ public partial class PauseMenu : CanvasLayer
         Toggle(sound, "Movement sounds", () => animator.Sounds.Enabled, on => animator.Sounds.Enabled = on);
         Toggle(sound, "Grunts and effort", () => animator.Sounds.Voice, on => animator.Sounds.Voice = on);
         Toggle(sound, "Weapon and fight sounds", () => Player.HitSounds.Enabled, on => Player.HitSounds.Enabled = on);
+        Choice(sound, () => "Bard's key", BardKit.KeyNames, () => BardKit.KeyIndex, i => BardKit.KeyIndex = i);
+        Choice(sound, () => "Bard's scale", ["Major", "Minor"], () => BardKit.Minor ? 1 : 0, i => BardKit.Minor = i == 1);
+        Choice(sound, () => "Bard's band", ["Off", "In fights", "Always"], () => (int)BardKit.Band, i => BardKit.Band = (BardBand)i);
+        Toggle(sound, "Bard's staff", () => BardKit.ShowStaff, on => BardKit.ShowStaff = on);
         Toggle(sound, "Hall ambience", () => Player.Ambience.VolumeDb > -60f, on => Player.Ambience.VolumeDb = on ? -4f : -80f);
 
         var practice = Group(left, "Practice");
@@ -208,6 +213,33 @@ public partial class PauseMenu : CanvasLayer
     }
 
     // An entry on the left, with its own page on the right
+    // Those that fight back, and how
+    private void AddFightingEnemies(Container group)
+    {
+        var tuning = Player.FoeTuning;
+        string[] kinds = [DemoPlayer.AnyClass, .. DemoPlayer.ClassNames.Where(n => n != "None")];
+        void Percent(string text, int from, int to, System.Func<float> now, System.Action<float> set) =>
+            Slide(group, () => $"{text}: {now() * 100f:0}%", from, to, 5, () => Mathf.Round(now() * 100f), v => set((float)v / 100f));
+        Toggle(group, "Fighting enemies", () => Player.FoesOn, on => Player.FoesOn = on);
+        Choice(group, () => "Their class", kinds, () => System.Array.IndexOf(kinds, Player.FoeKind), i => Player.FoeKind = kinds[i]);
+        Slide(group, () => $"How many: {Player.FoeCount}", 1, 8, 1, () => Player.FoeCount, v => Player.FoeCount = (int)v);
+        Toggle(group, "Chase", () => tuning.Chase, on => tuning.Chase = on);
+        Toggle(group, "Attack", () => tuning.Attack, on => tuning.Attack = on);
+        Toggle(group, "Block", () => tuning.Block, on => tuning.Block = on);
+        Toggle(group, "Dodge", () => tuning.Dodge, on => tuning.Dodge = on);
+        Toggle(group, "Take turns", () => tuning.TakeTurns, on => tuning.TakeTurns = on);
+        Slide(group, () => $"Attack at once: {tuning.AttackAtOnce}", 1, 8, 1, () => tuning.AttackAtOnce, v => tuning.AttackAtOnce = (int)v);
+        Toggle(group, "Get up again", () => tuning.GetUp, on => tuning.GetUp = on);
+        Toggle(group, "Show what they think", () => tuning.ShowThoughts, on => tuning.ShowThoughts = on);
+        Percent("Health", 10, 500, () => tuning.Health, v => tuning.Health = v);
+        Percent("Damage", 0, 300, () => tuning.Damage, v => tuning.Damage = v);
+        Percent("Speed", 20, 200, () => tuning.Speed, v => tuning.Speed = v);
+        Percent("Aggression", 0, 100, () => tuning.Aggression, v => tuning.Aggression = v);
+        Percent("Chance to block or dodge", 0, 100, () => tuning.BlockChance, v => tuning.BlockChance = v);
+        Slide(group, () => $"Reaction time: {tuning.Reaction * 1000f:0} ms", 0, 1000, 50, () => Mathf.Round(tuning.Reaction * 1000f), v => tuning.Reaction = (float)v / 1000f);
+        Slide(group, () => $"See as far as: {tuning.Sight:0} m", 2, 40, 1, () => tuning.Sight, v => tuning.Sight = (float)v);
+    }
+
     private VBoxContainer Group(Container left, string name)
     {
         int index = _groups.Count;

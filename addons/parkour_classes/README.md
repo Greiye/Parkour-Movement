@@ -5,7 +5,9 @@ Fourteen classes on top of `ParkourMotor`: Fighter, Rogue, Ranger, Monk, Boxer, 
 ## Two stances
 
 **Traversal** is plain parkour. **R3** locks on to the nearest opponent and draws weapons: that is **combat**, and the class takes over
-X, Y, B, RB, LB, LT and RT. Being hit draws weapons too. R3 again puts them away, and so do four quiet seconds with no target.
+X, Y, B, RB, LB, LT and RT. No opponent is needed. **LT** or **RT** (on a keyboard, either mouse button) draws and acts in the same press, and being hit draws too.
+Weapons stay out until R3 puts them away: one press with nobody near, two with someone to lock on to first. `StandDownTime` puts them away by themselves after that many quiet seconds.
+A press that can't do anything says why on the pad panel: a cooldown, no arrows, too little mana. A kit of your own does it with `WhyNot` and `Host.Say`.
 While hanging, vaulting, wall-running or climbing, the buttons are always parkour's, so B still drops from a ledge.
 
 ## Gamepad layout
@@ -22,7 +24,7 @@ The same in every class: left stick moves, **A** jumps, vaults and climbs, **R3*
 | RB | Flip | Dodge roll | Dodge roll | Sidestep | Sidestep | Dodge roll | Suplex. From behind: belly-to-back throw |
 | LB | Ragdoll | War cry | Throw knife | | | Taunt. Disarm, when they have a weapon | Spinebuster |
 | LT | | Guard | | Aim knives | | Guard | Pin |
-| RT | | Skills (hold) | | | Throw knife | Command grab | Lift overhead: X then hurls, Y slams down |
+| RT | | Skills (hold) | | Throw knife | Throw knife | Command grab | Lift overhead: X then hurls, Y slams down |
 | L3 | Sprint | Sprint | Sprint | Stealth | Stealth | Sprint | Sprint |
 
 The newer classes. LT and RT work in every move but limb climbing and going limp, so they are live in a wall run or a slide.
@@ -35,7 +37,7 @@ The newer classes. LT and RT work in every move but limb climbing and going limp
 | RB | Dodge roll | Slip toward the stick, weave without it | Sidestep | Dodge | Dodge |
 | LB | Next arrow: tap. Hold to pick | Iron stance or flow stance | Next shape: tap. Hold to pick | Next trap: tap. Hold to pick | Next part: tap. Hold to pick |
 | LT | Draw (hold) | Parry | Blink | Lure | Lure |
-| RT | Snap shot | Power (hold). In a parkour move: kick | Gather (hold), let go to cast | Throw it. In a parkour move: stick it here | Squire: throw it where it should stand |
+| RT | Snap shot | Power (hold). In a parkour move: kick | Gather (hold), let go to cast | Throw it. In a parkour move: stick it here, or throw it with nothing in reach | Squire: throw it where it should stand |
 
 | Button | Bard | Wizard | Cartomancer | Generalist |
 |---|---|---|---|---|
@@ -46,6 +48,7 @@ The newer classes. LT and RT work in every move but limb climbing and going limp
 | LB | Next song: tap. Hold to pick | Earth: stuns, lasting, ward | Next card: tap. Hold to pick | Next tool: tap. Hold to pick |
 | LT | Play again: a song you have played, for 20 | Prepared spells (hold) | Trick: throw and draw | Last tool: swap back |
 | RT | Finale: spends the crescendo | Cast what is written, or the next prepared | Play: the picked card | Use: the tool in hand, in any move |
+| L3 | Play freely, see Music | | | |
 
 RB while sprinting slides in combat, for every class.
 
@@ -67,7 +70,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Sorcerer | 12 | 90 | Everything | Holds one spell in a ring that closes: let go on the gold. Moving fills it faster |
 | Trapper | 10 | 100 | Everything | Bear trap, tripwire, launcher and grease, set, thrown or stuck to a wall; a lure to bring them in |
 | Tinkerer | 10 | 90 | Everything | A Trapper whose traps are machines: a scout that shoots, a squire that holds, parts to fit |
-| Bard | 9 | 100 | Everything | Three notes make a song. On the beat they hit three times as hard |
+| Bard | 9 | 100 | Everything | Three notes make a song. On the beat they hit three times as hard. L3 plays any instrument for real |
 | Wizard | 6 | 85 | Everything | Writes spells a glyph at a time, casts them again, and prepares them for later |
 | Cartomancer | 10 | 95 | Everything | A real deck of 52: suits, court cards that fight, and hands |
 | Generalist | 9 | 105 | Everything | Bow, blade, bolt and snare. A different tool right after another hits harder |
@@ -145,6 +148,22 @@ It is learned like any weapon, fastest by the Fighter. Taken from someone's hand
 
 In your own game: `Sword` is a node with `Steering`, `Steer`, `Swing`, `Break` and `Tick`, for players and enemies alike. `SwordArms` draws it in a humanoid's hands and `SwordDrill` fences for an enemy. Times, damage and how forgiving blocks and parries are, are its exports.
 
+## Music
+
+The Bard's notes are real ones, written on a staff in the top right corner. Fighting notes are the root, third and fifth of the bar's chord (C, Am, F, G), and each song is a tune.
+**L3** (Z) turns the buttons into an instrument, with or without an enemy near, and back. The first four notes of a song cast it: March 1 3 4 5, Anthem 3 3 4 5, Lullaby 3 3 5 3, Drums 1 5 1 5, from any note.
+
+| | Pad | Keyboard |
+|---|---|---|
+| Notes | X Y B RB: steps 1 to 4 of the scale. With LB: 5 to 8 | A to K white keys from C, W E T Y U black |
+| Flat, sharp | LT, RT held | The black keys |
+| Octave | D-pad up, down | C, X |
+| Notes, chords of the key, major, minor | D-pad left | V |
+| Lute, flute, violin, harp, drum | D-pad right | B |
+| Walk | Left stick | Arrow keys |
+
+Key, scale, band and staff are in the demo's pause menu under Sound (`BardKit.Key`, `Band`, `ShowStaff`). `BandSounds` makes every note in code, in tune, `MusicKey` spells them and `StaffView` draws them; none of the three needs a Bard.
+
 ## Wrestling
 
 Where you aim is what you grab: level for the torso, up for the head, down for the wrists, further down for the ankles. In the demo that part of them lights up (`demo/GrabGlow.cs`) while the grab would connect, from `GrapplerKit.Grabbable`.
@@ -211,3 +230,14 @@ and your ground acceleration by `Grip`, add `Self.Push` to the velocity, and jum
 because the motor climbs whatever is on layer 1. `demo/DemoPlayer.cs` is a full example. `Classes.Use(new RogueKit())` picks a class; `Use(null)` is plain parkour.
 
 A new class is one file that extends `ClassKit`: its `Definition` (with a `Shirt` color, so it can be told apart), its `Actions`, a `Label` for each button, the same for its `Sheet`, and `Tick`. `FighterKit` is the simplest to copy.
+
+## Enemies with classes
+
+`enemies/` lets a class run without a player. Give a `ClassController` a `Pad = new VirtualPad()` and it reads that instead of `Input`, so
+every kit works for it as it is. An `EnemyBrain` presses the buttons: a small behavior tree that notices, chases, circles,
+attacks, blocks, dodges, searches and goes home. Each frame call `Brain.Tick(dt)`, then move by `Brain.Wish` and turn to `Brain.Face`; one
+`Squad.Tick(dt)` hands out the turns. `demo/ClassEnemy.cs` is a full example, body included.
+
+- `EnemyPlaybook` has one entry per class: how far off it stands and its attacks as buttons, such as `"X X Y"` or `"LT*0.9 LT+RT"`. A new class without one fights as the Generalist does.
+- `EnemyTuning` has every switch and slider, and changes count at once.
+- They steer round walls and hop over low things, but don't climb or plan a route. Fighters and Rogues don't throw knives, and Grapplers strike and charge but don't grab.

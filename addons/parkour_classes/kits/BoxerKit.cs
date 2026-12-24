@@ -74,8 +74,9 @@ public class BoxerKit : MonkKit
         PadLayer.Of("!", "after a slip", (PadSlot.X, "Counter jab"), (PadSlot.Y, "Counter cross"), (PadSlot.B, "Counter hook")),
     ];
     public override string SheetNote => "With a wall close behind, slips are free and counters hit hardest. A punch out of a roll comes up as a rising hook. Let go of RT to feint a loaded punch.";
-    public override string Status => $"{(PeekABoo ? "Peek-a-boo" : "Long guard")}{(Clinched ? "   CLINCH" : Rolling ? "   ROLLING" : "")}{(_wall ? "   ON THE ROPES" : "")}{(_counter > 0f ? "   COUNTER" : "")}";
+    public override string Status => $"{(PeekABoo ? "Peek-a-boo" : "Long guard")}{(Clinched ? "   CLINCH" : Rolling ? "   ROLLING" : "")}{(Power && !InMotion && !Clinched ? "   LOADED" : "")}{(_wall ? "   ON THE ROPES" : "")}{(_counter > 0f ? "   COUNTER" : "")}";
 
+    private bool Fresh(string action) => Host.KitHasButtons && Host.IsJustPressed(action);     // and leaves the press to whoever takes it
     protected override void Swap() => PeekABoo = !PeekABoo;
     protected override void Open() => _counter = CounterTime;
     protected override float SlipCost => _wall ? 0f : 5f;
@@ -87,8 +88,8 @@ public class BoxerKit : MonkKit
         _wall = Area.Ray(Self, Host.Chest, Host.Chest - Self.Facing, out _, out _, out _);
         if (!Striker.IsBusy) _loaded = _loadedOnSlip = false;
         _acting = Mathf.Max(0f, _acting - dt);
-        _sinceParry = Pressed("monk_parry") ? 0f : _sinceParry + dt;
-        if (Pressed("monk_slip")) _slipHeld = 0f;
+        _sinceParry = Fresh("monk_parry") ? 0f : _sinceParry + dt;
+        if (Fresh("monk_slip")) _slipHeld = 0f;
         else if (_slipHeld >= 0f) _slipHeld = Held("monk_slip") ? _slipHeld + dt : -1f;
         if (Rolling && (_roll -= dt) <= 0f) _roll = 0f;
         if (_stance < 0f) return;

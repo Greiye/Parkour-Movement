@@ -41,7 +41,7 @@ public class MonkKit : ClassKit
 
     public override bool TriggersInMotion => true;
     public override string WeaponInHand => Fists;
-    public override KitPose Pose => Self.Parrying > 0f || (Held("monk_parry") && Host.KitHasButtons) ? new(KitPoseKind.Guard) : default;
+    public override KitPose Pose => Self.Parrying > 0f || (Held("monk_parry") && Host.KitHasButtons) || (Power && !InMotion) ? new(KitPoseKind.Guard) : default;
     public override float MoveScale => Held("monk_power") ? 0.8f : 1f;
     protected bool Power => Host.KitHasButtons && Held("monk_power");
     protected bool InMotion => !Host.Motor.FreeToAct || !Self.Body.IsOnFloor();
@@ -69,7 +69,7 @@ public class MonkKit : ClassKit
     ];
     public override string SheetNote => $"Hold RT and press {PadLayout.Name(PadSlot.Y, true)} on someone staggered for the finisher.";
 
-    public override string Status => $"{(Iron ? "Iron" : "Flow")}   String {Combo}: {_string}{(Opening ? "   OPENING" : "")}{(_bounce > 0f ? "   JUMP to bounce" : "")}";
+    public override string Status => $"{(Iron ? "Iron" : "Flow")}   String {Combo}: {_string}{(Power && !InMotion ? "   POWER" : "")}{(Opening ? "   OPENING" : "")}{(_bounce > 0f ? "   JUMP to bounce" : "")}";
 
     public override void Equip() { base.Equip(); Self.Struck += OnStruck; Self.Parried += OnParried; }
     public override void Unequip() { base.Unequip(); Self.Struck -= OnStruck; Self.Parried -= OnParried; Self.Armour = 0f; }
@@ -93,6 +93,14 @@ public class MonkKit : ClassKit
     protected virtual void WasHurt() { }
     protected virtual bool CanDefend => true;
 
+    protected override string WhyNot(string action) => action switch
+    {
+        "monk_slip" when Iron => "No slipping in iron stance",
+        "monk_slip" or "monk_parry" when !CanDefend => "Not while the kick is held ready",
+        "monk_slip" => Wait("Slip", "slip"),
+        _ => "",
+    };
+
     public override void Tick(float dt, Vector3 wishDir)
     {
         _opening = Mathf.Max(0f, _opening - dt);
@@ -107,7 +115,7 @@ public class MonkKit : ClassKit
         if (Slip(wishDir)) return;
         if (Defend()) return;
         if (Host.KitHasButtons && Pressed("monk_stance")) Stance();
-        if (Striker.IsBusy && Striker.HasLanded && !Iron && Input.IsActionJustPressed(Host.JumpAction)) Striker.Cancel();
+        if (Striker.IsBusy && Striker.HasLanded && !Iron && Host.IsJumpJustPressed) Striker.Cancel();
         if (!CanActAnywhere) return;
         if (InMotion && Pressed("monk_power")) { MotionStrike(); return; }
         if (!Host.CanAct) return;
@@ -125,6 +133,7 @@ public class MonkKit : ClassKit
     {
         if (!CanDefend || !(Host.CanAct || Host.CanActMoving) || !Pressed("monk_parry")) return false;
         (Self.Parrying, _parry) = (ParryWindow, ParryWindow);
+        Host.Sound("swing", Host.Chest, -14f, 1.8f);
         Host.StayInCombat();
         return true;
     }
@@ -143,6 +152,7 @@ public class MonkKit : ClassKit
         Self.Invulnerable = Mathf.Max(Self.Invulnerable, untouchable);
         _slipping = untouchable + 0.02f;
         Cool("slip", wait);
+        Host.Sound("swing", Host.Chest, -14f, 1.5f);
         return true;
     }
     protected virtual float SlipCost => 5f;
@@ -253,7 +263,7 @@ public class MonkKit : ClassKit
         if (_flight > 0f && (_flight -= dt) <= 0f) _missed?.Invoke();
         if (_bounce <= 0f) return;
         _bounce -= dt;
-        if (!Input.IsActionJustPressed(Host.JumpAction)) return;
+        if (!Host.IsJumpJustPressed) return;
         _bounce = 0f;
         Striker.Cancel();
         Host.Motor.ResetAirCounters();
