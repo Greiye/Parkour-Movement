@@ -39,7 +39,7 @@ public class ShieldbearerKit : ClassKit
 
     private ThrownShield _thrown;
     public ThrownShield Thrown => GodotObject.IsInstanceValid(_thrown) && !_thrown.IsQueuedForDeletion() ? _thrown : null;
-    public bool HasShield => Thrown == null;
+    public bool HasShield => Thrown == null && Host.Disarmed <= 0f;
     private const string Out = "The shield is out. Call it back first";
 
     public override void Equip() => Self.Parried += OnPerfect;
@@ -113,7 +113,7 @@ public class ShieldbearerKit : ClassKit
     // ---- Raise shield: stops what it is held in front of. Raised just in time, it turns the blow aside, or sends a shot back
 
     public bool IsRaised { get; private set; }
-    public bool IsLow => GrapplerKit.PartAt(Host.AimPitch) is BodyPart.Wrists or BodyPart.Ankles;
+    public bool IsLow => Host.Called is { } part ? part is BodyZone.LeftLeg or BodyZone.RightLeg : GrapplerKit.PartAt(Host.AimPitch) is BodyPart.Wrists or BodyPart.Ankles;
     public bool IsWhole => IsCharging || Self.Height < 1.5f || !ShieldRules.Aimed || !Wounds.Enabled;     // small enough behind it, or nothing to choose
     private float _lowered = 1f;      // seconds since the button was last held
 

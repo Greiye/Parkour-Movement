@@ -36,6 +36,7 @@ public class WizardKit : ClassKit
     public int Prepared => _stored.Count(s => s != null);
 
     public override bool TriggersInMotion => true;
+    internal protected override bool TakesOver(PadSlot slot) => Storing ? Array.IndexOf(Slots, slot) >= 0 : (slot == PadSlot.RT && _written.Count > 0) || base.TakesOver(slot);
     public override float MoveScale => _written.Count > 0 ? 0.85f : 1f;
     public override KitPose Pose => _written.Count > 0 ? new(KitPoseKind.Cast, 0.8f) : default;
     public override KitProp Prop => KitProp.Staff;
@@ -178,7 +179,7 @@ public class WizardKit : ClassKit
     // What the second glyph leaves where a spell ends: a second burst, or ground that goes on working
     private void After(Glyph? how, Vector3 at, HitInfo hit, Color color)
     {
-        if (how == Glyph.Fire) Self.GetTree().CreateTimer(0.25, false).Timeout += () => { if (GodotObject.IsInstanceValid(Self) && Host.Kit == this) Blast(at, 2.6f, hit with { Damage = hit.Damage * 0.4f }, color); };
+        if (how == Glyph.Fire) Self.GetTree().CreateTimer(0.25, false).Timeout += () => { if (GodotObject.IsInstanceValid(Self) && Host.Kit?.Includes(this) == true) Blast(at, 2.6f, hit with { Damage = hit.Damage * 0.4f }, color); };
         else if (how == Glyph.Earth)
             Placed.Put(new Placed { Source = Self, Kind = "ground", Radius = 2f, Every = 0.6f, Life = 5f, ArmTime = 0f, Color = color, Sprung = (_, who) => who.Take(hit with { Source = Self, Direction = Vector3.Up, Damage = hit.Damage * 0.2f, Knockback = 0f, Stun = 0f, On = Wounds.Legs }) }, Area.Floor(Self, at), null);
     }

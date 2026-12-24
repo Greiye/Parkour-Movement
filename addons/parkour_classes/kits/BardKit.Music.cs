@@ -48,6 +48,7 @@ public partial class BardKit
     public ChordKind Chord => _kind;
     public override bool MakesMusic => true;
     public override bool Performing => Playing;
+    internal protected override bool TakesOver(PadSlot slot) => Playing || base.TakesOver(slot);
     public override bool ClaimsSprintToggle => true;
     public override Control Overlay => _stage?.Staff;
     public override KitProp Prop => Instrument switch { Instrument.Flute => KitProp.Flute, Instrument.Violin => KitProp.Violin, Instrument.Harp => KitProp.Harp, Instrument.Drum => KitProp.Drum, _ => KitProp.Lute };
@@ -163,19 +164,19 @@ public partial class BardKit
         Host.StayInCombat();
         for (int i = 0; i < 4; i++)
         {
-            if (Input.IsActionJustPressed(Steps[i]))
+            if (Input.IsActionJustPressed(InputOf(Steps[i])))
             {
                 var note = Key.Degree(StepNumber(i) + 7 * _octave);
-                if (Input.IsActionPressed("bard_replay")) note = Key.Flat(note);
-                else if (Input.IsActionPressed("bard_finale")) note = Key.Sharp(note);
+                if (Input.IsActionPressed(InputOf("bard_replay"))) note = Key.Flat(note);
+                else if (Input.IsActionPressed(InputOf("bard_finale"))) note = Key.Sharp(note);
                 Sound(note, Steps[i]);
             }
-            else if (!Input.IsActionPressed(Steps[i])) _stage.LetGo(Steps[i]);
+            else if (!Input.IsActionPressed(InputOf(Steps[i]))) _stage.LetGo(Steps[i]);
         }
         return true;
     }
 
-    private static int StepNumber(int button) => button + (Input.IsActionPressed("bard_song") ? 5 : 1);
+    private int StepNumber(int button) => button + (Input.IsActionPressed(InputOf("bard_song")) ? 5 : 1);
 
     private void PlayKey(int semitones, bool down)
     {

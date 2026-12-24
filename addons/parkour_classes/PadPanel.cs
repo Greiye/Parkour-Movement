@@ -69,7 +69,7 @@ public partial class PadPanel : Control
                 DrawString(_font, at, lines[i], HorizontalAlignment.Right, 188f, 14, Bad);
             }
         }
-        Write(o + new Vector2(12f, 54f), Classes.Kit == null ? $"No class   {Note?.Invoke()}" : $"{Classes.Kit.Definition.Name}: {(Classes.Notice != "" ? Classes.Notice : Classes.InCombat ? Classes.SwordStatus ?? Classes.Kit.Status : "weapons away")}", 13, Classes.Notice != "" ? Colors.White : Lit);
+        Write(o + new Vector2(12f, 54f), Classes.Kit == null ? $"No class   {Note?.Invoke()}" : $"{Classes.Kit.Title}: {(Classes.Notice != "" ? Classes.Notice : Classes.InCombat ? Classes.SwordStatus ?? Classes.Kit.Status : "weapons away")}", 13, Classes.Notice != "" ? Colors.White : Lit);
 
         // Left column reads left to right, right column mirrors it, as on the pad
         Row(o, 0, false, PadSlot.LT); Row(o, 0, true, PadSlot.RT);

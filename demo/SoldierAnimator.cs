@@ -173,6 +173,7 @@ public partial class SoldierAnimator : Node
     {
         Vector3 way = Player.GlobalBasis.Inverse() * motor.DashDirection;
         float time = Mathf.Max(motor.ScaleDuration(0.4f), 0.32f);
+        if (Player.Classes is { KitHasButtons: true, Kit.StepClip: "" }) return;
         if (Player.Classes is { KitHasButtons: true, Kit.StepClip: { } own }) OneShot(own + (way.X < 0f ? "_left" : "_right"), 0f, 0.99f, time * 1.2f);
         else if (!FacesView || way.Z < -0.75f) OneShot("dash", 0.35f, 1.1f, motor.ScaleDuration(0.4f));
         else if (way.Z > 0.75f) OneShot("dodge_back", 0.08f, 0.72f, time);
@@ -208,6 +209,7 @@ public partial class SoldierAnimator : Node
     }
 
     public Reel Reel { get; private set; }
+    public ParkourClasses.SlipBody Slip { get; private set; }
     private PoseInertia _inertia;
     public LedgeHands Hands { get; private set; }
 
@@ -219,6 +221,7 @@ public partial class SoldierAnimator : Node
         skeleton.AddChild(_inertia = new PoseInertia());
         skeleton.AddChild(Upper = new UpperBody { Motor = motor });
         skeleton.AddChild(Reel = new Reel());
+        skeleton.AddChild(Slip = new ParkourClasses.SlipBody());
         var ik = new HandIK();
         skeleton.AddChild(ik);
         var legs = StepFeet.LegIk();
@@ -701,7 +704,7 @@ public partial class SoldierAnimator : Node
         }
         Vector3 up = Player.Visual.Basis.Y.Normalized();
         _tiltOffset = (Vector3.Up - up) * pivot + Vector3.Up * lift;
-        _feet.Dropped = _dip + _landDip + _feet.HipDrop + (Player.IsOnFloor() ? Reel.HipDrop : 0f);
+        _feet.Dropped = _dip + _landDip + _feet.HipDrop + (Player.IsOnFloor() ? Reel.HipDrop + Slip.HipDrop : 0f);
         Player.Visual.Position = _wallLean + _tiltOffset + Vector3.Down * _feet.Dropped + Player.GlobalBasis.Inverse() * Player.Smoother.Offset + Player.Camera.Settle;
         if (motor.FlipTwist == 0f) return;
         // A twist turns about the body's own length, through the hips, whatever way up they are

@@ -194,6 +194,7 @@ public class CapoeiristaKit : MonkKit
     public override KitPose Pose => InMotion && !KeepsButtons ? base.Pose : default;
     public override float MoveScale => Ducking ? 0.4f : 1f;
     public override bool KeepsButtons => Motor.IsCartwheel || Motor.IsHandstanding;
+    internal protected override bool TakesOver(PadSlot slot) => Motor.IsCartwheel ? slot is PadSlot.X : Motor.IsHandstanding && slot is PadSlot.X or PadSlot.Y or PadSlot.B or PadSlot.LB;
     protected override float Memory => Motor.IsCartwheel || Striker.IsBusy ? 0.4f : base.Memory;    // a press in one move is for the next
     public override KitStance? StandsIn => Ducking ? new($"capoeira_duck_{(_duckRight ? "right" : "left")}", 0f, 0.6f, true) : Ginga.StandsIn;
 
@@ -215,7 +216,7 @@ public class CapoeiristaKit : MonkKit
         _wish = wishDir;
         if (Ginga.Tick(dt, Host.KitHasButtons || KeepsButtons) && Rules.Drum && Host.Pad == null) Host.Sound("slam", Host.Chest, -22f, Ginga.RightBack ? 1.5f : 1.9f);
         // Out of the end of one kick into another. The same one again has to wait its turn.
-        if (Rules.Flows && Striker is { IsBusy: true, HasLanded: true } && Actions.Any(a => Host.IsJustPressed(a.Name) && MoveOn(a.Name) is { } next && next != _last)) Striker.Cancel();
+        if (Rules.Flows && Striker is { IsBusy: true, HasLanded: true } && Actions.Any(a => JustPressed(a.Name) && MoveOn(a.Name) is { } next && next != _last)) Striker.Cancel();
 
         if (_wheeling && !Motor.IsCartwheel) Open();
         _wheeling = Motor.IsCartwheel;

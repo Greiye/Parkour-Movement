@@ -85,7 +85,7 @@ public partial class ButtonsPage : VBoxContainer
         var kit = Kit?.Invoke();
         foreach (var (label, slot) in _slots)
         {
-            string does = kit?.Sheet.FirstOrDefault()?.Lines.FirstOrDefault(l => l.Part == PadSheet.PartOf(slot)).Text ?? "";
+            string does = kit?.Sheet.FirstOrDefault()?.TextOf(slot) ?? "";
             label.Text = $"Class move {(int)slot + 1}{(does == "" ? "" : $": {does.Split('.', ':', ',', '(')[0].Trim()}")}";
         }
     }

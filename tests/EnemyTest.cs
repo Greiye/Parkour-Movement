@@ -151,8 +151,7 @@ public partial class EnemyTest : Node
         Button("Chase").ButtonPressed = false;
         Button("Take turns").ButtonPressed = false;
         Check("Switches in the menu", !Tuning.Chase && !Tuning.TakeTurns, "");
-        // Among the enemies' own controls: other groups have a Damage too
-        Label Said(string start) => Button("Chase").GetParent().FindChildren("*", "Label", true, false).Cast<Label>().Single(l => l.Text.StartsWith(start));
+        Label Said(string start) => Button("Fighting enemies").GetParent().FindChildren("*", "Label", true, false).Cast<Label>().Single(l => l.Text.StartsWith(start));
         var slider = Said("Damage:").GetParent().FindChildren("*", "HSlider", true, false).Cast<HSlider>().Single();
         slider.Value = 150;
         Check("Sliders in the menu", Mathf.IsEqualApprox(Tuning.Damage, 1.5f) && Said("Damage:").Text == "Damage: 150%", Said("Damage:").Text);

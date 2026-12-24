@@ -82,9 +82,9 @@ public partial class ClassSmokeTest : Node
         await Place(new Vector3(-28f, 0.05f, 6f)); // the slide bar's underside is 1.1 m up at z = 4
         await Frames(5);
         await Tap("slide");
-        Input.ActionPress("forward");
+        Mixed.Press("forward");
         await Until(() => _player.GlobalPosition.Z < 4f, 200);
-        Input.ActionRelease("forward");
+        Mixed.Release("forward");
         await Frames(10);
         Check("Stays down under a bar", Motor.IsCrouching && !Motor.TryStand() && !Motor.TryDodgeRoll(Vector3.Left, 3.5f) && Motor.IsCrouching, $"at z {_player.GlobalPosition.Z:0.0}");
         Motor.Stumbled -= onStumble;
@@ -203,9 +203,9 @@ public partial class ClassSmokeTest : Node
         Check("Class sets agility and moves", Motor.Agility.Rating == 9 && Motor.Moves == (MoveSet.Climbing | MoveSet.Parkour) && Self.MaxHealth == 130f, "applied");
         Check("Traversal keeps the dash button", Motor.DashAction == "dash" && !Classes.InCombat, $"{Motor.DashAction}");
         // X on a pad is both
-        Input.ActionPress("dash");
+        Mixed.Press("dash");
         await Tap("test_hit");
-        Input.ActionRelease("dash");
+        Mixed.Release("dash");
         await Frames(3);
         Check("Parkour's buttons stay its own in traversal", kit.Presses == 0 && !Classes.InCombat, $"{kit.Presses}");
         await Frames(60);
@@ -231,9 +231,9 @@ public partial class ClassSmokeTest : Node
         await Tap("test_hit"); // 0.1 s before the first one is over
         await Frames(15);
         Check("An early press is remembered", kit.Presses == 2, $"{kit.Presses}");
-        Input.ActionPress("look_left");
+        Mixed.Press("look_left");
         await Frames(4);
-        Input.ActionRelease("look_left");
+        Mixed.Release("look_left");
         await Frames(2);
         Check("Right stick flick changes target", Classes.Target == second.Combatant, "the one to the left");
         second.Combatant.Take(new HitInfo { Direction = Vector3.Forward, Damage = 500f });
@@ -262,19 +262,19 @@ public partial class ClassSmokeTest : Node
         foe = Fighter(Open + Vector3.Forward * 2f, Mathf.Pi, 1);
         await Frames(5);
         bool climbed = false;
-        Input.ActionPress("forward");
-        for (int i = 0; i < 60; i++) { if (i == 20) Input.ActionPress("jump"); if (i == 21) Input.ActionRelease("jump"); await Frames(1); climbed |= Motor.IsVaulting || Motor.IsMantling || Motor.IsSteppingUp || Motor.IsOnLedge; }
-        Input.ActionRelease("forward");
+        Mixed.Press("forward");
+        for (int i = 0; i < 60; i++) { if (i == 20) Mixed.Press("jump"); if (i == 21) Mixed.Release("jump"); await Frames(1); climbed |= Motor.IsVaulting || Motor.IsMantling || Motor.IsSteppingUp || Motor.IsOnLedge; }
+        Mixed.Release("forward");
         Check("Can't vault or climb a person", !climbed && _player.GlobalPosition.Z > foe.GlobalPosition.Z, "bumps into them");
         foe.QueueFree();
 
         // Hit while hanging
         await Place(new Vector3(-3f, 0.05f, -22.6f));
         await Frames(20);
-        Input.ActionPress("forward");
+        Mixed.Press("forward");
         await Tap("jump");
         bool hung = await Until(() => Motor.IsHanging, 90);
-        Input.ActionRelease("forward");
+        Mixed.Release("forward");
         await Frames(15);
         Self.Take(new HitInfo { Direction = Vector3.Back, Damage = 5f, Knockback = 0f });
         await Frames(3);
@@ -287,13 +287,13 @@ public partial class ClassSmokeTest : Node
         Vector3 at = _player.GlobalPosition;
         Self.Take(new HitInfo { Direction = Vector3.Back, Knockback = 0f, Stun = 1f });
         await Frames(1);
-        Input.ActionPress("forward");
+        Mixed.Press("forward");
         await Tap("jump");
         bool grounded = true;
         for (int i = 0; i < 30; i++) { await Frames(1); grounded &= _player.IsOnFloor(); }
         Check("Stun stops movement and jumping", at.DistanceTo(_player.GlobalPosition) < 0.1f && grounded, $"{at.DistanceTo(_player.GlobalPosition):0.00} m");
         await Frames(60);
-        Input.ActionRelease("forward");
+        Mixed.Release("forward");
         Check("Moves again after a stun", at.DistanceTo(_player.GlobalPosition) > 1f && Motor.JumpAction == "jump", "walks off");
 
         await Place(Open);
@@ -363,7 +363,7 @@ public partial class ClassSmokeTest : Node
         await Face(near);
         var behind = Fighter(Open + Vector3.Back * 1.3f, 0f, 1);
         await Frames(3);
-        Input.ActionPress("fighter_palette1");
+        Mixed.Press("fighter_palette1");
         await Frames(2);
         string x = Classes.Kit.Label(PadSlot.X);
         await Press("fighter_light", 35);
@@ -374,7 +374,7 @@ public partial class ClassSmokeTest : Node
         behind.QueueFree();
 
         await Face(Vector3.Forward * 5f);
-        Input.ActionPress("fighter_palette1");
+        Mixed.Press("fighter_palette1");
         await Frames(2);
         await Press("fighter_heavy", 40);
         Check("Leap closes 4 m", Dealt == 20f, $"{Dealt} from 5 m");
@@ -382,24 +382,24 @@ public partial class ClassSmokeTest : Node
         Classes.Use(new FighterKit()); // no cooldowns
         await Face(Vector3.Forward * 3f);
         _player.GlobalPosition = Open + Vector3.Up * 2.5f;
-        Input.ActionPress("fighter_palette1");
+        Mixed.Press("fighter_palette1");
         await Frames(3);
         await Press("fighter_heavy", 3);
         Check("No leap from mid-air", !_player.IsOnFloor() && !Classes.Striker.IsBusy && Self.Stamina == 100f, $"{Self.Stamina:0} stamina");
-        Input.ActionRelease("fighter_palette1");
+        Mixed.Release("fighter_palette1");
 
         await Face(near, mode: DummyMode.Guard);
-        Input.ActionPress("fighter_palette1");
+        Mixed.Press("fighter_palette1");
         await Frames(2);
         await Press("fighter_grab", 12);
         Check("Bash breaks a guard", Dealt == 8f && _foe.Combatant.Stunned > 0.5f, $"{Dealt}, stunned");
-        Input.ActionRelease("fighter_palette1");
+        Mixed.Release("fighter_palette1");
 
         await Face(near, mode: DummyMode.Attack);
-        Input.ActionPress("fighter_palette2");
+        Mixed.Press("fighter_palette2");
         await Until(() => Self.Health < 130f, 200);
         Check("Guard takes a fifth", 130f - Self.Health == 2f, $"lost {130f - Self.Health}");
-        Input.ActionRelease("fighter_palette2");
+        Mixed.Release("fighter_palette2");
 
         await Face(near, mode: DummyMode.Attack);
         await Until(() => _foe.Striker.IsBusy, 200);
@@ -425,11 +425,11 @@ public partial class ClassSmokeTest : Node
         await Place(new Vector3(-23f, 0.05f, 26f), -Mathf.Pi / 2f);
         await Frames(10);
         Self.Take(new HitInfo { Direction = Vector3.Left, Damage = 1f, Knockback = 0f });
-        Input.ActionPress("forward");
+        Mixed.Press("forward");
         await Until(() => _player.GlobalPosition.X > -20.3f, 120);
         await Tap("jump");
         bool vaulted = await Until(() => Motor.IsVaulting, 20);
-        Input.ActionRelease("forward");
+        Mixed.Release("forward");
         Check("A still vaults in combat", vaulted && Classes.InCombat, "0.8 m box");
         _foe.QueueFree();
         Classes.Use(null);
@@ -478,31 +478,31 @@ public partial class ClassSmokeTest : Node
         Check("Stealth hides from an attacker", ignored && !Motor.IsCrouching, "L3 again stands");
 
         await Face(near);
-        Input.ActionPress("forward");
-        Input.ActionPress("right");
+        Mixed.Press("forward");
+        Mixed.Press("right");
         await Frames(1);
         await Press("rogue_dash", 25);
-        Input.ActionRelease("forward");
-        Input.ActionRelease("right");
+        Mixed.Release("forward");
+        Mixed.Release("right");
         Check("Sidestep passes the target", _player.GlobalPosition.Z < _foe.GlobalPosition.Z, $"{_foe.GlobalPosition.Z - _player.GlobalPosition.Z:0.0} m past");
 
         await Face(Vector3.Forward * 6f);
-        Input.ActionPress("rogue_aim");
+        Mixed.Press("rogue_aim");
         await Frames(15);
         string rt = kit.Label(PadSlot.RT);
         await Press("rogue_fire", 60);
         Check("Thrown knife hits the locked target", Dealt == 9f && weapons.Knives == 4 && rt == "Throw knife", $"{Dealt}, {weapons.Knives} left");
         await Tap("rogue_fire");
         await Frames(2);
-        Input.ActionRelease("rogue_aim"); // let go before the knife has left the hand
+        Mixed.Release("rogue_aim"); // let go before the knife has left the hand
         await Frames(60);
         Check("A quick throw still leaves the hand", Dealt == 18f, $"{Dealt}");
         Check("Letting go of LT puts the knife away", weapons.Current == Weapon.None && weapons.AttackAction == ClassController.Unused, "away");
         await Face(Vector3.Forward * 6f, 0f);
-        Input.ActionPress("rogue_aim");
+        Mixed.Press("rogue_aim");
         await Frames(15);
         await Press("rogue_fire", 60);
-        Input.ActionRelease("rogue_aim");
+        Mixed.Release("rogue_aim");
         Check("Thrown knife in the back", Dealt == 14f, $"{Dealt}");
         await Face(Vector3.Forward * 6f);
         await Press("rogue_fire", 60);
@@ -517,7 +517,7 @@ public partial class ClassSmokeTest : Node
         int stuck = 0;
         Action onStuck = () => stuck++;
         weapons.KnifeStuck += onStuck;
-        Input.ActionPress("rogue_aim");
+        Mixed.Press("rogue_aim");
         await Frames(15);
         for (int i = 0; i < 40; i++)
         {
@@ -528,16 +528,16 @@ public partial class ClassSmokeTest : Node
             _player.Camera.AddPitch(Mathf.Asin(to.Normalized().Y));
         }
         await Press("rogue_fire", 45);
-        Input.ActionRelease("rogue_aim");
+        Mixed.Release("rogue_aim");
         weapons.KnifeStuck -= onStuck;
         await Frames(20);
         Classes.StandDown();
         _player.Rotation = new Vector3(0f, -Mathf.Pi / 2f, 0f);
-        Input.ActionPress("forward");
+        Mixed.Press("forward");
         await Until(() => _player.GlobalPosition.X > 32.9f, 200);
         await Tap("jump");
         bool hanging = await Until(() => Motor.IsHanging && Motor.HeldHandhold != null, 90);
-        Input.ActionRelease("forward");
+        Mixed.Release("forward");
         Check("Wall knife can be climbed", stuck == 1 && hanging, "hangs from it");
 
         int runs = 0;
@@ -545,9 +545,9 @@ public partial class ClassSmokeTest : Node
         Motor.WallRunStarted += onRun;
         await Place(new Vector3(31.3f, 1.5f, 17f));
         _player.Velocity = new Vector3(0f, 2f, -7f);
-        Input.ActionPress("forward");
+        Mixed.Press("forward");
         await Until(() => runs > 0, 90);
-        Input.ActionRelease("forward");
+        Mixed.Release("forward");
         Motor.WallRunStarted -= onRun;
         Check("Rogue wall-runs", runs == 1, $"{runs}");
 
@@ -593,20 +593,20 @@ public partial class ClassSmokeTest : Node
         Check("Grab goes through guard", kit.Hold.Victim == _foe.Combatant, "held");
         Check("Buttons change while holding", x == "Palm strike" && kit.Label(PadSlot.X) == "Throw" && kit.Label(PadSlot.B) == "Drop" && kit.Label(PadSlot.RB) == "Suplex" && kit.Label(PadSlot.RT) == "Lift overhead", "X throws, B drops, RB suplexes");
         float yaw = _player.Rotation.Y;
-        Input.ActionPress("look_right", 0.8f);
+        Mixed.Press("look_right", 0.8f);
         await Frames(20);
-        Input.ActionRelease("look_right");
+        Mixed.Release("look_right");
         Check("Camera is free while holding", Mathf.Abs(_player.Rotation.Y - yaw) > 0.5f, $"{Mathf.Abs(_player.Rotation.Y - yaw):0.0} rad");
 
         await Grab();
-        Input.ActionPress("forward");
+        Mixed.Press("forward");
         await Frames(40);
         float speed = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length(), apart = _player.GlobalPosition.DistanceTo(_foe.GlobalPosition);
         await Tap("jump");
         await Frames(5);
         Check("Carries at 55%", speed is > 2.6f and < 3.1f && apart is > 0.4f and < 0.8f, $"{speed:0.0} m/s, {apart:0.0} m apart");
         Check("No jump while carrying", _player.IsOnFloor() && kit.Hold.Victim != null, "stays down");
-        Input.ActionRelease("forward");
+        Mixed.Release("forward");
         await Press("grap_drop", 10);
         Check("B drops them and doesn't grab again", Free() && !Classes.Striker.IsBusy && Dealt == 0f, "let go");
 
@@ -619,9 +619,9 @@ public partial class ClassSmokeTest : Node
         await Press("grap_throw", 40);
         Check("Wall splat", landing == Landing.Splat && Dealt == 14f && Free(), $"{landing}, {Dealt}");
         await Grab();
-        Input.ActionPress("forward");
+        Mixed.Press("forward");
         await Frames(120);
-        Input.ActionRelease("forward");
+        Mixed.Release("forward");
         float gap = _foe.GlobalPosition.Z - (Open.Z - 3.5f);
         Check("Carried into a wall", kit.Hold.Victim != null && gap > 0.3f, $"{gap:0.00} m clear");
         wall.QueueFree();
@@ -637,10 +637,10 @@ public partial class ClassSmokeTest : Node
         await Press("grap_throw", 60);
         Check("Thud in the open", landing == Landing.Thud && Dealt == 10f && _foe.GlobalPosition.DistanceTo(Open) > 5f, $"{Dealt}, {_foe.GlobalPosition.DistanceTo(Open):0.0} m");
         await Grab();
-        Input.ActionPress("right");
+        Mixed.Press("right");
         await Frames(2);
         await Press("grap_throw", 60);
-        Input.ActionRelease("right");
+        Mixed.Release("right");
         Check("Throws toward the stick", _foe.GlobalPosition.X > Open.X + 4f, $"{_foe.GlobalPosition.X - Open.X:0.0} m right");
 
         var tower = new CsgBox3D { Size = new Vector3(4f, 4f, 4f), UseCollision = true };
@@ -669,16 +669,16 @@ public partial class ClassSmokeTest : Node
         Check("Command grab slams", Dealt == 26f && Free(), $"{Dealt}");
 
         await Grab();
-        Input.ActionPress("grap_guard_pin");
-        Input.ActionPress("forward");
+        Mixed.Press("grap_guard_pin");
+        Mixed.Press("forward");
         await Frames(10);
         Vector3 at = _player.GlobalPosition;
         await Frames(60);
         bool still = at.DistanceTo(_player.GlobalPosition) < 0.1f && _foe.Combatant.Marked > 0f && kit.Hold.Victim != null;
         bool tired = await Until(() => kit.Hold.Victim == null, 260);
         Check("Pin holds still, then runs out of stamina", still && tired && Self.Stamina < 5f && Free(), $"{Self.Stamina:0} stamina");
-        Input.ActionRelease("grap_guard_pin");
-        Input.ActionRelease("forward");
+        Mixed.Release("grap_guard_pin");
+        Mixed.Release("forward");
         await Frames(30);
         Check("Stamina grows back after a pin", Self.Stamina > 10f, $"{Self.Stamina:0}");
 
@@ -748,22 +748,22 @@ public partial class ClassSmokeTest : Node
 
         var start = await Each(async () =>
         {
-            Input.ActionPress("forward");
+            Mixed.Press("forward");
             await Frames(90);
             float top = Pace();
             await Place(Open);
-            Input.ActionPress("forward");
+            Mixed.Press("forward");
             int frames = 0;
             while (Pace() < top * 0.9f && frames++ < 90) await Frames(1);
-            Input.ActionRelease("forward");
+            Mixed.Release("forward");
             return frames / 60f;
         });
         Check("Heavier takes longer to get going", Rising(start, 0.03f) && start[3] < 0.8f, $"{Show(start)} s");
         var stop = await Each(async () =>
         {
-            Input.ActionPress("forward");
+            Mixed.Press("forward");
             await Frames(60);
-            Input.ActionRelease("forward");
+            Mixed.Release("forward");
             Vector3 at = _player.GlobalPosition;
             await Frames(90);
             return at.DistanceTo(_player.GlobalPosition) / Motor.ScaleGroundSpeed(1f);
@@ -834,7 +834,7 @@ public partial class ClassSmokeTest : Node
         Check("A heavy landing roots the Grappler", grappler is > 0.15f and < 0.55f && rogue == 0f, $"{grappler:0.00} s, Rogue {rogue:0.00} s");
         Classes.Use(new FighterKit()); await Place(Open);
         _player.GlobalPosition = Open + Vector3.Up * 4f;
-        Input.ActionPress("forward");
+        Mixed.Press("forward");
         bool rolled = await Until(() => Motor.IsRolling, 120);
         await Place(Open);
         _player.GlobalPosition = Open + Vector3.Up * 4f;
@@ -858,9 +858,9 @@ public partial class ClassSmokeTest : Node
             names.Add($"{Classes.Kit?.Definition.Name} {Motor.Agility.Rating}");
             menu.Close();
         }
-        Check("Menu picks each class", string.Join(", ", names) == "Fighter 9, Duelist 11, Rogue 12, Ranger 11, Monk 13, Boxer 10, Taekwondo 13, Capoeirista 15, Brawler 9, Gymnast 17, Sorcerer 12, Trapper 10, Tinkerer 10, Bard 9, Wizard 6, Cartomancer 10, Generalist 9, Grappler 8, Jiu-Jitsu Fighter 10, Gunslinger 11, Shieldbearer 8, Staff Fighter 12, Luchador 13", string.Join(", ", names));
+        Check("Menu picks each class", string.Join(", ", names) == "Fighter 9, Duelist 11, Rogue 12, Ranger 11, Monk 13, Boxer 10, Taekwondo 13, Capoeirista 15, Brawler 9, Gymnast 17, Sorcerer 12, Trapper 10, Tinkerer 10, Bard 9, Wizard 6, Cartomancer 10, Generalist 9, Stick Fighter 12, Grappler 8, Jiu-Jitsu Fighter 10, Gunslinger 11, Shieldbearer 8, Staff Fighter 12, Luchador 13", string.Join(", ", names));
         await Frames(2);
-        _player.UseClass("Fighter");
+        Mixed.Use(_player, "Fighter");
         await Frames(3);
         _scene.GetNode<TestStations>("Stations").Go(0);
         await Frames(3);
@@ -871,12 +871,12 @@ public partial class ClassSmokeTest : Node
         string calm = pad.TextFor(PadSlot.X) + ", " + pad.TextFor(PadSlot.RB);
         await Face(Vector3.Forward * 1.1f);
         string fight = pad.TextFor(PadSlot.X) + ", " + pad.TextFor(PadSlot.RB);
-        Input.ActionPress("fighter_palette1");
+        Mixed.Press("fighter_palette1");
         await Frames(2);
         string skills = pad.TextFor(PadSlot.X) + ", " + pad.TextFor(PadSlot.Y) + ", " + pad.TextFor(PadSlot.B);
-        Input.ActionRelease("fighter_palette1");
+        Mixed.Release("fighter_palette1");
         Check("Pad shows L3 still sprints", pad.TextFor(PadSlot.L3).StartsWith("Sprint"), pad.TextFor(PadSlot.L3));
-        Check("Pad shows what each button does now", calm == "Dash, lunge (hold), Backflip" && fight == "Light attack, Dodge roll" && skills == "Spin, Leap, Bash", $"{calm} / {fight} / {skills}");
+        Check("Pad shows what each button does now", Mixed.On || calm == "Dash, lunge (hold), Backflip" && fight == "Light attack, Dodge roll" && skills == "Spin, Leap, Bash", $"{calm} / {fight} / {skills}");
 
         // How far the right wrist gets ahead of its shoulder
         var skeleton = _player.Weapons.Skeleton;
@@ -893,7 +893,7 @@ public partial class ClassSmokeTest : Node
         await Face(Vector3.Forward * 1.1f);
         await Tap("fighter_heavy");
         await Frames(4);
-        _player.UseClass("None");
+        Mixed.Use(_player, "None");
         await Frames(40);
         Check("Changing class mid-attack cancels it", Dealt == 0f, $"{Dealt}");
         _foe.QueueFree();
@@ -917,11 +917,11 @@ public partial class ClassSmokeTest : Node
         return done();
     }
 
-    private async Task Tap(string action) { Input.ActionPress(action); await Frames(1); Input.ActionRelease(action); }
+    private async Task Tap(string action) { Mixed.Press(action); await Frames(1); Mixed.Release(action); }
 
     private async Task Place(Vector3 pos, float yaw = 0f)
     {
-        foreach (var a in InputMap.GetActions()) if (!a.ToString().StartsWith("ui_")) Input.ActionRelease(a);
+        foreach (var a in InputMap.GetActions()) if (!a.ToString().StartsWith("ui_")) Mixed.Release(a);
         _player.Rotation = new Vector3(0f, yaw, 0f);
         _player.GlobalPosition = pos;
         _player.Velocity = Vector3.Zero;

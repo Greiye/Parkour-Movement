@@ -45,6 +45,7 @@ public class GymnastKit : ClassKit
 
     public override bool TriggersInMotion => true;
     public override bool KeepsButtons => Motor.IsFlipping || Motor.IsHandstanding;
+    internal protected override bool TakesOver(PadSlot slot) => base.TakesOver(slot) || (Motor.IsHandstanding && slot is PadSlot.X or PadSlot.Y or PadSlot.LB);
     protected override float Memory => Motor.IsFlipping || Striker.IsBusy ? 0.4f : 0.2f;        // a press in one move is for the next
     public override string WeaponInHand => Fists;
     public override string Status => $"Routine {Score:0.0}{(Sticking ? "   STICK IT" : "")}   {(Score > 0f ? string.Join(", ", _routine.TakeLast(3)) : "")}";
@@ -165,7 +166,7 @@ public class GymnastKit : ClassKit
         Overhead(dt);
         Touchdown(dt);
 
-        if (Motor.OnBack && Host.IsJustPressed("gym_stand")) { Motor.TryKipUp(); return; }
+        if (Motor.OnBack && Host.IsJustPressed(InputOf("gym_stand"))) { Motor.TryKipUp(); return; }
         if (Pressed("gym_stick")) { Stick(); return; }
         if (Motor.IsHandstanding) { OnHands(); return; }
         if (Dodge("gym_flip", wishDir, FlipToward, 0.4f)) return;

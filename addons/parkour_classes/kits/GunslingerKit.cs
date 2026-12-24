@@ -61,9 +61,8 @@ public class GunslingerKit : ClassKit
     public override void Enter()
     {
         if (Weapons == null) return;
-        Weapons.AimAction = "gunslinger_aim";
         Weapons.Hit += Refocus;
-        if (!Host.Sword.Drawn) Weapons.Draw(Weapon.Pistol);
+        if (Leads && !Host.Sword.Drawn) Weapons.Draw(Weapon.Pistol);
     }
 
     public override void Exit()
@@ -93,12 +92,22 @@ public class GunslingerKit : ClassKit
 
     // --- the pistol itself
 
+    private bool _led;      // the pistol was in hand, and not another class's weapon
+
     private void HoldGun(float dt)
     {
         _raised = Held("gunslinger_aim") ? 0.7f : _raised - dt;
-        if (Held("gunslinger_aim")) Host.StayInCombat();
+        if (Held("gunslinger_aim")) { Host.StayInCombat(); Mix?.Acted(this); }
         if (Weapons == null) return;
-        if (Host.Sword.Drawn) { if (Weapons.Current == Weapon.Pistol) Weapons.Draw(Weapon.None); }
+        if (!Leads)
+        {
+            if (_led) (Weapons.AimOverride, Weapons.AimAction) = (null, ClassController.Unused);
+            _led = false;
+            return;
+        }
+        _led = true;
+        Weapons.AimAction = InputOf("gunslinger_aim");
+        if (Host.Sword.Drawn || Host.Disarmed > 0f) { if (Weapons.Current == Weapon.Pistol) Weapons.Draw(Weapon.None); }
         else if (Weapons.Current != Weapon.Pistol) Weapons.Draw(Weapon.Pistol);
         Weapons.AimOverride = Host.Target != null ? Host.AimPoint(Host.Chest) : null;
     }
@@ -107,7 +116,7 @@ public class GunslingerKit : ClassKit
     private void Fire(float every, float wide)
     {
         Host.StayInCombat();
-        if (Weapons != null) { Weapons.TryShoot(every); return; }
+        if (Weapons != null) { TakeUp(); Weapons.TryShoot(every); return; }
         if (!Ready("shot")) return;
         Cool("shot", every > 0f ? every : 0.22f);
         _raised = 0.7f;
@@ -116,9 +125,12 @@ public class GunslingerKit : ClassKit
         if (--_rounds <= 0) FillUp();
     }
 
+    // Among other classes' skills it may not be out yet
+    private void TakeUp() { if (Mix != null && !Host.Sword.Drawn && Host.Disarmed <= 0f) Weapons.Draw(Weapon.Pistol); }
+
     private bool FillUp()
     {
-        if (Weapons != null) return Weapons.TryReload();
+        if (Weapons != null) { TakeUp(); return Weapons.TryReload(); }
         (_rounds, bool any) = (Rounds, _rounds < Rounds);
         Cool("reload", 1.6f);
         return any;
@@ -219,7 +231,7 @@ public class GunslingerKit : ClassKit
     {
         if (_fan > 0 && Loaded < _fanLoaded) _fan--;
         _fanLoaded = Loaded;
-        if (Reloading || Self.Stunned > 0f || Striker.IsBusy || Host.Motor.IsRolling || Host.Motor.IsFallen || Host.Motor.IsRagdolling) _fan = 0;
+        if (!Leads || Reloading || Self.Stunned > 0f || Striker.IsBusy || Host.Motor.IsRolling || Host.Motor.IsFallen || Host.Motor.IsRagdolling) _fan = 0;
         if (Weapons != null) Weapons.Loose = _fan > 0 ? FanLoose : 1f;
         if (_fan > 0) Fire(FanEvery, 6f);
     }

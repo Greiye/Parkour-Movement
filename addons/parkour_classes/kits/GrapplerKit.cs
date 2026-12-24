@@ -82,6 +82,7 @@ public partial class GrapplerKit : ClassKit, IHolds
         base.Unequip();
     }
 
+    public override void Discard() => Hold.Free();
     public override void Exit() { _slamIn = _dodged = 0f; _elbow = false; Hold.Release(); }
 
     protected override void OnReleased() { _slamIn = _gutIn = 0f; base.OnReleased(); }

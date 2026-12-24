@@ -35,8 +35,8 @@ public partial class JiuJitsuTest : Node
         _player.Motor.ClumsyMovement = false;
         _player.Enemies = false;
         Wounds.Roll = () => 0.95f;      // nothing breaks or bleeds by chance
-        _player.UseClass("Jiu-Jitsu Fighter");
-        _kit = (JiuJitsuKit)Classes.Kit;
+        Mixed.Use(_player, "Jiu-Jitsu Fighter");
+        _kit = Classes.Kit.As<JiuJitsuKit>();
         Classes.EscapeTime = EscapeTime.Never;
         Hold.Snapped += (what, _, limb) => _snapped = (what, limb);
         Hold.Finished += (what, _) => _finished = what;
@@ -90,23 +90,23 @@ public partial class JiuJitsuTest : Node
     private async Task Letting()
     {
         await Grab(Head);
-        Input.ActionPress("bjj_submit");
+        Mixed.Press("bjj_submit");
         await Frames(60);
         bool on = Hold.Locked == Submission.Guillotine && Hold.LockProgress > 0.1f;
-        Input.ActionRelease("bjj_submit");
+        Mixed.Release("bjj_submit");
         await Frames(4);
         Check("Letting go of the button lets the choke off, and keeps the hold", on && Hold.Locked == null && Hold.Victim == Foe && Foe.IsAlive, $"on {on}, now {Hold.Locked?.Name ?? "nothing"}");
 
         Classes.EscapeTime = EscapeTime.Normal;
         await Grab(Head);
         float stamina = Self.Stamina;
-        Input.ActionPress("bjj_submit");
+        Mixed.Press("bjj_submit");
         await Frames(50);
         Check("It costs stamina", Self.Stamina < stamina - 3f, $"{stamina:0} to {Self.Stamina:0}");
         Self.Stamina = 0.5f;
         await Frames(10);
         Check("And comes off without any", Hold.Locked == null && Foe.IsAlive, $"{Self.Stamina:0}");
-        Input.ActionRelease("bjj_submit");
+        Mixed.Release("bjj_submit");
         Classes.EscapeTime = EscapeTime.Never;
     }
 
@@ -321,13 +321,13 @@ public partial class JiuJitsuTest : Node
     private async Task Squeeze(string action, int most)
     {
         (_snapped, _finished) = (null, null);
-        Input.ActionPress(action);
+        Mixed.Press(action);
         await Until(() => _snapped != null || _finished != null, most);
-        Input.ActionRelease(action);
+        Mixed.Release(action);
         await Frames(20);
     }
 
-    private async Task Press(string action, int then) { Input.ActionPress(action); await Frames(1); Input.ActionRelease(action); await Frames(then); }
+    private async Task Press(string action, int then) { Mixed.Press(action); await Frames(1); Mixed.Release(action); await Frames(then); }
 
     private async Task Face(Vector3 offset, DummyMode mode = DummyMode.Idle)
     {

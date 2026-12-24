@@ -2149,7 +2149,7 @@ public partial class ParkourSmokeTest : Node
         await Button(JoyButton.A);
         string first = Lit();
         await Button(JoyButton.LeftShoulder);
-        Check("B goes back to the groups, LB and RB turn them", menu.Visible && back == "Movement" && next == "Combat" && first == "Infinite knives" && Lit() == "Stamina", $"{back}, {next}, {first}, {Lit()}");
+        Check("B goes back to the groups, LB and RB turn them", menu.Visible && back == "Movement" && next == "Skills" && first == "Strikers" && Lit() == "Stamina", $"{back}, {next}, {first}, {Lit()}");
         await Button(JoyButton.B);
         await Button(JoyButton.B);
         await Frames(2);
