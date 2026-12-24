@@ -23,7 +23,7 @@ public partial class Sword : Node
     [Export] public float SwingTime { get; set; } = 0.2f;
     [Export] public float RecoverTime { get; set; } = 0.24f;
     [Export] public float Quickness { get; set; } = 1f;             // how fast the blade follows the stick
-    [Export] public float Thickness { get; set; } = 0.1f;           // metres between two blades that still count as touching, more when both are cutting
+    [Export] public float Thickness { get; set; } = 0.1f;           // metres between two blades that still count as touching, more when both are cutting, or at a thrust
     [Export] public float ParrySpeed { get; set; } = 1.2f;          // m/s: a blade moving into a swing this fast knocks it away
     [Export] public float HiltReach { get; set; } = 0.24f;          // share of the blade next to the crossguard that catches
     [Export] public float LockTime { get; set; } = 2.5f;
@@ -225,7 +225,7 @@ public partial class Sword : Node
             foreach (var other in All)
             {
                 if (other == this || !other.InTheWay || other.Fighter.Team == Fighter.Team || other.Fighter.Body.GlobalPosition.DistanceTo(body.Origin) > 3.5f) continue;
-                if (BladePose.Gap(hilt, tip, other.On(0f), other.On(1f), out float mine, out float theirs) > Thickness * (other.State is SwordState.WindUp or SwordState.Swing ? 2.5f : 1f)) continue;
+                if (BladePose.Gap(hilt, tip, other.On(0f), other.On(1f), out float mine, out float theirs) > Thickness * (other.State is SwordState.WindUp or SwordState.Swing || _from == Vector2.Zero ? 2.5f : 1f)) continue;
                 _bounced = t;
                 Meet(other, mine, theirs, dt);
                 return;

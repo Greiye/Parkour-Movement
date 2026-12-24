@@ -154,12 +154,19 @@ public partial class SwordTest : Node
             Vector2 facing = new(-from.X, from.Y);
             await TheySwing(from, facing);
             Check($"A blade in the way stops a cut from {from}", Self.Health >= Self.MaxHealth && _met.Contains(BladeMeeting.Block), $"{Self.Health}, {string.Join(' ', _met)}");
-            bool thrown = Theirs.State == SwordState.Bounce;
             Free();
             await TheySwing(from, -facing);
-            Check("On the wrong side it doesn't", Self.Health < Self.MaxHealth, $"{Self.Health}, {string.Join(' ', _met)}, them {Theirs.State} drawn {Theirs.Drawn} able {Theirs.Able} stun {_foe.Combatant.Stunned}, apart {_foe.GlobalPosition.DistanceTo(_player.GlobalPosition)}, me {Mine.Drawn} {Mine.Steering} {Mine.Spot} inv {Self.Invulnerable}");
+            Check("On the wrong side it doesn't", Self.Health < Self.MaxHealth, $"{Self.Health}, {string.Join(' ', _met)}");
             Free();
         }
+        var stopped = new List<Vector2>();
+        foreach (var guard in new Vector2[] { new(0.4f, 0f), new(-0.4f, 0f), new(0f, 0.4f), new(0f, -0.4f), new(0.6f, 0f), new(-0.6f, 0f) })
+        {
+            await TheySwing(Vector2.Zero, guard);
+            if (Self.Health >= Self.MaxHealth) stopped.Add(guard);
+            Free();
+        }
+        Check("A thrust is stopped near the middle", stopped.Count >= 2, string.Join(' ', stopped));
         await TheySwing(new(1f, 0f), null);
         Check("Held loosely it stops nothing", Self.Health < Self.MaxHealth, $"{Self.Health}");
         // The other way about

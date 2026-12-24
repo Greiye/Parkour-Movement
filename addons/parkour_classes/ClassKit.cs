@@ -9,6 +9,7 @@ public sealed record ClassDefinition(string Name, int Agility, float SpeedScale,
 {
     public Dictionary<ParkourWeapons.WeaponFamily, float> Learns { get; init; } = new();    // how much faster than others it gets used to weapons
     public Dictionary<string, float> LearnsKind { get; init; } = new();                     // and to one kind among them, on top
+    public Color Shirt { get; init; } = Colors.Gray;    // what tells the class apart
 }
 
 // What the arms are held in. Amount is how far along, 0..1

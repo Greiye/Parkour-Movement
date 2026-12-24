@@ -5,7 +5,7 @@ namespace ParkourClasses;
 // The Monk with no kicks: slips, counters and one loaded punch. Long Guard reaches further, Peek-a-boo blocks and slips quicker.
 public class BoxerKit : MonkKit
 {
-    public override ClassDefinition Definition { get; } = Body("Boxer", 10);
+    public override ClassDefinition Definition { get; } = Body("Boxer", 10, new(0.95f, 0.85f, 0.1f));
 
     private static readonly Strike
         Jab = new(1.35f, 1.3f, 5f, 0.05f, 0.12f) { Poise = 4f, Left = true, Weapon = Fists },

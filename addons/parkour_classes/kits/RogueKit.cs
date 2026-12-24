@@ -7,7 +7,7 @@ namespace ParkourClasses;
 // Position over power. Alternate X and Y for flow, get behind for B, crouch with L3, hold LT to throw real knives.
 public class RogueKit : ClassKit
 {
-    public override ClassDefinition Definition { get; } = new("Rogue", 12, 1f, MoveSet.All, [], 85f, 0.7f) { Learns = new() { [WeaponFamily.Blades] = 1.5f } };
+    public override ClassDefinition Definition { get; } = new("Rogue", 12, 1f, MoveSet.All, [], 85f, 0.7f) { Shirt = new(0.03f, 0.03f, 0.035f), Learns = new() { [WeaponFamily.Blades] = 1.5f } };
 
     public override KitAction[] Actions { get; } =
     [

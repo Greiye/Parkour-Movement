@@ -6,7 +6,7 @@ namespace ParkourClasses;
 // Gathers raw power while moving, faster at speed, and lets it go at the right moment. Held too long it bursts in the hand.
 public class SorcererKit : ClassKit
 {
-    public override ClassDefinition Definition { get; } = new("Sorcerer", 12, 1f, MoveSet.All, [], 90f, 0.9f);
+    public override ClassDefinition Definition { get; } = new("Sorcerer", 12, 1f, MoveSet.All, [], 90f, 0.9f) { Shirt = new(0.42f, 0.12f, 0.65f) };
 
     public override KitAction[] Actions { get; } =
     [

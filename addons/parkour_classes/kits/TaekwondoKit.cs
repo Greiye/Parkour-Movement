@@ -6,7 +6,7 @@ namespace ParkourClasses;
 // faster, but there is no slipping or parrying on one foot and any blow puts them on the floor.
 public class TaekwondoKit : MonkKit
 {
-    public override ClassDefinition Definition { get; } = Body("Taekwondo", 13);
+    public override ClassDefinition Definition { get; } = Body("Taekwondo", 13, new(0.93f, 0.93f, 0.93f));
 
     private static readonly Strike
         Quick = new(1.9f, 1.2f, 8f, 0.1f, 0.18f) { Poise = 6f, Weapon = Fists, Clip = "front_kick" },

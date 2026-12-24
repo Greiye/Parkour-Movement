@@ -344,6 +344,7 @@ public partial class DemoPlayer : CharacterBody3D
     public void UseClass(string name)
     {
         Classes.Use(KitNamed(name));
+        CombatDummy.Dress(Visual, Classes.Kit?.Definition.Shirt);
         if (Classes.Kit is not GrapplerKit grappler) return;
         grappler.Hold.Taken += () => HitSounds.Play("seize", GlobalPosition + Vector3.Up * 1.2f);
         grappler.Hold.MoveStarted += move =>
