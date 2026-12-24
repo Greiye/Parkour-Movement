@@ -149,9 +149,9 @@ public partial class EnemyTest : Node
         Button("Take turns").ButtonPressed = false;
         Check("Switches in the menu", !Tuning.Chase && !Tuning.TakeTurns, "");
         Label Said(string start) => menu.FindChildren("*", "Label", true, false).Cast<Label>().Single(l => l.Text.StartsWith(start));
-        var slider = Said("Damage").GetParent().FindChildren("*", "HSlider", true, false).Cast<HSlider>().Single();
+        var slider = Said("Damage:").GetParent().FindChildren("*", "HSlider", true, false).Cast<HSlider>().Single();
         slider.Value = 150;
-        Check("Sliders in the menu", Mathf.IsEqualApprox(Tuning.Damage, 1.5f) && Said("Damage").Text == "Damage: 150%", Said("Damage").Text);
+        Check("Sliders in the menu", Mathf.IsEqualApprox(Tuning.Damage, 1.5f) && Said("Damage:").Text == "Damage: 150%", Said("Damage:").Text);
         Button("Fighting enemies").ButtonPressed = true;
         await Frames(1);
         Check("And the enemies themselves", _player.Foes.Count == _player.FoeCount, $"{_player.Foes.Count}");
