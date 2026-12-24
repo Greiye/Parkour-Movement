@@ -13,7 +13,7 @@ public class StickFighterKit : ClassKit
 {
     public override ClassDefinition Definition { get; } = new("Stick Fighter", 12, 1.05f, MoveSet.All, [], 95f, 0.9f)
     {
-        Shirt = new(0.8f, 0.72f, 0.96f), LearnsKind = new() { [Sticks] = 1.5f },
+        Shirt = new(0.74f, 0.64f, 0.94f), LearnsKind = new() { [Sticks] = 1.5f },
     };
 
     public override KitAction[] Actions { get; } =
@@ -50,7 +50,7 @@ public class StickFighterKit : ClassKit
     public override string SheetNote => $"{Spelt("XXY")} temple shot, {Spelt("XYXY")} four count, {Spelt("YYX")} knee breaker.";
     private static string Spelt(string buttons) => string.Join(" ", buttons.Select(b => PadLayout.Name(b == 'X' ? PadSlot.X : PadSlot.Y, true)));
 
-    public override string Status => $"Tempo {Tempo}/{MostTempo}   {(_string == "" ? "" : string.Join(" ", _string.ToCharArray()))}{(_bound > 0f ? "   OPENING: disarm" : "")}{(Whirling is var w && w != "" ? "   " + w : "")}";
+    public override string Status => $"Tempo {Tempo}/{MostTempo}   {Spelt(_string)}{(_bound > 0f ? "   OPENING: disarm" : "")}{(Whirling is var w && w != "" ? "   " + w : "")}";
     private string Whirling => Ready("whirl") ? "" : Wait("Whirl", "whirl");
 
     public override void Equip() => Self.Parried += Bind;
