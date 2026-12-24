@@ -112,8 +112,8 @@ public partial class StrikeArms : Node
     {
         bool able = Classes.TriggersLive || Classes.KitHasButtons;
         KitPose want = able ? Classes.Kit.Pose : default;
-        if (want.Kind == KitPoseKind.None && Classes.FacesView && Classes.Kit.ReadyClip != null && !Classes.Self.Guarding && Classes.Self.Body.IsOnFloor() && (Classes.Self.Body.Velocity with { Y = 0f }).Length() > 0.3f)
-            want = new(KitPoseKind.Guard, Classes.Kit.ReadyHands);
+        if (want.Kind == KitPoseKind.None && Classes.FacesView && Classes.Kit.ReadyHands is { } hands && !Classes.Self.Guarding && Classes.Self.Body.IsOnFloor() && (Classes.Self.Body.Velocity with { Y = 0f }).Length() > 0.3f)
+            want = new(KitPoseKind.Guard, hands);
         if (want.Kind != KitPoseKind.None) _pose = want;
         _posing = Mathf.MoveToward(_posing, want.Kind != KitPoseKind.None && Classes.Striker.Current == null ? 1f : 0f, dt * 9f);
         if (_posing <= 0f) return false;

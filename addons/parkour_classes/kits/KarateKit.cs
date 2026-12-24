@@ -24,8 +24,8 @@ public class KarateKit : MonkKit
     public bool Focused => _focus >= FocusTime;
     private float _counter, _focus;
 
-    public override string ReadyClip => BackStance ? "karate_back_stance" : "karate_front_stance";
-    public override float ReadyHands => BackStance ? 0.75f : 0.35f;
+    public override KitStance? StandsIn => new(BackStance ? "karate_back_stance" : "karate_front_stance", 0f, 1f);
+    public override float? ReadyHands => BackStance ? 0.75f : 0.35f;
     public override KitPose Pose => Power && !InMotion ? new(KitPoseKind.Guard, 0.6f) : default;     // fists up as it gathers. The block has a clip of its own
     public override PadSlot? Counter => Countering ? PadSlot.Y : null;
     public override float MoveScale => Power ? 0.25f : 1f;

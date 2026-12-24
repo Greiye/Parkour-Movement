@@ -46,7 +46,8 @@ public class BoxerKit : MonkKit
     protected override bool Armoured => _loadedOnSlip && Striker.IsBusy;
     private bool _loadedOnSlip;
 
-    public override string ReadyClip => _acting > 0f || Clinched ? null : "box_stance";
+    public override KitStance? StandsIn => _acting > 0f || Clinched ? null : new("box_stance", 0f, 1f);
+    public override float? ReadyHands => _acting > 0f || Clinched ? null : 1f;
     public override KitPose Pose => _acting > 0f || Clinched ? default : PeekABoo && Held("monk_parry") ? new(KitPoseKind.Guard) : base.Pose;
 
     public override string Label(PadSlot slot) => Clinched ? slot switch { PadSlot.X or PadSlot.Y or PadSlot.B => "Punch out of it", PadSlot.LB => "Clinch: let go to break", _ => "" } : slot switch

@@ -114,7 +114,7 @@ public class MonkKit : ClassKit
 
         if (Slip(wishDir)) return;
         if (Defend()) return;
-        if (Host.KitHasButtons && Pressed("monk_stance")) Stance();
+        if (HasStances && Host.KitHasButtons && Pressed("monk_stance")) Stance();
         if (Striker.IsBusy && Striker.HasLanded && !Iron && Host.IsJumpJustPressed) Striker.Cancel();
         if (!CanActAnywhere) return;
         if (InMotion && Pressed("monk_power")) { MotionStrike(); return; }
@@ -128,6 +128,7 @@ public class MonkKit : ClassKit
     protected float Toward { get; private set; }    // how far the stick is pushed the way they look. Under 0 is back
     protected virtual void Stance() { Swap(); _string = ""; }
     protected virtual void Swap() => Iron = !Iron;
+    protected virtual bool HasStances => true;      // otherwise LB is free for something else
 
     protected virtual float ParryTime => ParryWindow;
 

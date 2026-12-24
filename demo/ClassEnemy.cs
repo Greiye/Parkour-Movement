@@ -38,6 +38,7 @@ public partial class ClassEnemy : CombatDummy
         Striker.Thrown += strike => { if (strike.Lands > 0f && Current == strike.Clip) OneShot(strike.Clip, strike.Lands, 0.99f, strike.Recover, 0f); };
         Motor.Dashed += StepAside;
         Motor.Rolled += () => OneShot(Motor.Roll == RollKind.Back ? "back_roll" : "forward_roll", 0f, 0.99f, Motor.ScaleDuration(Motor.RollBaseDuration));
+        Motor.CartwheelKicked += () => { var (clip, _, to, blend) = FlipPose.Of(Motor); OneShot(clip, Motor.FlipProgress, to, Motor.FlipDuration * (1f - Motor.FlipProgress), blend); };
         Motor.FlipStarted += _ => { var (clip, from, to, blend) = FlipPose.Of(Motor); OneShot(clip, from, to, Motor.FlipDuration, blend); };
         Combatant.Died += () => { Classes.StandDown(); Motor.CancelAll(); };
 
@@ -130,7 +131,8 @@ public partial class ClassEnemy : CombatDummy
     {
         Vector3 way = GlobalBasis.Inverse() * Motor.DashDirection;
         float time = Mathf.Max(Motor.ScaleDuration(0.4f), 0.32f);
-        if (way.Z > 0.75f) OneShot("dodge_back", 0.08f, 0.72f, time);
+        if (Classes.Kit.StepClip is { } own) OneShot(own + (way.X < 0f ? "_left" : "_right"), 0f, 0.99f, time * 1.2f);
+        else if (way.Z > 0.75f) OneShot("dodge_back", 0.08f, 0.72f, time);
         else OneShot(way.X < 0f ? "side_step_left" : "side_step_right", 0f, 0.99f, time);
     }
 
@@ -143,7 +145,8 @@ public partial class ClassEnemy : CombatDummy
         float speed = velocity.Length() / Size;     // longer legs take fewer steps
         if (Motor.IsProne) Play("prone_aim");
         else if (!IsOnFloor()) Play("jump_air");
-        else if (speed < 0.25f) Play(Classes.InCombat ? Classes.Kit.ReadyClip ?? "guard" : "idle");
+        else if (Classes.KitHasButtons && Classes.Kit.StandsIn is { } stance && (speed < 0.25f || stance.Walks)) { Play(stance.Clip, stance.Rate); if (!_anim.IsPlaying() || stance.At > 0f && Mathf.Abs(stance.At - (float)_anim.CurrentAnimationPosition) is > 0.08f and < 0.92f) _anim.Seek(stance.At); }
+        else if (speed < 0.25f) Play(Classes.InCombat ? "guard" : "idle");
         else
         {
             Vector3 way = GlobalBasis.Inverse() * velocity.Normalized();

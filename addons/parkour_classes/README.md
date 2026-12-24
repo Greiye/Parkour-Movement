@@ -1,6 +1,6 @@
 # Parkour classes
 
-Twenty classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Karate, Taekwondo, Brawler, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Grappler, Jiu-Jitsu Fighter and Gunslinger. Each plays differently on the same pad.
+Twenty-one classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Karate, Taekwondo, Capoeirista, Brawler, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Grappler, Jiu-Jitsu Fighter and Gunslinger. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -50,6 +50,18 @@ The newer classes. LT and RT work in every move but limb climbing and going limp
 | RT | Finale: spends the crescendo | Cast what is written, or the next prepared | Play: the picked card | Use: the tool in hand, in any move | Stick the landing: spends the routine |
 | L3 | Play freely, see Music | | | | |
 
+| Button | Capoeirista | In a cartwheel | In a handstand |
+|---|---|---|---|
+| X | Crescent kick. Stick forward: push kick | Cartwheel kick | Heel drop on whoever is in front |
+| Y | Compass kick, over both hands | | Leg spin, all round |
+| B | Low sweep | | Down, and into a sweep |
+| RB | Low turn toward the stick | | |
+| LB | Cartwheel toward the stick. Without it: handstand | | Come down |
+| LT | Duck (hold): blows to the head and body pass over | | |
+| RT | Scissor takedown: flies in at the legs. In a parkour move: kick | | |
+
+Any other button pressed in a cartwheel comes out as it ends, quicker and harder.
+
 | Button | Brawler | Brawler, holding someone | Brawler, with a prop |
 |---|---|---|---|
 | X | Wild swing: wide, one hand and then the other | Headbutt | Swing it. A heavy one can't be |
@@ -83,6 +95,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Boxer | 10 | 100 | Everything | A Monk with hands only: slips, counters, a loaded punch. Jab, cross, hook and uppercut from a real boxer. Body shots, rolls, feints and a clinch, below |
 | Karate | 11 | 100 | Everything | Few blows, each with the whole body: a lunge punch that closes the distance, three kicks, and a block that opens one very hard reverse punch. Real katas behind the moves |
 | Taekwondo | 13 | 100 | Everything | A Monk who kicks, further and higher, and out of a full turn |
+| Capoeirista | 15 | 100 | Everything | A Monk who never stands still: sways, sweeps from under blows, kicks out of cartwheels and handstands |
 | Gymnast | 17 | 80 | Everything | Links different moves into a routine, bars and walls included, and spends the score on a stuck landing |
 | Brawler | 9 | 120 | Climbs, vaults, rolls, runs up walls | Fights with bottles, chairs and barrels, and sends people into walls, tables and each other. Swinging and rushing don't stop for light blows |
 | Sorcerer | 12 | 90 | Everything | Holds one spell in a ring that closes: let go on the gold. Moving fills it faster |
@@ -110,6 +123,24 @@ The Boxer and Taekwondo, past what the Monk has:
 | Taekwondo: B at a run, RT in a wall run | 540 kick |
 
 The Fighter fights with a knife, and carries two to throw.
+
+## Capoeira
+
+The Capoeirista sways back and forth (`Ginga`). A kick thrown at the end of a sway is on the beat: a third harder, a little quicker, and each one in a row makes the next quicker still, up to five.
+A sweep on the beat, out of a duck or a cartwheel, or under someone's own blow always trips. Kicks run into each other, but not into the same one again.
+Its pause menu group has the sway, the beat, the drum, running on, ducking and tripping, each with a toggle or a slider (`Ginga.Rules`).
+
+Each move is one `Move` in `CapoeiristaKit`, with its own label, cost, strike and method, so it can be taken out of the class by itself. What each one needs beside that:
+
+| Move | Needs |
+|---|---|
+| Crescent, push and compass kick | Nothing. `Ginga` for the beat |
+| Low sweep | Nothing. `Ginga`, a duck or a cartwheel for the sure trip |
+| Scissor takedown | Somebody within 3.8 m to fly at. Without them it goes where you face |
+| Duck, low turn | `Combatant.Ducking`; `ClassKit.StepClip` |
+| Cartwheel, and its kick | Agility 6, two good arms and legs, `ParkourMotor.TryCartwheel` and `TryKickFromCartwheel` |
+| Handstand | Agility 9, `TryHandstand` |
+| Heel drop, leg spin, down into a sweep | The handstand |
 
 ## Getting used to weapons
 

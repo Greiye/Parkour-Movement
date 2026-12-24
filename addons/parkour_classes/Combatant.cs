@@ -34,6 +34,7 @@ public partial class Combatant : Node3D
     // Seconds left of each
     public float Stunned { get; set; }
     public float Invulnerable { get; set; }
+    public bool Ducking { get; set; }               // blows pass overhead, but not one at the legs, a shot or a blade that reaches down
     public float Marked { get; set; }               // takes more damage
     public float Buffed { get; set; }               // deals more damage
 
@@ -142,7 +143,7 @@ public partial class Combatant : Node3D
     public HitResult Take(HitInfo hit)
     {
         if (!IsAlive || (hit.Source != null && hit.Source != this && hit.Source.Team == Team)) return HitResult.None;
-        if (Invulnerable > 0f) { Struck?.Invoke(hit, HitResult.Evaded, 0f); return HitResult.Evaded; }
+        if (Invulnerable > 0f || (Ducking && hit is { Ranged: false, Swept: false, OnBlade: false } && hit.On is not [BodyZone.LeftLeg or BodyZone.RightLeg, ..])) { Struck?.Invoke(hit, HitResult.Evaded, 0f); return HitResult.Evaded; }
 
         Vector3 here = Body.GlobalPosition, from = hit.Source?.Body.GlobalPosition ?? here - hit.Direction;
         if (Cover is { IsAlive: true } cover && CombatRules.GuardCovers(from, here, Facing)) { cover.Take(hit with { Source = this, Unblockable = true, Knockback = 0f }); return HitResult.Blocked; }
