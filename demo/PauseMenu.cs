@@ -168,6 +168,7 @@ public partial class PauseMenu : CanvasLayer
         left.AddChild(_agility);
         AddFamiliarity(left);
         AddGrappling(left);
+        AddBodyParts(left);
         var modules = new Button { Text = "Main menu" };
         modules.Pressed += () => StartMenu.Back(GetTree());
         left.AddChild(modules);
@@ -392,6 +393,15 @@ public partial class PauseMenu : CanvasLayer
         Add("Endurance", () => stats.Endurance, v => stats.Endurance = v);
         Add("Wisdom", () => stats.Wisdom, v => stats.Wisdom = v);
         Add("Charisma", () => stats.Charisma, v => stats.Charisma = v);
+    }
+
+    // Off is one health bar for everyone
+    private void AddBodyParts(Container left)
+    {
+        var parts = new CheckButton { Text = "Health for each body part" };
+        parts.Toggled += on => Player.BodyParts = on;
+        left.AddChild(parts);
+        _more.Add((parts, () => Player.BodyParts));
     }
 
     private void ShowGrappling()

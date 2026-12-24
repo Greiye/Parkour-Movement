@@ -57,8 +57,8 @@ public class TaekwondoKit : MonkKit
         float reach = foe == null ? 1f : apart > kick.Range * 0.75f ? 1.3f : apart < 1f ? 0.6f : 1f;
         kick = _height switch
         {
-            0 => kick with { Low = 1.3f, Damage = kick.Damage * 1.25f, Clip = x ? "front_kick" : "round_kick" },
-            2 => kick with { Slow = 1.5f, Damage = kick.Damage * 0.85f, Clip = "leg_sweep" },
+            0 => kick with { Low = 1.3f, On = [BodyZone.Head], Damage = kick.Damage * 1.25f, Clip = x ? "front_kick" : "round_kick" },
+            2 => kick with { Slow = 1.5f, Damage = kick.Damage * 0.85f, Clip = "leg_sweep", On = Wounds.Legs },
             _ => kick with { Poise = kick.Poise * 1.5f },
         };
         Throw(Stringed(kick with { Damage = kick.Damage * reach }, x ? 'X' : y ? 'Y' : 'B'), x ? 5f : 9f, Chambered);

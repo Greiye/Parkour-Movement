@@ -25,7 +25,7 @@ public class MonkKit : ClassKit
         RightHand = new(1.35f, 1.4f, 9f, 0.09f, 0.2f) { Poise = 7f, Weapon = Fists },
         FrontKick = new(1.8f, 1.2f, 13f, 0.17f, 0.3f) { Poise = 10f, Knockback = 3f, Weapon = Fists, Clip = "front_kick" },
         PushKick = new(1.9f, 1.2f, 11f, 0.16f, 0.3f) { Poise = 10f, Knockback = 8f, Weapon = Fists, Clip = "front_kick" },
-        Sweep = new(1.7f, 2.4f, 7f, 0.14f, 0.3f) { Poise = 8f, Stun = 0.5f, Weapon = Fists, Clip = "leg_sweep" },
+        Sweep = new(1.7f, 2.4f, 7f, 0.14f, 0.3f) { Poise = 8f, Stun = 0.5f, Weapon = Fists, Clip = "leg_sweep", On = Wounds.Legs },
         Elbow = new(1.15f, 1.6f, 11f, 0.08f, 0.2f) { Poise = 25f, Weapon = Fists, Clip = "elbow_strike" },
         Knee = new(1.1f, 1.4f, 9f, 0.1f, 0.18f) { Poise = 15f, Stun = 0.35f, Weapon = Fists, Clip = "knee_strike" },
         Palm = new(1.25f, 1.4f, 7f, 0.08f, 0.18f) { Poise = 12f, Knockback = 5f, Both = true, Weapon = Fists },

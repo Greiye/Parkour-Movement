@@ -54,6 +54,7 @@ public partial class Ally : CharacterBody3D
         AddChild(Striker);
         Striker.Fighter = Combatant;
         Striker.HeightReach = 1.8f;
+        Striker.Aim = _ => Wounds.Any();
         AddChild(_look = Stats.Flies ? Drone() : Figure());
         _look.Scale = Vector3.One * Stats.Size;
         AddChild(_name = new Label3D { Text = Stats.Name, Position = Vector3.Up * (tall + 0.3f), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, PixelSize = 0.004f, FontSize = 40, OutlineSize = 12, Modulate = Stats.Paint });

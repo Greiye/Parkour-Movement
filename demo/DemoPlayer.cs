@@ -140,7 +140,7 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.LimbClimbStarted += () => Flash("Limb climbing");
         Motor.Hurt += (amount, cause) =>
         {
-            Classes.Self.Suffer(amount);
+            Classes.Self.Suffer(amount, cause switch { "landing" or "stumble" => Wounds.Legs, "knock on the head" => [BodyZone.Head], "impact" => [BodyZone.Torso], _ => null }, true);
             _sinceHurt = 0f;
             Flash($"{(cause == "" ? "Hurt" : char.ToUpper(cause[0]) + cause[1..])}, {amount:0} damage");
         };
@@ -178,8 +178,9 @@ public partial class DemoPlayer : CharacterBody3D
             _sinceHurt = 0f;
             Animator.Reel.Hit(hit.Direction, Mathf.Clamp(0.15f + damage / 50f, 0.15f, 0.7f) * (result == HitResult.Blocked ? 0.4f : 1f));
             if (result == HitResult.Hit) Animator.Sounds.Say("grunt");
-            if (result == HitResult.Hit) Flash($"Hit, {damage:0} damage");
+            if (result == HitResult.Hit) Flash($"Hit{(Wounds.Enabled && self.LastHit is { } part ? $" in the {Wounds.Name(part)}" : "")}, {damage:0} damage");
         };
+        self.Wounds.Worsened += what => Flash(what);
         self.Died += () =>
         {
             _outCold = OutColdTime;
@@ -213,6 +214,17 @@ public partial class DemoPlayer : CharacterBody3D
     };
 
     public string NameOf(string weapon) => Weapons.Items.Find(i => i.Id == weapon) is { Made: not null } made ? made.Name : (Weapons.Items.Find(i => i.Id == weapon) is { Taken: true } ? "Taken " : "") + WeaponNames[WeaponFamiliarity.KindOf(weapon)];
+
+    // Off is one health bar, for everyone
+    public bool BodyParts
+    {
+        get => Wounds.Enabled;
+        set
+        {
+            Wounds.Enabled = value;
+            foreach (var node in GetTree().GetNodesInGroup(Combatant.Group)) if (node is Combatant c) c.Wounds.Reset();
+        }
+    }
 
     // Off leaves every weapon as it was made
     public bool UseFamiliarity
@@ -407,12 +419,17 @@ public partial class DemoPlayer : CharacterBody3D
             if ((_outCold -= dt) <= 0f) { Respawn(); return; }
             wishDir = Vector3.Zero;
         }
-        else if (_sinceHurt > HealDelay) Classes.Self.Health = Mathf.Min(Classes.Self.MaxHealth, Classes.Self.Health + HealRate * dt);
+        else if (_sinceHurt > HealDelay && !(Wounds.Enabled && Classes.Self.Wounds.Bleeding))
+        {
+            Classes.Self.Health = Mathf.Min(Classes.Self.MaxHealth, Classes.Self.Health + HealRate * dt);
+            Classes.Self.Wounds.Mend(dt);
+        }
         Classes.Shover.Tick(dt, v, wishDir);
         float speed = GaitSpeed(input) * Classes.MoveScale;
         Camera.Aiming = Weapons.IsAiming;
         Camera.Steady = Weapons.IsRaised;
         Weapons.Sway = Camera.Sway;
+        (Weapons.Unsteady, Weapons.Fumble, Motor.WeakArms) = (Classes.Self.Wounds.Unsteady, Classes.Self.Wounds.Fumble, Classes.Self.Wounds.ArmsHurt == 2);
         Weapons.FirstPerson = Camera.Inside;
         Camera.Sprinting = IsSprinting && new Vector2(v.X, v.Z).Length() > Motor.ScaleGroundSpeed(BaseRunSpeed) * 1.05f;
         float lerp = IsOnFloor() ? GroundLerp * Classes.Grip : Motor.ScaleAirControl(BaseAirLerp);
@@ -467,7 +484,7 @@ public partial class DemoPlayer : CharacterBody3D
     {
         float push = Mathf.Min(input.Length(), 1f);
         if (push < 0.5f || input.Y > -0.3f) _sprintToggled = false;
-        IsSprinting = push > 0.5f && input.Y < -0.3f && (_sprintToggled || Input.IsActionPressed("sprint"));
+        IsSprinting = push > 0.5f && input.Y < -0.3f && (_sprintToggled || Input.IsActionPressed("sprint")) && Classes.Self.Wounds.LegsHurt == 0;
         if (IsSprinting) return Motor.ScaleSprintSpeed(BaseRunSpeed);
         if (Input.IsActionPressed("walk")) push = Mathf.Min(push, 0.65f);
 

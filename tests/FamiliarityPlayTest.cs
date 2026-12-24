@@ -30,6 +30,7 @@ public partial class FamiliarityPlayTest : Node
         GetTree().Root.Size = new Vector2I(1152, 648); // headless is 64 x 64, too small to tell a circle from a dot
         await Frames(5);
         _player.Enemies = false;
+        _player.BodyParts = false; // tested on its own
         _player.Motor.ClumsyMovement = false;
         Known.SkillSpeed = null; // tested on its own
         Weapons.Rng.Seed = 7;

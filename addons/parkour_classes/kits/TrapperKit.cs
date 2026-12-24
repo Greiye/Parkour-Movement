@@ -162,7 +162,7 @@ public class TrapperKit : ClassKit
     private void Catch(Placed trap, Combatant foe, HitInfo hit, Vector3 way = default)
     {
         int links = _links.GetValueOrDefault(foe).Count;
-        if (foe.Take(hit with { Source = Self, Direction = way == Vector3.Zero ? Vector3.Up : way, Damage = hit.Damage * (1f + 0.25f * links), Root = hit.Root + 0.4f * links, Unblockable = true }) != HitResult.Hit) return;
+        if (foe.Take(hit with { Source = Self, Direction = way == Vector3.Zero ? Vector3.Up : way, Damage = hit.Damage * (1f + 0.25f * links), Root = hit.Root + 0.4f * links, Unblockable = true, On = hit.On ?? Wounds.Legs }) != HitResult.Hit) return;
         _links[foe] = (links + 1, LinkTime);
         Host.Sound("clang", trap.GlobalPosition);
         CombatFx.Burst(Self.Body.GetParent(), Area.Middle(foe), links > 0 ? CombatFx.Gold : CombatFx.Steel, 20 + links * 15);
