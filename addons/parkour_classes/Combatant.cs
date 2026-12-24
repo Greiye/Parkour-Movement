@@ -167,7 +167,7 @@ public partial class Combatant : Node3D
         // A guard is held up with the arms, so they take what gets through
         var on = blocked ? Wounds.Arms : hit.On ?? [BodyZone.Torso];
         float costs = 1f;
-        if (Wounds.Enabled && !blocked && hit.At is { } point && ZoneAt(point) is { } zone) (on, costs) = ([zone], Wounds.Costs(zone));
+        if (Wounds.Enabled && !blocked && hit.At is { } point && ZoneAt(point, hit.Along == null ? hit.Direction : default) is { } zone) (on, costs) = ([zone], Wounds.Costs(zone));
         damage = Mathf.Round(damage * costs);
         float soaked = Mathf.Min(Shield, damage);
         (Shield, damage) = (Shield - soaked, damage - soaked);
@@ -230,10 +230,13 @@ public partial class Combatant : Node3D
         return new(new Basis(ahead.Cross(Vector3.Up), Vector3.Up * Height / 1.8f, -ahead), feet);
     }
 
-    // The part a point is on, or null when it is nowhere near the body
-    public BodyZone? ZoneAt(Vector3 point)
+    // The part a point is on, or null when it is nowhere near the body. A shot lands on the skin of the capsule, so say which way
+    // it was going: at an angle, one at the middle of the chest comes in over an arm. From the side, the arm is in the way.
+    public BodyZone? ZoneAt(Vector3 point, Vector3 way = default)
     {
-        Vector3 p = Frame().AffineInverse() * point;
+        var body = Frame().AffineInverse();
+        Vector3 p = body * point, on = (body.Basis * way).Normalized();
+        if (Mathf.Abs(on.Z) > 0.5f && -p.Z / on.Z is > 0f and < 1f and var far) p += on * far;
         return new Vector2(p.X, p.Z).Length() > 0.9f || p.Y is < -0.4f or > 2.3f ? null : Wounds.At(p);
     }
 

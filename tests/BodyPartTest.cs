@@ -101,6 +101,25 @@ public partial class BodyPartTest : Node
             float told = _foe.TakeHit(10f, at + offset + front, Vector3.Forward);
             Check($"A shot at the {Wounds.Name(zone)}", Foe.LastHit == zone && Dealt == dealt && told == dealt && Foe.Wounds.Health(zone) < 1f && Wounds.All.Count(z => Foe.Wounds.Health(z) < 1f) == 1, $"{Foe.LastHit}, {Dealt} of 100");
         }
+        foreach (float turn in new[] { -50f, -35f, 35f, 50f, 145f, 180f, 215f })
+        {
+            Vector3 way = Vector3.Forward.Rotated(Vector3.Up, Mathf.DegToRad(turn));
+            bool all = true;
+            string on = "";
+            foreach (var zone in Wounds.All)
+            {
+                Foe.Restore();
+                Vector3 aimed = Foe.PointOn(zone), off = aimed - at with { Y = aimed.Y };
+                float along = off.Dot(way);     // back along the shot to the skin, 0.35 m from the middle
+                _foe.TakeHit(10f, aimed - way * (along + Mathf.Sqrt(along * along - off.LengthSquared() + 0.1225f)), way);
+                all &= Foe.LastHit == zone;
+                on += $"{Foe.LastHit} ";
+            }
+            Check($"Shots from {turn:0} degrees round land where they were aimed", all, on);
+        }
+        Foe.Restore();
+        _foe.TakeHit(10f, at + new Vector3(0.35f, 1.2f, 0f), Vector3.Left);
+        Check("From the side, the arm is in the way", Foe.LastHit == BodyZone.LeftArm, $"{Foe.LastHit}");
         Foe.Restore();
         _foe.TakeHit(10f, Vector3.Zero, Vector3.Forward);
         Check("A hit from nowhere is on the torso", Foe.LastHit == BodyZone.Torso && Dealt == 10f, $"{Foe.LastHit}");
