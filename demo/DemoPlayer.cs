@@ -61,6 +61,9 @@ public partial class DemoPlayer : CharacterBody3D
     private string _lastEvent = "-";
     private float _eventTimer;
 
+    // What was thrown away goes now. Left to closing time, .NET's clean-up and Godot's can run into each other.
+    public override void _ExitTree() { GC.Collect(); GC.WaitForPendingFinalizers(); }
+
     public override void _Ready()
     {
         _spawn = GlobalPosition;
