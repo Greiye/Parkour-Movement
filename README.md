@@ -246,6 +246,8 @@ Start it from the start menu, the pause menu (Campaign), its test station or `--
 
 Every room is laid with [props](#props) at random: tables with chairs, stools and bottles, bottles on the bar, crates, boxes and barrels. Another layout each time, or a fixed one by number. The Campaign group in the pause menu sets the waves, how many come first and how many more each time, health and damage of the enemies and the boss, his helpers, how much furniture there is and its layout. Nothing is saved.
 
+Big Bram can only be finished once he is off balance. Anyone spared stays out of the fight and counts as beaten.
+
 | File | What it does |
 |---|---|
 | `demo/campaign/TavernCampaign.cs` | the rooms' events, waves, boss, win, random props |
@@ -281,7 +283,7 @@ To give another weapon its own shape and numbers, set `WeaponItem.Made`. `core/`
 ## Classes
 `addons/parkour_classes/` is optional and needs `parkour_movement` and `parkour_weapons`. It adds twenty-four classes, from Fighter and Rogue to Bard and Shieldbearer, each with its own gamepad layout in combat, its own parkour moves and its own weight. Pick one in the demo's pause menu, then press R3 (Tab) to lock on. Any class can also draw a sword and steer the blade itself. See [its guide](addons/parkour_classes/README.md).
 
-Enemies can have the same classes. Turn on *Fighting enemies* in the pause menu, or go to the station *Enemies that fight*: they wear the class's shirt over red pants, chase, take turns attacking, block and dodge. The menu sets their class, number, health, damage, speed, aggression and more. Nothing is kept after quitting.
+Enemies can have the same classes. Turn on *Fighting enemies* in the pause menu, or go to the station *Enemies that fight*: they wear the class's shirt over red pants, chase, take turns attacking, block and dodge. The menu sets their class, number, health, damage, speed, aggression and more. Four kinds need a plan: the Shieldbearer (kick the shield), the Swordsman (feint, or change the angle), the Heavy (go for the legs) and the Archer (close in fast). Nothing is kept after quitting.
 
 Allies with classes can fight beside you. Turn on *Allies* in the pause menu, or go to the station *Allies beside you*. A green ring at the feet and a green arrow overhead mark them. They follow you, fight whoever you fight, keep out of your way and get up 8 seconds after they are beaten. You can't hurt each other. The menu sets their class, number, targets, how close they follow and how far off they fight, and has the enemies' sliders for them too.
 

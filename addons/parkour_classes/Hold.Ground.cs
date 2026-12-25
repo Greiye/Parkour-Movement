@@ -19,7 +19,7 @@ public partial class Hold
     public static string NameOf(GroundPosition place) => place switch { GroundPosition.HalfGuard => "Half guard", GroundPosition.SideControl => "Side control", GroundPosition.FullMount => "Full mount", GroundPosition.BackControl => "Back control", _ => "" };
 
     // Onto someone who is already on the floor. From the side it is side control, from the feet half guard
-    public bool Mount(Combatant victim)
+    public bool Mount(Combatant victim, bool back = false)
     {
         // Someone crawling is on their front, with their own position at the hips
         bool low = victim.Crawling && victim.Floored <= 0f && victim.Height < 1f, front = low || victim.FaceDown;
@@ -28,6 +28,7 @@ public partial class Hold
         Vector3 me = Fighter.Body.GlobalPosition - hips;
         bool feet = me.Dot(head) < 0f && Mathf.Abs(me.Dot(head.Cross(Vector3.Up))) < 0.6f;
         Settle(front ? GroundPosition.BackControl : feet ? GroundPosition.HalfGuard : GroundPosition.SideControl, hips, head);
+        if (back && !front) Shift(GroundPosition.BackControl);      // and rolls them over
         return true;
     }
 

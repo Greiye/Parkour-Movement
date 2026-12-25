@@ -56,6 +56,10 @@ public partial class Combatant : Node3D
     public float Floored { get; set; }              // on their back after a throw. For the body's owner to show and to get up from
     public bool FaceDown { get; set; }              // on their front instead
     public float Yielded { get; set; }              // has given up for now
+    public const float Surrender = 60f;             // seconds of it, once spared
+    public bool Tough { get; set; }                 // ordinary blows wear it down but don't end it. Off balance, it can be finished
+    public const float ToughLeft = 0.1f;            // the share of health they leave it
+    private float Least => Endless ? 1f : Tough ? Mathf.Min(Health, MaxHealth * ToughLeft) : 0f;
     public bool Armed { get; set; }                 // has a blade that can be taken away
     public ParkourWeapons.WeaponItem Holding { get; set; }     // which one. Null is a knife of no note
     public float BlowIn { get; set; }               // seconds until the attack it is winding up lands. 0 when it isn't
@@ -78,6 +82,11 @@ public partial class Combatant : Node3D
     public float Poise { get; set; } = CombatRules.PoisePool;
     public float MostPoise => CombatRules.PoisePool * Mathf.Sqrt(Weight);
     public float Breathless { get; set; }           // seconds until stamina grows back again
+    public bool FallsForFeints { get; set; }        // its guard goes to where the feint was, so the blow after one gets past
+    public float Rebuffs { get; set; }              // balance it costs whoever hits its guard hand to hand
+    public bool KickOpens { get; set; }             // a kick at its guard throws it open
+    public Func<HitInfo, BodyZone[], (float Damage, float Poise)> Build { get; set; }      // what the body it has makes of a blow, by where that lands
+    public float Bulk { get; set; }                 // Armour that is part of the body
     public float Fooled { get; private set; }       // seconds left of guarding against a blow that isn't coming
     private float _wary;
     public const float WindedStun = 0.9f, Wary = 2.5f;
@@ -159,6 +168,7 @@ public partial class Combatant : Node3D
     public Vector3 Push => _knocked + Lunge;        // for the host to add to its own velocity
     public Vector3 Lunge { get; set; }              // m/s, going into a blow of its own
     private Vector3 _knocked;
+    private float _sinceHit;
 
     public event Action<HitInfo, HitResult, float> Struck;      // the last is the damage taken
     public event Action<HitInfo> Parried;
@@ -185,7 +195,8 @@ public partial class Combatant : Node3D
         if (Cover is { IsAlive: true } cover && CombatRules.GuardCovers(from, here, Facing)) { cover.Take(hit with { Source = this, Unblockable = true, Knockback = 0f }); return HitResult.Blocked; }
         if (Screen != null && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing) && Screen(hit)) { Struck?.Invoke(hit, HitResult.Blocked, 0f); return HitResult.Blocked; }
         var (blade, turned) = hit.Swept || hit.Unblockable || Sword is not { Drawn: true } ? default : Sword.Answer(hit);
-        if ((Parrying > 0f && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing)) || turned)
+        bool opens = KickOpens && hit.Kick;
+        if ((Parrying > 0f && !hit.Unblockable && !opens && CombatRules.GuardCovers(from, here, Facing)) || turned)
         {
             Parrying = 0f;
             if (!hit.Ranged) hit.Source?.Unbalance(CombatRules.ParryPoise, hit.Recover + CombatRules.ParryStun);
@@ -193,7 +204,7 @@ public partial class Combatant : Node3D
             Struck?.Invoke(hit, HitResult.Evaded, 0f);
             return HitResult.Evaded;
         }
-        bool blocked = hit.OnBlade || blade || (Guarding && !hit.Unblockable && !(hit.Drain > 0f && Fooled > 0f) && CombatRules.GuardCovers(from, here, Facing) && (Covers?.Invoke(hit) ?? true));
+        bool blocked = hit.OnBlade || blade || (Guarding && !hit.Unblockable && !((hit.Drain > 0f || FallsForFeints) && Fooled > 0f) && CombatRules.GuardCovers(from, here, Facing) && (Covers?.Invoke(hit) ?? true));
         float damage = hit.OnBlade ? 0f : CombatRules.Damage(hit, CombatRules.IsBehind(from, here, Facing), blocked, hit.Source is { Buffed: > 0f }, Marked > 0f, blade ? CombatRules.BlockedDamage : Leak);
         if (hit.Source is { Might: not 1f }) damage = Mathf.Round(damage * hit.Source.Might);
         if (Exposed > 0f) damage = Mathf.Round(damage * CombatRules.ExposedMult);
@@ -201,24 +212,34 @@ public partial class Combatant : Node3D
         var on = blocked ? Wounds.Arms : hit.On ?? [BodyZone.Torso];
         float costs = 1f;
         if (Wounds.Enabled && !blocked && hit.At is { } point && ZoneAt(point, hit.Along == null ? hit.Direction : default) is { } zone) (on, costs) = ([zone], Wounds.Costs(zone));
-        damage = Mathf.Round(damage * costs);
+        var (hurts, shakes) = blocked ? (1f, 1f) : Build?.Invoke(hit, on) ?? (1f, 1f);
+        damage = Mathf.Round(damage * costs * hurts);
+        float poise = hit.Poise * shakes, armour = Mathf.Max(Armour, Bulk);
         float soaked = Mathf.Min(Shield, damage);
         (Shield, damage) = (Shield - soaked, damage - soaked);
-        Health = Mathf.Max(hit.NeverKills || Endless ? 1f : 0f, Health - damage);
+        float least = Mathf.Max(hit.NeverKills ? 1f : 0f, Least);
+        bool spent = Tough && !blocked && Health - damage < least;
+        Health = Mathf.Max(least, Health - damage);
         LastHit = on.Length == 1 ? on[0] : null;
         Blow = blocked ? hit with { At = null, Along = null } : hit;
         if (Wounds.Enabled && !Endless) Wounds.Take(damage / costs, on, hit.Cuts && !blocked, false);
         _knocked = new Vector3(hit.Direction.X, 0f, hit.Direction.Z).Normalized() * hit.Knockback * (blocked ? 0.4f : 1f) * (hit.Source?.Weight ?? 1f) / Weight;
+        (_passed, _sinceHit) = (false, 0f);
         if (blocked)
         {
+            if (Rebuffs > 0f && !opens && !hit.Ranged) hit.Source?.Unbalance(Rebuffs, 0.3f);
             Stamina = Mathf.Max(0f, Stamina - hit.Damage * CombatRules.BlockStamina * (blade ? 1f : BlockCost));
             if (Stamina <= 0f) { Guarding = false; Stunned = Mathf.Max(Stunned, GuardBreakStun); }
+            else if (opens) { Unbalance(0f, 0.9f); Exposed = Mathf.Max(Exposed, 1.4f); }
+            // It shakes them too, and with none of their balance left the guard gives way
+            else if (!blade && !hit.OnBlade && Staggered <= 0f && (Poise -= hit.Poise * CombatRules.BlockedPoise) <= 0f) Stagger(CombatRules.StaggerTime);
         }
         else
         {
-            float stun = hit.Poise > 0f && hit.Poise < Armour ? 0f : CombatRules.StunOn(Weight, hit.Stun, damage);
+            float stun = hit.Poise > 0f && poise < armour ? 0f : CombatRules.StunOn(Weight, hit.Stun, damage);
             Stunned = Mathf.Max(Stunned, stun);
-            if (hit.Poise >= Armour) Unbalance(hit.Poise, 0f);
+            // With nothing left to take, the next one has them reeling
+            if (spent) Unbalance(Poise, 0f); else if (poise >= armour) Unbalance(poise, 0f);
             Slowed = Mathf.Max(Slowed, hit.Slow);
             Rooted = Mathf.Max(Rooted, hit.Root);
             Burning = Mathf.Max(Burning, hit.Burn);
@@ -233,7 +254,7 @@ public partial class Combatant : Node3D
     }
 
     // Pushed back this fast, m/s, and nothing else
-    public void Shove(Vector3 way, float speed) => _knocked = (way with { Y = 0f }).Normalized() * speed / Weight;
+    public void Shove(Vector3 way, float speed) => (_knocked, _passed) = ((way with { Y = 0f }).Normalized() * speed / Weight, false);
 
     // Takes this much balance away and stuns this long, damage or not
     public void Unbalance(float poise, float stun)
@@ -241,10 +262,46 @@ public partial class Combatant : Node3D
         Stunned = Mathf.Max(Stunned, stun);
         if (stun > 0f) Guarding = false;
         if (Staggered > 0f || poise <= 0f || (Poise -= poise) > 0f) return;
-        Staggered = CombatRules.StaggerTime;
-        Stunned = Mathf.Max(Stunned, Staggered);
-        Guarding = false;
+        Stagger(IsPlayer || Leader != null ? CombatRules.StaggerTime : CombatRules.EnemyStaggerTime);
     }
+
+    private void Stagger(float seconds)
+    {
+        (Poise, Staggered, Guarding) = (0f, seconds, false);
+        Stunned = Mathf.Max(Stunned, seconds);
+    }
+
+    // Already off balance, and for at least this much longer
+    public void StayStaggered(float seconds) { if (Staggered > 0f) (Staggered, Stunned) = (Mathf.Max(Staggered, seconds), Mathf.Max(Stunned, seconds)); }
+
+    // Knocked back into somebody else, they pass half of it on, and both lose their footing. Once for each push
+    private bool _passed;
+    public void PassedOn() => _passed = true;       // whoever pushed sees to it
+
+    private void Collide()
+    {
+        float speed = _knocked.Length();
+        if (_passed || speed < CombatRules.PushPasses || HeldBy != null || Carried) return;
+        Vector3 way = _knocked / speed, here = Body.GlobalPosition;
+        foreach (var other in _all)
+        {
+            if (other == this || other == Blow?.Source || !other.IsAlive || other.HeldBy != null || other.Carried || other.Invulnerable > 0f || other.Floored > 0f) continue;
+            Vector3 to = other.Body.GlobalPosition - here;
+            if (Mathf.Abs(to.Y) > 1f || (to with { Y = 0f }).Length() > Radius + other.Radius + 0.15f || (to with { Y = 0f }).Normalized().Dot(way) < 0.5f) continue;
+            (_passed, other._passed) = (true, true);
+            other._knocked = way * speed * 0.5f * Weight / other.Weight;
+            _knocked *= 0.5f;
+            foreach (var one in new[] { this, other })
+            {
+                if (!one.IsAlive) continue;
+                one.Unbalance(CombatRules.PushPoise, CombatRules.PushStun);
+                if (speed > CombatRules.PushFells) (one.Floored, one.Stunned) = (Mathf.Max(one.Floored, 1.2f), Mathf.Max(one.Stunned, 1.2f));
+            }
+            Bumped?.Invoke(this, other);
+            return;
+        }
+    }
+    public static event Action<Combatant, Combatant> Bumped;       // for sounds
 
     public void Heal(float amount) { if (IsAlive) Health = Mathf.Min(MaxHealth, Health + amount); }
 
@@ -281,7 +338,7 @@ public partial class Combatant : Node3D
         if (!IsAlive || damage <= 0f) return;
         Blow = null;
         if (Wounds.Enabled && !Endless) Wounds.Take(damage, on ?? Wounds.All, false, fall);
-        Lose(damage);
+        Lose(damage, fall);
     }
 
     // Choked out, or worse. Nothing stops it
@@ -291,12 +348,13 @@ public partial class Combatant : Node3D
         (Blow, LastHit) = (by, BodyZone.Head);
         float left = Health;
         Struck?.Invoke(by, HitResult.Hit, left);
-        Lose(left);
+        Lose(left, true);
     }
 
-    private void Lose(float damage)
+    // Sure: a fall, or a finish, that nobody is too tough for
+    private void Lose(float damage, bool sure = false)
     {
-        Health = Mathf.Max(Endless ? 1f : 0f, Health - damage);
+        Health = Mathf.Max(sure && !Endless ? 0f : Least, Health - damage);
         if (!IsAlive) { Guarding = false; Died?.Invoke(); }
     }
 
@@ -319,7 +377,9 @@ public partial class Combatant : Node3D
     public void Tick(float dt)
     {
         if (Endless && IsAlive) (Health, Stamina) = (MaxHealth, FullStamina);
+        Collide();
         _knocked *= Mathf.Exp(-8f * dt);
+        _sinceHit += dt;
         if (_knocked.LengthSquared() < 0.01f) _knocked = Vector3.Zero;
         Stunned = Mathf.Max(0f, Stunned - dt);
         Invulnerable = Mathf.Max(0f, Invulnerable - dt);
@@ -337,7 +397,7 @@ public partial class Combatant : Node3D
         _wary = Mathf.Max(0f, _wary - dt);
         if (Stamina >= FullStamina * DodgeRules.TiredBelow) Tired = false;
         if (Staggered > 0f) { if ((Staggered = Mathf.Max(0f, Staggered - dt)) <= 0f) Poise = MostPoise; }
-        else Poise = Mathf.Min(MostPoise, Poise + CombatRules.PoiseRegrowth * dt);
+        else if (!Guarding) Poise = Mathf.Min(MostPoise, Poise + (_sinceHit > CombatRules.RestAfter ? CombatRules.RestedRegrowth : CombatRules.PoiseRegrowth) * dt);
         if (Burning > 0f)
         {
             Burning = Mathf.Max(0f, Burning - dt);

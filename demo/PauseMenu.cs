@@ -373,7 +373,7 @@ public partial class PauseMenu : CanvasLayer
     private void AddFightingEnemies(Container group)
     {
         var tuning = Player.FoeTuning;
-        string[] kinds = [DemoPlayer.AnyClass, .. DemoPlayer.ClassNames.Where(n => n != "None")];
+        string[] kinds = [DemoPlayer.AnyClass, .. DemoPlayer.ClassNames.Where(n => n != "None").Union(EnemyType.All.Select(e => e.Name))];
         void Percent(string text, int from, int to, System.Func<float> now, System.Action<float> set) =>
             Slide(group, () => $"{text}: {now() * 100f:0}%", from, to, 5, () => Mathf.Round(now() * 100f), v => set((float)v / 100f));
         Toggle(group, "Fighting enemies", () => Player.FoesOn, on => Player.FoesOn = on);
@@ -387,6 +387,8 @@ public partial class PauseMenu : CanvasLayer
         Slide(group, () => $"Attack at once: {tuning.AttackAtOnce}", 1, 8, 1, () => tuning.AttackAtOnce, v => tuning.AttackAtOnce = (int)v);
         Toggle(group, "Get up again", () => tuning.GetUp, on => tuning.GetUp = on);
         Toggle(group, "Hear, suspect and learn", () => tuning.Mind, on => tuning.Mind = on);
+        Toggle(group, "Tough ones only fall off balance", () => tuning.Tough, on => tuning.Tough = on);
+        Toggle(group, "Learn blows you repeat", () => tuning.LearnRepeats, on => tuning.LearnRepeats = on);
         Toggle(group, "Show what they think", () => tuning.ShowThoughts, on => tuning.ShowThoughts = on);
         Percent("Health", 10, 500, () => tuning.Health, v => tuning.Health = v);
         Percent("Damage", 0, 300, () => tuning.Damage, v => tuning.Damage = v);

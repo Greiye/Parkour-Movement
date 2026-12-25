@@ -69,7 +69,23 @@ public class DuelistKit : ClassKit
             (PadSlot.Y, "Lunge"), (PadSlot.B, "Beat their blade aside. On someone open: disarm. Blades bound: disarm or shove free"), (PadSlot.RB, "Step toward the stick"),
             (PadSlot.LB, "Feint: shows a cut, then the blade is on the other side"), (PadSlot.RT, "Step-in cut. After a block, a parry or a beat: riposte. In a parkour move: running slash")),
         PadLayer.Of("Bare", "sword put away or knocked away", (PadSlot.LT, "Hand parry"), (PadSlot.X, "Punch"), (PadSlot.Y, "Front kick"), (PadSlot.B, "Take their weapon, when they are open"), (PadSlot.RT, "Draw the sword")),
+        PadLayer.Of("Now", "when it comes up", (PadSlot.LB, "Just parried: disarm. Someone down: point at the throat, and they give up")),
     ];
+    public override Strike FinishingBlow { get; } = new(2.4f, 1.6f, 25f, 0.22f, 0.45f) { Blade = true, Weapon = WeaponFamiliarity.Sword };
+    public override ContextMove ContextFor(Situation now, Combatant foe) => now switch
+    {
+        Situation.Parried when ClassController.HasWeapon(foe) => new("Disarm", () => { if (!Self.Spend(8f)) return; Host.Disarm(foe); Host.Recover(0.3f); Host.Sound("ring", Host.Chest, -3f, 1.2f); }),
+        Situation.Downed when Armed && foe is { IsPlayer: false, Yielded: <= 0f } => new("Point at the throat", () => AtTheThroat(foe)),
+        _ => null,
+    };
+
+    // Whoever looks up at that doesn't get up to fight
+    private void AtTheThroat(Combatant foe)
+    {
+        Host.Spare(foe);
+        Host.Sound("ring", Host.Chest, -6f, 0.9f);
+    }
+
     public override string SheetNote => "Stop a cut with the blade, then RT. Beat twice to disarm.";
     public override string Status => (Armed ? "Sword" : Host.SwordGone > 0f ? $"Sword back in {Host.SwordGone:0.0} s" : "Bare hands") + (Riposting ? "   RIPOSTE" : "");
 

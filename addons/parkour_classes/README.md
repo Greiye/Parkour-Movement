@@ -446,6 +446,39 @@ Kits write their strikes quick. `CombatTempo.Apply` makes them slower as `Strike
 - Blows timed by a flight or a step (`Strike.Timed`, which `Moving` implies) are left alone.
 - Count the time between blows with `InTempo(dt)`, so that strings are as easy to keep up at any weight.
 
+## The context button
+
+LB does something of its own when there is something to do, and the pad on screen says what. Otherwise it is the class's button as before.
+In order: finish or spare someone who is off balance, the class's own move, kick the furniture in front of you while locked on.
+
+| Class | When | LB |
+|---|---|---|
+| Fighter | A blow just stopped / someone down | Riposte / stomp |
+| Boxer | Just dodged / someone against a wall | Counter hook / body flurry |
+| Monk | Wall run / just parried | Springing kick / palm |
+| Taekwondo | Wall run / just stepped | Spinning heel / back kick |
+| Brawler | Someone against a wall / in a slide | Head slam / leg grab |
+| Grappler | Someone behind you / someone down | Standing switch / take the back |
+| Duelist | Just parried an armed foe / someone down | Disarm / point at the throat, and they give up |
+| Gymnast | Side aerial / on a bar | Tuck (hold) / flyaway kick |
+| Ranger | On a line / just rolled | One-handed shot / snap shot |
+| Rogue | Someone behind you / on a ledge | Reverse stab / pull them down |
+
+A kit adds its own in `ClassKit.ContextFor(Situation, foe)`. A mix asks its front class first. `tests/context_test.tscn` covers it.
+
+## Balance, and the end of a fight
+
+An enemy that loses its balance reels for 2.5 s. Tap LB to finish it: the head into a wall behind it, off a drop, a stool or bottle over the head, a stomp on
+the floor, or the class's own blow (`ClassKit.FinishingBlow`). Hold LB for 0.35 s and it gives up and stays out of it for a minute. Neither gives health or stamina.
+
+- **Tough** enemies (`Combatant.Tough`: Shieldbearer, Swordsman, Heavy and the tavern's landlord) can't be killed by ordinary blows. One that would have done it breaks their balance instead.
+- **Blocking** costs 60% of a blow's poise, and none grows back while the guard is up. At nothing the guard breaks. After 2 s without being hit, balance comes back at 12 a second.
+- **Pushed** into someone else, both lose 35 poise, and hard enough both go down.
+- **Kicked** furniture takes the legs. Heavy pieces only slide.
+- A **feint** costs 8 stamina.
+
+`tests/strategy_test.tscn` covers this and the kinds of enemy. With `-- --part=2` it stages 160 fights and prints how often each approach wins, for balancing.
+
 ## Dodges
 
 `DodgeRules` has the metres and seconds of each, the same at any agility: a combat roll 1.9 m in 0.75 s, a slip 0.6 m, a step 0.9 to 1 m, the Rogue's dash 1.6 m. Landing rolls are as they were.
@@ -506,6 +539,15 @@ attacks, blocks, dodges, searches and goes home. Each frame call `Brain.Tick(dt)
 
 - `EnemyPlaybook` has one entry per class: how far off it stands and its attacks as buttons, such as `"X X Y"` or `"LT*0.9 LT+RT"`. A new class without one fights as the Generalist does.
 - `EnemyTuning` has every switch and slider, and changes count at once.
+- `EnemyType.All` has the kinds that need a plan: a class with other numbers and habits. Give `ClassEnemy.Kind` its name. All the numbers are in that list.
+
+  | Kind | Class | Strong against | Weak to |
+  |---|---|---|---|
+  | Shieldbearer | Shieldbearer | Blows from the front | A kick at the shield, the flank |
+  | Swordsman | Duelist | The same cut again | A feint, a new angle each time |
+  | Heavy | Brawler | Blows to the body | The legs |
+  | Archer | Ranger | Anyone in the open. Runs from anyone slower | Cover, closing in fast |
+- Any enemy is likelier to stop the third of the same blow in a row, and more so each time. *Learn blows you repeat* switches it off, *Tough ones only fall off balance* the toughness.
 - `EnemyMind` joins on the reusable AI base in [`addons/agent_ai`](../agent_ai/README.md), which this addon needs. Its numbers are at the top of the file. Switch it off with `EnemyTuning.Mind`, or one part of it with `Squad.Mind.Group.Switches`:
   - **Senses:** running can be heard from 9 m, through walls and from behind. They turn and go to look, but only sight or a blow makes them attack. Rangers and Gunslingers see better, Rogues and Trappers hear better.
   - **Wary:** for 12 seconds after a fight they notice sooner.

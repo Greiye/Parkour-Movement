@@ -131,6 +131,15 @@ public sealed class MixKit : ClassKit
     public override PadLayer[] Sheet => [PadLayer.Of("", "In combat", [.. _parts.SelectMany(p => p.Picked.Select(o => (o.Value, p.Kit.Sheet.FirstOrDefault()?.TextOf(o.Key) ?? ""))).OrderBy(l => l.Value)])];
     public override bool ClaimsSprintToggle => ActionOn(PadSlot.L3) != null;
 
+    // Whoever acted last has the first say
+    public override ContextMove ContextFor(Situation now, Combatant foe)
+    {
+        foreach (var kit in Kits.OrderBy(k => k != Front))
+            if (kit.ContextFor(now, foe) is { } move) return move with { Do = () => { Bring(kit); move.Do(); } };
+        return null;
+    }
+    public override Strike FinishingBlow => Front.FinishingBlow;
+
     // --- several bodies in one
 
     public override string Status => Front.Status;

@@ -60,7 +60,16 @@ public partial class GrapplerKit : ClassKit, IHolds
         PadLayer.Of("Ground", "on top of someone", (PadSlot.X, "Punch"), (PadSlot.Y, "Elbow"), (PadSlot.B, "Stand up"), (PadSlot.RB, "Next position, up to full mount"), (PadSlot.LB, "Pull them up"), (PadSlot.LT, "Hold down (hold)"), (PadSlot.RT, "Take the back")),
         PadLayer.Of("Pinned", "to a wall, or over an edge", (PadSlot.X, "Wall: punch the body. Edge: let go"), (PadSlot.Y, "Slam")),
         PadLayer.Of("Overhead", "someone lifted", (PadSlot.X, "Hurl"), (PadSlot.Y, "Slam down"), (PadSlot.B, "Drop"), (PadSlot.RB, "Powerbomb")),
+        PadLayer.Of("Now", "when it comes up", (PadSlot.LB, "Someone behind you: standing switch, to their back. Someone down: take the back")),
     ];
+    public override Strike FinishingBlow => Clothesline with { Clip = "clothesline" };
+    public override ContextMove ContextFor(Situation now, Combatant foe) => now switch
+    {
+        Situation.Behind => new("Standing switch", () => { if (Self.Spend(10f) && Seize(foe)) Hold.Begin(HoldMove.ArmDrag); }),
+        Situation.Downed => new("Take the back", () => { if (Self.Spend(8f) && Hold.Mount(foe, true)) Carry(); }),
+        _ => null,
+    };
+
     public override string SheetNote => "No jumping while holding someone. Keep the button of a takedown held to go down with them. With a mouse, hold the middle button and flick to yank whoever you hold. What lights up is what the grab will take.";
 
     public override string Status => Warning + (Holding
