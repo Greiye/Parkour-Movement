@@ -279,16 +279,6 @@ public static partial class PoseClips
         new(1f, new(12, 6, 16), new(4, 6, 10), Down, Down) { Bend = 4, Hips = new(0f, -0.015f, 0f) },
     };
 
-    // The end of a slide: from the hip over onto the hands and down on the front
-    private static readonly Pose[] SlideProne =
-    {
-        new(0f, new(64, 8, 12, 10), new(76, 14, 92), Back, Behind) { Pitch = -38, Bend = 16, Hips = new(0f, -0.72f, 0f) },
-        new(0.28f, new(112, 12, 138, 25), new(100, 16, 142, 25), Pressed, Planted) { Pitch = 10, Bend = 46, Twist = -14, Hips = new(0f, -0.7f, 0f) },
-        new(0.55f, new(62, 12, 112, 35), new(76, 14, 126, 35), Pressed, Pressed) { Pitch = 60, Bend = 14, Nod = -14, Hips = new(0f, -0.62f, 0f) },
-        new(0.82f, new(4, 8, 14, 45), new(12, 8, 26, 40), Flat, Flat) { Pitch = 80, Bend = -2, Nod = -24, Hips = new(0f, -0.8f, 0f) },
-        new(1f, new(0, 7, 4, 50), new(0, 7, 4, 50), Flat, Flat) { Pitch = 90, Bend = -6, Nod = -22, Hips = new(0f, -0.84f, 0f) },
-    };
-
     // Still on something narrow: one foot in front of the other, knees soft, arms out and working a little
     private static readonly Arm Level = A(1f, -0.12f, 0.1f, 1f, 0.05f, 0.25f), LevelUp = A(1f, 0.02f, 0.12f, 1f, 0.2f, 0.25f), LevelDown = A(1f, -0.26f, 0.08f, 1f, -0.1f, 0.25f);
     private static readonly Pose[] BeamIdle =
@@ -425,7 +415,6 @@ public static partial class PoseClips
         Add("push_up", PushUp, false);
         Add("back_dive", BackDive, false, true);
         Add("sit_up", SitUp, false);
-        Add("slide_prone", SlideProne, false);
         Add("beam_idle", BeamIdle, false, true);
         Add("feet_together", FeetTogether, false, true);
         Add("lean_back", LeanBack, false, true);

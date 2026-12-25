@@ -46,6 +46,8 @@ public abstract class ClassKit
     public virtual Hold Hold => null;                   // for a class that takes hold of people
     public virtual bool HandsFull => false;             // holding someone, so there is no hand for a sword
 
+    public virtual bool TwoHanded => Prop is KitProp.Bow or KitProp.Staff or KitProp.Sticks;      // no hand free while the weapon is out
+
     // How it stands with its weapons out, where that isn't as anyone does: a clip a second long that loops, how far through it is, and whether it walks in it too
     public virtual KitStance? StandsIn => null;
     public virtual float? ReadyHands => null;           // how high it keeps the hands when the legs walk out of that stance, 0 at the belt to 1 at the chin

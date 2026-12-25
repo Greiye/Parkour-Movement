@@ -24,7 +24,7 @@ public partial class ParkourCamera : Node3D
     [Export] public float AimZoom { get; set; } = 14f;          // degrees taken off while aiming
     [Export] public bool SpeedEffects { get; set; } = true;     // off: the view keeps its width and shape, for anyone it makes sick
     [Export] public bool ShowBodyInFirstPerson { get; set; } = true;    // hides only the head, and carries the camera on the upper body
-    [Export] public bool FirstPersonTilt { get; set; }          // turn the view with the body in flips, rolls and ragdolls
+    [Export] public bool FirstPersonTilt { get; set; } = true;          // turn the view with the body in flips, rolls and ragdolls
     [Export] public bool AimSway { get; set; } = true;          // the aim wanders a little, more for the unfit, the tired and the moving
     [Export] public float SwayDegrees { get; set; } = 0.6f;     // standing still at rating 8
     [Export] public float HeadBob { get; set; } = 0.25f;        // first person: how much of the body's bobbing reaches the eyes, 0..1
@@ -40,10 +40,12 @@ public partial class ParkourCamera : Node3D
 
     private static Pose PoseFor(CameraView view) => view switch
     {
-        CameraView.OverShoulder => new Pose(1.6f, 0.5f, 1.6f, 65f, -1.2f, 0.9f),
-        CameraView.FirstPerson => new Pose(0f, 0f, 1.65f, 85f, -1.45f, 1.45f),
-        _ => new Pose(4f, 0.5f, 1.6f, 75f, -1.2f, 0.6f),
+        CameraView.OverShoulder => new Pose(1.6f, 0.5f, 1.6f, 65f, -Steepest, Steepest),
+        CameraView.FirstPerson => new Pose(0f, 0f, 1.65f, 85f, -Steepest, Steepest),
+        _ => new Pose(4f, 0.5f, 1.6f, 75f, -Steepest, Steepest),
     };
+
+    private const float Steepest = 1.55f;       // all but straight up or down, so that the view always has a right way up
 
     private Pose _from, _now;
     private CameraView _target;
@@ -128,7 +130,7 @@ public partial class ParkourCamera : Node3D
 
         _pitch = Mathf.Clamp(_pitch, _now.MinPitch, _now.MaxPitch);
         UpdateSway(dt);
-        Rotation = new Vector3(_pitch + Sway.Y, -Sway.X, 0f);
+        Rotation = new Vector3(Mathf.Clamp(_pitch + Sway.Y, -Steepest, Steepest), -Sway.X, 0f);
 
         // Only a close camera follows the body down, so it doesn't end up in the ceiling of a low gap
         float low = Motor is { IsSliding: true } or { IsRolling: true } or { IsFallen: true } or { IsRagdolling: true } ? 0.9f

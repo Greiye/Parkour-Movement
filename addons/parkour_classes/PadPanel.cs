@@ -25,6 +25,10 @@ public partial class PadPanel : Control
     public System.Func<string> Note { get; set; }                           // one line under the bars, without a class
     public bool AlwaysShown { get; set; } = true;                           // also without a class
 
+    public bool ShowStatus { get; set; } = true;                            // what the class is up to, or the note. What a press came to is told either way
+    public bool HideBars { get; set; }                                      // health and stamina, there otherwise whatever else is shown
+    public System.Func<string> Extra { get; set; }                          // at the right end of that line
+
     // L3 stays the host's sprint unless the class takes it
     public string TextFor(PadSlot slot) => Classes.SwordLabel(slot) ?? (Classes.KitListens ? (slot != PadSlot.L3 || Classes.Kit.ClaimsSprintToggle ? Classes.Kit.TextFor(slot) : Parkour(slot)) : TriggerActs(slot) ? Classes.Kit.TextFor(slot) : Parkour(slot));
     private string Parkour(PadSlot slot) => TextNow?.Invoke(slot) ?? ParkourText.GetValueOrDefault(slot, "");
@@ -41,7 +45,8 @@ public partial class PadPanel : Control
 
     public override void _Process(double delta)
     {
-        Visible = Classes.Kit != null || AlwaysShown;
+        _bare = Classes.Kit == null && !AlwaysShown;
+        Visible = !_bare || !HideBars;
         if (Visible) QueueRedraw();
         if (Classes.Kit?.Overlay == _overlay) return;
         if (IsInstanceValid(_overlay)) RemoveChild(_overlay);
@@ -49,13 +54,16 @@ public partial class PadPanel : Control
         if (_overlay != null) AddChild(_overlay);
     }
 
+    private bool _bare;     // only the bars
+
     public override void _Draw()
     {
-        Vector2 o = Size - new Vector2(Wide + 16f, High + 16f);
-        DrawRect(new Rect2(o, Wide, High), Back);
+        float high = _bare ? 40f : High;
+        Vector2 o = Size - new Vector2(Wide + 16f, high + 16f);
+        DrawRect(new Rect2(o, Wide, high), Back);
         var self = Classes.Self;
-        Bar(o + new Vector2(12f, 26f), 230f, self.Health / self.MaxHealth, new Color(0.85f, 0.35f, 0.3f), $"Health {self.Health:0}");
-        Bar(o + new Vector2(258f, 26f), 230f, self.Stamina / 100f, new Color(0.45f, 0.75f, 0.4f), $"Stamina {self.Stamina:0}");
+        if (!HideBars) Bars(o, self);
+        if (_bare) return;
         if (Wounds.Enabled)
         {
             Vector2 box = o + new Vector2(Wide - 78f, -152f);      // over the panel's right end, out of the player's way
@@ -69,7 +77,9 @@ public partial class PadPanel : Control
                 DrawString(_font, at, lines[i], HorizontalAlignment.Right, 188f, 14, Bad);
             }
         }
-        Write(o + new Vector2(12f, 54f), Classes.Kit == null ? $"No class   {Note?.Invoke()}" : $"{Classes.Kit.Title}: {(Classes.Notice != "" ? Classes.Notice : Classes.InCombat ? Classes.SwordStatus ?? Classes.Kit.Status : "weapons away")}", 13, Classes.Notice != "" ? Colors.White : Lit);
+        Write(o + new Vector2(12f, 54f), Classes.Kit == null ? ShowStatus ? $"No class   {Note?.Invoke()}" : Classes.Notice : $"{Classes.Kit.Title}: {(Classes.Notice != "" ? Classes.Notice : !ShowStatus ? "" : Classes.InCombat ? Classes.SwordStatus ?? Classes.Kit.Status : "weapons away")}", 13, Classes.Notice != "" ? Colors.White : Lit);
+
+        if (Extra?.Invoke() is { Length: > 0 } extra) DrawString(_font, o + new Vector2(258f, 54f), extra, HorizontalAlignment.Right, 230f, 13, Colors.White);
 
         // Left column reads left to right, right column mirrors it, as on the pad
         Row(o, 0, false, PadSlot.LT); Row(o, 0, true, PadSlot.RT);
@@ -108,6 +118,12 @@ public partial class PadPanel : Control
         DrawRect(new Rect2(at, wide, 26f), color, false, 1.5f);
         DrawString(_font, at + new Vector2(0f, 18f), name, HorizontalAlignment.Center, wide, 13, down ? Colors.Black : Colors.White);
         Write(at + new Vector2(wide + 8f, 18f), text == "" ? "-" : text, 14, text == "" ? Faint : Colors.White);
+    }
+
+    private void Bars(Vector2 o, Combatant self)
+    {
+        Bar(o + new Vector2(12f, 26f), 230f, self.Health / self.MaxHealth, new Color(0.85f, 0.35f, 0.3f), $"Health {self.Health:0}");
+        Bar(o + new Vector2(258f, 26f), 230f, self.Stamina / self.MostStamina, new Color(0.45f, 0.75f, 0.4f), $"Stamina {self.Stamina:0}");
     }
 
     private void Bar(Vector2 at, float wide, float full, Color color, string text)

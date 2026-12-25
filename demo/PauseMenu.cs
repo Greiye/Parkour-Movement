@@ -319,6 +319,10 @@ public partial class PauseMenu : CanvasLayer
         Press(practice, "New random course", () => { Close(); Course.Go(GD.Randi() % 10000); });
         Toggle(practice, "Slow motion button", () => Player.SlowMotion.Allowed, on => Player.SlowMotion.Allowed = on);
         Slide(practice, () => $"Slow motion speed: {Player.SlowMotion.Scale * 100f:0}%", 10, 90, 5, () => Mathf.Round(Player.SlowMotion.Scale * 100f), v => Player.SlowMotion.Scale = (float)v / 100f);
+        Toggle(practice, "Debug mode: top stats, nothing runs out", () => GameMode.Debug, on => { GameMode.Debug = on; Refresh(); });
+        Toggle(practice, "Infinite health kits", () => Player.Kits.Infinite, on => Player.Kits.Infinite = on);
+        Toggle(practice, "Health kits only stop bleeding and splint", () => Player.Kits.Delve, on => Player.Kits.Delve = on);
+        Press(practice, "Take a photo", () => { Close(); Player.CreateTween().TweenCallback(Callable.From(Player.Capture.TakePhoto)).SetDelay(0.2); });
         var duelist = Group(left, "Duelist");
         void Duel(string text, float min, float max, float step, string unit, System.Func<float> now, System.Action<float> set)
             => Slide(duelist, () => $"{text}: {now():0.##}{unit}", min, max, step, () => now(), v => set((float)v));

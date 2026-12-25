@@ -794,6 +794,7 @@ offset_bottom = 200.0
 script = ExtResource("6_capture")
 Hud = NodePath("../HUD")
 Prefix = "parkour"
+PhotoButton = -1
 
 [node name="MagicVfx" type="Node3D" parent="Player" node_paths=PackedStringArray("Motor")]
 script = ExtResource("8_magic")

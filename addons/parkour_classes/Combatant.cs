@@ -33,6 +33,11 @@ public partial class Combatant : Node3D
 
     public float Health { get; set; } = 100f;
     public float Stamina { get; set; } = 100f;
+    public float MostStamina { get; set; } = StaminaPool;       // the character's own: see DodgeRules for how it grows
+    public const float StaminaPool = 100f, StaminaCeiling = 150f;
+    public float StaminaCap { get; set; } = 1f;                 // the share of it that can be had just now
+    public float FullStamina => MostStamina * StaminaCap;
+    public bool Endless { get; set; }                           // health and stamina stay full, and nothing is ever broken
     public bool Guarding { get; set; }
     public Func<HitInfo, bool> Covers { get; set; }             // which blows from the front a guard stops. Null is all of them
     public float Leak { get; set; } = CombatRules.BlockedDamage;    // the share of a blocked blow's damage that still hurts
@@ -108,7 +113,9 @@ public partial class Combatant : Node3D
     // What breaks do to it: a limb that hangs loose, and no standing on a broken leg
     public bool IsPlayer { get; set; }
     private bool Maimed => !IsPlayer || Wounds.Rules.PlayerToo;
-    public bool Limp(BodyZone zone) => Wounds.Rules.LimpLimbs && Maimed && Wounds.Broken(zone);
+    public bool Limp(BodyZone zone) => Wounds.Rules.LimpLimbs && Maimed && Wounds.Broken(zone) && (zone < BodyZone.LeftLeg || OffLegs);
+    public bool Limping => IsAlive && Maimed && !OffLegs && Wounds.BrokenOf(Wounds.Legs) == 1;      // still up, on the other one
+    private bool OffLegs => Crawling || !IsAlive || Floored > 0f || HeldBy != null || Carried;
     public bool Crawling => IsAlive && Wounds.Rules.Crawl && Maimed && Wounds.BrokenOf(Wounds.Legs) >= Wounds.Rules.CrawlLegs;
     public int LimpArms => (Limp(BodyZone.LeftArm) ? 1 : 0) + (Limp(BodyZone.RightArm) ? 1 : 0);
 
@@ -184,10 +191,10 @@ public partial class Combatant : Node3D
         damage = Mathf.Round(damage * costs);
         float soaked = Mathf.Min(Shield, damage);
         (Shield, damage) = (Shield - soaked, damage - soaked);
-        Health = Mathf.Max(hit.NeverKills ? 1f : 0f, Health - damage);
+        Health = Mathf.Max(hit.NeverKills || Endless ? 1f : 0f, Health - damage);
         LastHit = on.Length == 1 ? on[0] : null;
         Blow = blocked ? hit with { At = null, Along = null } : hit;
-        if (Wounds.Enabled) Wounds.Take(damage / costs, on, hit.Cuts && !blocked, false);
+        if (Wounds.Enabled && !Endless) Wounds.Take(damage / costs, on, hit.Cuts && !blocked, false);
         Push = new Vector3(hit.Direction.X, 0f, hit.Direction.Z).Normalized() * hit.Knockback * (blocked ? 0.4f : 1f) * (hit.Source?.Weight ?? 1f) / Weight;
         if (blocked)
         {
@@ -257,7 +264,7 @@ public partial class Combatant : Node3D
     {
         if (!IsAlive || damage <= 0f) return;
         Blow = null;
-        if (Wounds.Enabled) Wounds.Take(damage, on ?? Wounds.All, false, fall);
+        if (Wounds.Enabled && !Endless) Wounds.Take(damage, on ?? Wounds.All, false, fall);
         Lose(damage);
     }
 
@@ -273,7 +280,7 @@ public partial class Combatant : Node3D
 
     private void Lose(float damage)
     {
-        Health = Mathf.Max(0f, Health - damage);
+        Health = Mathf.Max(Endless ? 1f : 0f, Health - damage);
         if (!IsAlive) { Guarding = false; Died?.Invoke(); }
     }
 
@@ -290,6 +297,7 @@ public partial class Combatant : Node3D
 
     public void Tick(float dt)
     {
+        if (Endless && IsAlive) (Health, Stamina) = (MaxHealth, FullStamina);
         Push *= Mathf.Exp(-8f * dt);
         if (Push.LengthSquared() < 0.01f) Push = Vector3.Zero;
         Stunned = Mathf.Max(0f, Stunned - dt);
@@ -316,14 +324,14 @@ public partial class Combatant : Node3D
         if (Wounds.Enabled && IsAlive && Wounds.Tick(dt) is > 0f and var lost) Lose(lost);
         Yielded = Mathf.Max(0f, Yielded - dt);
         if (HeldBy == null) (HeldPoseWeight, Lean) = (Mathf.MoveToward(HeldPoseWeight, 0f, dt * 3.5f), Lean * Mathf.Exp(-8f * dt));
-        if (Resting && Breathless <= 0f && IsAlive) Stamina = Mathf.Min(100f, Stamina + (Guarding ? GuardRegrowth : StaminaRegrowth) * Stats.Regrowth * dt);
+        if (Resting && Breathless <= 0f && IsAlive) Stamina = Mathf.Min(Mathf.Max(FullStamina, Stamina), Stamina + (Guarding ? GuardRegrowth : StaminaRegrowth) * Stats.Regrowth * dt);
     }
 
     public void Restore()
     {
         Health = MaxHealth;
         Wounds.Reset();
-        Stamina = 100f;
+        Stamina = FullStamina;
         Guarding = false;
         Resting = true;
         Stunned = Invulnerable = Marked = Buffed = Exposed = Floored = Yielded = BlowIn = 0f;

@@ -183,9 +183,12 @@ public partial class JiuJitsuTest : Node
         float up = Foe.Height;
         Vector3 from = _foe.GlobalPosition;
         Foe.Wounds.Break(BodyZone.LeftLeg);
+        await Frames(60);
+        Check("On one broken leg they limp", !Foe.Crawling && Foe.Limping && !Foe.Limp(BodyZone.LeftLeg) && Foe.Height > up * 0.9f && Foe.Pace is > 0.6f and < 0.8f, $"pace {Foe.Pace:0.0}");
+        Foe.Wounds.Break(BodyZone.RightLeg);
         await Frames(150);
         float health = Self.Health;
-        Check("A broken leg puts them on the floor", Foe.Crawling && Foe.Height < up * 0.5f && Foe.IsAlive, $"height {up:0.0} to {Foe.Height:0.0}");
+        Check("Two broken legs put them on the floor", Foe.Crawling && Foe.Height < up * 0.5f && Foe.IsAlive, $"height {up:0.0} to {Foe.Height:0.0}");
         await Until(() => Self.Health < health, 700);
         Check("They crawl to you", (_foe.GlobalPosition - from).Length() > 1.5f, $"{(_foe.GlobalPosition - from).Length():0.0} m");
         Check("And hurt you from down there", Self.Health < health, $"{health - Self.Health:0} damage");
@@ -199,7 +202,7 @@ public partial class JiuJitsuTest : Node
     private async Task Mends()
     {
         await Face(Vector3.Forward * 6f);
-        Foe.Wounds.Break(BodyZone.LeftLeg);
+        foreach (var leg in Wounds.Legs) Foe.Wounds.Break(leg);
         await Frames(150);
         bool crawled = Foe.Crawling;
         Foe.Restore();
@@ -213,12 +216,14 @@ public partial class JiuJitsuTest : Node
     {
         await Face(Vector3.Forward * 6f);
         Foe.Wounds.Break(BodyZone.LeftLeg);
-        Wounds.Rules.CrawlLegs = 2;
         await Frames(60);
         bool one = Foe.Crawling;
+        Wounds.Rules.CrawlLegs = 1;
+        one = !one && Foe.Crawling;
+        Wounds.Rules.CrawlLegs = 2;
         Foe.Wounds.Break(BodyZone.RightLeg);
         await Frames(2);
-        Check("Can take both legs", !one && Foe.Crawling, $"one leg {one}, two {Foe.Crawling}");
+        Check("One leg or both, as set", one && Foe.Crawling, $"one leg {one}, two {Foe.Crawling}");
         Wounds.Rules.Crawl = false;
         bool crawls = Foe.Crawling;
         Wounds.Rules.LimpLimbs = false;
@@ -241,7 +246,7 @@ public partial class JiuJitsuTest : Node
     private async Task ThePlayer()
     {
         await Face(Vector3.Forward * 6f);
-        Self.Wounds.Break(BodyZone.LeftLeg);
+        foreach (var leg in Wounds.Legs) Self.Wounds.Break(leg);
         await Frames(30);
         Check("The player stays up, as it comes", !Self.Crawling && !Self.Limp(BodyZone.LeftLeg) && !_player.Motor.IsProne, "off for the player");
         Wounds.Rules.PlayerToo = true;

@@ -223,9 +223,11 @@ public partial class BodyPartTest : Node
 
         Self.Restore();
         Foe.Wounds.Take(60f, [BodyZone.LeftLeg], false, false);
+        bool limps = !Foe.Crawling && Foe.Limping && Foe.Pace == 0.7f;
+        Foe.Wounds.Take(60f, [BodyZone.RightLeg], false, false);
         bool crawls = Foe.Crawling;
         Wounds.Rules.Crawl = false;
-        Check("Enemies crawl on a broken leg, or slow down", crawls && !Foe.Crawling && Foe.Pace == 0.7f, $"{Foe.Pace}");
+        Check("Enemies limp on one broken leg and crawl on two, or slow down", limps && crawls && !Foe.Crawling && Foe.Pace == 0.5f, $"{Foe.Pace}");
         Wounds.Rules.Crawl = true;
     }
 

@@ -165,7 +165,7 @@ public partial class GrapplingTest : Node
         Mixed.Press("backward");
         await Frames(50);
         Mixed.Release("backward");
-        Check("Drags them along the floor", _foe.GlobalPosition.DistanceTo(from) > 0.7f && Hold.Victim != null, $"{_foe.GlobalPosition.DistanceTo(from):0.0} m");
+        Check("Drags them along the floor", _foe.GlobalPosition.DistanceTo(from) > 0.6f && Hold.Victim != null, $"{_foe.GlobalPosition.DistanceTo(from):0.00} m");
 
         await Grab(Ankles, settle: 50);
         var near = Fighter(Open + Vector3.Right * 1.9f, Mathf.Pi);

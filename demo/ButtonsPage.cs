@@ -18,7 +18,7 @@ public partial class ButtonsPage : VBoxContainer
         One("Moving", "Forward", "forward"), One("Moving", "Backward", "backward"), One("Moving", "Left", "left"), One("Moving", "Right", "right"),
         One("Moving", "Jump, vault, climb", "jump"), new("Moving", "Sprint", "sprint", "sprint_toggle"), One("Moving", "Walk", "walk"),
         One("Moving", "Dash", "dash", Parkour), One("Moving", "Crouch, slide, let go", "slide", Climb), One("Moving", "Flip", "flip", Parkour), One("Moving", "Free-running", "freerun", Parkour),
-        One("Moving", "Go limp", "ragdoll", Climb), One("Moving", "Prone", "prone", Parkour),
+        One("Moving", "Go limp", "ragdoll", Climb), One("Moving", "Prone", "prone", Parkour), One("Moving", "Use a health kit", DemoPlayer.HealAction),
         One("Camera and screen", "Look up", "look_up"), One("Camera and screen", "Look down", "look_down"), One("Camera and screen", "Look left", "look_left"), One("Camera and screen", "Look right", "look_right"),
         One("Camera and screen", "Change the view", "camera_view"), One("Camera and screen", "Start over", "reset"), One("Camera and screen", "Slow motion", "slowmo"),
         One("Camera and screen", "Photo", CaptureTool.CaptureTool.PhotoAction), One("Camera and screen", "Record", CaptureTool.CaptureTool.RecordAction), One("Camera and screen", "Hide the text", CaptureTool.CaptureTool.HideAction),

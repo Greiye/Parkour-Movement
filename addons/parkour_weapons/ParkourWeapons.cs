@@ -34,6 +34,10 @@ public partial class ParkourWeapons : Node3D
     public StringName NextAction { get; set; } = "weapon_next";
 
     public int MagazineSize { get; set; } = 12;
+    public bool InfiniteAmmo { get; set; } = true;
+    public int Magazines { get; set; } = 3;             // spare ones carried, without InfiniteAmmo
+    public int Reserve { get; private set; }            // rounds in them
+    public bool OutOfAmmo => !InfiniteAmmo && Reserve <= 0;
     public int KnivesCarried { get; set; } = 3;
     public float ShotInterval { get; set; } = 0.16f;
     public float ReloadTime { get; set; } = 1.3f;
@@ -177,6 +181,7 @@ public partial class ParkourWeapons : Node3D
 
     private void Reload()
     {
+        if (OutOfAmmo) return;
         _reload = ReloadTime * Handling * Fumble;
         Sounds?.Play("reload", Shoulder, 0f, Mathf.Clamp(1f / Handling, 0.75f, 1.25f));
     }
@@ -253,7 +258,7 @@ public partial class ParkourWeapons : Node3D
         _reload = 0f;
     }
 
-    private void Refill() { foreach (var item in Items) (item.Count, item.Rounds) = (MostOf(item), MagazineSize); }
+    private void Refill() { Reserve = Magazines * MagazineSize; foreach (var item in Items) (item.Count, item.Rounds) = (MostOf(item), MagazineSize); }
 
     private static bool Pressed(StringName action) => InputMap.HasAction(action) && Input.IsActionJustPressed(action);
 
@@ -272,13 +277,20 @@ public partial class ParkourWeapons : Node3D
         PickUp();
         if (_cooldown > 0f) _cooldown -= dt;
         if (_comboTimer > 0f && (_comboTimer -= dt) <= 0f) _combo = 0;
-        if (_reload > 0f && CanUse && (_reload -= dt) <= 0f) Ammo = MagazineSize;
+        if (_reload > 0f && CanUse && (_reload -= dt) <= 0f) Load();
 
         if (Pressed(AttackAction)) Attack();
         if (!CanUse) { _queued = false; _swing = 0; }
         if (_queued && _raise > 0.7f && _cooldown <= 0f && _reload <= 0f) Fire();
         if (_swing > 0) Swing(dt);
         if (_hot > 0f) _hot -= dt;
+    }
+
+    private void Load()
+    {
+        int more = InfiniteAmmo ? MagazineSize - Ammo : Mathf.Min(MagazineSize - Ammo, Reserve);
+        if (!InfiniteAmmo) Reserve -= more;
+        Ammo += more;
     }
 
     // Throws the knife at AimPoint, for a host with its own button for it. False when there is none, or the hand is busy.
@@ -292,7 +304,7 @@ public partial class ParkourWeapons : Node3D
     // Fires at AimPoint as soon as the arm is up, for a host with its own trigger. The next shot can come this many seconds after it, or as usual. False when it can't.
     public bool TryShoot(float every = 0f)
     {
-        if (Current != Weapon.Pistol || !CanUse || _reload > 0f) return false;
+        if (Current != Weapon.Pistol || !CanUse || _reload > 0f || Ammo <= 0) return false;
         (_hot, _queued, _every) = (0.7f, true, every);
         return true;
     }
@@ -300,7 +312,7 @@ public partial class ParkourWeapons : Node3D
     // False when there is nothing to fill, or it is being done
     public bool TryReload()
     {
-        if (Current != Weapon.Pistol || !CanUse || _reload > 0f || Ammo >= MagazineSize) return false;
+        if (Current != Weapon.Pistol || !CanUse || _reload > 0f || Ammo >= MagazineSize || OutOfAmmo) return false;
         _queued = false;
         Reload();
         return true;
@@ -520,6 +532,7 @@ public partial class ParkourWeapons : Node3D
     private void Fire()
     {
         _queued = false;
+        if (Ammo <= 0) { Sounds?.Play("reload", Shoulder, -6f, 1.8f); Reload(); return; }      // only a click
         _cooldown = _every > 0f ? _every : ShotInterval;
         _every = 0f;
         _hot = 0.7f;

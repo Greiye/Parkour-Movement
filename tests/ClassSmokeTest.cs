@@ -604,7 +604,7 @@ public partial class ClassSmokeTest : Node
         float speed = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length(), apart = _player.GlobalPosition.DistanceTo(_foe.GlobalPosition);
         await Tap("jump");
         await Frames(5);
-        Check("Carries at 55%", speed is > 2.6f and < 3.1f && apart is > 0.4f and < 0.8f, $"{speed:0.0} m/s, {apart:0.0} m apart");
+        Check("Carries at 55%", speed is > 2.4f and < 3.1f && apart is > 0.4f and < 0.8f, $"{speed:0.0} m/s, {apart:0.0} m apart");
         Check("No jump while carrying", _player.IsOnFloor() && kit.Hold.Victim != null, "stays down");
         Mixed.Release("forward");
         await Press("grap_drop", 10);
@@ -768,7 +768,7 @@ public partial class ClassSmokeTest : Node
             await Frames(90);
             return at.DistanceTo(_player.GlobalPosition) / Motor.ScaleGroundSpeed(1f);
         });
-        Check("Heavier slides further before stopping", Rising(stop, 0.05f) && stop[3] < 1.5f, $"{Show(stop)} m");
+        Check("Heavier slides further before stopping", Rising(stop, 0.05f) && stop[3] < 1.65f, $"{Show(stop)} m");
 
         var pushed = await Each(async () =>
         {

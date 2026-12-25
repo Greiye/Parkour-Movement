@@ -3,7 +3,7 @@ using Godot;
 
 namespace ParkourMovement;
 
-// Sliding, and slide-hops that keep its speed. It takes a real run to start one, and it ends lying on the front.
+// Sliding, and slide-hops that keep its speed. It takes a real run to start one, and it ends lying on the back, feet still first.
 public partial class ParkourMotor
 {
     [ExportGroup("Slide")]
@@ -73,7 +73,7 @@ public partial class ParkourMotor
                 StumbleIfDue(result.Velocity);
                 return IsRagdolling || IsFallen;
             }
-            if (SlideEndsProne && !jump && onFloor) { StartCrouch(true, ref result); return true; }
+            if (SlideEndsProne && !jump && onFloor) { StartCrouch(true, ref result, true); return true; }
             return false; // the host handles the jump
         }
 
@@ -89,7 +89,7 @@ public partial class ParkourMotor
             {
                 EndSlide();
                 if (!SlideEndsProne || !onFloor) return false;
-                StartCrouch(true, ref result);
+                StartCrouch(true, ref result, true);
                 return true;
             }
             _slideDir = -_slideDir;

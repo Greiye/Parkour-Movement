@@ -54,6 +54,8 @@ public partial class ClassController : Node
     private MoveSet _moves;
     private Godot.Collections.Array<Maneuver> _alsoAllow;
     private int _rating;
+    // Agility without a class, which comes back when one is put down
+    public int PlainAgility { get => _rating; set => _rating = value; }
     private (float Skid, float PerSpeed, float Start) _feet;
     private float _quiet, _recover, _fall, _landed;
     private bool _flicked;
@@ -273,7 +275,7 @@ public partial class ClassController : Node
     private string SlideButton()
     {
         if (!CanDodge || Kit.Performing || !Sprinting || !Self.Body.IsOnFloor() || !(Motor.Row.Has(Maneuver.Slide) || Motor.AlsoAllow.Contains(Maneuver.Slide))) return null;
-        return Kit.ActionOn(PadSlot.RB) is { } dodge && IsJustPressed(dodge) && (Self.Body.Velocity with { Y = 0f }).Length() >= Motor.SlideMinSpeed ? dodge : null;
+        return Kit.ActionOn(PadSlot.RB) is { } dodge && IsJustPressed(dodge) && (Self.Body.Velocity with { Y = 0f }).Length() >= Motor.ScaleGroundSpeed(Motor.SlideMinSpeed) ? dodge : null;
     }
 
     public Vector3 Chest => Self.Body.GlobalPosition + Vector3.Up * Mathf.Min(1.35f, Self.Height * 0.75f);

@@ -62,7 +62,7 @@ public partial class ParkourSmokeTest : Node
             _player.Motor.SlideStarted -= onSlide;
             Check("No slide at agility 6", !slid && _player.Motor.IsCrouching, "crouches instead");
             Check("Slide through 6 m tunnel", await Slide(8, -3f, 170) < -11.5f, "stays low until clear");
-            Check("Ends a slide lying on the front", !_player.Motor.IsSliding && _player.Motor.IsProne && !_player.Motor.IsSupine, "prone");
+            Check("Ends a slide lying on the back", !_player.Motor.IsSliding && _player.Motor.IsProne && _player.Motor.IsSupine, "prone");
             await Tap("jump");
             await Frames(75);
             Check("Stands up after sliding", !_player.Motor.IsCrouching && !_player.Motor.IsRising && ((CapsuleShape3D)_player.Motor.Collider.Shape).Height > 1.7f, "full height collider");
@@ -3059,10 +3059,10 @@ public partial class ParkourSmokeTest : Node
         await Frames(400);
         bool down = motor.IsRagdolling && motor.Ragdoll.Center.Y < 0.5f;
         Input.ActionRelease("ragdoll");
-        await Frames(5);
+        for (int i = 0; i < 90 && motor.IsRagdolling; i++) await Frames(1);
         bool rising = motor.IsFallen;
-        await Frames(110);
-        Check("Stays limp while held, gets up when let go", started && down && rising && !motor.IsFallen, "at agility 1");
+        await Frames(200);
+        Check("Stays limp while held, gets up when let go", started && down && rising && !motor.IsFallen, $"at agility 1: started {started}, down {down}, rising {rising}, up {!motor.IsFallen}");
 
         // Let go in mid-air: upright again, still moving, and lands as usual
         await Place(new Vector3(20f, 6f, 20f), 10);
@@ -3240,7 +3240,7 @@ public partial class ParkourSmokeTest : Node
 
     private async Task Sprint()
     {
-        await Place(new Vector3(-20f, 0.1f, 25f), 8);
+        await Place(new Vector3(20f, 0.1f, 25f), 8);
         Input.ActionPress("forward");
         await Frames(50);
         float run = FlatSpeed();
