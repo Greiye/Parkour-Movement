@@ -1,6 +1,6 @@
 # Third-party code
 
-Animations are credited in `demo/models/CREDITS.md`, sounds in `addons/parkour_movement/sounds/CREDITS.md` and `addons/parkour_weapons/sounds/CREDITS.md`.
+Animations are credited in `demo/models/CREDITS.md`, sounds in `addons/parkour_movement/sounds/CREDITS.md`, `addons/parkour_weapons/sounds/CREDITS.md` and `demo/sounds/CREDITS.md`, music in `addons/parkour_classes/music/CREDITS.md`.
 
 ## Godot Active Ragdoll
 

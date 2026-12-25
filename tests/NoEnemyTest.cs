@@ -27,7 +27,7 @@ public partial class NoEnemyTest : Node
     private ParkourMotor Motor => _player.Motor;
     private ClassController Classes => _player.Classes;
     private ClassKit Kit => Classes.Kit;
-    private string Action(PadSlot slot) => Kit.Actions.FirstOrDefault(a => a.Slot == slot)?.Name;
+    private string Action(PadSlot slot) => _player.Loadout?.Skills.ContainsKey(slot) == false ? null : Kit.Actions.FirstOrDefault(a => a.Slot == slot)?.Name;
 
     public override async void _Ready()
     {
@@ -39,8 +39,8 @@ public partial class NoEnemyTest : Node
         _player.Enemies = false;
         await Frames(2);
         Classes.Striker.Started += _ => _seen.Add("strike");
-        // The Bard's beat goes on by itself
-        Classes.Heard += (name, _, volume, _) => { if (volume != -14f || name != "punch") _seen.Add(name); };
+        // The Bard's beat and the Capoeirista's drum go on by themselves
+        Classes.Heard += (name, _, volume, _) => { if (name != "beat" && (name, volume) != ("slam", -22f)) _seen.Add(name); };
         GetTree().NodeAdded += node => { if ((node.GetParent() == scene && node is Node3D) || (node.GetParent() == _player && node is CpuParticles3D)) _seen.Add(node.GetType().Name); };
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--class="))?[8..] ?? "";
         try
@@ -85,7 +85,7 @@ public partial class NoEnemyTest : Node
                 if (slot == held || Action(slot) == null) continue;
                 await Ready();
                 if (Action(held) == null) continue;
-                foreach (var a in Kit.Actions) if (a.Slot == held) Input.ActionPress(a.Name);
+                foreach (var a in Kit.Actions) if (a.Slot == held) Mixed.Press(a.Name);
                 await Frames(20);
                 for (int i = 0; i < 90 && !Classes.CanAct; i++) await Frames(1);     // it was a move of its own, not a hold
                 if (_player.Pad.TextFor(slot) == "") { Free(); continue; }
@@ -135,17 +135,20 @@ public partial class NoEnemyTest : Node
     private async Task<string> Press(PadSlot slot, int after = 30)
     {
         Watch();
+        _aims = Mixed.On && _player.Pad.TextFor(slot) == "Aim";
         if (Classes.Striker.IsBusy) _seen.Add("busy striking");
         // One button can be several of a class's actions
         var names = Kit.Actions.Where(a => a.Slot == slot).Select(a => a.Name).ToList();
         // and the sword's as well
         if (slot switch { PadSlot.X => ClassController.SwingAction, PadSlot.LT => ClassController.SteerAction, PadSlot.B => ClassController.BreakAction, _ => null } is { } blade) names.Add(blade);
-        names.ForEach(n => Input.ActionPress(n));
+        names.ForEach(n => Mixed.Press(n));
         for (int i = 0; i < 8; i++) { await Frames(1); Look(); }
-        names.ForEach(n => Input.ActionRelease(n));
+        names.ForEach(n => Mixed.Release(n));
         for (int i = 0; i < after; i++) { await Frames(1); Look(); }
         return Seen();
     }
+
+    private bool _aims;     // the button is the gun's aim, which a shot just before leaves up
 
     private void Watch()
     {
@@ -161,8 +164,8 @@ public partial class NoEnemyTest : Node
         if (Classes.Self.Guarding) _seen.Add("guard");
         if (Classes.Sword.IsBusy) _seen.Add("blade");
         if (Kit.Pose.Kind != _pose) _seen.Add("pose");
-        if (Kit is MonkKit && Status != _status) _seen.Add("status");
-        if (_player.Weapons.IsRaised && !_raised) _seen.Add("aim");
+        if (Kit.As<MonkKit>() != null && Status != _status) _seen.Add("status");
+        if (_player.Weapons.IsRaised && (!_raised || _aims)) _seen.Add("aim");
         if (_player.Weapons.Ammo < _ammo) _seen.Add("shot");
         if (_player.Weapons.IsReloading && !_reloading) _seen.Add("reload");
         foreach (var slot in Slots) if (Classes.InCombat && _player.Pad.TextFor(slot) != _labels[slot]) _seen.Add($"now {_player.Pad.TextFor(slot)}");
@@ -175,9 +178,9 @@ public partial class NoEnemyTest : Node
     private async Task Fresh(string name, bool drawn)
     {
         Free();
-        _player.UseClass("None");
-        _player.UseClass(name);
-        if (Kit is GrapplerKit grappler) grappler.Performed += (clip, _) => _seen.Add(clip);
+        Mixed.Use(_player, "None");
+        Mixed.Use(_player, name);
+        if (Kit.As<IHolds>() is { } grappler) grappler.Performed += (clip, _) => _seen.Add(clip);
         Classes.Self.Restore();
         await Place();
         await Frames(20);
@@ -197,8 +200,8 @@ public partial class NoEnemyTest : Node
     {
         if (!slide) { await Tap("jump", 12); return; }
         _player.Velocity = Vector3.Forward * 8f;
-        Input.ActionPress("forward");
-        Input.ActionPress("sprint");
+        Mixed.Press("forward");
+        Mixed.Press("sprint");
         await Frames(20);
         await Tap(Classes.InCombat ? Action(PadSlot.RB) : "slide", 6);
         Check("Slides", Motor.IsSliding, "for the triggers");
@@ -210,8 +213,8 @@ public partial class NoEnemyTest : Node
         if (!ok) _failures++;
     }
 
-    private static void Free() { foreach (var a in InputMap.GetActions()) if (!a.ToString().StartsWith("ui_")) Input.ActionRelease(a); }
-    private async Task Tap(string action, int then) { Input.ActionPress(action); await Frames(1); Input.ActionRelease(action); await Frames(then); }
+    private static void Free() { foreach (var a in InputMap.GetActions()) if (!a.ToString().StartsWith("ui_")) Mixed.Release(a); }
+    private async Task Tap(string action, int then) { Mixed.Press(action); await Frames(1); Mixed.Release(action); await Frames(then); }
     private async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
 
     private async Task Place()

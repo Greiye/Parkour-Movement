@@ -204,7 +204,7 @@ public partial class TavernCampaign : Node3D
 
     private void Fill(int count, BuildingMarker[] places)
     {
-        var squad = new EnemySquad(_guests);
+        var squad = new EnemySquad(_guests) { Spares = Player.OffLimits };
         var kinds = DemoPlayer.Mix.OrderBy(_ => _random.Randi()).ToArray();
         for (int i = 0; i < count; i++)
         {
@@ -250,7 +250,7 @@ public partial class TavernCampaign : Node3D
     private void EnterBoss()
     {
         _called = false;
-        Boss = Add("Fighter", At(Marks("boss").First()), new EnemySquad(_landlord), BossSize);
+        Boss = Add("Fighter", At(Marks("boss").First()), new EnemySquad(_landlord) { Spares = Player.OffLimits }, BossSize);
         _screen.Say(BossName, "Landlord of " + TavernName);
         Task($"Beat {BossName}");
     }

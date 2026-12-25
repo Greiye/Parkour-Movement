@@ -40,6 +40,7 @@ public partial class Sword : Node
 
     public bool Steering { get; set; }          // the blade goes where Steer says
     public Vector2 Steer { get; set; }          // (1, 0) is the holder's right, (0, 1) overhead
+    public (Vector2 From, BodyZone Part)? Called { get; set; }  // the part a swing goes for with Steering off, and the side to cut from
     public bool Able { get; set; } = true;      // false while its holder's hands or feet are busy with something else
     public float Pushing { get; set; } = 0.5f;  // how hard it leans into a blade lock, on top of the holder's strength
 
@@ -53,8 +54,9 @@ public partial class Sword : Node
     public bool IsCaught => _bind is { Catch: true } bind && bind.B == this;
     public float Lean => _bind == null ? 0f : _bind.A == this ? _bind.Lean : -_bind.Lean;    // 1 has won the lock
     public bool IsBusy => State != SwordState.Ready;
-    public bool Drawn { get => _drawn; set { if (_drawn == value) return; _drawn = value; Cancel(); Spot = Vector2.Zero; if (value) Familiarity?.Drawn(Item.Id); } }
+    public bool Drawn { get => _drawn; set { if (_drawn == value) return; _drawn = value; Cancel(); Spot = Vector2.Zero; if (value) Familiarity?.Drawn(Item.Id); DrawnChanged?.Invoke(value); } }
 
+    public event Action<bool> DrawnChanged;                             // in the hand, or away or lost
     public event Action<bool> Swung;                                    // a thrust?
     public event Action<BladeMeeting, bool, Vector3> Met;               // was it this one's swing, and where
     public event Action<Combatant, HitResult, float> Cut;               // the damage
@@ -76,6 +78,7 @@ public partial class Sword : Node
     private Bind _bind;
     private bool _drawn, _flipped, _queued, _hurt;
     private Vector2 _from;
+    private BodyZone? _for;
     private float _time, _length, _pace = 1f, _rest, _bounced;
     private Transform3D _start;
     private readonly HashSet<Combatant> _struck = new();
@@ -98,13 +101,13 @@ public partial class Sword : Node
         if (HasCaught) Release();
         if (State is SwordState.WindUp or SwordState.Swing or SwordState.Bounce || (State == SwordState.Recover && _time < _length * 0.45f)) { _queued = true; return true; }
         // The stick in the middle thrusts. Let go of, the blade cuts down from the right, then back again
-        return Begin(Steering && Spot.Length() <= 0.35f ? Vector2.Zero : Side, Plain);
+        return Begin(!Steering && Called is { } called ? called.From : Steering && Spot.Length() <= 0.35f ? Vector2.Zero : Side, Plain);
     }
 
     private bool Begin(Vector2 from, SwordWork work)
     {
         if (!Fighter.Spend(work.Stamina)) return false;
-        (_from, _work, _feint) = (from, work, false);
+        (_from, _for, _work, _feint) = (from, Steering ? null : Called?.Part, work, false);
         _pace = work.Pace * (Familiarity?.Time(Item.Id) ?? 1f) / CharacterStats.Scale(Fighter.Stats.Strength, 0.8f, 1.25f);
         _queued = _hurt = false;
         _struck.Clear();
@@ -282,6 +285,7 @@ public partial class Sword : Node
     {
         _struck.Add(foe);
         float health = foe.Health;
+        if (_for is { } part && foe.PointOn(part) is var mark && mark.DistanceTo(at) < 0.45f) at = mark;
         bool open = IsOpen(foe);
         var result = foe.Take(Blow(foe) with { At = at, Cuts = true, Along = way });
         if (_work.Beats && result != HitResult.Evaded) Beat(foe, open);

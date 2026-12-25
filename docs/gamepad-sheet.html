@@ -19,7 +19,7 @@ text.small { font-size: 10px; }
 dl { display: grid; grid-template-columns: 17mm 1fr; gap: 0.6mm 2.5mm; align-content: start; }
 dt { border: 0.5mm solid; border-radius: 1.5mm; text-align: center; font-weight: 600; font-size: 8.5pt; align-self: start; white-space: nowrap; }
 .moves { break-before: page; }
-.list { columns: 2; column-gap: 7mm; font-size: 8pt; line-height: 1.22; }
+.list { columns: 2; column-gap: 7mm; font-size: 7.2pt; line-height: 1.14; }
 .list h3 { font-size: 10pt; margin: 1.5mm 0 0.5mm; break-after: avoid; }
 table { border-collapse: collapse; width: 100%; }
 tr { break-inside: avoid; }
@@ -52,10 +52,10 @@ th { width: 29mm; font-weight: 600; }
 </div>
 <dl>
 <dt style="border-color:#8f959d">RT</dt><dd><p style="color:#16191d">Shoot, slash, throw. Empty-handed: pick up what glows, then swing it</p></dd>
-<dt style="border-color:#8f959d">RB</dt><dd><p style="color:#16191d">Flip: back, round-off, side</p></dd>
+<dt style="border-color:#8f959d">RB</dt><dd><p style="color:#16191d">Flip: back, round-off, cartwheel or aerial. Crouched: handstand</p><p style="color:#a3420a"><b>Free:</b> Handspring at a run</p></dd>
 <dt style="border-color:#4c73b6">X</dt><dd><p style="color:#16191d">Free-running on or off</p></dd>
 <dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Crouch, slide at a run. Hold: prone</p><p style="color:#0a6577"><b>Prone:</b> Rise to a crouch</p></dd>
-<dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p><p style="color:#0a6577"><b>Prone:</b> Stand up</p><p style="color:#a3420a"><b>Free:</b> Front flip, wallspin</p></dd>
+<dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p><p style="color:#0a6577"><b>Prone:</b> Stand up</p><p style="color:#a3420a"><b>Free:</b> Front flip, webster, wallspin</p></dd>
 <dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Dash. Hold: lunge</p><p style="color:#0a6577"><b>Prone:</b> Roll over, face up or down</p></dd>
 <dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Look</p></dd>
 <dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">With a class: lock on, draw or put away weapons</p></dd>
@@ -88,7 +88,7 @@ th { width: 29mm; font-weight: 600; }
 </section>
 <section>
 <h2>Sword</h2>
-<p class="note">For any class. While it is out it has LT and X, and the class keeps the rest.</p>
+<p class="note">For any class. While it is out it has LT and Y, and the class keeps the rest.</p>
 <div class="pad">
 <dl>
 <dt style="border-color:#8f959d">LT</dt><dd><p style="color:#16191d">Hold: steer the blade</p></dd>
@@ -128,7 +128,7 @@ th { width: 29mm; font-weight: 600; }
 <dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Shove, both hands</p><p style="color:#0a6577"><b>+RT:</b> Bash</p></dd>
 <dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
 <dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Light attack, 3-hit chain</p><p style="color:#0a6577"><b>+RT:</b> Spin</p></dd>
-<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Flick: next target</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
 <dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
 </dl>
 </div>
@@ -154,7 +154,7 @@ th { width: 29mm; font-weight: 600; }
 <dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Beat their blade aside. On someone open: disarm. Blades bound: disarm or shove free</p><p style="color:#0a6577"><b>Bare:</b> Take their weapon, when they are open</p></dd>
 <dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
 <dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Swing from where the blade is. In the middle: thrust</p><p style="color:#0a6577"><b>Bare:</b> Punch</p></dd>
-<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Flick: next target</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
 <dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
 </dl>
 </div>
@@ -179,7 +179,7 @@ th { width: 29mm; font-weight: 600; }
 <dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Shove. From behind: takedown</p></dd>
 <dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
 <dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Off hand</p></dd>
-<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Flick: next target</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
 <dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
 </dl>
 </div>
@@ -206,7 +206,7 @@ th { width: 29mm; font-weight: 600; }
 <dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Read the ground</p><p style="color:#a3420a"><b>+LB:</b> Line</p></dd>
 <dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
 <dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Bow shove</p><p style="color:#a3420a"><b>+LB:</b> Broadhead</p></dd>
-<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Flick: next target</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
 <dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
 </dl>
 </div>
@@ -229,36 +229,38 @@ th { width: 29mm; font-weight: 600; }
 <dt style="border-color:#8f959d">RT</dt><dd><p style="color:#16191d">Power (hold). In a parkour move: kick</p></dd>
 <dt style="border-color:#8f959d">RB</dt><dd><p style="color:#16191d">Slip toward the stick, weave without it</p></dd>
 <dt style="border-color:#4c73b6">X</dt><dd><p style="color:#16191d">Right hand</p><p style="color:#0a6577"><b>!:</b> Knee</p></dd>
-<dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Front kick. Forward: push kick. Back: sweep</p><p style="color:#0a6577"><b>!:</b> Palm</p></dd>
+<dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Front kick. Forward: push kick. Back: sweep. Sideways: cartwheel kick</p><p style="color:#0a6577"><b>!:</b> Palm</p></dd>
 <dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
 <dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Left hand</p><p style="color:#0a6577"><b>!:</b> Elbow</p></dd>
-<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Flick: next target</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
 <dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
 </dl>
 </div>
 </section>
 <section>
 <h2>Boxer</h2>
-<p class="note">LT or RT draws weapons and acts. R3 draws or stows them. Without them, the rest are parkour&#39;s. With a wall close behind, slips are free and counters hit hardest.</p>
+<p class="note">LT or RT draws weapons and acts. R3 draws or stows them. Without them, the rest are parkour&#39;s. With a wall close behind, slips are free and counters hit hardest. A punch out of a roll comes up as a rising hook. Let go of RT to feint a loaded punch.</p>
 <div class="pad">
 <dl>
 <dt style="border-color:#8f959d">LT</dt><dd><p style="color:#16191d">Parry. In peek-a-boo: guard (hold)</p></dd>
-<dt style="border-color:#8f959d">LB</dt><dd><p style="color:#16191d">Peek-a-boo or long guard</p></dd>
+<dt style="border-color:#8f959d">LB</dt><dd><p style="color:#16191d">Peek-a-boo. Hold: clinch</p></dd>
 <dt style="border-color:#8f959d">L stick</dt><dd><p style="color:#16191d">Move, aim dodges and throws</p></dd>
 <dt style="border-color:#8f959d">L3</dt><dd><p style="color:#16191d">Sprint</p></dd>
 </dl>
 <div class="middle"><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 284' width='420' height='284'><g stroke-width='2' stroke-linejoin='round'><g fill='#ffffff' stroke='#16191d'><path d='M66 31 C66 12 80 5 100 5 L128 5 Q136 5 136 13 L136 31 Z'/><path d='M354 31 C354 12 340 5 320 5 L292 5 Q284 5 284 13 L284 31 Z'/><path d='M56 64 C58 42 70 34 90 34 L142 34 Q150 34 150 42 L150 64 Z'/><path d='M364 64 C362 42 350 34 330 34 L278 34 Q270 34 270 42 L270 64 Z'/></g><path fill='#eef0f2' stroke='#16191d' d='M118 58 C160 53 260 53 302 58 C352 58 374 92 390 146 C406 200 414 256 386 273 C354 288 334 246 304 226 L116 226 C86 246 66 288 34 273 C6 256 14 200 30 146 C46 92 68 58 118 58 Z'/><g fill='#ffffff' stroke='#16191d'><circle cx='104' cy='122' r='29'/><circle cx='104' cy='122' r='20'/><circle cx='262' cy='186' r='29'/><circle cx='262' cy='186' r='20'/><path d='M148 157 h20 v19 h19 v20 h-19 v19 h-20 v-19 h-19 v-20 h19 Z'/><rect x='162' y='95' width='36' height='18' rx='9'/><rect x='222' y='95' width='36' height='18' rx='9'/></g><circle cx='316' cy='92' r='16' fill='#6699f2' stroke='#16191d'/><circle cx='346' cy='122' r='16' fill='#73cc66' stroke='#16191d'/><circle cx='316' cy='152' r='16' fill='#e66659' stroke='#16191d'/><circle cx='286' cy='122' r='16' fill='#f2cc4c' stroke='#16191d'/></g><text x='100' y='17' class=''>LT</text><text x='320' y='17' class=''>RT</text><text x='100' y='44' class=''>LB</text><text x='320' y='44' class=''>RB</text><text x='104' y='122' class=''>L3</text><text x='262' y='186' class=''>R3</text><text x='180' y='104' class='small'>Back</text><text x='240' y='104' class='small'>Start</text><text x='316' y='92' class=''>X</text><text x='346' y='122' class=''>A</text><text x='316' y='152' class=''>B</text><text x='286' y='122' class=''>Y</text></svg>
 <p style="color:#16191d">In combat</p>
-<p style="color:#0a6577"><b>!:</b> after a slip</p>
+<p style="color:#0a6577"><b>Back:</b> stick held back</p>
+<p style="color:#a3420a"><b>LT:</b> as you punch</p>
+<p style="color:#6a3fae"><b>!:</b> after a slip</p>
 </div>
 <dl>
 <dt style="border-color:#8f959d">RT</dt><dd><p style="color:#16191d">Loaded (hold): the next punch. In a parkour move: flying punch</p></dd>
-<dt style="border-color:#8f959d">RB</dt><dd><p style="color:#16191d">Slip toward the stick, weave without it</p></dd>
-<dt style="border-color:#4c73b6">X</dt><dd><p style="color:#16191d">Cross</p><p style="color:#0a6577"><b>!:</b> Counter cross</p></dd>
-<dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Hook. Forward: uppercut</p><p style="color:#0a6577"><b>!:</b> Counter hook</p></dd>
+<dt style="border-color:#8f959d">RB</dt><dd><p style="color:#16191d">Slip. Hold: roll under</p></dd>
+<dt style="border-color:#4c73b6">X</dt><dd><p style="color:#16191d">Cross</p><p style="color:#0a6577"><b>Back:</b> Body cross</p><p style="color:#a3420a"><b>LT:</b> Feint</p><p style="color:#6a3fae"><b>!:</b> Counter cross</p></dd>
+<dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Hook. Forward: uppercut</p><p style="color:#0a6577"><b>Back:</b> Body hook</p><p style="color:#a3420a"><b>LT:</b> Feint</p><p style="color:#6a3fae"><b>!:</b> Counter hook</p></dd>
 <dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
-<dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Jab</p><p style="color:#0a6577"><b>!:</b> Counter jab</p></dd>
-<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Flick: next target</p></dd>
+<dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Jab</p><p style="color:#0a6577"><b>Back:</b> Body jab</p><p style="color:#a3420a"><b>LT:</b> Feint</p><p style="color:#6a3fae"><b>!:</b> Counter jab</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
 <dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
 </dl>
 </div>
@@ -277,13 +279,40 @@ th { width: 29mm; font-weight: 600; }
 <p style="color:#16191d">In combat</p>
 </div>
 <dl>
-<dt style="border-color:#8f959d">RT</dt><dd><p style="color:#16191d">Chamber (hold): faster kicks. In a parkour move: kick</p></dd>
+<dt style="border-color:#8f959d">RT</dt><dd><p style="color:#16191d">Chamber (hold): faster kicks. In a parkour move: kick. In a wall run: 540 kick</p></dd>
 <dt style="border-color:#8f959d">RB</dt><dd><p style="color:#16191d">Step in or out</p></dd>
-<dt style="border-color:#4c73b6">X</dt><dd><p style="color:#16191d">Round kick</p></dd>
-<dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Back kick</p></dd>
+<dt style="border-color:#4c73b6">X</dt><dd><p style="color:#16191d">Round kick. Forward: tornado kick. Back: spinning hook kick</p></dd>
+<dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Spinning back kick. At a run: 540 kick</p></dd>
 <dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
 <dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Quick kick</p></dd>
-<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Flick: next target</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
+<dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
+</dl>
+</div>
+</section>
+<section>
+<h2>Capoeirista</h2>
+<p class="note">LT or RT draws weapons and acts. R3 draws or stows them. Without them, the rest are parkour&#39;s. Kick at the end of a sway to stay on the beat: harder, quicker, and a sweep always trips. Kicks run into each other.</p>
+<div class="pad">
+<dl>
+<dt style="border-color:#8f959d">LT</dt><dd><p style="color:#16191d">Duck (hold)</p></dd>
+<dt style="border-color:#8f959d">LB</dt><dd><p style="color:#16191d">Cartwheel toward the stick. Without it: handstand</p><p style="color:#a3420a"><b>!!:</b> Come down</p></dd>
+<dt style="border-color:#8f959d">L stick</dt><dd><p style="color:#16191d">Move, aim dodges and throws</p></dd>
+<dt style="border-color:#8f959d">L3</dt><dd><p style="color:#16191d">Sprint</p></dd>
+</dl>
+<div class="middle"><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 284' width='420' height='284'><g stroke-width='2' stroke-linejoin='round'><g fill='#ffffff' stroke='#16191d'><path d='M66 31 C66 12 80 5 100 5 L128 5 Q136 5 136 13 L136 31 Z'/><path d='M354 31 C354 12 340 5 320 5 L292 5 Q284 5 284 13 L284 31 Z'/><path d='M56 64 C58 42 70 34 90 34 L142 34 Q150 34 150 42 L150 64 Z'/><path d='M364 64 C362 42 350 34 330 34 L278 34 Q270 34 270 42 L270 64 Z'/></g><path fill='#eef0f2' stroke='#16191d' d='M118 58 C160 53 260 53 302 58 C352 58 374 92 390 146 C406 200 414 256 386 273 C354 288 334 246 304 226 L116 226 C86 246 66 288 34 273 C6 256 14 200 30 146 C46 92 68 58 118 58 Z'/><g fill='#ffffff' stroke='#16191d'><circle cx='104' cy='122' r='29'/><circle cx='104' cy='122' r='20'/><circle cx='262' cy='186' r='29'/><circle cx='262' cy='186' r='20'/><path d='M148 157 h20 v19 h19 v20 h-19 v19 h-20 v-19 h-19 v-20 h19 Z'/><rect x='162' y='95' width='36' height='18' rx='9'/><rect x='222' y='95' width='36' height='18' rx='9'/></g><circle cx='316' cy='92' r='16' fill='#6699f2' stroke='#16191d'/><circle cx='346' cy='122' r='16' fill='#73cc66' stroke='#16191d'/><circle cx='316' cy='152' r='16' fill='#e66659' stroke='#16191d'/><circle cx='286' cy='122' r='16' fill='#f2cc4c' stroke='#16191d'/></g><text x='100' y='17' class=''>LT</text><text x='320' y='17' class=''>RT</text><text x='100' y='44' class=''>LB</text><text x='320' y='44' class=''>RB</text><text x='104' y='122' class=''>L3</text><text x='262' y='186' class=''>R3</text><text x='180' y='104' class='small'>Back</text><text x='240' y='104' class='small'>Start</text><text x='316' y='92' class=''>X</text><text x='346' y='122' class=''>A</text><text x='316' y='152' class=''>B</text><text x='286' y='122' class=''>Y</text></svg>
+<p style="color:#16191d">In combat</p>
+<p style="color:#0a6577"><b>!:</b> in a cartwheel</p>
+<p style="color:#a3420a"><b>!!:</b> in a handstand</p>
+</div>
+<dl>
+<dt style="border-color:#8f959d">RT</dt><dd><p style="color:#16191d">Scissor takedown. In a parkour move: kick</p></dd>
+<dt style="border-color:#8f959d">RB</dt><dd><p style="color:#16191d">Low turn toward the stick</p></dd>
+<dt style="border-color:#4c73b6">X</dt><dd><p style="color:#16191d">Compass kick, hands on the floor</p><p style="color:#a3420a"><b>!!:</b> Leg spin, all round</p></dd>
+<dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Low sweep</p><p style="color:#a3420a"><b>!!:</b> Down into a sweep</p></dd>
+<dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
+<dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Crescent kick. Forward: push kick</p><p style="color:#0a6577"><b>!:</b> Cartwheel kick</p><p style="color:#a3420a"><b>!!:</b> Heel drop</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
 <dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
 </dl>
 </div>
@@ -311,7 +340,33 @@ th { width: 29mm; font-weight: 600; }
 <dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Boot, into a wall or a person</p><p style="color:#a3420a"><b>Armed:</b> Boot</p><p style="color:#6a3fae"><b>Holding:</b> Boot them off</p></dd>
 <dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
 <dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Wild swing</p><p style="color:#a3420a"><b>Armed:</b> Swing it</p><p style="color:#6a3fae"><b>Holding:</b> Headbutt</p></dd>
-<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Flick: next target</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
+<dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
+</dl>
+</div>
+</section>
+<section>
+<h2>Gymnast</h2>
+<p class="note">LT or RT draws weapons and acts. R3 draws or stows them. Without them, the rest are parkour&#39;s. Link different moves to raise the routine. Bars, walls, vaults and ledges count. Press RT just before you touch down for half as much again.</p>
+<div class="pad">
+<dl>
+<dt style="border-color:#8f959d">LT</dt><dd><p style="color:#16191d">High flip. With someone ahead: spring over them, off their shoulders</p></dd>
+<dt style="border-color:#8f959d">LB</dt><dd><p style="color:#16191d">Handstand. On your back: kip-up</p><p style="color:#0a6577"><b>!:</b> Come down</p></dd>
+<dt style="border-color:#8f959d">L stick</dt><dd><p style="color:#16191d">Move, aim dodges and throws</p></dd>
+<dt style="border-color:#8f959d">L3</dt><dd><p style="color:#16191d">Sprint</p></dd>
+</dl>
+<div class="middle"><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 284' width='420' height='284'><g stroke-width='2' stroke-linejoin='round'><g fill='#ffffff' stroke='#16191d'><path d='M66 31 C66 12 80 5 100 5 L128 5 Q136 5 136 13 L136 31 Z'/><path d='M354 31 C354 12 340 5 320 5 L292 5 Q284 5 284 13 L284 31 Z'/><path d='M56 64 C58 42 70 34 90 34 L142 34 Q150 34 150 42 L150 64 Z'/><path d='M364 64 C362 42 350 34 330 34 L278 34 Q270 34 270 42 L270 64 Z'/></g><path fill='#eef0f2' stroke='#16191d' d='M118 58 C160 53 260 53 302 58 C352 58 374 92 390 146 C406 200 414 256 386 273 C354 288 334 246 304 226 L116 226 C86 246 66 288 34 273 C6 256 14 200 30 146 C46 92 68 58 118 58 Z'/><g fill='#ffffff' stroke='#16191d'><circle cx='104' cy='122' r='29'/><circle cx='104' cy='122' r='20'/><circle cx='262' cy='186' r='29'/><circle cx='262' cy='186' r='20'/><path d='M148 157 h20 v19 h19 v20 h-19 v19 h-20 v-19 h-19 v-20 h19 Z'/><rect x='162' y='95' width='36' height='18' rx='9'/><rect x='222' y='95' width='36' height='18' rx='9'/></g><circle cx='316' cy='92' r='16' fill='#6699f2' stroke='#16191d'/><circle cx='346' cy='122' r='16' fill='#73cc66' stroke='#16191d'/><circle cx='316' cy='152' r='16' fill='#e66659' stroke='#16191d'/><circle cx='286' cy='122' r='16' fill='#f2cc4c' stroke='#16191d'/></g><text x='100' y='17' class=''>LT</text><text x='320' y='17' class=''>RT</text><text x='100' y='44' class=''>LB</text><text x='320' y='44' class=''>RB</text><text x='104' y='122' class=''>L3</text><text x='262' y='186' class=''>R3</text><text x='180' y='104' class='small'>Back</text><text x='240' y='104' class='small'>Start</text><text x='316' y='92' class=''>X</text><text x='346' y='122' class=''>A</text><text x='316' y='152' class=''>B</text><text x='286' y='122' class=''>Y</text></svg>
+<p style="color:#16191d">In combat</p>
+<p style="color:#0a6577"><b>!:</b> in a handstand</p>
+</div>
+<dl>
+<dt style="border-color:#8f959d">RT</dt><dd><p style="color:#16191d">Stick the landing: spends the routine</p></dd>
+<dt style="border-color:#8f959d">RB</dt><dd><p style="color:#16191d">Flip dodge toward the stick. Hold for straight, sideways adds a twist</p></dd>
+<dt style="border-color:#4c73b6">X</dt><dd><p style="color:#16191d">Handspring kick: both feet</p></dd>
+<dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Leg circles (hold to go on): trips</p></dd>
+<dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
+<dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Cartwheel kick, toward the stick</p><p style="color:#0a6577"><b>!:</b> Heels down on whoever is in front</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
 <dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
 </dl>
 </div>
@@ -337,7 +392,7 @@ th { width: 29mm; font-weight: 600; }
 <dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Push</p><p style="color:#0a6577"><b>+LB:</b> Cone</p></dd>
 <dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
 <dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Quick bolt: feeds the ring</p><p style="color:#0a6577"><b>+LB:</b> Bolt</p></dd>
-<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Flick: next target</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
 <dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
 </dl>
 </div>
@@ -363,7 +418,7 @@ th { width: 29mm; font-weight: 600; }
 <dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Spring a trap by hand, or take back one close by</p><p style="color:#0a6577"><b>+LB:</b> Launcher</p></dd>
 <dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
 <dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Hatchet</p><p style="color:#0a6577"><b>+LB:</b> Bear trap</p></dd>
-<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Flick: next target</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
 <dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
 </dl>
 </div>
@@ -389,7 +444,7 @@ th { width: 29mm; font-weight: 600; }
 <dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Fit: the picked part to the nearest machine</p><p style="color:#0a6577"><b>+LB:</b> Shield</p></dd>
 <dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
 <dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Shove</p><p style="color:#0a6577"><b>+LB:</b> Shock</p></dd>
-<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Flick: next target</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
 <dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
 </dl>
 </div>
@@ -420,7 +475,7 @@ th { width: 29mm; font-weight: 600; }
 <dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Low note: a ring round you</p><p style="color:#0a6577"><b>+LB:</b> Lullaby: low low middle, slow</p><p style="color:#a3420a"><b>L3:</b> Step 3, or 7</p></dd>
 <dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
 <dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">High note: a dart</p><p style="color:#0a6577"><b>+LB:</b> March: high high middle, haste</p><p style="color:#a3420a"><b>L3:</b> Step 1, or 5 with LB</p></dd>
-<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Flick: next target</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
 <dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
 </dl>
 </div>
@@ -446,7 +501,7 @@ th { width: 29mm; font-weight: 600; }
 <dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Water: slows, seeking, ring</p><p style="color:#0a6577"><b>+LT:</b> Prepare or cast 3</p></dd>
 <dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
 <dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Fire: burns, bursting, cone</p><p style="color:#0a6577"><b>+LT:</b> Prepare or cast 1</p></dd>
-<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Flick: next target</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
 <dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
 </dl>
 </div>
@@ -472,7 +527,7 @@ th { width: 29mm; font-weight: 600; }
 <dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Play the hand: pair, run of three, flush of three</p><p style="color:#0a6577"><b>+LB:</b> Card 3</p></dd>
 <dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
 <dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Card cut</p><p style="color:#0a6577"><b>+LB:</b> Card 1</p></dd>
-<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Flick: next target</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
 <dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
 </dl>
 </div>
@@ -498,7 +553,33 @@ th { width: 29mm; font-weight: 600; }
 <dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Shove</p><p style="color:#0a6577"><b>+LB:</b> Bolt</p></dd>
 <dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
 <dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Quick shot, cut, bolt or snare</p><p style="color:#0a6577"><b>+LB:</b> Bow</p></dd>
-<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Flick: next target</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
+<dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
+</dl>
+</div>
+</section>
+<section>
+<h2>Stick Fighter</h2>
+<p class="note">LT or RT draws weapons and acts. R3 draws or stows them. Without them, the rest are parkour&#39;s. Y Y X temple shot, Y X Y X four count, X X Y knee breaker.</p>
+<div class="pad">
+<dl>
+<dt style="border-color:#8f959d">LT</dt><dd><p style="color:#16191d">Cross block (hold), parry as it goes up</p></dd>
+<dt style="border-color:#8f959d">LB</dt><dd><p style="color:#16191d">Whirl, all round</p></dd>
+<dt style="border-color:#8f959d">L stick</dt><dd><p style="color:#16191d">Move, aim dodges and throws</p></dd>
+<dt style="border-color:#8f959d">L3</dt><dd><p style="color:#16191d">Sprint</p></dd>
+</dl>
+<div class="middle"><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 284' width='420' height='284'><g stroke-width='2' stroke-linejoin='round'><g fill='#ffffff' stroke='#16191d'><path d='M66 31 C66 12 80 5 100 5 L128 5 Q136 5 136 13 L136 31 Z'/><path d='M354 31 C354 12 340 5 320 5 L292 5 Q284 5 284 13 L284 31 Z'/><path d='M56 64 C58 42 70 34 90 34 L142 34 Q150 34 150 42 L150 64 Z'/><path d='M364 64 C362 42 350 34 330 34 L278 34 Q270 34 270 42 L270 64 Z'/></g><path fill='#eef0f2' stroke='#16191d' d='M118 58 C160 53 260 53 302 58 C352 58 374 92 390 146 C406 200 414 256 386 273 C354 288 334 246 304 226 L116 226 C86 246 66 288 34 273 C6 256 14 200 30 146 C46 92 68 58 118 58 Z'/><g fill='#ffffff' stroke='#16191d'><circle cx='104' cy='122' r='29'/><circle cx='104' cy='122' r='20'/><circle cx='262' cy='186' r='29'/><circle cx='262' cy='186' r='20'/><path d='M148 157 h20 v19 h19 v20 h-19 v19 h-20 v-19 h-19 v-20 h19 Z'/><rect x='162' y='95' width='36' height='18' rx='9'/><rect x='222' y='95' width='36' height='18' rx='9'/></g><circle cx='316' cy='92' r='16' fill='#6699f2' stroke='#16191d'/><circle cx='346' cy='122' r='16' fill='#73cc66' stroke='#16191d'/><circle cx='316' cy='152' r='16' fill='#e66659' stroke='#16191d'/><circle cx='286' cy='122' r='16' fill='#f2cc4c' stroke='#16191d'/></g><text x='100' y='17' class=''>LT</text><text x='320' y='17' class=''>RT</text><text x='100' y='44' class=''>LB</text><text x='320' y='44' class=''>RB</text><text x='104' y='122' class=''>L3</text><text x='262' y='186' class=''>R3</text><text x='180' y='104' class='small'>Back</text><text x='240' y='104' class='small'>Start</text><text x='316' y='92' class=''>X</text><text x='346' y='122' class=''>A</text><text x='316' y='152' class=''>B</text><text x='286' y='122' class=''>Y</text></svg>
+<p style="color:#16191d">In combat</p>
+<p style="color:#0a6577"><b>!:</b> after a parry</p>
+</div>
+<dl>
+<dt style="border-color:#8f959d">RT</dt><dd><p style="color:#16191d">Drumroll (hold). In a parkour move: flying double</p></dd>
+<dt style="border-color:#8f959d">RB</dt><dd><p style="color:#16191d">Side step</p></dd>
+<dt style="border-color:#4c73b6">X</dt><dd><p style="color:#16191d">Right stick</p></dd>
+<dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Disarm. Nothing to take: wrist crack</p><p style="color:#0a6577"><b>!:</b> Disarm at once, and they reel</p></dd>
+<dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
+<dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Left stick</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
 <dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
 </dl>
 </div>
@@ -508,7 +589,7 @@ th { width: 29mm; font-weight: 600; }
 <p class="note">LT or RT draws weapons and acts. R3 draws or stows them. Without them, the rest are parkour&#39;s. No jumping while holding someone. Keep the button of a takedown held to go down with them. With a mouse, hold the middle button and flick to yank whoever you hold. What lights up is what the grab will take.</p>
 <div class="pad">
 <dl>
-<dt style="border-color:#8f959d">LT</dt><dd><p style="color:#16191d">Guard (hold)</p><p style="color:#a3420a"><b>Holding:</b> Pin (hold): against a wall, or over an edge. From behind: human shield</p><p style="color:#16191d"><b>Wrists:</b> Turn them into a human shield (hold)</p><p style="color:#a3420a"><b>Ground:</b> Hold down (hold)</p></dd>
+<dt style="border-color:#8f959d">LT</dt><dd><p style="color:#16191d">Guard (hold)</p><p style="color:#a3420a"><b>Holding:</b> Pin (hold): against a wall, or over an edge. From behind: human shield</p><p style="color:#6a3fae"><b>Head:</b> Clinch (hold): get your breath back, and lean on theirs</p><p style="color:#16191d"><b>Wrists:</b> Turn them into a human shield (hold)</p><p style="color:#a3420a"><b>Ground:</b> Hold down (hold)</p></dd>
 <dt style="border-color:#8f959d">LB</dt><dd><p style="color:#16191d">Taunt. Disarm, if they are armed</p><p style="color:#a3420a"><b>Holding:</b> Spinebuster</p><p style="color:#6a3fae"><b>Head:</b> Face smash, at a table, rail, car or wall</p><p style="color:#16191d"><b>Wrists:</b> Take the weapon</p><p style="color:#a3420a"><b>Ground:</b> Pull them up</p></dd>
 <dt style="border-color:#8f959d">L stick</dt><dd><p style="color:#16191d">Move, aim dodges and throws</p></dd>
 <dt style="border-color:#8f959d">L3</dt><dd><p style="color:#16191d">Sprint</p></dd>
@@ -531,7 +612,37 @@ th { width: 29mm; font-weight: 600; }
 <dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Grab: torso. Look up for the head, down for the wrists, further for the ankles</p><p style="color:#0a6577"><b>Running:</b> Running tackle. Off a dodge: Rock Bottom. At someone down: mount</p><p style="color:#a3420a"><b>Holding, Head, Wrists, Ankles, Overhead:</b> Drop</p><p style="color:#a3420a"><b>Ground:</b> Stand up</p></dd>
 <dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
 <dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Palm strike</p><p style="color:#0a6577"><b>Running:</b> Clothesline</p><p style="color:#a3420a"><b>Holding:</b> Throw</p><p style="color:#6a3fae"><b>Head:</b> Headbutt</p><p style="color:#16191d"><b>Wrists:</b> Whip</p><p style="color:#0a6577"><b>Ankles:</b> Giant swing. Again: let go</p><p style="color:#a3420a"><b>Ground:</b> Punch</p><p style="color:#6a3fae"><b>Pinned:</b> Wall: punch the body. Edge: let go</p><p style="color:#16191d"><b>Overhead:</b> Hurl</p></dd>
-<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Flick: next target</p><p style="color:#a3420a"><b>Holding, Head, Wrists, Ankles:</b> Flick: yank them that way, into a wall or a person. Slowly: look around</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p><p style="color:#a3420a"><b>Holding, Head, Wrists, Ankles:</b> Flick: yank them that way, into a wall or a person. Slowly: look around</p></dd>
+<dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
+</dl>
+</div>
+</section>
+<section>
+<h2>Jiu-Jitsu Fighter</h2>
+<p class="note">LT or RT draws weapons and acts. R3 draws or stows them. Without them, the rest are parkour&#39;s. Keep the button of a lock or choke held until it gives. Let go to go back to the hold. It takes the limb on your side first, then the other. Each second of it costs stamina.</p>
+<div class="pad">
+<dl>
+<dt style="border-color:#8f959d">LT</dt><dd><p style="color:#16191d">Guard (hold)</p><p style="color:#0a6577"><b>Ground:</b> Hold down (hold)</p></dd>
+<dt style="border-color:#8f959d">LB</dt><dd><p style="color:#16191d">Leg sweep</p><p style="color:#a3420a"><b>Head:</b> Neck twist (hold)</p><p style="color:#0a6577"><b>Ground:</b> Full mount, back control: neck twist (hold)</p></dd>
+<dt style="border-color:#8f959d">L stick</dt><dd><p style="color:#16191d">Move, aim dodges and throws</p></dd>
+<dt style="border-color:#8f959d">L3</dt><dd><p style="color:#16191d">Sprint</p></dd>
+</dl>
+<div class="middle"><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 284' width='420' height='284'><g stroke-width='2' stroke-linejoin='round'><g fill='#ffffff' stroke='#16191d'><path d='M66 31 C66 12 80 5 100 5 L128 5 Q136 5 136 13 L136 31 Z'/><path d='M354 31 C354 12 340 5 320 5 L292 5 Q284 5 284 13 L284 31 Z'/><path d='M56 64 C58 42 70 34 90 34 L142 34 Q150 34 150 42 L150 64 Z'/><path d='M364 64 C362 42 350 34 330 34 L278 34 Q270 34 270 42 L270 64 Z'/></g><path fill='#eef0f2' stroke='#16191d' d='M118 58 C160 53 260 53 302 58 C352 58 374 92 390 146 C406 200 414 256 386 273 C354 288 334 246 304 226 L116 226 C86 246 66 288 34 273 C6 256 14 200 30 146 C46 92 68 58 118 58 Z'/><g fill='#ffffff' stroke='#16191d'><circle cx='104' cy='122' r='29'/><circle cx='104' cy='122' r='20'/><circle cx='262' cy='186' r='29'/><circle cx='262' cy='186' r='20'/><path d='M148 157 h20 v19 h19 v20 h-19 v19 h-20 v-19 h-19 v-20 h19 Z'/><rect x='162' y='95' width='36' height='18' rx='9'/><rect x='222' y='95' width='36' height='18' rx='9'/></g><circle cx='316' cy='92' r='16' fill='#6699f2' stroke='#16191d'/><circle cx='346' cy='122' r='16' fill='#73cc66' stroke='#16191d'/><circle cx='316' cy='152' r='16' fill='#e66659' stroke='#16191d'/><circle cx='286' cy='122' r='16' fill='#f2cc4c' stroke='#16191d'/></g><text x='100' y='17' class=''>LT</text><text x='320' y='17' class=''>RT</text><text x='100' y='44' class=''>LB</text><text x='320' y='44' class=''>RB</text><text x='104' y='122' class=''>L3</text><text x='262' y='186' class=''>R3</text><text x='180' y='104' class='small'>Back</text><text x='240' y='104' class='small'>Start</text><text x='316' y='92' class=''>X</text><text x='346' y='122' class=''>A</text><text x='316' y='152' class=''>B</text><text x='286' y='122' class=''>Y</text></svg>
+<p style="color:#16191d">In combat</p>
+<p style="color:#0a6577"><b>Holding:</b> someone in your arms</p>
+<p style="color:#a3420a"><b>Head:</b> a headlock</p>
+<p style="color:#6a3fae"><b>Wrists:</b> both wrists</p>
+<p style="color:#16191d"><b>Ankles:</b> both ankles</p>
+<p style="color:#0a6577"><b>Ground:</b> on top of someone</p>
+</div>
+<dl>
+<dt style="border-color:#8f959d">RT</dt><dd><p style="color:#16191d">Flying arm bar (hold)</p><p style="color:#0a6577"><b>Holding:</b> From behind: choke (hold)</p><p style="color:#a3420a"><b>Head:</b> Guillotine choke (hold)</p><p style="color:#6a3fae"><b>Wrists:</b> Arm twist, until it breaks (hold)</p><p style="color:#16191d"><b>Ankles:</b> Heel hook, until the leg breaks (hold)</p><p style="color:#0a6577"><b>Ground:</b> Half guard: knee bar. Side control: shoulder lock. Full mount: arm bar. Back control: choke (hold)</p></dd>
+<dt style="border-color:#8f959d">RB</dt><dd><p style="color:#16191d">Dodge roll</p><p style="color:#0a6577"><b>Holding, Wrists:</b> Round to their back</p><p style="color:#0a6577"><b>Ground:</b> Next position, up to full mount</p></dd>
+<dt style="border-color:#4c73b6">X</dt><dd><p style="color:#16191d">Double leg, into full mount</p><p style="color:#0a6577"><b>Holding:</b> From behind: drag them down, onto their back</p><p style="color:#a3420a"><b>Head:</b> Snapdown, onto their back</p><p style="color:#0a6577"><b>Ground:</b> Take the back</p></dd>
+<dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Grab: torso. Look up for the head, down for the wrists, further for the ankles. At someone down or crawling: mount</p><p style="color:#0a6577"><b>Holding, Head, Wrists, Ankles:</b> Let go</p><p style="color:#0a6577"><b>Ground:</b> Stand up</p></dd>
+<dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
+<dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Push kick</p><p style="color:#0a6577"><b>Holding:</b> Hip throw, into side control</p><p style="color:#a3420a"><b>Head:</b> Headlock takeover, into side control</p><p style="color:#16191d"><b>Ankles:</b> Down into half guard</p><p style="color:#0a6577"><b>Ground:</b> Punch</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
 <dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
 </dl>
 </div>
@@ -557,7 +668,86 @@ th { width: 29mm; font-weight: 600; }
 <dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Dive the way you push</p></dd>
 <dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
 <dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Pistol-whip</p></dd>
-<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Flick: next target</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
+<dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
+</dl>
+</div>
+</section>
+<section>
+<h2>Shieldbearer</h2>
+<p class="note">LT or RT draws weapons and acts. R3 draws or stows them. Without them, the rest are parkour&#39;s. Look down to guard the legs. LT and RT work in every parkour move</p>
+<div class="pad">
+<dl>
+<dt style="border-color:#8f959d">LT</dt><dd><p style="color:#16191d">Raise shield (hold)</p></dd>
+<dt style="border-color:#8f959d">LB</dt><dd><p style="color:#16191d">Shield slam</p></dd>
+<dt style="border-color:#8f959d">L stick</dt><dd><p style="color:#16191d">Move, aim dodges and throws</p></dd>
+<dt style="border-color:#8f959d">L3</dt><dd><p style="color:#16191d">Sprint</p></dd>
+</dl>
+<div class="middle"><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 284' width='420' height='284'><g stroke-width='2' stroke-linejoin='round'><g fill='#ffffff' stroke='#16191d'><path d='M66 31 C66 12 80 5 100 5 L128 5 Q136 5 136 13 L136 31 Z'/><path d='M354 31 C354 12 340 5 320 5 L292 5 Q284 5 284 13 L284 31 Z'/><path d='M56 64 C58 42 70 34 90 34 L142 34 Q150 34 150 42 L150 64 Z'/><path d='M364 64 C362 42 350 34 330 34 L278 34 Q270 34 270 42 L270 64 Z'/></g><path fill='#eef0f2' stroke='#16191d' d='M118 58 C160 53 260 53 302 58 C352 58 374 92 390 146 C406 200 414 256 386 273 C354 288 334 246 304 226 L116 226 C86 246 66 288 34 273 C6 256 14 200 30 146 C46 92 68 58 118 58 Z'/><g fill='#ffffff' stroke='#16191d'><circle cx='104' cy='122' r='29'/><circle cx='104' cy='122' r='20'/><circle cx='262' cy='186' r='29'/><circle cx='262' cy='186' r='20'/><path d='M148 157 h20 v19 h19 v20 h-19 v19 h-20 v-19 h-19 v-20 h19 Z'/><rect x='162' y='95' width='36' height='18' rx='9'/><rect x='222' y='95' width='36' height='18' rx='9'/></g><circle cx='316' cy='92' r='16' fill='#6699f2' stroke='#16191d'/><circle cx='346' cy='122' r='16' fill='#73cc66' stroke='#16191d'/><circle cx='316' cy='152' r='16' fill='#e66659' stroke='#16191d'/><circle cx='286' cy='122' r='16' fill='#f2cc4c' stroke='#16191d'/></g><text x='100' y='17' class=''>LT</text><text x='320' y='17' class=''>RT</text><text x='100' y='44' class=''>LB</text><text x='320' y='44' class=''>RB</text><text x='104' y='122' class=''>L3</text><text x='262' y='186' class=''>R3</text><text x='180' y='104' class='small'>Back</text><text x='240' y='104' class='small'>Start</text><text x='316' y='92' class=''>X</text><text x='346' y='122' class=''>A</text><text x='316' y='152' class=''>B</text><text x='286' y='122' class=''>Y</text></svg>
+<p style="color:#16191d">In combat</p>
+<p style="color:#0a6577"><b>Out:</b> while the shield is out</p>
+</div>
+<dl>
+<dt style="border-color:#8f959d">RT</dt><dd><p style="color:#16191d">Throw shield</p><p style="color:#0a6577"><b>Out:</b> Call it back</p></dd>
+<dt style="border-color:#8f959d">RB</dt><dd><p style="color:#16191d">Dodge roll</p></dd>
+<dt style="border-color:#4c73b6">X</dt><dd><p style="color:#16191d">Rim strike</p></dd>
+<dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Shield charge, a dive in the air</p></dd>
+<dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
+<dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Shield bash, 3-hit chain</p><p style="color:#0a6577"><b>Out:</b> Punch</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
+<dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
+</dl>
+</div>
+</section>
+<section>
+<h2>Staff Fighter</h2>
+<p class="note">LT or RT draws weapons and acts. R3 draws or stows them. Without them, the rest are parkour&#39;s. Hold the stick toward a wall or a ledge as you vault: the hands catch it.</p>
+<div class="pad">
+<dl>
+<dt style="border-color:#8f959d">LT</dt><dd><p style="color:#16191d">Block (hold). In the air or a parkour move: spinning guard</p></dd>
+<dt style="border-color:#8f959d">LB</dt><dd><p style="color:#16191d">Whirl: all round</p></dd>
+<dt style="border-color:#8f959d">L stick</dt><dd><p style="color:#16191d">Move, aim dodges and throws</p></dd>
+<dt style="border-color:#8f959d">L3</dt><dd><p style="color:#16191d">Sprint</p></dd>
+</dl>
+<div class="middle"><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 284' width='420' height='284'><g stroke-width='2' stroke-linejoin='round'><g fill='#ffffff' stroke='#16191d'><path d='M66 31 C66 12 80 5 100 5 L128 5 Q136 5 136 13 L136 31 Z'/><path d='M354 31 C354 12 340 5 320 5 L292 5 Q284 5 284 13 L284 31 Z'/><path d='M56 64 C58 42 70 34 90 34 L142 34 Q150 34 150 42 L150 64 Z'/><path d='M364 64 C362 42 350 34 330 34 L278 34 Q270 34 270 42 L270 64 Z'/></g><path fill='#eef0f2' stroke='#16191d' d='M118 58 C160 53 260 53 302 58 C352 58 374 92 390 146 C406 200 414 256 386 273 C354 288 334 246 304 226 L116 226 C86 246 66 288 34 273 C6 256 14 200 30 146 C46 92 68 58 118 58 Z'/><g fill='#ffffff' stroke='#16191d'><circle cx='104' cy='122' r='29'/><circle cx='104' cy='122' r='20'/><circle cx='262' cy='186' r='29'/><circle cx='262' cy='186' r='20'/><path d='M148 157 h20 v19 h19 v20 h-19 v19 h-20 v-19 h-19 v-20 h19 Z'/><rect x='162' y='95' width='36' height='18' rx='9'/><rect x='222' y='95' width='36' height='18' rx='9'/></g><circle cx='316' cy='92' r='16' fill='#6699f2' stroke='#16191d'/><circle cx='346' cy='122' r='16' fill='#73cc66' stroke='#16191d'/><circle cx='316' cy='152' r='16' fill='#e66659' stroke='#16191d'/><circle cx='286' cy='122' r='16' fill='#f2cc4c' stroke='#16191d'/></g><text x='100' y='17' class=''>LT</text><text x='320' y='17' class=''>RT</text><text x='100' y='44' class=''>LB</text><text x='320' y='44' class=''>RB</text><text x='104' y='122' class=''>L3</text><text x='262' y='186' class=''>R3</text><text x='180' y='104' class='small'>Back</text><text x='240' y='104' class='small'>Start</text><text x='316' y='92' class=''>X</text><text x='346' y='122' class=''>A</text><text x='316' y='152' class=''>B</text><text x='286' y='122' class=''>Y</text></svg>
+<p style="color:#16191d">In combat</p>
+<p style="color:#0a6577"><b>air:</b> in the air</p>
+</div>
+<dl>
+<dt style="border-color:#8f959d">RT</dt><dd><p style="color:#16191d">Pole vault, toward the stick. Out of any parkour move too</p><p style="color:#0a6577"><b>air:</b> Chain vault, close to the ground</p></dd>
+<dt style="border-color:#8f959d">RB</dt><dd><p style="color:#16191d">Dodge roll</p></dd>
+<dt style="border-color:#4c73b6">X</dt><dd><p style="color:#16191d">Overhead smash</p><p style="color:#0a6577"><b>air:</b> Drop smash</p></dd>
+<dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Low sweep: takes the legs</p><p style="color:#0a6577"><b>air:</b> Vault kick</p></dd>
+<dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
+<dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Long sweep, side to side. The third knocks back</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
+<dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
+</dl>
+</div>
+</section>
+<section>
+<h2>Luchador</h2>
+<p class="note">LT or RT draws weapons and acts. R3 draws or stows them. Without them, the rest are parkour&#39;s. The further a dive comes down, the harder it lands. One that finds nobody leaves you on the floor.</p>
+<div class="pad">
+<dl>
+<dt style="border-color:#8f959d">LT</dt><dd><p style="color:#16191d">Shooting star. By a wall or a ledge: moonsault off it</p><p style="color:#a3420a"><b>Move:</b> Moonsault off the wall or the ledge</p></dd>
+<dt style="border-color:#8f959d">LB</dt><dd><p style="color:#16191d">Leap. By a wall, a table or somebody: springboard off them</p></dd>
+<dt style="border-color:#8f959d">L stick</dt><dd><p style="color:#16191d">Move, aim dodges and throws</p></dd>
+<dt style="border-color:#8f959d">L3</dt><dd><p style="color:#16191d">Sprint</p></dd>
+</dl>
+<div class="middle"><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 284' width='420' height='284'><g stroke-width='2' stroke-linejoin='round'><g fill='#ffffff' stroke='#16191d'><path d='M66 31 C66 12 80 5 100 5 L128 5 Q136 5 136 13 L136 31 Z'/><path d='M354 31 C354 12 340 5 320 5 L292 5 Q284 5 284 13 L284 31 Z'/><path d='M56 64 C58 42 70 34 90 34 L142 34 Q150 34 150 42 L150 64 Z'/><path d='M364 64 C362 42 350 34 330 34 L278 34 Q270 34 270 42 L270 64 Z'/></g><path fill='#eef0f2' stroke='#16191d' d='M118 58 C160 53 260 53 302 58 C352 58 374 92 390 146 C406 200 414 256 386 273 C354 288 334 246 304 226 L116 226 C86 246 66 288 34 273 C6 256 14 200 30 146 C46 92 68 58 118 58 Z'/><g fill='#ffffff' stroke='#16191d'><circle cx='104' cy='122' r='29'/><circle cx='104' cy='122' r='20'/><circle cx='262' cy='186' r='29'/><circle cx='262' cy='186' r='20'/><path d='M148 157 h20 v19 h19 v20 h-19 v19 h-20 v-19 h-19 v-20 h19 Z'/><rect x='162' y='95' width='36' height='18' rx='9'/><rect x='222' y='95' width='36' height='18' rx='9'/></g><circle cx='316' cy='92' r='16' fill='#6699f2' stroke='#16191d'/><circle cx='346' cy='122' r='16' fill='#73cc66' stroke='#16191d'/><circle cx='316' cy='152' r='16' fill='#e66659' stroke='#16191d'/><circle cx='286' cy='122' r='16' fill='#f2cc4c' stroke='#16191d'/></g><text x='100' y='17' class=''>LT</text><text x='320' y='17' class=''>RT</text><text x='100' y='44' class=''>LB</text><text x='320' y='44' class=''>RB</text><text x='104' y='122' class=''>L3</text><text x='262' y='186' class=''>R3</text><text x='180' y='104' class='small'>Back</text><text x='240' y='104' class='small'>Start</text><text x='316' y='92' class=''>X</text><text x='346' y='122' class=''>A</text><text x='316' y='152' class=''>B</text><text x='286' y='122' class=''>Y</text></svg>
+<p style="color:#16191d">In combat</p>
+<p style="color:#0a6577"><b>High:</b> over 1.5 m up</p>
+<p style="color:#a3420a"><b>Move:</b> in a parkour move</p>
+</div>
+<dl>
+<dt style="border-color:#8f959d">RT</dt><dd><p style="color:#16191d">Plancha: a flying body press</p><p style="color:#0a6577"><b>High:</b> Frog splash</p><p style="color:#a3420a"><b>Move:</b> Plancha out of the wall run, vault, slide or ledge</p></dd>
+<dt style="border-color:#8f959d">RB</dt><dd><p style="color:#16191d">Tumble</p></dd>
+<dt style="border-color:#4c73b6">X</dt><dd><p style="color:#16191d">Hurricanrana: over they go, legs round the neck</p></dd>
+<dt style="border-color:#56994c">A</dt><dd><p style="color:#16191d">Dropkick. At a run or in the air it flies further</p></dd>
+<dt style="border-color:#ac4c43">B</dt><dd><p style="color:#16191d">Jump, vault, climb</p></dd>
+<dt style="border-color:#b69939">Y</dt><dd><p style="color:#16191d">Chop, chop, big chop</p></dd>
+<dt style="border-color:#8f959d">R stick</dt><dd><p style="color:#16191d">Nudge: body part, flick: target</p></dd>
 <dt style="border-color:#8f959d">R3</dt><dd><p style="color:#16191d">Lock on, or weapons away</p></dd>
 </dl>
 </div>
@@ -597,6 +787,9 @@ th { width: 29mm; font-weight: 600; }
 <tr><th>Ledge jump</th><td>B with left or right while hanging, or up to a ledge above</td><td class="at">10</td></tr>
 <tr><th>Pole climb</th><td>B at a pole. Forward climbs, sideways goes round, A slides down</td><td class="at">7</td></tr>
 <tr><th>Bar swing</th><td>B at a bar, push with the swing, B lets go</td><td class="at">8</td></tr>
+<tr><th>Giant swing</th><td>Keep pushing with the swing on a bar until it goes right over the top</td><td class="at">14</td></tr>
+<tr><th>Flyaway</th><td>RB on a bar lets go into a flip: backward off the front of the swing, forward off the back</td><td class="at">13</td></tr>
+<tr><th>Release move</th><td>RB on a bar with another one ahead: a flip across, and the hands catch it</td><td class="at">15</td></tr>
 </table>
 <h3>Walls</h3>
 <table>
@@ -617,7 +810,16 @@ th { width: 29mm; font-weight: 600; }
 <tr><th>Free-running</th><td>X on and off: jumps become stunts</td><td class="at"></td></tr>
 <tr><th>Round-off</th><td>RB while running</td><td class="at">12</td></tr>
 <tr><th>Backflip</th><td>RB while standing. RB again on landing chains them</td><td class="at">13</td></tr>
-<tr><th>Side aerial</th><td>RB while holding left or right. Tucked or straight is set in the menu, A as you take off does the other</td><td class="at">14</td></tr>
+<tr><th>Side aerial</th><td>RB while holding left or right, or B when free-running. Tucked or straight is set in the menu, A as you take off does the other</td><td class="at">14</td></tr>
+<tr><th>Cartwheel</th><td>RB while holding left or right, below agility 10. The menu can pick it at any agility</td><td class="at">6</td></tr>
+<tr><th>One-handed cartwheel</th><td>The same below agility 14, or free-running. A weapon stays in the other hand</td><td class="at">10</td></tr>
+<tr><th>Front handspring</th><td>Free-running on (X): RB while running, also at a low obstacle</td><td class="at">11</td></tr>
+<tr><th>Kong handspring</th><td>RB while the hands are on the box in a kong vault</td><td class="at">14</td></tr>
+<tr><th>Webster</th><td>Free-running on (X): B at a full sprint, off one leg</td><td class="at">15</td></tr>
+<tr><th>Layout</th><td>Hold RB through a front flip or backflip: the body goes straight</td><td class="at">13</td></tr>
+<tr><th>Twist</th><td>Hold RB and push left or right as the flip rises</td><td class="at">16</td></tr>
+<tr><th>Kip-up</th><td>B while lying on your back, after a fall or by choice</td><td class="at">10</td></tr>
+<tr><th>Handstand</th><td>RB while crouched, on the ground or a rail, or while hanging from a ledge. Steer to walk, A comes down, B goes on over</td><td class="at">9</td></tr>
 <tr><th>Front flip</th><td>Free-running on (X): B while running</td><td class="at">13</td></tr>
 <tr><th>Vault flip</th><td>Free-running on (X): B at a low obstacle. At an angle it is a spin</td><td class="at">13</td></tr>
 </table>

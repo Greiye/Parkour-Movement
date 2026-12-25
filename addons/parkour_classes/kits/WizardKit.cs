@@ -36,6 +36,7 @@ public class WizardKit : ClassKit
     public int Prepared => _stored.Count(s => s != null);
 
     public override bool TriggersInMotion => true;
+    internal protected override bool TakesOver(PadSlot slot) => Storing ? Array.IndexOf(Slots, slot) >= 0 : (slot == PadSlot.RT && _written.Count > 0) || base.TakesOver(slot);
     public override float MoveScale => _written.Count > 0 ? 0.85f : 1f;
     public override KitPose Pose => _written.Count > 0 ? new(KitPoseKind.Cast, 0.8f) : default;
     public override KitProp Prop => KitProp.Staff;
@@ -111,7 +112,7 @@ public class WizardKit : ClassKit
             if (!Pressed(ActionOn(Slots[i]))) continue;
             if (_stored[i] is { } spell) { if (CanActAnywhere) { _stored[i] = null; Cast(spell, 1f, free: true); } }
             else if (_written.Count == 0) Host.Say("Write a spell to prepare it");
-            else if (Pay(_written.Count)) { _stored[i] = [.. _written]; Clear(); Host.Sound("ring", Host.Chest, -8f, 1.8f); }
+            else if (Pay(_written.Count)) { _stored[i] = [.. _written]; Clear(); Host.Sound("spell_cast", Host.Chest, -6f, 1.25f); }
         }
     }
 
@@ -122,6 +123,8 @@ public class WizardKit : ClassKit
         return true;
     }
 
+    protected override string BlastSound => "spell_burst";
+
     private void Write(Glyph glyph)
     {
         if (_written.Count >= Longest) { Host.Say($"{Longest} glyphs at most"); return; }
@@ -129,7 +132,7 @@ public class WizardKit : ClassKit
         _fade = FadeAfter;
         Host.StayInCombat();
         Host.Recover(0.16f);
-        Host.Sound("ring", Host.Chest, -12f, 1f + 0.2f * (int)glyph);
+        Host.Sound("glyph", Host.Chest, 0f, 0.84f + 0.12f * (int)glyph);
         var mark = CombatFx.Ball(Paints[(int)glyph], 0.07f);
         _row.AddChild(mark);
         for (int i = 0; i < _written.Count; i++) if (_row.GetChild(i) is Node3D orb) orb.Position = Vector3.Right.Rotated(Vector3.Up, Mathf.Tau * i / _written.Count) * (_written.Count > 1 ? 0.35f : 0f);
@@ -155,7 +158,7 @@ public class WizardKit : ClassKit
         {
             Glyph.Fire => hit with { Burn = 3f }, Glyph.Air => hit with { Knockback = 10f }, Glyph.Water => hit with { Slow = 3f }, _ => hit with { Stun = 0.6f, Poise = hit.Poise + 12f },
         };
-        Host.Sound("swing", Host.Chest, 0f, 0.7f);
+        Host.Sound(what switch { Glyph.Fire => "spell_fire", Glyph.Water => "spell_frost", _ => "spell_cast" }, Host.Chest);
         switch (shape)
         {
             case Glyph.Fire: After(how, Host.Chest + Self.Facing * 2.5f, hit, color); Blast(Host.Chest, how == Glyph.Air ? 7f : 5f, hit, color, how == Glyph.Water ? 1.8f : 1.1f); break;
@@ -176,7 +179,7 @@ public class WizardKit : ClassKit
     // What the second glyph leaves where a spell ends: a second burst, or ground that goes on working
     private void After(Glyph? how, Vector3 at, HitInfo hit, Color color)
     {
-        if (how == Glyph.Fire) Self.GetTree().CreateTimer(0.25, false).Timeout += () => { if (GodotObject.IsInstanceValid(Self) && Host.Kit == this) Blast(at, 2.6f, hit with { Damage = hit.Damage * 0.4f }, color); };
+        if (how == Glyph.Fire) Self.GetTree().CreateTimer(0.25, false).Timeout += () => { if (GodotObject.IsInstanceValid(Self) && Host.Kit?.Includes(this) == true) Blast(at, 2.6f, hit with { Damage = hit.Damage * 0.4f }, color); };
         else if (how == Glyph.Earth)
             Placed.Put(new Placed { Source = Self, Kind = "ground", Radius = 2f, Every = 0.6f, Life = 5f, ArmTime = 0f, Color = color, Sprung = (_, who) => who.Take(hit with { Source = Self, Direction = Vector3.Up, Damage = hit.Damage * 0.2f, Knockback = 0f, Stun = 0f, On = Wounds.Legs }) }, Area.Floor(Self, at), null);
     }

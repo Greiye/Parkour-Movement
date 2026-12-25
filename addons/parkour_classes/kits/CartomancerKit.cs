@@ -142,11 +142,13 @@ public class CartomancerKit : ClassKit
         else if (Best() is var (name, cards) && name != "" && Pressed("cards_hand")) PlayHand(name, cards);
     }
 
+    protected override string BlastSound => "spell_burst";
+
     private void Trick()
     {
         Cool("trick", TrickWait);
         Host.Recover(0.18f);
-        Host.Sound("swing", Host.Chest, -4f, 1.9f);
+        Host.Sound("card_flick", Host.Chest);
         Shoot(new HitInfo { Damage = 4f, Poise = 3f, Cuts = true }, 30f, CombatFx.Steel, 0.06f, look: Face(CombatFx.Steel));
         Draw();
     }
@@ -155,7 +157,7 @@ public class CartomancerKit : ClassKit
     {
         var color = Paints[(int)card.Suit];
         CombatFx.Burst(Self.Body.GetParent(), Host.Chest + Self.Facing * 0.5f, color, 20, 2.5f);
-        Host.Sound("ring", Host.Chest, -6f, 0.8f + card.Rank * 0.06f);
+        Host.Sound("card_play", Host.Chest, 0f, 0.88f + card.Rank * 0.02f);
         Host.StayInCombat();
         if (card.Rank is > 10 and < 14) { Summon(card); return; }
         bool ace = card.Rank == 14;
@@ -190,7 +192,7 @@ public class CartomancerKit : ClassKit
             Placed.Put(new Placed
             {
                 Source = Self, Kind = "spikes", Radius = 0.9f, ArmTime = wave ? 0.08f * i : 0f, Life = wave ? 0.08f * i + 0.35f : 10f, Hum = !wave, Color = CombatFx.Frost,
-                Sprung = (_, who) => { if (who.Take(hit) == HitResult.Hit) { Host.Sound("cut", Area.Middle(who)); CombatFx.Burst(Self.Body.GetParent(), Area.Middle(who), CombatFx.Frost, 16); } },
+                Sprung = (_, who) => { if (who.Take(hit) == HitResult.Hit) { Host.Sound("spell_frost", Area.Middle(who), -2f); CombatFx.Burst(Self.Body.GetParent(), Area.Middle(who), CombatFx.Frost, 16); } },
             }, at, Crystals(wave ? 0.08f * i : 0f));
         }
     }
@@ -242,7 +244,7 @@ public class CartomancerKit : ClassKit
             else Take(_hand.IndexOf(card));
         }
         Host.Recover(0.45f);
-        Host.Sound("ring", Host.Chest, 2f, 0.6f);
+        Host.Sound("card_hand", Host.Chest, 2f);
         CombatFx.Ring(Self.Body.GetParent(), Self.Body.GlobalPosition + Vector3.Up * 0.1f, 3f, CombatFx.Gold, 0.5f);
         if (name == "run")
         {
@@ -261,7 +263,7 @@ public class CartomancerKit : ClassKit
             var card = cards[i];
             float mult = name == "flush" ? 1.5f : 1.25f;
             if (i == 0) Play(card, mult);
-            else Self.GetTree().CreateTimer(0.18 * i, false).Timeout += () => { if (GodotObject.IsInstanceValid(Self) && Host.Kit == this) Play(card, mult); };
+            else Self.GetTree().CreateTimer(0.18 * i, false).Timeout += () => { if (GodotObject.IsInstanceValid(Self) && Host.Kit?.Includes(this) == true) Play(card, mult); };
         }
     }
 

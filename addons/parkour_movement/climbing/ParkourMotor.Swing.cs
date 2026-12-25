@@ -16,6 +16,9 @@ public partial class ParkourMotor
     [Export] public float SwingPump { get; set; } = 2.4f;
     [Export] public float SwingMaxAngle { get; set; } = 95f;        // degrees from hanging straight down
     [Export] public float SwingReleaseUp { get; set; } = 1.4f;
+    [Export] public bool GiantSwings { get; set; } = true;          // pushed hard enough, the swing goes right over the top
+    [Export] public float GiantSwingLoss { get; set; } = 0.06f;     // drag on a body held out straight
+    [Export] public float GiantSwingMax { get; set; } = 7.2f;       // radians a second at the bottom
     [Export] public float PoleClimbSpeed { get; set; } = 1.1f;
     [Export] public float PoleSlideSpeed { get; set; } = 3.5f;
 
@@ -34,6 +37,11 @@ public partial class ParkourMotor
     public float PoleClimb { get; private set; }        // vertical speed on a pole
 
     private const float HalfBody = 0.9f;
+    public bool IsGiantSwing => IsOnBar && _giant;       // held out straight and going all the way round
+    public int GiantTurns { get; private set; }
+    public event Action GiantTurned;
+
+    private bool _giant;
     private float _swingSpeed, _barBlend, _barCooldown, _poleAngle, _poleSpin, _poleTop, _poleDistance;
     private bool _poleSlide;
     private Vector3 _poleWish;
@@ -59,15 +67,7 @@ public partial class ParkourMotor
             Vector3 forward = Vector3.Up.Cross(axis).Normalized();
             float way = Flat(velocity).Length() > 0.5f ? velocity.Dot(forward) : -Body.GlobalBasis.Z.Dot(forward);
             SwingForward = way < 0f ? -forward : forward;
-            BarAxis = axis;
-            BarPoint = point;
-            Vector3 offset = Body.GlobalPosition + Vector3.Up * HalfBody - point;
-            SwingAngle = Mathf.Clamp(Mathf.Atan2(offset.Dot(SwingForward), Mathf.Max(-offset.Y, 0.1f)), -1.2f, 1.2f);
-            Vector3 tangent = SwingForward * Mathf.Cos(SwingAngle) + Vector3.Up * Mathf.Sin(SwingAngle);
-            _swingSpeed = Mathf.Clamp(velocity.Dot(tangent), -5f, 5f) / SwingLength;
-            IsOnBar = true;
-            Hold(bar);
-            BarGrabbed?.Invoke();
+            GripBar(bar, point, axis, Body.GlobalPosition + Vector3.Up * HalfBody - point, velocity);
             return true;
         }
         if (row.Has(Maneuver.PoleClimb) && FindBar(1.2f, true, out bar, out point, out axis, out half, out radius))
@@ -90,6 +90,21 @@ public partial class ParkourMotor
             return true;
         }
         return false;
+    }
+
+    // offset: the middle of the body from the hands
+    private void GripBar(PhysicsBody3D bar, Vector3 point, Vector3 axis, Vector3 offset, Vector3 velocity)
+    {
+        BarAxis = axis;
+        BarPoint = point;
+        SwingAngle = Mathf.Clamp(Mathf.Atan2(offset.Dot(SwingForward), Mathf.Max(-offset.Y, 0.1f)), -1.2f, 1.2f);
+        Vector3 tangent = SwingForward * Mathf.Cos(SwingAngle) + Vector3.Up * Mathf.Sin(SwingAngle);
+        _swingSpeed = Mathf.Clamp(velocity.Dot(tangent), -5f, 5f) / SwingLength;
+        IsOnBar = true;
+        _giant = false;
+        GiantTurns = 0;
+        Hold(bar);
+        BarGrabbed?.Invoke();
     }
 
     private void Hold(PhysicsBody3D bar)
@@ -165,6 +180,7 @@ public partial class ParkourMotor
         result.JumpConsumed = true;
         Vector3 tangent = SwingForward * Mathf.Cos(SwingAngle) + Vector3.Up * Mathf.Sin(SwingAngle);
         bool jump = JumpPressed;
+        if (Input.IsActionJustPressed(FlipAction) && AttemptRow().Has(Maneuver.Flyaway) || FreerunJump && Row.Has(Maneuver.Flyaway)) { if (!StartRelease(wishDir, ref result)) StartFlyaway(tangent, ref result); return; }
         if (jump || Input.IsActionJustPressed(SlideAction))
         {
             ReleaseBar();
@@ -174,14 +190,35 @@ public partial class ParkourMotor
         }
 
         float push = wishDir.Dot(SwingForward);
-        float accel = -Gravity / (SwingLength * 1.15f) * Mathf.Sin(SwingAngle) - 0.2f * _swingSpeed;
-        if (Mathf.Abs(push) > 0.3f && push * _swingSpeed >= 0f) accel += Mathf.Sign(push) * SwingPump * Row.MoveSpeed;
+        bool over = GiantSwings && Row.Has(Maneuver.GiantSwing) && Allows(Maneuver.GiantSwing);
+        float accel = -Gravity / (SwingLength * 1.15f) * Mathf.Sin(SwingAngle) - (over ? GiantSwingLoss : 0.2f) * _swingSpeed;
+        if (Mathf.Abs(push) > 0.3f && push * _swingSpeed >= 0f) accel += Mathf.Sign(push) * SwingPump * Row.MoveSpeed * (over ? 1.35f : 1f);
         _swingSpeed += accel * dt;
         float next = SwingAngle + _swingSpeed * dt, max = Mathf.DegToRad(SwingMaxAngle);
-        if (Mathf.Abs(next) > max) { next = Mathf.Clamp(next, -max, max); _swingSpeed = 0f; }
+        if (over)
+        {
+            _swingSpeed = Mathf.Clamp(_swingSpeed, -GiantSwingMax, GiantSwingMax);
+            if (Mathf.Abs(next) > 1.9f) _giant = true;
+            else if (Mathf.Abs(next) < 0.4f && Mathf.Abs(_swingSpeed) < 4.6f) _giant = false;   // too slow to get over again
+            if (Mathf.Abs(next) > Mathf.Pi) { next -= Mathf.Tau * Mathf.Sign(next); GiantTurns++; Tire(0.03f); GiantTurned?.Invoke(); }
+        }
+        else if (Mathf.Abs(next) > max) { next = Mathf.Clamp(next, -max, max); _swingSpeed = 0f; }
         if (!Fits(SwingPosition(next))) { _swingSpeed *= -0.3f; next = SwingAngle; } // feet meet a wall
         SwingAngle = next;
         MoveHeld(dt, SwingPosition(next), ref result);
+    }
+
+    // Lets go into a flip that carries on the way the swing was turning: backward off the front of it, forward off the back
+    private void StartFlyaway(Vector3 tangent, ref StepResult result)
+    {
+        Vector3 facing = SwingForward, off = tangent * _swingSpeed * SwingLength;
+        bool back = _swingSpeed >= 0f;
+        ReleaseBar();
+        float up = Mathf.Clamp(off.Y + SwingReleaseUp + 1f, 3f, 5.5f);
+        StartFlip(back ? FlipKind.Flyaway : FlipKind.Front, Flat(off).LimitLength(GymnasticSpeed), up, facing, false, ref result);
+        if (!IsFlipping) return;
+        FlipChain = 0;
+        FlipStarted?.Invoke(Flip);
     }
 
     private Vector3 SwingPosition(float angle) =>

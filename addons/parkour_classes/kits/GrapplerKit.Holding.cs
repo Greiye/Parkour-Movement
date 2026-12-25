@@ -14,7 +14,7 @@ public partial class GrapplerKit
 
     // Where the camera looks picks the part: level is the torso
     public static BodyPart PartAt(float pitch) => Mathf.RadToDeg(pitch) switch { > 8f => BodyPart.Head, > -12f => BodyPart.Torso, > -30f => BodyPart.Wrists, _ => BodyPart.Ankles };
-    public BodyPart AimedPart => PartAt(Host.AimPitch);
+    public BodyPart AimedPart => Host.AimedPart;
 
     private bool Liftable => Hold.Victim.Weight <= Self.Stats.LiftLimit;
 
@@ -42,6 +42,7 @@ public partial class GrapplerKit
             (BodyPart.Head, PadSlot.X) => "Headbutt",
             (BodyPart.Head, PadSlot.Y) => "Snapdown",
             (BodyPart.Head, PadSlot.RB) => "Headlock takeover",
+            (BodyPart.Head, PadSlot.LT) => "Clinch (hold)",
             (BodyPart.Head, PadSlot.RT) => "Ram",
             (BodyPart.Head, PadSlot.LB) => Hold.CanSmash ? "Face smash" : "",
             (BodyPart.Wrists, PadSlot.LT) => "Human shield (hold)",
@@ -86,6 +87,7 @@ public partial class GrapplerKit
         bool high = Hold.Move == HoldMove.Overhead;
         if (high && !Hold.IsLifted) return;
         Lean(high);
+        Hold.Clinching = !high && Hold.Part == BodyPart.Head && Held("grap_guard_pin");
         bool settled = Hold.HeldFor > 0.2f;
         if (!high) Flicks(dt);
         if (settled && Pressed("grap_drop")) { Hold.Release(); return; }

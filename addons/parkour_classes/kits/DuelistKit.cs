@@ -115,6 +115,12 @@ public class DuelistKit : ClassKit
     {
         (Blade.Quickness, Blade.ParryTime) = (_was.Quickness * Rules.BladeSpeed, Rules.ParryTime);
         _riposte = Mathf.Max(0f, _riposte - dt);
+        // Among other classes' skills the first press gets the sword out, and is still there for it a frame later
+        if (Mix != null && !Armed && !Leads && Host.SwordGone <= 0f && (Waits("duel_steer") || Waits("duel_cut") || Waits("duel_lunge") || Waits("duel_beat") || Waits("duel_feint") || Waits("duel_riposte")))
+        {
+            Mix.Acted(this);
+            return;
+        }
 
         if (Host.CanActMoving)
         {
@@ -126,6 +132,7 @@ public class DuelistKit : ClassKit
         if (!Armed) { if (Host.CanAct) BareHands(); return; }
         if (Blade.CanFeint && Pressed("duel_feint")) { Feint(); return; }
         if (!Blade.CanCut) return;
+        if (Mix != null && Pressed("duel_cut")) { Host.StayInCombat(); Blade.Swing(); return; }
         if (Pressed("duel_riposte")) Riposte();
         else if (Ready("lunge") && Pressed("duel_lunge")) Lunge();
         else if (Pressed("duel_beat")) Beat();

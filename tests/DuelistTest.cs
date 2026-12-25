@@ -20,7 +20,7 @@ public partial class DuelistTest : Node
 
     private ParkourMotor Motor => _player.Motor;
     private ClassController Classes => _player.Classes;
-    private ClassKit Kit => Classes.Kit;
+    private ClassKit Kit => Classes.Kit?.As<DuelistKit>() ?? Classes.Kit;
     private Combatant Self => Classes.Self;
     private Combatant Foe => _foe.Combatant;
     private Sword Mine => Classes.Sword;
@@ -58,7 +58,7 @@ public partial class DuelistTest : Node
     private async Task Alone()
     {
         await Ready(null);
-        Check("Ready to fight is sword in hand", Mine.Drawn && Classes.SwordTakes(PadSlot.LT) && Classes.SwordTakes(PadSlot.X), "");
+        Check("Ready to fight is sword in hand", Mine.Drawn && (Mixed.On || Classes.SwordTakes(PadSlot.LT) && Classes.SwordTakes(PadSlot.X)), "");
         foreach (string move in new[] { Swing, "duel_lunge", "duel_beat", "duel_feint", "duel_riposte" })
         {
             await Ready(null);
@@ -71,7 +71,7 @@ public partial class DuelistTest : Node
         Lean(1f, 0f);
         await Frames(30);
         float from = _player.GlobalPosition.X;
-        Input.ActionPress("right");
+        Mixed.Press("right");
         await Tap("duel_step");
         await Frames(6);
         bool up = Mine.Steering && Mine.Spot.X > 0.5f;
@@ -203,8 +203,8 @@ public partial class DuelistTest : Node
             await Ready(7f);
             Bare();
             if (!drawn) { await Tap(Draw); await Frames(3); }
-            Input.ActionPress("forward");
-            Input.ActionPress("sprint");
+            Mixed.Press("forward");
+            Mixed.Press("sprint");
             float Far() => _player.GlobalPosition.DistanceTo(_foe.GlobalPosition);
             await Until(() => Far() < 4.5f, 120);
             await Tap("duel_step");
@@ -216,10 +216,10 @@ public partial class DuelistTest : Node
             Free();
             Check($"RT in a slide, sword {(drawn ? "out" : "away")}: {label}", slides && Dealt > 5f && label == (drawn ? "Running slash" : "Flying kick"), $"slides {slides}, {Dealt}");
         }
-        _player.UseClass("Duelist");
+        Mixed.Use(_player, "Duelist");
         await Ready(null);
-        Input.ActionPress("forward");
-        Input.ActionPress("sprint");
+        Mixed.Press("forward");
+        Mixed.Press("sprint");
         await Frames(20);
         await Tap("duel_step");
         await Frames(6);
@@ -267,14 +267,14 @@ public partial class DuelistTest : Node
     // What it does to the shared sword goes when the class does
     private async Task Tuning()
     {
-        _player.UseClass("Fighter");
+        Mixed.Use(_player, "Fighter");
         await Frames(2);
         var was = (Mine.Quickness, Mine.ParryTime, Mine.Thickness, Mine.HiltReach, Mine.CatchTime);
-        _player.UseClass("Duelist");
+        Mixed.Use(_player, "Duelist");
         Classes.ToggleSword();
         await Frames(3);
         bool other = Mine.Quickness > was.Quickness && Mine.ParryTime > was.ParryTime && Mine.CatchTime > was.CatchTime;
-        _player.UseClass("Fighter");
+        Mixed.Use(_player, "Fighter");
         await Frames(3);
         Check("Another class gets the sword as it was", other && was == (Mine.Quickness, Mine.ParryTime, Mine.Thickness, Mine.HiltReach, Mine.CatchTime), $"changed {other}");
         await Tap("fighter_light");
@@ -286,7 +286,7 @@ public partial class DuelistTest : Node
     private async Task Enemy()
     {
         await Clear();
-        _player.UseClass("Fighter");
+        Mixed.Use(_player, "Fighter");
         Classes.StandDown();
         var squad = new EnemySquad(_player.FoeTuning);
         var foe = _player.AddFoe("Duelist", Open + Vector3.Forward * 8f, squad);
@@ -295,25 +295,41 @@ public partial class DuelistTest : Node
         // The player's own buttons do nothing to it
         foe.Classes.Engage(null);
         await Frames(5);
-        foreach (string a in new[] { Steer, Swing, "look_right" }) Input.ActionPress(a);
+        foreach (string a in new[] { Steer, Swing, "look_right" }) Mixed.Press(a);
         await Frames(4);
         Check("An enemy's sword doesn't hear the player's pad", its.Drawn && !its.Steering && !its.IsBusy, $"drawn {its.Drawn}, {its.State}");
         Free();
         var states = new HashSet<SwordState>();
-        bool guards = false, steered = false;
+        bool steered = false;
         float least = Self.Health;
         for (int i = 0; i < 1500; i++)
         {
             await Frames(1);
             states.Add(its.State);
             steered |= its.Steering && its.Spot.Length() > 0.5f;
-            guards |= its.Steering && foe.Brain.Doing == "blocking";
             least = Mathf.Min(least, Self.Health);
             if (Self.Health < 40f) Self.Restore();
             if (i % 40 == 0) await Tap("fighter_light");
         }
         Check("It comes and cuts", states.Contains(SwordState.Swing) && steered && least < Self.MaxHealth, $"{string.Join(' ', states)}, health down to {least}");
-        Check("And guards with the blade", guards, "");
+        // On guard for every blow it sees coming, and each one thrown straight at it: in the fight above both are chance
+        var tuning = _player.FoeTuning;
+        var was = (tuning.Attack, tuning.Dodge, tuning.BlockChance, tuning.Reaction);
+        (tuning.Attack, tuning.Dodge, tuning.BlockChance, tuning.Reaction) = (false, false, 1f, 0f);
+        int guards = 0;
+        for (int i = 0; i < 10; i++)
+        {
+            // Its answer to the last one over first: it can't guard in the middle of a cut
+            await Until(() => foe.Classes.CanAct && its.CanCut && foe.Brain.Doing is not ("blocking" or "attacking") && !Classes.Striker.IsBusy, 150);
+            foe.Combatant.Restore();
+            Self.Restore();
+            Vector3 to = foe.GlobalPosition - _player.GlobalPosition;
+            _player.Rotation = new Vector3(0f, Mathf.Atan2(-to.X, -to.Z), 0f);
+            Classes.Striker.Begin(new Strike(3.3f, 1.6f, 10f, 0.35f, 0.3f));
+            if (await Until(() => its.Steering && foe.Brain.Doing == "blocking", 50)) guards++;
+        }
+        (tuning.Attack, tuning.Dodge, tuning.BlockChance, tuning.Reaction) = was;
+        Check("And guards with the blade", guards >= 8, $"{guards} of 10");
         Check("Its sword can be taken, and it fetches another", foe.Combatant.Armed, "");
         Classes.TakeWeapon(foe.Combatant);
         await Frames(4);
@@ -329,7 +345,7 @@ public partial class DuelistTest : Node
     private async Task Ready(float? away, string name = "Duelist")
     {
         await Clear();
-        if (Kit?.Definition.Name != name) _player.UseClass(name);
+        if (Kit?.Definition.Name != name) Mixed.Use(_player, name);
         Classes.StandDown();
         await Place(Open);
         Self.Restore();
@@ -363,9 +379,9 @@ public partial class DuelistTest : Node
 
     private static void Lean(float x, float y)
     {
-        Input.ActionPress(Steer);
+        Mixed.Press(Steer);
         foreach (var (action, value) in new[] { ("look_right", x), ("look_left", -x), ("look_up", y), ("look_down", -y) })
-            if (value > 0f) Input.ActionPress(action, value); else Input.ActionRelease(action);
+            if (value > 0f) Mixed.Press(action, value); else Mixed.Release(action);
     }
 
     private void Check(string name, bool ok, string detail)
@@ -375,7 +391,7 @@ public partial class DuelistTest : Node
     }
 
     private static void Free() { foreach (var a in InputMap.GetActions()) if (!a.ToString().StartsWith("ui_")) Input.ActionRelease(a); }
-    private async Task Tap(string action) { Input.ActionPress(action); await Frames(1); Input.ActionRelease(action); }
+    private async Task Tap(string action) { Mixed.Press(action); await Frames(1); Mixed.Release(action); }
     private async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
     private async Task<bool> Until(Func<bool> done, int frames) { for (int i = 0; i < frames && !done(); i++) await Frames(1); return done(); }
 

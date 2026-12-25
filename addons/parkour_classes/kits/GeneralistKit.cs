@@ -86,7 +86,7 @@ public class GeneralistKit : ClassKit
         if (tool == _tool) return;
         (_before, _tool) = (_tool, tool);
         Host.Recover(SwapTime);
-        Host.Sound("clang", Host.Chest, -14f, 1.6f);
+        Host.Sound("tool_swap", Host.Chest);
     }
 
     private void Use(bool heavy)
@@ -100,7 +100,7 @@ public class GeneralistKit : ClassKit
         {
             case Tool.Bow:
                 Host.Recover(heavy ? 0.6f : 0.35f);
-                Host.Sound("swing", Host.Chest, -2f, 1.5f);
+                Host.Sound("bow_shot", Host.Chest, heavy ? 1f : -2f);
                 Shoot(new HitInfo { Cuts = true, Damage = (heavy ? 17f : 8f) * mult, Poise = heavy ? 12f : 5f, Knockback = heavy ? 3f : 1f }, 42f, CombatFx.Steel, 0.07f, 4f, look: RangerKit.Look(CombatFx.Steel));
                 break;
             case Tool.Blade:
@@ -128,12 +128,12 @@ public class GeneralistKit : ClassKit
 
     private void Set(Vector3 at, Vector3 up, float mult)
     {
-        Host.Sound("clang", at, -8f, 1.4f);
+        Host.Sound("trap_set", at);
         var look = CombatFx.Shape(new TorusMesh { InnerRadius = 0.26f, OuterRadius = 0.3f }, CombatFx.Matt(CombatFx.Stone), Vector3.Up * 0.04f);
         Placed.Put(new Placed
         {
             Source = Self, Kind = "snare", Radius = 0.7f, Color = CombatFx.Stone,
-            Sprung = (_, who) => { who.Take(new HitInfo { Source = Self, Damage = 7f * mult, Poise = 10f, Root = 1.5f, Direction = Vector3.Up, On = Wounds.Legs }); Host.Sound("clang", Area.Middle(who)); },
+            Sprung = (_, who) => { who.Take(new HitInfo { Source = Self, Damage = 7f * mult, Poise = 10f, Root = 1.5f, Direction = Vector3.Up, On = Wounds.Legs }); Host.Sound("trap_snap", Area.Middle(who)); },
         }, at, look, up);
         Placed.Limit(Self, MostSnares, "snare");
     }

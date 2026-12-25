@@ -33,6 +33,7 @@ public partial class ClassController : Node
     public ClassKit Kit { get; private set; }
     public bool InCombat { get; private set; }
     public bool KitHasButtons { get; private set; }
+    public bool KitListens => KitHasButtons || (TriggersLive && Kit is { KeepsButtons: true });
     public bool TriggersLive { get; private set; }                  // the kit's triggers work even in the middle of a parkour move
     public bool Sprinting { get; set; }                             // told by the host. The dodge button then slides
     public Combatant Target { get; private set; }
@@ -41,6 +42,8 @@ public partial class ClassController : Node
 
     public event Action StanceChanged;
     public event Action<string, Vector3, float, float> Heard;       // a sound the kit makes: which, where, decibels, pitch
+    public event Action<string, float> Performed;                   // an animation that isn't a strike's: which, and for how long
+    public void Perform(string clip, float seconds) => Performed?.Invoke(clip, seconds);
     public void Sound(string name, Vector3 at, float volume = 0f, float pitch = 1f) => Heard?.Invoke(name, at, volume, pitch);
 
     private readonly record struct ButtonNames(StringName Jump, StringName Dash, StringName Slide, StringName Flip, StringName Freerun, StringName Prone, StringName Ragdoll,
@@ -70,13 +73,13 @@ public partial class ClassController : Node
     public bool LockPutsAway => InCombat && (Target != null || Nearest(LockRange) == null);
 
     private bool Able => Self.IsAlive && Self.Stunned <= 0f && Self.HeldBy == null;
-    public bool CanAct => KitHasButtons && Able && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && !Sword.IsBusy;
-    public bool CanDodge => KitHasButtons && Able && Sword.State is not (SwordState.Swing or SwordState.Bounce or SwordState.Bound) && Motor.FreeToAct && _recover <= 0f && (!Striker.IsBusy || Striker.HasLanded);
+    public bool CanAct => KitHasButtons && Able && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && !Sword.IsBusy && Disarmed <= 0f;
+    public bool CanDodge => KitHasButtons && Able && !Self.Crawling && Sword.State is not (SwordState.Swing or SwordState.Bounce or SwordState.Bound) && Motor.FreeToAct && _recover <= 0f && (!Striker.IsBusy || Striker.HasLanded);
 
     // An attack out of a wall run, a slide, a hang
-    public bool CanActMoving => TriggersLive && !Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f;
+    public bool CanActMoving => TriggersLive && !Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && Disarmed <= 0f;
 
-    public bool BlocksJump => Self.Stunned > 0f || Self.Rooted > 0f || Self.Wounds.LegsHurt == 2 || Self.HeldBy != null || Sword.Other != null || (Kit?.BlocksJump ?? false);
+    public bool BlocksJump => Self.Stunned > 0f || Self.Crawling || Self.Rooted > 0f || Self.Wounds.LegsHurt == 2 || Self.HeldBy != null || Sword.Other != null || (Kit?.BlocksJump ?? false);
     public float MoveScale => !Able ? 0f : Kit == null ? (Shover?.MoveScale ?? 1f) * Self.Wounds.Pace
         : Self.Pace * (Shover?.MoveScale ?? 1f) * Kit.Definition.SpeedScale * (InCombat ? Kit.MoveScale : 1f) * (Striker.IsBusy || _recover > 0f ? 0.35f : 1f) * (Self.Guarding ? 0.5f : 1f) * SwordPace;
 
@@ -104,21 +107,12 @@ public partial class ClassController : Node
     public override void _Ready()
     {
         PadLayout.Register(Unused);
-        PadLayout.Register(LockAction, JoyButton.RightStick, key: Key.Tab);
+        PadLayout.Register(LockAction, JoyButton.RightStick, key: Key.Tab, use: ButtonUse.ClassMoving | ButtonUse.ClassFighting);
         Self.Struck += (_, result, _) => { if (Kit != null && result != HitResult.None) { _quiet = 0f; if (!InCombat && Self.IsAlive && (Kit.UsesProps || Taken?.Invoke(PadSlot.LT) != true)) Draw(); } };
         Striker.Started += _ => _quiet = 0f;
-        Striker.Aim = Aimed;
+        Striker.Aim = strike => ZoneFor(false, strike.Left);
         ReadySword();
     }
-
-    // Where the camera looks picks the part, as it does for a grab: level is the torso. A right hand reaches their left side.
-    private BodyZone Aimed(Strike strike) => GrapplerKit.PartAt(AimPitch) switch
-    {
-        BodyPart.Head => BodyZone.Head,
-        BodyPart.Wrists => strike.Left ? BodyZone.RightArm : BodyZone.LeftArm,
-        BodyPart.Ankles => strike.Left ? BodyZone.RightLeg : BodyZone.LeftLeg,
-        _ => BodyZone.Torso,
-    };
 
     // Null goes back to plain parkour.
     public void Use(ClassKit kit)
@@ -220,7 +214,7 @@ public partial class ClassController : Node
     public void Tick(float dt, Vector3 wishDir)
     {
         Self.Tick(dt);
-        (_recover, _noticeLeft) = (Mathf.Max(0f, _recover - dt), _noticeLeft - dt);
+        (_recover, _noticeLeft, Disarmed) = (Mathf.Max(0f, _recover - dt), _noticeLeft - dt, Mathf.Max(0f, Disarmed - dt));
         if (Kit == null) return;
         FeelLanding();
 
@@ -230,6 +224,7 @@ public partial class ClassController : Node
         {
             KeepTarget();
             Flick();
+            TickCalls(dt);
             if (Target != null) _quiet = 0f;
             else if ((_quiet += dt) > StandDownTime && StandDownTime > 0f) StandDown();
         }
@@ -237,18 +232,19 @@ public partial class ClassController : Node
         KitHasButtons = InCombat && upright;
         TriggersLive = InCombat && Able && !Limp;
         if (!upright) { if (Striker.Current is not { Moving: true }) Striker.Cancel(); Self.Guarding = false; }
-        Self.Height = (Motor.IsProne ? 0.5f : Motor.IsSliding || Motor.IsCrouching ? 1.1f : 1.8f) * Self.Size;
+        Self.Height = (Motor.IsProne || Self.Crawling ? 0.5f : Motor.IsSliding || Motor.IsCrouching ? 1.1f : 1.8f) * Self.Size;
 
         Kit.Advance(dt);
         string slide = SlideButton();
         if (slide != null) { Kit.Forget(PadSlot.RB); Striker.Cancel(); Self.Guarding = false; }
         if (InCombat) Kit.Tick(dt, wishDir);
+        Self.HeadShift = Kit.Lean.Head(Self.Facing);
         TickSword(dt);
         Striker.Tick(dt);
 
         // Last, so the motor's step this frame sees the right buttons
         ParkourButtons();
-        if (KitHasButtons) Motor.DashAction = Motor.SlideAction = Motor.FlipAction = Motor.FreerunAction = Motor.ProneAction = Motor.RagdollAction = Unused;
+        if (KitListens) Motor.DashAction = Motor.SlideAction = Motor.FlipAction = Motor.FreerunAction = Motor.ProneAction = Motor.RagdollAction = Unused;
         if (BlocksJump) Motor.JumpAction = Unused;
         if (slide != null) Motor.SlideAction = slide;
         Pad?.EndFrame();
@@ -286,7 +282,7 @@ public partial class ClassController : Node
     {
         var foe = IsInstanceValid(Target) ? Target : UnderCrosshair();
         Vector3 at;
-        if (foe != null) at = foe.Body.GlobalPosition + Vector3.Up * Mathf.Min(1.2f, foe.Height * 0.65f);
+        if (foe != null) at = ZoneFor(true) is var zone && zone != BodyZone.Torso ? foe.PointOn(zone) : foe.Body.GlobalPosition + Vector3.Up * Mathf.Min(1.2f, foe.Height * 0.65f);
         else
         {
             var (eye, look) = View;
@@ -310,12 +306,11 @@ public partial class ClassController : Node
 
     private Combatant UnderCrosshair()
     {
-        var (eye, look) = View;
         Combatant best = null;
         float closest = Mathf.DegToRad(5f);
         foreach (var foe in Foes(45f))
         {
-            float off = look.AngleTo(foe.Body.GlobalPosition + Vector3.Up * 1.1f - eye);
+            InView(foe, out float off);
             if (off < closest) (best, closest) = (foe, off);
         }
         return best;

@@ -86,17 +86,13 @@ public partial class BrawlerKit : ClassKit
 
     public override void Equip()
     {
-        _hold.Fighter = Self;
-        _hold.Released += Host.ApplyMoves;
-        Host.AddChild(_hold);
+        base.Equip();
         Self.Screen = Hidden;
     }
 
     public override void Unequip()
     {
-        _hold.Released -= Host.ApplyMoves;
-        _hold.QueueFree();
-        Host.RemoveChild(_hold);
+        base.Unequip();
         (Self.Armour, Self.Screen) = (0f, null);
     }
 

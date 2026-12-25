@@ -1,6 +1,6 @@
 # Parkour classes
 
-Seventeen classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Taekwondo, Brawler, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Grappler and Gunslinger. Each plays differently on the same pad.
+Twenty-four classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Taekwondo, Capoeirista, Brawler, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Stick Fighter, Grappler, Jiu-Jitsu Fighter, Gunslinger, Shieldbearer, Staff Fighter and Luchador. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -33,22 +33,44 @@ The newer classes. LT and RT work in every move but limb climbing and going limp
 |---|---|---|---|---|---|
 | X | Bow shove | Elbow | Quick bolt: feeds the ring | Hatchet | Shove |
 | Y | Kick off: spring back | Knee | Set alight: the next spell burns | Set: the picked trap | Scout: flies along and shoots. Again: call it back |
-| B | Read the ground | Palm | Push | Spring a trap by hand, or take back one close by | Fit: the picked part to the nearest machine |
+| B | Read the ground | Palm. Monk, with the stick sideways: cartwheel kick | Push | Spring a trap by hand, or take back one close by | Fit: the picked part to the nearest machine |
 | RB | Dodge roll | Slip toward the stick, weave without it | Sidestep | Dodge | Dodge |
 | LB | Next arrow: tap. Hold to pick | Iron stance or flow stance | Next shape: tap. Hold to pick | Next trap: tap. Hold to pick | Next part: tap. Hold to pick |
 | LT | Draw (hold) | Parry | Blink | Lure | Lure |
 | RT | Snap shot | Power (hold). In a parkour move: kick | Gather (hold), let go to cast | Throw it. In a parkour move: stick it here, or throw it with nothing in reach | Squire: throw it where it should stand |
 
-| Button | Bard | Wizard | Cartomancer | Generalist |
-|---|---|---|---|---|
-| X | High note: a dart | Fire: burns, bursting, cone | Card cut | Quick shot, cut, bolt or snare |
-| Y | Middle note: a wave ahead | Air: pushes, swift, bolt | Hold a card: keep one aside, or swap it back | Power shot, heavy cut, nova or thrown snare |
-| B | Low note: a ring round you | Water: slows, seeking, ring | Play the hand: pair, run of three, flush of three | Shove |
-| RB | Dodge | Sidestep | Dodge | Dodge roll |
-| LB | Next song: tap. Hold to pick | Earth: stuns, lasting, ward | Next card: tap. Hold to pick | Next tool: tap. Hold to pick |
-| LT | Play again: a song you have played, for 20 | Prepared spells (hold) | Trick: throw and draw | Last tool: swap back |
-| RT | Finale: spends the crescendo | Cast what is written, or the next prepared | Play: the picked card | Use: the tool in hand, in any move |
-| L3 | Play freely, see Music | | | |
+| Button | Bard | Wizard | Cartomancer | Generalist | Gymnast |
+|---|---|---|---|---|---|
+| X | High note: a dart | Fire: burns, bursting, cone | Card cut | Quick shot, cut, bolt or snare | Cartwheel kick, toward the stick |
+| Y | Middle note: a wave ahead | Air: pushes, swift, bolt | Hold a card: keep one aside, or swap it back | Power shot, heavy cut, nova or thrown snare | Handspring kick with both feet |
+| B | Low note: a ring round you | Water: slows, seeking, ring | Play the hand: pair, run of three, flush of three | Shove | Leg circles (hold): trips |
+| RB | Dodge | Sidestep | Dodge | Dodge roll | Flip toward the stick. Hold: straight, sideways twists |
+| LB | Next song: tap. Hold to pick | Earth: stuns, lasting, ward | Next card: tap. Hold to pick | Next tool: tap. Hold to pick | Handstand. On your back: kip-up |
+| LT | Play again: a song you have played, for 20 | Prepared spells (hold) | Trick: throw and draw | Last tool: swap back | Spring over someone, off their shoulders |
+| RT | Finale: spends the crescendo | Cast what is written, or the next prepared | Play: the picked card | Use: the tool in hand, in any move | Stick the landing: spends the routine |
+| L3 | Play freely, see Music | | | | |
+
+| Button | Capoeirista | In a cartwheel | In a handstand |
+|---|---|---|---|
+| X | Crescent kick. Stick forward: push kick | Cartwheel kick | Heel drop on whoever is in front |
+| Y | Compass kick, over both hands | | Leg spin, all round |
+| B | Low sweep | | Down, and into a sweep |
+| RB | Low turn toward the stick | | |
+| LB | Cartwheel toward the stick. Without it: handstand | | Come down |
+| LT | Duck (hold): blows to the head and body pass over | | |
+| RT | Scissor takedown: flies in at the legs. In a parkour move: kick | | |
+
+Any other button pressed in a cartwheel comes out as it ends, quicker and harder.
+
+| Button | Staff Fighter |
+|---|---|
+| X | Long sweep, side to side. The third knocks back |
+| Y | Overhead smash. In the air: drop smash |
+| B | Low sweep: takes the legs. In the air: vault kick |
+| RB | Dodge roll |
+| LB | Whirl: all round |
+| LT | Block (hold). In the air or a parkour move: spinning guard |
+| RT | Pole vault, out of any parkour move too |
 
 | Button | Brawler | Brawler, holding someone | Brawler, with a prop |
 |---|---|---|---|
@@ -62,7 +84,40 @@ The newer classes. LT and RT work in every move but limb climbing and going limp
 
 A class that fights with props says so with `ClassKit.UsesProps` and gives `Host.Props` its orders: `Take`, `Swing`, `Swing(over: true)`, `Throw`, `PutDown`, `Raised`.
 
+| Button | Shieldbearer |
+|---|---|
+| X | Shield bash, backhand, shove. Without the shield: fists |
+| Y | Rim strike: breaks balance |
+| B | Shield charge. In the air: a dive |
+| RB | Dodge roll |
+| LB | Shield slam: a ring round you |
+| LT | Raise shield (hold). Look down to guard the legs |
+| RT | Throw shield. Again: call it back |
+
+| Button | Stick Fighter |
+|---|---|
+| X | Left stick |
+| Y | Right stick |
+| B | Disarm. Nothing to take: wrist crack |
+| RB | Side step |
+| LB | Whirl, all round |
+| LT | Cross block (hold), parry as it goes up |
+| RT | Drumroll (hold). In a parkour move: flying double |
+
 Hanging from a ledge, LT or RT pulls whoever stands above off it.
+
+| Button | Luchador | High up, or out of a parkour move |
+|---|---|---|
+| X | Chop, chop, big chop | |
+| Y | Hurricanrana: over they go, legs round the neck | |
+| B | Dropkick. At a run or in the air it flies further | |
+| RB | Tumble | |
+| LB | Leap. By a wall, a table or somebody: springboard off them | |
+| LT | Shooting star | Moonsault off the wall or the ledge |
+| RT | Plancha: a flying body press | Over 1.5 m up: frog splash |
+
+A dive turns toward whoever is ahead and hits 15% harder for each metre it comes down. The ones who dive don't get hurt by the fall. `LuchaRules.Now` has the numbers, and the demo has them under **Flying moves**.
+A table is anything 0.7 to 1.35 m high.
 
 RB while sprinting slides in combat, for every class.
 
@@ -80,8 +135,10 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Rogue | 12 | 85 | Wall-runs, cat leaps, air dash | Alternate X and Y for up to +40%; double damage from behind; knives stick in walls and can be climbed |
 | Ranger | 11 | 95 | Everything | Arrows that stick in walls as climbing holds and zip lines anyone can use |
 | Monk | 13 | 100 | Everything | Slips and parries open elbow, knee and palm; strikes in every move; floors, never kills |
-| Boxer | 10 | 100 | Everything | A Monk with hands only: slips, counters, a knockout build-up |
-| Taekwondo | 13 | 100 | Everything | A Monk who kicks, further and higher |
+| Boxer | 10 | 100 | Everything | A Monk with hands only: slips, counters, a knockout build-up. Body shots, rolls, feints and a clinch, below |
+| Taekwondo | 13 | 100 | Everything | A Monk who kicks, further and higher, and out of a full turn |
+| Capoeirista | 15 | 100 | Everything | A Monk who never stands still: sways, sweeps from under blows, kicks out of cartwheels and handstands |
+| Gymnast | 17 | 80 | Everything | Links different moves into a routine, bars and walls included, and spends the score on a stuck landing |
 | Brawler | 9 | 120 | Climbs, vaults, rolls, runs up walls | Fights with bottles, chairs and barrels, and sends people into walls, tables and each other. Swinging and rushing don't stop for light blows |
 | Sorcerer | 12 | 90 | Everything | Holds one spell in a ring that closes: let go on the gold. Moving fills it faster |
 | Trapper | 10 | 100 | Everything | Bear trap, tripwire, launcher and grease, set, thrown or stuck to a wall; a lure to bring them in |
@@ -90,10 +147,65 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Wizard | 6 | 85 | Everything | Writes spells a glyph at a time, casts them again, and prepares them for later |
 | Cartomancer | 10 | 95 | Everything | A real deck of 52: suits, court cards that fight, and hands |
 | Generalist | 9 | 105 | Everything | Bow, blade, bolt and snare. A different tool right after another hits harder |
+| Stick Fighter | 12 | 95 | Everything | Two short sticks that never stop: each blow quickens the next, three strings end in something nastier, and B takes the weapon out of a hand |
 | Grappler | 8 | 120 | Climbs, vaults, slides, no wall tricks | Grabs go through guard; walls and other people do the damage |
+| Jiu-Jitsu Fighter | 10 | 105 | Climbs, vaults, slides, no wall tricks | Gets them down, then breaks an arm or a leg, or chokes them out |
 | Gunslinger | 11 | 90 | Everything | Shoots in every move; dives; slows time in the middle of one |
+| Shieldbearer | 8 | 125 | Everything | A raised shield stops blows and shots where it is held. Thrown, it glances from foe to foe and flies home |
+| Staff Fighter | 12 | 105 | Everything | A long staff in both hands: wide sweeps, and pole vaults out of any parkour move |
+| Luchador | 13 | 95 | Everything | Flies at people off walls, tables and ledges. The longer the fall the harder it lands, a table under them breaks, and a miss leaves them on the floor |
+
+The Boxer and Taekwondo, past what the Monk has:
+
+| Buttons | Move |
+|---|---|
+| Boxer: stick back + X, Y or B | Body jab, cross or hook. Drains stamina; at nothing they fold |
+| Boxer: LT + X, Y or B, or RT let go before a loaded punch lands | Feint. They guard high over nothing, and body shots go under it |
+| Boxer: RB held | Rolls under whatever is coming, blades included. A punch out of it comes up as a rising hook |
+| Boxer: LB held | Clinch: own breath back, theirs lost. Let go, or punch, to break. The Grappler's is LT in a headlock |
+| Taekwondo: B | Spinning back kick |
+| Taekwondo: stick back + Y | Spinning hook kick, to the head |
+| Taekwondo: stick forward + Y | Tornado kick, with room to jump. Up close it stays a round kick |
+| Taekwondo: B at a run, RT in a wall run | 540 kick |
 
 The Fighter fights with a knife, and carries two to throw.
+
+### Stick Fighter
+
+- **Strings:** X X Y is a temple shot (stuns), X Y X Y a four count (breaks poise), Y Y X a knee breaker (slows). The button that would finish one is named for it on the pad panel.
+- **Tempo:** every blow within 0.8 s of the last makes the next 6% faster, five times over.
+- **Disarm:** `ClassController.Disarm(foe)`, for any class. A knife or sword is taken with `TakeWeapon`, so it starts at no familiarity, and put by. A class's own weapon (bow, staff, hatchet, instrument, sticks, a drawn sword) is knocked away for `PickUpTime` (3 s): it can move and dodge until then, but not attack. Fists are nothing to take. After a parry it is quicker and leaves them reeling.
+- **In motion:** RT is a flying double in the air, a shin rap from a slide, and an ankle rap from a ledge.
+
+`tests/stick_fighter_test.tscn` covers it.
+
+## The shield
+
+Raised, it takes the whole blow for some stamina. Looking level it covers head, torso and arms; looking down, torso, arms and legs. Crouched, sliding or charging it covers all of you. Nothing covers the back.
+Raised within 0.2 s of a blow, it costs nothing, throws the attacker off balance and sends a shot back to whoever fired it.
+
+Thrown, it flies up to 18 m, glances off walls and on to the next foe in sight within 8 m, three times, then flies back to the hand by itself and hits for half on the way. **RT** calls it back early.
+Until it is back there are fists and no block. It goes round walls, then through them, so it can't be lost.
+
+`ShieldRules`, and *Shields* in the demo's pause menu, sets the bounces, the window, what a block costs and lets through, whether it covers only where it is held, and whether it comes back by itself. If not, it lies where it fell until walked over or called.
+
+## Capoeira
+
+The Capoeirista sways back and forth (`Ginga`). A kick thrown at the end of a sway is on the beat: a third harder, a little quicker, and each one in a row makes the next quicker still, up to five.
+A sweep on the beat, out of a duck or a cartwheel, or under someone's own blow always trips. Kicks run into each other, but not into the same one again.
+Its pause menu group has the sway, the beat, the drum, running on, ducking and tripping, each with a toggle or a slider (`Ginga.Rules`).
+
+Each move is one `Move` in `CapoeiristaKit`, with its own label, cost, strike and method, so it can be taken out of the class by itself. What each one needs beside that:
+
+| Move | Needs |
+|---|---|
+| Crescent, push and compass kick | Nothing. `Ginga` for the beat |
+| Low sweep | Nothing. `Ginga`, a duck or a cartwheel for the sure trip |
+| Scissor takedown | Somebody within 3.8 m to fly at. Without them it goes where you face |
+| Duck, low turn | `Combatant.Ducking`; `ClassKit.StepClip` |
+| Cartwheel, and its kick | Agility 6, two good arms and legs, `ParkourMotor.TryCartwheel` and `TryKickFromCartwheel` |
+| Handstand | Agility 9, `TryHandstand` |
+| Heel drop, leg spin, down into a sweep | The handstand |
 
 ## Getting used to weapons
 
@@ -105,8 +217,11 @@ Shoves, bashes, cries, grabs and throws teach nothing.
 | Duelist | Swords x2.5 |
 | Rogue | Blades x1.5 (daggers, thrown knives) |
 | Fighter | Blades x1.25 (knife), unarmed x1.25 (heavy, spin, leap, left hand) |
+| Stick Fighter | Sticks x1.5 |
 | Grappler, Brawler | Unarmed x1.5 |
+| Luchador | Unarmed x1.3 |
 | Gunslinger | Handguns x1.5 |
+| Staff Fighter | Staffs x1.5 |
 
 ## Pushing
 
@@ -132,8 +247,17 @@ Every fighter's `Combatant.Wounds` keeps the health of the head, torso, arms and
 - **Wounds:** blades, bullets and arrows (`Cuts`) can leave a part bleeding, which drains health until it clots. Hard blows and falls break limbs. A part at 0 is crippled.
 - **What they do:** one hurt leg means no sprinting and 70% speed, two mean 50% and no jumping. Each hurt arm weakens blows and makes aim and reloading worse, and two stop climbing. Rest mends them once the bleeding stops. `Restore` makes everything whole.
 - **On the body:** `WoundMarks.On(fighter, skeleton)` leaves a gash, a hole or a bruise where each hit landed. Bleeding ones run, and all fade as the part heals. `HitInfo.Along` is the way a blade went, without it a cut is a hole. Decals need the Forward+ or Mobile renderer.
-- **Off:** `Wounds.Enabled = false` leaves the single health bar. It is a switch in the demo's pause menu.
+- **Limp limbs:** a broken arm or leg hangs loose while its owner fights on (`LimpLimbs.On(fighter, skeleton)`, which swings it by hand, with no physics bodies). Blows go over to the good arm, and with none left to the forehead. Enemies with two limp arms no longer guard. A sword needs the right arm, and picking things up needs both.
+- **Crawling:** one broken leg, or both with `CrawlLegs = 2`, puts them on the floor. They crawl after you, swipe at your shins, drag at your ankles, or bite with no arm left (`LowBlow`). Mount one, or kick it.
+- **For the player:** neither happens to the player unless `PlayerToo` is on. A player who crawls can't use class moves.
+- **Off:** `Wounds.Enabled = false` leaves the single health bar. Joint locks still break limbs then, and those hang limp; blows no longer break any. It is a switch in the demo's pause menu.
 - **Harsher or milder:** `Wounds.Rules` has the damage to heads and limbs, toughness, bleeding, breaks, how much wounds hold you back, and healing. The demo has a slider for each under **Body parts**.
+
+## Called shots
+With a target locked, a small push of the right stick, or 40 pixels of mouse, moves the aim to the next part of them that way and it stays there: up from the torso is the head, aside an arm, down a leg. A full push aside still changes target. Blows, shots, grabs and sword swings go for that part, and `PartGlow` lights it. With no lock, the crosshair picks it. While LT steers the sword, the stick is the blade's.
+
+- **In your own game:** `ClassController.Called` is the part picked and `PartCalled` says when it changes. Send mouse movement to `CallBy` while `Calling`, and keep the camera still. `CalledShots = false` turns it off.
+- **Slips:** a kit's `Lean` bends the body through `SlipBody`. While that takes the head off the line (`Combatant.HeadOffLine`), blows and shots at the head go past it.
 
 ## Hit impact
 `HitImpact` makes blows land. Damage, stun and knockback stay as they are; it is only what is seen, heard and felt, and it grows with the blow (`Strength`, 0 to 1).
@@ -181,7 +305,15 @@ A move of a class can go through the same blade: `Sword.Do(from, work)` is a cut
 
 `DuelistKit.Rules` has the numbers, and the demo a slider for each under **Duelist**. The Fighter uses the sword as anyone does; what stands on these buttons is the Duelist's alone.
 
+## Pole vaults
+
+RT plants the staff and goes up `StaffFighterKit.VaultHeight` metres (3), toward the stick: from a stand, a run, a slide, an obstacle, a bar, a pole, a zip line or a wall climb. From a wall run it goes off the wall, from a ledge straight up and over. In the air it needs ground close under the feet, so vaults chain one into the next.
+It leaves the body flying as after any jump, so ledges, walls and bars catch it. `VaultDistance` scales the speed forward, and `VaultFromMoves` turned off leaves only vaults from the ground; all three are in the demo's pause menu under Combat.
+`StaffArms` draws a staff in the hands of anyone whose kit is an `IStaffUser`.
+
 ## Music
+
+The other classes fight to `FightMusic`: war drums that build as the fight gets hard. It makes way for a Bard in combat stance.
 
 The Bard's notes are real ones, written on a staff in the top right corner. Fighting notes are the root, third and fifth of the bar's chord (C, Am, F, G), and each song is a tune.
 **L3** (Z) turns the buttons into an instrument, with or without an enemy near, and back. The first four notes of a song cast it: March 1 3 4 5, Anthem 3 3 4 5, Lullaby 3 3 5 3, Drums 1 5 1 5, from any note.
@@ -222,9 +354,29 @@ Holding LT on the torso leans on them, and what is ahead decides how (`Hold.Pres
 
 B lets go or stands up. Grabbing the ankles takes them off their feet and drags them.
 Keep the button of a takedown held to go down with them: half guard, then side control, then full mount. When they buck you off you drop to half guard, and from there they get out.
-No chokes and no joint locks.
+No chokes and no joint locks: those are the Jiu-Jitsu Fighter's, below.
 
 `ClassController.EscapeTime` sets how fast enemies get out: `Never` (for testing), `Slow`, `Normal` or `Fast`. It and the four stats are in the demo's pause menu.
+
+## Jiu-Jitsu
+Grabs by where you aim, as in wrestling, and holds with the same `Hold`. **RT held** is the lock or choke that fits where you are. It takes `Submission.Seconds`, longer against heavy people, and drains stamina; let go and you are back to the hold.
+
+| | RT held | LB | X | Y | RB |
+|---|---|---|---|---|---|
+| Nobody held | Flying arm bar | Leg sweep | Push kick | Double leg, into full mount | Roll |
+| Torso | Choke, from behind | | Hip throw, into side control | Drag down, from behind | To their back |
+| Head | Guillotine | Neck twist | Headlock takeover | Snapdown | |
+| Wrists | Arm twist | | | | To their back |
+| Ankles | Heel hook | | Into half guard | | |
+| Half guard | Knee bar | | Punch | Take the back | Next position |
+| Side control | Shoulder lock, then arm bar | | Punch | Take the back | Next position |
+| Full mount | Arm bar | Neck twist | Punch | Take the back | |
+| Back control | Rear choke | Neck twist | Punch | | |
+
+LT holds them down, B lets go or stands up. Grabbing someone who crawls or lies there mounts them. Breaking a limb leaves them alive and fighting; a choke or a neck twist ends it.
+
+Each move stands alone, for a skill tree to hand out. A lock or choke is a `Submission`: data for its time, stamina, damage, where it goes on, its clips. Any kit with a `Hold` (`IHolds`) can use one:
+`Hold.WhyNoLock(Submission.HeelHook)` says why not, `Hold.Lock(Submission.HeelHook)` puts it on, `Hold.Unlock()` takes it off, and `Snapped` or `Finished` tell how it ended. The rest are a method of `JiuJitsuKit` each, with their own cost, cooldown, label and reason.
 
 ## Gunslinger
 
@@ -280,6 +432,21 @@ because the motor climbs whatever is on layer 1. `demo/DemoPlayer.cs` is a full 
 
 A new class is one file that extends `ClassKit`: its `Definition` (with a `Shirt` color, so it can be told apart), its `Actions`, a `Label` for each button, the same for its `Sheet`, and `Tick`. `FighterKit` is the simplest to copy.
 
+## Skills to mix
+
+Every button of every class is a skill of its own, and any of them can go on any button: pause menu > Skills. `skills/` holds it.
+
+- A `Skill` is one button of one class. `SkillBook.Of(kit)` reads them from the kit's `Sheet`, so a new class is mixable once it is a kit. It needs only its name in `SkillBook.Types`, the class types the page (and later the skill tree) is grouped by.
+- `Skill.Requires` is for a skill tree to fill in, from `SkillBook.Prerequisites`. Nothing reads it yet.
+- A `Loadout` says which skill is on which button. It begins as a class, which gives the body: speed, health, weight, parkour moves. `loadout.Kit(make)` is that class's own kit while nothing is changed, and otherwise a `MixKit`.
+- A `MixKit` runs each class that has a skill on the pad as a whole, with its own mana, arrows, stance and weapon, and lets it hear only its own buttons. The weapon in hand is that of whoever acted last: a Duelist's sword comes out with the first press of a sword skill, and goes away as another class acts.
+- When a skill opens up more buttons (a drawn bow's arrow, a hold's throws, a palette, a list to pick from), its class has those buttons until it ends. It says which in `TakesOver`, or lends them all with `HandsFull`.
+- Mixed skills sit on the pad's buttons, so they follow what the player changed on the Buttons page.
+
+To keep a kit mixable, ask `Pressed`, `Held` and `JustPressed` with its own action names and never `Input`, hand the weapons module `InputOf(action)`, look for a kit with `Kit.As<T>()` rather than `Kit is T` (`Kit.InHand` is the one whose weapon is out), and override `TakesOver` for buttons that mean something else for a while.
+
+`tests/mix_test.tscn` plays mixes (`-- --part=fuzz --seed=N` mashes random ones), and `-- --mixed` runs `class_test`, `all_classes_test`, `grappling_test`, `jiu_jitsu_test`, `duelist_test`, `stick_fighter_test` and `no_enemy_test` on classes whose skills have changed buttons.
+
 ## Enemies with classes
 
 `enemies/` lets a class run without a player. Give a `ClassController` a `Pad = new VirtualPad()` and it reads that instead of `Input`, so
@@ -289,4 +456,5 @@ attacks, blocks, dodges, searches and goes home. Each frame call `Brain.Tick(dt)
 
 - `EnemyPlaybook` has one entry per class: how far off it stands and its attacks as buttons, such as `"X X Y"` or `"LT*0.9 LT+RT"`. A new class without one fights as the Generalist does.
 - `EnemyTuning` has every switch and slider, and changes count at once.
-- They steer round walls and hop over low things, but don't climb or plan a route. Fighters and Rogues don't throw knives, and Grapplers and Brawlers strike and charge but don't grab. A Brawler picks up a prop it is standing by, then swings, smashes or throws it.
+- For allies, give the squad a `Leader`, an `AllyTuning` and a `Focus`, which says whom the leader is fighting, and put their `Combatant` on the leader's `Team` with `Leader` set, so that they look and shoot past them. They follow, and choose whom to fight by `AllyTuning.Target`. `demo/ClassAlly.cs` is the example.
+- They steer round walls and hop over low things, but don't climb or plan a route. Fighters and Rogues don't throw knives, and Grapplers, Jiu-Jitsu Fighters and Brawlers strike and charge but don't grab. A Brawler picks up a prop it is standing by, then swings, smashes or throws it.

@@ -5,7 +5,7 @@ using ParkourMovement;
 namespace ParkourClasses;
 
 // Takes hold of people and decides where they land. The buttons mean something else while someone is held.
-public partial class GrapplerKit : ClassKit
+public partial class GrapplerKit : ClassKit, IHolds
 {
     public override ClassDefinition Definition { get; } = new("Grappler", 8, 0.95f, MoveSet.Climbing, [Maneuver.Vault, Maneuver.Slide], 120f, 1.5f) { Shirt = new(0.36f, 0.02f, 0.17f), Learns = new() { [ParkourWeapons.WeaponFamily.Unarmed] = 1.5f } };
 
@@ -54,7 +54,7 @@ public partial class GrapplerKit : ClassKit
             (PadSlot.LB, "Taunt. Disarm, if they are armed"), (PadSlot.LT, "Guard (hold)"), (PadSlot.RT, "Command grab")),
         PadLayer.Of("Running", "at a sprint, or as named", (PadSlot.X, "Clothesline"), (PadSlot.Y, "Dropkick. Off a height: flying elbow"), (PadSlot.B, "Running tackle. Off a dodge: Rock Bottom. At someone down: mount")),
         PadLayer.Of("Holding", "someone in your arms", (PadSlot.X, "Throw"), (PadSlot.Y, "Slam"), (PadSlot.B, "Drop"), (PadSlot.RB, "Suplex. From behind: belly-to-back throw"), (PadSlot.LB, "Spinebuster"), (PadSlot.LT, "Pin (hold): against a wall, or over an edge. From behind: human shield"), (PadSlot.RT, "Lift overhead. With the pin: shake them until they give up or lose their weapon")).With(PadPart.RightStick, "Flick: yank them that way, into a wall or a person. Slowly: look around"),
-        PadLayer.Of("Head", "a headlock", (PadSlot.X, "Headbutt"), (PadSlot.Y, "Snapdown"), (PadSlot.B, "Drop"), (PadSlot.RB, "Headlock takeover"), (PadSlot.RT, "Ram ahead, into a wall"), (PadSlot.LB, "Face smash, at a table, rail, car or wall")).With(PadPart.RightStick, "Flick: yank them that way, into a wall or a person. Slowly: look around"),
+        PadLayer.Of("Head", "a headlock", (PadSlot.X, "Headbutt"), (PadSlot.Y, "Snapdown"), (PadSlot.B, "Drop"), (PadSlot.RB, "Headlock takeover"), (PadSlot.LT, "Clinch (hold): get your breath back, and lean on theirs"), (PadSlot.RT, "Ram ahead, into a wall"), (PadSlot.LB, "Face smash, at a table, rail, car or wall")).With(PadPart.RightStick, "Flick: yank them that way, into a wall or a person. Slowly: look around"),
         PadLayer.Of("Wrists", "both wrists", (PadSlot.X, "Whip"), (PadSlot.Y, "Arm drag, to their back"), (PadSlot.B, "Drop"), (PadSlot.LB, "Take the weapon"), (PadSlot.LT, "Turn them into a human shield (hold)")).With(PadPart.RightStick, "Flick: yank them that way, into a wall or a person. Slowly: look around"),
         PadLayer.Of("Ankles", "dragged along the floor", (PadSlot.X, "Giant swing. Again: let go"), (PadSlot.B, "Drop")).With(PadPart.RightStick, "Flick: yank them that way, into a wall or a person. Slowly: look around"),
         PadLayer.Of("Ground", "on top of someone", (PadSlot.X, "Punch"), (PadSlot.Y, "Elbow"), (PadSlot.B, "Stand up"), (PadSlot.RB, "Next position, up to full mount"), (PadSlot.LB, "Pull them up"), (PadSlot.LT, "Hold down (hold)"), (PadSlot.RT, "Take the back")),
@@ -64,41 +64,28 @@ public partial class GrapplerKit : ClassKit
     public override string SheetNote => "No jumping while holding someone. Keep the button of a takedown held to go down with them. With a mouse, hold the middle button and flick to yank whoever you hold. What lights up is what the grab will take.";
 
     public override string Status => Warning + (Holding
-        ? $"{(Hold.Shaking ? $"SHAKING {100f * Hold.Fear:0}%" : Hold.Shielding ? "SHIELDED" : Hold.Pinning ? "PINNING" : Hold.Ground != GroundPosition.None ? Hold.NameOf(Hold.Ground) : $"Holding {Hold.HeldFor:0.0}/{Hold.LongestHold:0} s")}   They escape: {(Hold.EscapeTime == EscapeTime.Never ? "never" : $"{100f * Hold.Escape / Hold.EscapeAt:0}%")}"
+        ? $"{(Hold.Shaking ? $"SHAKING {100f * Hold.Fear:0}%" : Hold.Shielding ? "SHIELDED" : Hold.Pinning ? "PINNING" : Hold.Clinching ? "CLINCH" : Hold.Ground != GroundPosition.None ? Hold.NameOf(Hold.Ground) : $"Holding {Hold.HeldFor:0.0}/{Hold.LongestHold:0} s")}   They escape: {(Hold.EscapeTime == EscapeTime.Never ? "never" : $"{100f * Hold.Escape / Hold.EscapeAt:0}%")}"
         : Cooling("command grab", "taunt"));
+
+    public static void BindJerk() => PadLayout.Register(Jerking, key: Key.Ctrl, mouse: MouseButton.Middle);
 
     public override void Equip()
     {
-        Hold.Fighter = Self;
-        Hold.Released += OnReleased;
+        base.Equip();
         Hold.Cracked += Crack;
-        PadLayout.Register(Jerking, key: Key.Ctrl, mouse: MouseButton.Middle);
-        Host.AddChild(Hold);
+        BindJerk();
     }
 
     public override void Unequip()
     {
-        Hold.Released -= OnReleased;
         Hold.Cracked -= Crack;
-        Hold.QueueFree();
-        Host.RemoveChild(Hold);
+        base.Unequip();
     }
 
+    public override void Discard() => Hold.Free();
     public override void Exit() { _slamIn = _dodged = 0f; _elbow = false; Hold.Release(); }
 
-    // Nobody vaults or climbs with a body in their arms
-    private bool Seize(Combatant victim, BodyPart part = BodyPart.Torso) => Hold.Take(victim, part) && Carry();
-
-    private bool Carry()
-    {
-        Striker.Cancel();
-        Host.Motor.TryStand();
-        Host.Motor.Moves = MoveSet.Movement;
-        Host.Motor.AlsoAllow = new Godot.Collections.Array<Maneuver>();
-        return true;
-    }
-
-    private void OnReleased() { _slamIn = _gutIn = 0f; Host.ApplyMoves(); }
+    protected override void OnReleased() { _slamIn = _gutIn = 0f; base.OnReleased(); }
 
     public override void Tick(float dt, Vector3 wishDir)
     {

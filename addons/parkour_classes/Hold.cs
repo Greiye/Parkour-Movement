@@ -11,7 +11,7 @@ public enum BodyPart { Torso, Head, Wrists, Ankles }
 public enum EscapeTime { Never, Slow, Normal, Fast }
 
 // Just held, or on the way through one of these
-public enum HoldMove { Front, Suplex, Overhead, BellyToBack, Spinebuster, RockBottom, Takeover, Snapdown, Tackle, AnklePick, ArmDrag, Ram, Swing, FaceSmash, Powerbomb }
+public enum HoldMove { Front, Suplex, Overhead, BellyToBack, Spinebuster, RockBottom, Takeover, Snapdown, Tackle, AnklePick, ArmDrag, Ram, Swing, FaceSmash, Powerbomb, Hurricanrana }
 
 // Keeps a grabbed body in its owner's arms, and flies it when thrown. Put it below the owner's body in the tree, so it runs
 // after the owner has moved.
@@ -37,6 +37,12 @@ public partial class Hold : Node
     public Combatant Victim { get; private set; }
     public bool Pinning { get; set; }
     public BodyPart Part { get; private set; }
+
+    // Tied up, leaning on each other: the holder gets breath back and the held one loses it
+    public bool Clinching { get => _clinching && Victim != null && Move == HoldMove.Front && Ground == GroundPosition.None; set => _clinching = value; }
+    private bool _clinching;
+    public static float ClinchRest { get; set; } = 20f;             // stamina a second, on top of what grows back anyway
+    public static float ClinchDrain { get; set; } = 14f;
     public bool Behind { get; private set; }                        // at their back
     public EscapeTime EscapeTime { get; set; } = EscapeTime.Normal;
     public HoldMove Move { get; private set; }
@@ -74,7 +80,7 @@ public partial class Hold : Node
         victim.Carried = true;
         victim.Guarding = false;
         (victim.Floored, victim.FaceDown, victim.Yielded) = (0f, false, 0f);
-        Pinning = Follow = false;
+        Pinning = Follow = Clinching = false;
         Unpress();
         Escape = HeldFor = _moveTime = _yanked = _live = _stumbling = 0f;
         (_where, _pull, _tip, _tipping) = (Flat(victim.Body.GlobalPosition), Vector3.Zero, Vector3.Zero, Vector3.Zero);
@@ -127,13 +133,13 @@ public partial class Hold : Node
     private void LetGo(bool flying)
     {
         if (Victim is not { } victim) return;
-        Victim = null;
+        (Victim, Locked) = (null, null);
         Unpress();
         (Pinning, Ground) = (false, GroundPosition.None);
         Fighter.Resting = true;
         if (IsInstanceValid(victim))
         {
-            (victim.HeldBy, victim.HeldClip) = (null, "");
+            (victim.HeldBy, victim.HeldClip, victim.HeldPace) = (null, "", 0f);
             victim.Carried = flying;
             Move = HoldMove.Front;
             if (!flying) Ignore(victim, false);
@@ -167,12 +173,21 @@ public partial class Hold : Node
             Victim.Marked = Mathf.Max(Victim.Marked, 0.2f);
             if (Fighter.Stamina <= 0f) { if (Ground == GroundPosition.None) { Release(); return; } Pinning = false; }
         }
-        else if (tires && !IsBusy && Ground == GroundPosition.None && HeldFor > LongestHold * Fighter.Stats.HoldTime) { Release(); return; }
+        else if (tires && !IsBusy && Ground == GroundPosition.None && Locked == null && HeldFor > LongestHold * Fighter.Stats.HoldTime) { Release(); return; }
+
+        if (Clinching)
+        {
+            Fighter.Stamina = Mathf.Min(100f, Fighter.Stamina + ClinchRest * dt);
+            Victim.Stamina = Mathf.Max(0f, Victim.Stamina - ClinchDrain * dt);
+            Victim.Breathless = Mathf.Max(Victim.Breathless, 0.2f);
+        }
 
         _moveTime += dt;
-        Victim.HeldClip = ClipHeld;
+        (Victim.HeldClip, Victim.HeldPace) = (ClipHeld, Locked != null ? 1f / LockTime : 0f);
         if (!IsBusy && Struggle(dt)) return;
+        if (Locked != null && Squeeze(dt)) return;
         Vector3 ahead = Fighter.Facing;
+        if (Locked != null && Ground == GroundPosition.None) { StandLocked(ahead, dt); return; }
         if (Move == HoldMove.Front && Ground == GroundPosition.None) { if (!Pressing(ahead, dt)) Drag(ahead, dt); return; }
         (_where, _pull, _tip, _tipping, Victim.Lean) = (null, Vector3.Zero, Vector3.Zero, Vector3.Zero, Victim.Lean * Mathf.Exp(-12f * dt));
         if (Falls.TryGetValue(Move, out var fall)) { Falling(fall); return; }
@@ -192,16 +207,17 @@ public partial class Hold : Node
     }
 
     // Where the holder's arms keep each part, past a hug
-    private float Reach => Part switch { BodyPart.Head => 0.25f, BodyPart.Wrists => 0.3f, BodyPart.Ankles => 0.65f, _ => 0f };
+    private float Reach => Clinching ? 0.12f : Part switch { BodyPart.Head => 0.25f, BodyPart.Wrists => 0.3f, BodyPart.Ankles => 0.65f, _ => 0f };
 
     // How they look meanwhile. Empty is their own business
-    private string ClipHeld => Ground switch
+    private string ClipHeld => Locked != null ? LockedClip : Ground switch
     {
         GroundPosition.BackControl => "held_front",
+        GroundPosition.None when Clinching && !Behind => "tie_up",
         not GroundPosition.None => "held_guard",
         _ => Move switch
         {
-            HoldMove.Suplex or HoldMove.BellyToBack or HoldMove.Overhead => "",
+            HoldMove.Suplex or HoldMove.BellyToBack or HoldMove.Overhead or HoldMove.Hurricanrana => "",
             HoldMove.Swing or HoldMove.AnklePick => "held_ankles",
             HoldMove.Powerbomb => "held_bomb",
             HoldMove.FaceSmash => _onTop ? "held_smash" : "held_loose",
@@ -224,7 +240,7 @@ public partial class Hold : Node
                 GroundPosition.HalfGuard => 1.2f, GroundPosition.FullMount => 0.8f, GroundPosition.BackControl => 0.75f, GroundPosition.SideControl => 1f,
                 _ => Move == HoldMove.Overhead ? 0.6f : Part switch { BodyPart.Head => 0.9f, BodyPart.Wrists => 1.3f, BodyPart.Ankles => 0.8f, _ => Behind ? 0.7f : 1f },
             };
-            return EscapeRate * time * place * (Pinning ? 0.5f : 1f) * (0.6f + 0.4f * Victim.Stamina / 100f) * Victim.Stats.Grip / Fighter.Stats.Grip * (Fighter.Cows(Victim) ? 0.35f : 1f);
+            return EscapeRate * time * place * (Pinning ? 0.5f : 1f) * (Locked != null ? LockedEscape : 1f) * (0.6f + 0.4f * Victim.Stamina / 100f) * Victim.Stats.Grip / Fighter.Stats.Grip * (Fighter.Cows(Victim) ? 0.35f : 1f);
         }
     }
 
