@@ -57,7 +57,7 @@ public partial class CalledShotTest : Node
         _scene.AddChild(second);
         await Frames(5);
         await Push("look_right", 1f);
-        Check("A full flick still changes target", Classes.Target == second.Combatant && Classes.Called == null, $"{(Classes.Target == first ? "the first" : "the other")}, {Classes.Called}");
+        Check("A full flick changes target and keeps the part", Classes.Target == second.Combatant && Classes.Called == BodyZone.Head, $"{(Classes.Target == first ? "the first" : "the other")}, {Classes.Called}");
         second.QueueFree();
         await Frames(3);
 

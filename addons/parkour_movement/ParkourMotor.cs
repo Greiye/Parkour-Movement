@@ -128,7 +128,7 @@ public partial class ParkourMotor : Node
 
         if (IsHolding)
         {
-            if (IsOnZip) StepZip(dt, ref result);
+            if (IsOnZip) StepZip(dt, wishDir, ref result);
             else if (IsOnPipe) StepPipe(dt, wishDir, ref result);
             else if (IsOnBar) StepBar(dt, wishDir, ref result);
             else StepPole(dt, row, wishDir, ref result);

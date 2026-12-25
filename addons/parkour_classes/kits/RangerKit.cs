@@ -21,7 +21,7 @@ public class RangerKit : ClassKit
     private static readonly int[] Most = [12, 6, 3, 4];
     private static readonly Color[] Paints = [CombatFx.Steel, CombatFx.Stone, CombatFx.Life, CombatFx.Gold];
 
-    private const float ArrowSpeed = 45f, ArrowGravity = 4f, DrawTime = 0.9f, DrawTimeMoving = 0.6f, PerchTime = 0.9f, PerchMult = 1.25f, LineReach = 20f, Fletching = 8f;
+    private const float ArrowSpeed = 45f, ArrowGravity = 4f, NearReach = 2.2f, DrawTime = 0.9f, DrawTimeMoving = 0.6f, PerchTime = 0.9f, PerchMult = 1.25f, LineReach = 20f, Fletching = 8f;
     private static readonly Strike
         Shove = new(2f, 1.4f, 0f, 0.08f, 0.25f) { Poise = 15f, Knockback = 6f, Stun = 0.3f, Both = true },
         KickOff = new(2.1f, 1.6f, 10f, 0.1f, 0.2f) { Poise = 14f, Knockback = 6f, Clip = "front_kick", Moving = true };
@@ -31,6 +31,9 @@ public class RangerKit : ClassKit
     private readonly List<(Projectile Arrow, Handhold Hold)> _pitons = new();
     private readonly List<Projectile> _spentHeads = new();
     private Node3D _line;
+    private Vector3? _far;                      // a line arrow is lodged there, and its other end is in the hand
+    private float _health;                      // when the end was last held safely
+    private LineInHand _loose;
     private int _now;
     private float _draw, _perch, _fletch;
 
@@ -38,6 +41,8 @@ public class RangerKit : ClassKit
     public int Left(Arrow arrow) => _left[(int)arrow];
     public bool Perched => _perch >= PerchTime;
     public float Drawn => _draw;
+    public bool HoldsLine => _far != null;
+    public (Vector3 At, string Why) LineEnd { get; private set; }      // where it would be tied just now, and why not. "" when it would hold
 
     public override bool TriggersInMotion => true;
     internal protected override bool TakesOver(PadSlot slot) => (slot == PadSlot.RT && (_draw > 0f || Held("ranger_draw"))) || base.TakesOver(slot);
@@ -56,8 +61,8 @@ public class RangerKit : ClassKit
         PadSlot.B => "Read the ground",
         PadSlot.RB => "Dodge roll",
         PadSlot.LB => $"Next arrow: {Names[(_now + 1) % 4]}",
-        PadSlot.LT => "Draw (hold)",
-        PadSlot.RT => _draw > 0f ? "Loose" : "Snap shot",
+        PadSlot.LT => _far != null ? "Let the line go" : "Draw (hold)",
+        PadSlot.RT => _far != null ? "Tie the line here" : _draw > 0f ? "Loose" : "Snap shot",
         _ => "",
     };
 
@@ -65,20 +70,26 @@ public class RangerKit : ClassKit
     [
         PadLayer.Of("", "In combat, triggers in every move", (PadSlot.X, "Bow shove"), (PadSlot.Y, "Kick off: spring back"), (PadSlot.B, "Read the ground"), (PadSlot.RB, "Dodge roll"),
             (PadSlot.LB, "Next arrow: tap. Hold to pick"), (PadSlot.LT, "Draw (hold)"), (PadSlot.RT, "Snap shot")),
+        PadLayer.Of("Line", "after a line arrow hits, its end still in the hand", (PadSlot.RT, "Tie it to the floor or wall aimed at"), (PadSlot.LT, "Let it go, and the arrow is back")),
         PadLayer.Of("+LT", "while LT is held", (PadSlot.RT, "Loose")),
         PadLayer.Of("+LB", "while LB is held", (PadSlot.X, Names[0]), (PadSlot.Y, Names[1]), (PadSlot.B, Names[2]), (PadSlot.RB, Names[3])),
     ];
-    public override string SheetNote => "Piton arrows are holds and line arrows are zip lines, for anyone.";
+    public override string SheetNote => "Piton arrows are holds and line arrows are lines to climb or slide down, for anyone.";
     public override string Status => $"{Names[_now]} {_left[_now]}/{Most[_now]}{(_draw > 0f ? $"   Draw {_draw * 100f:0}%" : "")}{(Perched ? "   PERCHED" : "")}";
 
     public override void Equip() { for (int i = 0; i < 4; i++) _left[i] = Most[i]; }
-    public override void Exit() => (_draw, _perch) = (0f, 0f);
+    public override void Exit()
+    {
+        (_draw, _perch) = (0f, 0f);
+        DropLine();
+    }
 
     public override void Unequip()
     {
         while (_pitons.Count > 0) DropPiton();
         foreach (var head in _spentHeads) if (GodotObject.IsInstanceValid(head)) head.QueueFree();
         _spentHeads.Clear();
+        DropLine();
         if (GodotObject.IsInstanceValid(_line)) _line.QueueFree();
     }
 
@@ -100,7 +111,8 @@ public class RangerKit : ClassKit
         _perch = low && Still ? _perch + dt : 0f;
 
         if (Choosing) return;
-        if (Dodge("ranger_roll", wishDir, DodgeRules.Roll, 0.24f)) { _draw = 0f; return; }
+        if (Dodge("ranger_roll", wishDir, DodgeRules.Roll, 0.24f)) { _draw = 0f; DropLine("Dropped the line"); return; }
+        if (_far != null) { CarryLine(); return; }
         if (!CanActAnywhere) { if (Self.Stunned > 0f) _draw = 0f; return; }
 
         if (Held("ranger_draw"))
@@ -176,24 +188,71 @@ public class RangerKit : ClassKit
         if (GodotObject.IsInstanceValid(arrow)) arrow.QueueFree();
     }
 
-    // From the arrow to above where the Ranger stands
+    // The far end is fast. The near one stays in the hand until it is tied to something. Whoever isn't the player ties it where they stand
     private void StringLine(Vector3 far)
     {
-        Vector3 near = Area.Floor(Self, Self.Body.GlobalPosition) + Vector3.Up * 2.35f;
-        if (near.DistanceTo(far) > LineReach || Mathf.Abs(near.Y - far.Y) < near.DistanceTo(far) * 0.08f)
-        {
-            _left[(int)Arrow.Line]++;
-            Host.Say(near.DistanceTo(far) > LineReach ? "Too far for a line" : "Too level for a line");
-            CombatFx.Burst(Self.Body.GetParent(), far, CombatFx.Blood, 10);
-            return;
-        }
+        DropLine();
+        if (Host.Chest.DistanceTo(far) > LineReach) { _left[(int)Arrow.Line]++; Host.Say("Too far for a line"); return; }
+        if (Host.Pad != null) { Tie(far, Area.Floor(Self, Self.Body.GlobalPosition) + Vector3.Up * 0.02f); return; }
+        (_far, _health) = (far, Self.Health);
+        Self.Body.GetParent().AddChild(_loose = new LineInHand());
+        LineEnd = Spot(far);
+        _loose.Show(Host.Chest, far, LineEnd.At, LineEnd.Why);
+    }
+
+    private void CarryLine()
+    {
+        Vector3 far = _far.Value;
+        _draw = 0f;
+        if (Self.Health < _health || Self.Stunned > 0f || !Host.TriggersLive) { DropLine("Dropped the line"); return; }
+        _health = Self.Health;
+        if (Host.Chest.DistanceTo(far) > LineReach) { DropLine("The line ran out"); return; }
+        Host.StayInCombat();
+        LineEnd = Spot(far);
+        _loose.Show(Host.Chest + Self.Facing * 0.25f, far, LineEnd.At, LineEnd.Why);
+        if (Pressed("ranger_draw")) { DropLine("Let the line go"); return; }
+        if (!Pressed("ranger_loose")) return;
+        if (LineEnd.Why != "") { Host.Say(LineEnd.Why); return; }
+        Tie(far, LineEnd.At);
+        _far = null;
+        DropLine();
+        Host.Sound("stick_wood", LineEnd.At);
+        Host.Recover(0.3f);
+    }
+
+    // What is under the aim, and whether a line would hold there
+    private (Vector3, string) Spot(Vector3 far)
+    {
+        var (eye, look) = Host.View;
+        Vector3 from = eye + look * Mathf.Max(0f, (Host.Chest - eye).Dot(look));    // not what is between the camera and the back
+        if (!Area.Ray(Self, from, from + look * 12f, out Vector3 at, out Vector3 normal, out GodotObject what, 1 | Combatant.FighterLayer)) return (from + look * NearReach, "Nothing there to tie it to");
+        Vector3 near = at + normal * 0.02f;
+        string why = Host.Chest.DistanceTo(at) > NearReach ? "Out of reach"
+            : what is ParkourClasses.Prop or RigidBody3D or CharacterBody3D ? "That wouldn't hold"
+            : near.DistanceTo(far) < 2f ? "Too short"
+            : near.DistanceTo(far) > LineReach ? "Too far for a line"
+            : Area.Ray(Self, at + normal * 0.08f, far, out _, out _, out _) ? "Something is in the way" : "";
+        return (near, why);
+    }
+
+    private void Tie(Vector3 far, Vector3 near)
+    {
         if (GodotObject.IsInstanceValid(_line)) _line.QueueFree();
-        var line = new ZipLine { End = far - near, Paint = new Color(0.55f, 0.75f, 0.4f) };
-        line.AddChild(CombatFx.Shape(new CylinderMesh { TopRadius = 0.03f, BottomRadius = 0.04f, Height = 2.35f, RadialSegments = 6 }, CombatFx.Matt(CombatFx.Stone), Vector3.Down * 1.18f));
-        _line = line;
-        line.Position = near;
-        Self.Body.GetParent().AddChild(line);
+        _line = new ZipLine { End = far - near, Paint = new Color(0.55f, 0.75f, 0.4f), Position = near };
+        _line.AddChild(CombatFx.Shape(new SphereMesh { Radius = 0.05f, Height = 0.1f, RadialSegments = 8, Rings = 4 }, CombatFx.Matt(CombatFx.Stone)));      // the knot
+        Self.Body.GetParent().AddChild(_line);
         CombatFx.Beam(Self.Body.GetParent(), near, far, CombatFx.Life, 0.5f);
+    }
+
+    // The arrow comes back, unless the line has just been tied
+    private void DropLine(string why = "")
+    {
+        if (GodotObject.IsInstanceValid(_loose)) _loose.QueueFree();
+        _loose = null;
+        if (_far == null) return;
+        _far = null;
+        _left[(int)Arrow.Line] = Mathf.Min(_left[(int)Arrow.Line] + 1, Most[(int)Arrow.Line]);
+        if (why != "") Host.Say(why);
     }
 
     // Arrows that missed can be had back

@@ -218,12 +218,14 @@ public partial class SoundTest : Node
         await Tap("jump");
         for (int i = 0; i < 40 && !Motor.IsOnZip; i++) await Frames(1);
         Input.ActionRelease("forward");
-        bool on = Motor.IsOnZip;
+        await Frames(15);
+        bool on = Motor.IsOnZip && !_player.Animator.Sounds.IsLooping("zip");
+        await Tap("slide");
         await Frames(20);
         bool whirs = _player.Animator.Sounds.IsLooping("zip");
         for (int i = 0; i < 400 && Motor.IsOnZip; i++) await Frames(1);
         await Frames(30);
-        Check("The zip line whirs until its end", on && whirs && !_player.Animator.Sounds.IsLooping("zip"), $"on {on}, whirs {whirs}");
+        Check("The zip line whirs once it slides, until its end", on && whirs && !_player.Animator.Sounds.IsLooping("zip"), $"on {on}, whirs {whirs}");
     }
 
     private bool Moved(string name) => _moves.Contains(name);

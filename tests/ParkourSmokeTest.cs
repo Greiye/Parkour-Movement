@@ -288,6 +288,8 @@ public partial class ParkourSmokeTest : Node
             await Tap("jump");
             bool on = await Until(() => motor.IsOnZip, 40);
             Input.ActionRelease("forward");
+            await Frames(15);
+            await Tap("slide");
             return on;
         }
         bool caught = await Zip();

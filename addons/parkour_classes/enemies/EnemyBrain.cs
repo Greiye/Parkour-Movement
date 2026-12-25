@@ -284,6 +284,7 @@ public sealed partial class EnemyBrain
         if (_book.KeepsAway && _next.To > 3f && !_host.Striker.CanSee(Foe)) { Wish = Sideways(); return; }
         _used[_next] = _clock;
         _hands.Play(_next.Buttons);
+        _squad.Began(this);
         _tryFor = 0f;               // something else next time
         _rest = Tuning.Rest;       // runs while it attacks, so a long string is followed by a short rest
     }
@@ -331,6 +332,9 @@ public sealed partial class EnemyBrain
         else if (far < stand - 0.6f) Wish = (-ToFoe.Normalized() + Sideways() * 0.5f).Normalized() * (_book.KeepsAway && far < 3f ? 1f : 0.75f);
         else Wish = Sideways() * 0.55f;
     }
+
+    // Someone else has begun on the same foe. When to join in is its own business: now and then almost at once, mostly not
+    internal void SeeBegin() { if (!_hands.Playing) _rest = Mathf.Max(_rest, (float)GD.RandRange(0.3, 2.5)); }
 
     private Vector3 Sideways() => ToFoe.Normalized().Rotated(Vector3.Up, Mathf.Pi * 0.5f) * _side * _turn;
 
@@ -459,6 +463,11 @@ public sealed class EnemySquad(EnemyTuning tuning)
         if (Spares?.Invoke(foe) == true) return false;
         if (Leader == null) return true;
         return foe.Yielded <= 0f && (foe.HeldBy == null || foe.HeldBy != Leader) && (Orders.StartFights || foe.Health < foe.MaxHealth || foe.BlowIn > 0f || Met.Contains(foe));
+    }
+
+    public void Began(EnemyBrain one)
+    {
+        if (Tuning.TakeTurns) foreach (var mate in Brains) if (mate != one && mate.HasTurn && mate.Foe == one.Foe) mate.SeeBegin();
     }
 
     private const float Call = 9f, Holding = 1.5f, Longest = 5f;    // metres heard, metres nearer that someone else must be, seconds one keeps the turn

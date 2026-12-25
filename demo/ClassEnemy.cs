@@ -45,6 +45,7 @@ public partial class ClassEnemy : CombatDummy
         var arms = new HandIK();
         _skeleton.AddChild(_bend = new SlipBody { Classes = Classes });
         _skeleton.AddChild(arms);
+        _skeleton.AddChild(new HandSway { Amount = () => !(Classes.InCombat || Classes.KeepsWeaponOut) || !Combatant.IsAlive || Striker.IsBusy || Classes.Sword.IsBusy ? 0f : Classes.Sword.Drawn ? 1f : Classes.Kit.Prop != KitProp.None ? 0.8f : 0f, Tired = () => 1f - Combatant.Stamina / Combatant.FullStamina });
         AddChild(new StrikeArms { Classes = Classes, Ik = arms, Skeleton = _skeleton, Slip = _bend });
         AddChild(new SwordArms { Sword = Classes.Sword, Ik = arms, Skeleton = _skeleton, Offset = () => Vector3.Down * Sunk });
         AddChild(new KitProps { Classes = Classes, Skeleton = _skeleton });
@@ -150,7 +151,7 @@ public partial class ClassEnemy : CombatDummy
         if (Motor.IsProne) Play("prone_aim");
         else if (!IsOnFloor()) Play("jump_air");
         else if (Classes.KitHasButtons && Classes.Kit.StandsIn is { } stance && (speed < 0.25f || stance.Walks)) { Play(stance.Clip, stance.Rate); if (!_anim.IsPlaying() || stance.At > 0f && Mathf.Abs(stance.At - (float)_anim.CurrentAnimationPosition) is > 0.08f and < 0.92f) _anim.Seek(stance.At); }
-        else if (speed < 0.25f) Play(Classes.InCombat ? "guard" : "idle");
+        else if (speed < 0.25f) Play(Classes.InCombat || Classes.KeepsWeaponOut ? "guard" : "idle");
         else
         {
             Vector3 way = GlobalBasis.Inverse() * velocity.Normalized();

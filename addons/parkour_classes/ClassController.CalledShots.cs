@@ -14,7 +14,7 @@ public partial class ClassController
     private const float CallPush = 0.12f, CallRest = 0.05f, CallDwell = 0.07f;     // of the stick, past its dead zone; seconds
     public event Action<BodyZone> PartCalled;
 
-    private BodyZone? _called;
+    private BodyZone? _called, _calledBefore;       // before the push now going on
     private Combatant _calledOn;
     private Vector2 _nudge;
     private float _pushing;
@@ -83,7 +83,7 @@ public partial class ClassController
         if (Target != _calledOn) (_calledOn, _called, _nudge, _pushed) = (Target, null, Vector2.Zero, true);     // the push that changed target picks nothing
         if (!Calling || !InputMap.HasAction(LookUpAction) || !InputMap.HasAction(LookLeftAction)) { _pushed = true; return; }
         Vector2 stick = Input.GetVector(LookLeftAction, LookRightAction, LookDownAction, LookUpAction);
-        if (stick.Length() < CallRest) (_pushed, _pushing) = (false, 0f);
+        if (stick.Length() < CallRest) (_pushed, _pushing, _calledBefore) = (false, 0f, _called);
         if (_pushed || stick.Length() < CallPush || (_pushing += dt) < CallDwell) return;
         _pushed = true;
         Call(stick);

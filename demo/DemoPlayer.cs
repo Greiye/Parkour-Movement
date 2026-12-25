@@ -309,6 +309,7 @@ public partial class DemoPlayer : CharacterBody3D
         PadSlot.X => Motor.IsProne ? (Motor.IsSupine ? "Roll onto front" : "Roll onto back") : Motor.IsCrouching ? "" : "Dash, lunge (hold)",
         PadSlot.Y => Motor.IsFreerunning ? "Free-running off" : "Free-running on",
         PadSlot.B when Motor.IsFlipping && Motor.Flip is FlipKind.SideLeft or FlipKind.SideRight => Animator.TuckedAerials ? "Straighten (hold)" : "Tuck (hold)",
+        PadSlot.B when Motor.IsOnZip && !Motor.IsZipping => "Slide down",
         PadSlot.B => Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing ? "Let go" : Motor.IsProne ? "Rise to a crouch" : Motor.IsCrouching ? "Stand, prone (hold)" : IsSprinting || Velocity.Length() > 3.5f ? "Slide" : "Crouch, prone",
         PadSlot.RB => FlipNow(),
         PadSlot.L3 => Motor.UseStamina ? $"Sprint ({Motor.SprintLasts:0} s)" : "Sprint",
@@ -482,31 +483,6 @@ public partial class DemoPlayer : CharacterBody3D
 
     private void Crack(Combatant foe) => HitSounds.Play("punch", foe.Body.GlobalPosition + Vector3.Up * 0.5f, 3f, 1.9f);
 
-    // The practice enemies, there with a class or without
-    [Export] public bool Enemies
-    {
-        get => _enemies;
-        set { _enemies = value; if (IsInsideTree()) SpawnEnemies(); }
-    }
-    private bool _enemies = true;
-    public static readonly Vector3 Arena = new(68f, 0.1f, 8f);
-
-    private void SpawnEnemies()
-    {
-        if (!_enemies) { foreach (var dummy in _dummies) dummy.QueueFree(); _dummies.Clear(); return; }
-        if (_dummies.Count > 0) return;
-        var modes = new[] { DummyMode.Idle, DummyMode.Guard, DummyMode.Attack, DummyMode.Knife, DummyMode.Roam };
-        for (int i = 0; i < modes.Length; i++)
-        {
-            Vector3 at = modes[i] == DummyMode.Roam ? new Vector3(68f, 0.05f, -9f) : Arena + new Vector3(-6f + 4f * i, -0.05f, -8f);
-            var dummy = new CombatDummy { Mode = modes[i], Position = at, Rotation = new Vector3(0f, Mathf.Pi, 0f) };
-            _dummies.Add(dummy);
-            GetParent().AddChild(dummy);
-            Hear(dummy.Striker, dummy.Combatant);
-            HearFoe(dummy);
-        }
-    }
-
     // A swordsman and a practice post, there once someone goes to them
     public static readonly Vector3 SwordYard = new(68f, 0.1f, 30f);
     private bool _yardOpen;
@@ -579,6 +555,7 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.MustCrawl = Classes.Self.Crawling;
         HoldMode();
         KeepHold();
+        if (Classes.FlickPull > 0f && HitImpact.Rules.Rumble > 0f) foreach (int pad in Input.GetConnectedJoypads()) Input.StartJoyVibration(pad, Classes.FlickPull * HitImpact.Rules.Rumble, 0f, 0.05f);
         Music.Threatened = _foes.Exists(foe => foe.Combatant.IsAlive && foe.Brain.Fighting);
         _sinceHurt += dt;
         if (!Classes.Self.IsAlive)
@@ -597,6 +574,8 @@ public partial class DemoPlayer : CharacterBody3D
         float speed = GaitSpeed(input) * Classes.MoveScale * PropHands.MoveScale * Kits.MoveScale;
         Camera.Aiming = Weapons.IsAiming;
         Camera.Steady = Weapons.IsRaised;
+        Camera.Leaned = Classes.LeanedOut;
+        Weapons.Lean = Classes.LeaningOut > 0f ? Animator.Slip.Shoulder(1) : Vector3.Zero;      // the hips are in the model already
         Weapons.Sway = Camera.Sway;
         (Weapons.Unsteady, Weapons.Fumble, Motor.WeakArms) = (Classes.Self.Wounds.Unsteady, Classes.Self.Wounds.Fumble, Classes.Self.Wounds.ArmsHurt == 2);
         (Motor.HurtArms, Motor.HurtLegs) = (Classes.Self.Wounds.ArmsHurt, Classes.Self.Wounds.LegsHurt);
@@ -645,7 +624,8 @@ public partial class DemoPlayer : CharacterBody3D
         if (Classes.FacesTarget)
         {
             Vector3 aim = Classes.Aim;
-            Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-aim.X, -aim.Z), Mathf.Min(LockTurnSpeed, Classes.Striker.TurnRate) * dt), 0f);
+            if (Classes.Swinging && Classes.Striker.TurnRate > LockTurnSpeed) Rotation = new Vector3(0f, Classes.SwingYaw(dt), 0f);
+            else Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-aim.X, -aim.Z), Mathf.Min(LockTurnSpeed, Classes.Striker.TurnRate) * dt), 0f);
         }
         else if (!Motor.IsWallJumping && !Classes.Calling) RotateY(-stick.X * StickLookSpeed.X * dt);
         if (Classes.Called is { } part && Classes.Calling)
@@ -738,7 +718,7 @@ public partial class DemoPlayer : CharacterBody3D
             (Motor.IsLimbClimbing ? Say("Climbing: push to move. Hold {limb_left_hand}, {limb_right_hand}, {limb_left_leg} or {limb_right_leg} to place one limb. {jump} springs up, {slide} lets go") : "") +
             (Motor.IsOnBar ? Say("On bar: push with the swing, {jump} lets go, {slide} drops") : "") +
             (Motor.IsOnPole ? Say("On pole: push toward it to climb, sideways to go round, {jump} leaps, {slide} slides down") : "") +
-            (Motor.IsOnZip ? Say("Zip line: {jump} leaps off, {slide} lets go") : "") +
+            (Motor.IsOnZip ? Say(Motor.IsZipping ? "Sliding: {slide} lets go, {jump} leaps off" : "On a line: push to climb along it, {slide} slides down, {jump} leaps off") : "") +
             (Motor.IsOnPipe ? Say("On pipe: forward and back move, {jump} climbs on top, or leaps while moving, {slide} drops") : "") +
             (Motor.IsBalancing ? $"Balance [{Meter(Motor.Lean)}]\n" : "") +
             (Motor.IsRagdolling ? Say("Limp: {slide} tuck, {jump} spread, hold {ragdoll} to stay limp, let go to recover. {limb_left_hand}, {limb_right_hand}, {limb_left_leg}, {limb_right_leg} move one limb; a hand grabs what it reaches") : "") +

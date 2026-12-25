@@ -133,7 +133,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Fighter | 9 | 130 | Climbs, vaults, rolls, runs up walls | Guards, three skills with cooldowns |
 | Duelist | 11 | 100 | Everything | The sword is the class. A cut stopped with the blade opens a riposte, two beats take the weapon |
 | Rogue | 12 | 85 | Wall-runs, cat leaps, air dash | Alternate X and Y for up to +40%; double damage from behind; knives stick in walls and can be climbed |
-| Ranger | 11 | 95 | Everything | Arrows that stick in walls as climbing holds and zip lines anyone can use |
+| Ranger | 11 | 95 | Everything | Arrows that stick in walls as climbing holds, and lines anyone can climb or slide down |
 | Monk | 13 | 100 | Everything | Slips and parries open elbow, knee and palm; strikes in every move; floors, never kills |
 | Boxer | 10 | 100 | Everything | A Monk with hands only: slips, counters, a loaded punch. Jab, cross, hook and uppercut from a real boxer. Body shots, rolls, feints and a clinch, below |
 | Karate | 11 | 100 | Everything | Few blows, each with the whole body: a lunge punch that closes the distance, three kicks, and a block that opens one very hard reverse punch. Real katas behind the moves |
@@ -256,8 +256,14 @@ Every fighter's `Combatant.Wounds` keeps the health of the head, torso, arms and
 - **Off:** `Wounds.Enabled = false` leaves the single health bar. Joint locks still break limbs then, and those hang limp; blows no longer break any. It is a switch in the demo's pause menu.
 - **Harsher or milder:** `Wounds.Rules` has the damage to heads and limbs, toughness, bleeding, breaks, how much wounds hold you back, and healing. The demo has a slider for each under **Body parts**.
 
+## The Ranger's line
+A line arrow leaves its near end in the Ranger's hand. A ring shows just where on the floor or a wall it would be tied, within 2.2 m, and how the line would run from there: green when it would hold, red with the reason when it wouldn't (out of reach, too short, too far, something in the way, something that moves). RT ties it there, and LT lets it go and gives the arrow back. Rolling, being hit or walking out of its 20 m drops it.
+
+## Leaning over a ledge
+Aim a pistol, bow or spell more than 50° down with an edge within 0.6 m ahead and the upper body leans out over it, up to 35°, hips forward and feet staying put, so the shot clears the edge. `ClassController.LeansOut` turns it off, and `LeaningOut` says how far it is.
+
 ## Called shots
-With a target locked, a small push of the right stick, or 40 pixels of mouse, moves the aim to the next part of them that way and it stays there: up from the torso is the head, aside an arm, down a leg. A full push aside still changes target. Blows, shots, grabs and sword swings go for that part, and `PartGlow` lights it. With no lock, the crosshair picks it. While LT steers the sword, the stick is the blade's.
+With a target locked, a small push of the right stick, or 40 pixels of mouse, moves the aim to the next part of them that way and it stays there: up from the torso is the head, aside an arm, down a leg. A full push aside changes target, and the part called stays called. Blows, shots, grabs and sword swings go for that part, and `PartGlow` lights it. The pad rumbles more the nearer the push is to changing target, and the view swings over to the next one in 0.22 s, easing in and out. With no lock, the crosshair picks it. While LT steers the sword, the stick is the blade's.
 
 - **In your own game:** `ClassController.Called` is the part picked and `PartCalled` says when it changes. Send mouse movement to `CallBy` while `Calling`, and keep the camera still. `CalledShots = false` turns it off.
 - **Slips:** a kit's `Lean` bends the body through `SlipBody`. While that takes the head off the line (`Combatant.HeadOffLine`), blows and shots at the head go past it.
@@ -484,6 +490,12 @@ Every button of every class is a skill of its own, and any of them can go on any
 To keep a kit mixable, ask `Pressed`, `Held` and `JustPressed` with its own action names and never `Input`, hand the weapons module `InputOf(action)`, look for a kit with `Kit.As<T>()` rather than `Kit is T` (`Kit.InHand` is the one whose weapon is out), and override `TakesOver` for buttons that mean something else for a while.
 
 `tests/mix_test.tscn` plays mixes (`-- --part=fuzz --seed=N` mashes random ones), and `-- --mixed` runs `class_test`, `all_classes_test`, `grappling_test`, `jiu_jitsu_test`, `duelist_test`, `stick_fighter_test` and `no_enemy_test` on classes whose skills have changed buttons.
+
+## Training dummies
+In debug mode a labelled row stands ready: someone still, a guard high, low and aside, a swordsman who only attacks, one who only guards, a hammer, a staff, sticks, a shield, a pistol, and classes that fight back. **Enemies** in the pause menu picks one to have to yourself, how eager they are, and whether the swordsmen parry. `tests/training_test.tscn` covers them.
+
+- **Reading a blow:** a swordsman sees which side a cut comes from 60% of the time (`SwordDrill.Reads`), and 15% when it was feinted from another (`Fooled`). Otherwise the guard goes to the wrong side.
+- **Sway:** a held weapon is never quite still: about 1 cm, more when heavy or its owner is tired (`HandSway`).
 
 ## Enemies with classes
 

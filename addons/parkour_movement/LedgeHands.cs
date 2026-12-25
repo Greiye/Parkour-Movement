@@ -105,9 +105,9 @@ public partial class LedgeHands : Node
             _barWeight = Mathf.MoveToward(_barWeight, Motor.IsClimbingPipe ? 0f : 1f, dt * 10f);
             for (int i = 0; i < 2; i++)
             {
-                float goalAt = Motor.IsOnZip ? (i == 0 ? 0.14f : -0.1f) : Mathf.Floor((Motor.LineDistance - i * 0.22f) / 0.44f + 0.5f) * 0.44f + i * 0.22f - Motor.LineDistance;
+                float goalAt = Motor.IsZipping ? (i == 0 ? 0.14f : -0.1f) : Mathf.Floor((Motor.LineDistance - i * 0.22f) / 0.44f + 0.5f) * 0.44f + i * 0.22f - Motor.LineDistance;
                 float held = _poleHand[i] - (Motor.LineDistance - _lineWas);
-                _poleHand[i] = _barWeight < 0.2f || Motor.IsOnZip ? goalAt : Mathf.MoveToward(held, goalAt, dt * 3f);
+                _poleHand[i] = _barWeight < 0.2f || Motor.IsZipping ? goalAt : Mathf.MoveToward(held, goalAt, dt * 3f);
             }
             _lineWas = Motor.LineDistance;
             Ik.Left = new HandIK.Hand { Target = Motor.BarPoint + Motor.LineDirection * _poleHand[0], Weight = _barWeight };

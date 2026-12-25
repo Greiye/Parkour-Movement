@@ -322,6 +322,8 @@ public partial class BuildingTest : Node
         await Tap("jump");
         bool riding = await Until(() => Motor.IsOnZip, 60);
         Input.ActionRelease("forward");
+        await Frames(10);
+        await Tap("slide");
         await Until(() => !Motor.IsOnZip, 400);
         await Frames(60);
         Check("Rides both lengths of the zip line to the ground", riding && At.Z > from.Z + 12f && _player.IsOnFloor() && At.Y < 0.1f && !Motor.IsFallen, $"riding {riding}, {At - from}");
