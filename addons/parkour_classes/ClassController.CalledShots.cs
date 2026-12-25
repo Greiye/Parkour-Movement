@@ -127,7 +127,7 @@ public partial class ClassController
         get
         {
             var own = Kit?.Lean ?? default;
-            if (Striker.Current is not { Clip: null, Whole: false, Both: false, On: null } strike) return own;
+            if (Striker.Current is not { Whole: false, Both: false, On: null } strike || strike is not ({ Clip: null } or { Aimed: true, Lands: > 0f })) return own;
             bool low = ZoneFor(false, strike.Left) is BodyZone.LeftLeg or BodyZone.RightLeg;
             if (!low && (Called == null || BlowPoint(strike) == null)) return own;
             float time = Striker.Progress * (strike.WindUp + strike.Recover);

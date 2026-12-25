@@ -21,7 +21,7 @@ public static class SkillBook
     // The branches of the skill tree, and the classes in each. The one place to change to regroup them
     public static readonly (string Type, string[] Classes)[] Types =
     [
-        ("Strikers", ["Monk", "Boxer", "Taekwondo", "Brawler", "Capoeirista"]),
+        ("Strikers", ["Monk", "Boxer", "Karate", "Taekwondo", "Brawler", "Capoeirista"]),
         ("Grapplers", ["Grappler", "Jiu-Jitsu Fighter", "Luchador"]),
         ("Weapons", ["Fighter", "Rogue", "Duelist", "Staff Fighter", "Shieldbearer", "Stick Fighter"]),
         ("Ranged and gadgets", ["Ranger", "Gunslinger", "Trapper", "Tinkerer"]),

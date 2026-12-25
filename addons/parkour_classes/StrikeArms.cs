@@ -43,7 +43,7 @@ public partial class StrikeArms : Node
         _hold = Mathf.MoveToward(_hold, victim != null ? 1f : 0f, dt * 10f);
         _high = Mathf.MoveToward(_high, high ? 1f : 0f, dt * 3f);
         var hold = Classes.Kit?.Hold;
-        if (Classes.Striker.Current is { Clip: not null }) return;      // a kick, or anything else with its own animation
+        if (Classes.Striker.Current is { Clip: not null } own) { Guide(own); return; }      // a kick, or anything else with its own animation
         bool posed = PoseArms(dt);
         if (PoseSticks(dt)) return;
         if (!Classes.KitHasButtons || Classes.Motor.IsRolling || hold is { Ground: not GroundPosition.None } or { Locked: not null } || (hold != null && hold.ClipOf(hold.Move) != null) || hold?.Move is HoldMove.Suplex or HoldMove.BellyToBack) return;
@@ -108,6 +108,16 @@ public partial class StrikeArms : Node
         Set(hand, Shoulder(hand) + way * _arm, weight);
     }
 
+    // A captured punch goes where it was filmed. For one called at a part, the hand is led there as it lands
+    private void Guide(Strike strike)
+    {
+        if (strike is not { Aimed: true, Lands: > 0f } || Classes.Called == null || Classes.BlowPoint(strike) is not { } mark) return;
+        float time = Classes.Striker.Progress * (strike.WindUp + strike.Recover);
+        int hand = strike.Left ? 0 : 1;
+        Vector3 from = Shoulder(hand);
+        Set(hand, from + (mark - from).LimitLength(_arm * 0.95f), Mathf.SmoothStep(strike.WindUp * 0.4f, strike.WindUp * 0.95f, time) * (1f - Mathf.SmoothStep(strike.WindUp + strike.Recover * 0.15f, strike.WindUp + strike.Recover * 0.7f, time)));
+    }
+
     private float _posing;
     private KitPose _pose;
 
@@ -116,6 +126,8 @@ public partial class StrikeArms : Node
     {
         bool able = Classes.TriggersLive || Classes.KitHasButtons;
         KitPose want = able ? Classes.Kit.Pose : default;
+        if (want.Kind == KitPoseKind.None && Classes.FacesView && Classes.Kit.ReadyHands is { } hands && !Classes.Self.Guarding && Classes.Self.Body.IsOnFloor() && (Classes.Self.Body.Velocity with { Y = 0f }).Length() > 0.3f)
+            want = new(KitPoseKind.Guard, hands);
         if (want.Kind != KitPoseKind.None) _pose = want;
         _posing = Mathf.MoveToward(_posing, want.Kind != KitPoseKind.None && Classes.Striker.Current == null ? 1f : 0f, dt * 9f);
         if (_posing <= 0f) return false;
@@ -136,7 +148,7 @@ public partial class StrikeArms : Node
                 for (int side = 0; side < 2; side++) Push(side, Shoulder(side) + (ahead * Mathf.Lerp(0.35f, 0.9f, a) + Vector3.Up * 0.05f) * _arm, ahead, _posing);
                 break;
             case KitPoseKind.Guard:
-                for (int side = both ? 0 : 1; side < 2; side++) Set(side, Shoulder(side) + (ahead * 0.5f + Vector3.Up * 0.28f - right * (side == 0 ? -0.25f : 0.25f)) * _arm, _posing);
+                for (int side = both ? 0 : 1; side < 2; side++) Set(side, Shoulder(side) + (ahead * 0.5f + Vector3.Up * Mathf.Lerp(-0.45f, 0.28f, a) - right * (side == 0 ? -0.25f : 0.25f)) * _arm, _posing);
                 break;
             case KitPoseKind.Shield:
                 // In front of the chest, or of the knees when the amount is 0

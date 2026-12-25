@@ -48,6 +48,7 @@ public abstract class ClassKit
 
     // How it stands with its weapons out, where that isn't as anyone does: a clip a second long that loops, how far through it is, and whether it walks in it too
     public virtual KitStance? StandsIn => null;
+    public virtual float? ReadyHands => null;           // how high it keeps the hands when the legs walk out of that stance, 0 at the belt to 1 at the chin
     // Dodges to the _left or _right with a clip of its own
     public virtual string StepClip => null;     // "": too small a step for a clip
 

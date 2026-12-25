@@ -1,6 +1,6 @@
 # Parkour classes
 
-Twenty-four classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Taekwondo, Capoeirista, Brawler, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Stick Fighter, Grappler, Jiu-Jitsu Fighter, Gunslinger, Shieldbearer, Staff Fighter and Luchador. Each plays differently on the same pad.
+Twenty-five classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Karate, Taekwondo, Capoeirista, Brawler, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Stick Fighter, Grappler, Jiu-Jitsu Fighter, Gunslinger, Shieldbearer, Staff Fighter and Luchador. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -29,7 +29,7 @@ The same in every class: left stick moves, **A** jumps, vaults and climbs, **R3*
 
 The newer classes. LT and RT work in every move but limb climbing and going limp, so they are live in a wall run or a slide.
 
-| Button | Ranger | Monk, Boxer, Taekwondo | Sorcerer | Trapper | Tinkerer |
+| Button | Ranger | Monk, Boxer, Karate, Taekwondo | Sorcerer | Trapper | Tinkerer |
 |---|---|---|---|---|---|
 | X | Bow shove | Elbow | Quick bolt: feeds the ring | Hatchet | Shove |
 | Y | Kick off: spring back | Knee | Set alight: the next spell burns | Set: the picked trap | Scout: flies along and shoots. Again: call it back |
@@ -135,7 +135,8 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Rogue | 12 | 85 | Wall-runs, cat leaps, air dash | Alternate X and Y for up to +40%; double damage from behind; knives stick in walls and can be climbed |
 | Ranger | 11 | 95 | Everything | Arrows that stick in walls as climbing holds and zip lines anyone can use |
 | Monk | 13 | 100 | Everything | Slips and parries open elbow, knee and palm; strikes in every move; floors, never kills |
-| Boxer | 10 | 100 | Everything | A Monk with hands only: slips, counters, a knockout build-up. Body shots, rolls, feints and a clinch, below |
+| Boxer | 10 | 100 | Everything | A Monk with hands only: slips, counters, a loaded punch. Jab, cross, hook and uppercut from a real boxer. Body shots, rolls, feints and a clinch, below |
+| Karate | 11 | 100 | Everything | Few blows, each with the whole body: a lunge punch that closes the distance, three kicks, and a block that opens one very hard reverse punch. Real katas behind the moves |
 | Taekwondo | 13 | 100 | Everything | A Monk who kicks, further and higher, and out of a full turn |
 | Capoeirista | 15 | 100 | Everything | A Monk who never stands still: sways, sweeps from under blows, kicks out of cartwheels and handstands |
 | Gymnast | 17 | 80 | Everything | Links different moves into a routine, bars and walls included, and spends the score on a stuck landing |

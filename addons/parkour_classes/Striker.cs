@@ -28,6 +28,7 @@ public sealed record Strike(float Range, float Arc, float Damage, float WindUp, 
     public float Burn { get; init; }
     public float Floor { get; init; }
     public string Clip { get; init; }                   // an animation of its own, for what isn't done with the hands
+    public float Lands { get; init; }                   // how far into that clip the blow lands, 0..1. 0 plays it evenly
     public bool Aimed { get; init; }                    // a clip of its own, and yet done with the hands: it can be aimed at a part
     public bool Moving { get; init; }                   // thrown out of a parkour move, which doesn't cut it short
     public float Drain { get; init; }                   // as in HitInfo
@@ -53,6 +54,7 @@ public partial class Striker : Node
     public float Progress => Current == null ? 0f : Mathf.Clamp(_time / Mathf.Max(Current.WindUp + Current.Recover, 0.001f), 0f, 1f);
 
     public event Action<Strike> Started;
+    public event Action<Strike> Thrown;                         // at full stretch, whether or not anyone is there
     public event Action<Strike, Combatant, HitResult> Landed;   // once for each one reached
 
     private float _time;
@@ -88,7 +90,7 @@ public partial class Striker : Node
         if (!Fighter.IsAlive || (!HasLanded && (Fighter.Stunned > 0f || Fighter.HeldBy != null))) { Cancel(); return; }
         _time += dt;
         Fighter.BlowIn = Mathf.Max(0f, HasLanded ? 0f : Current.WindUp - _time);
-        if (!HasLanded && _time >= Current.WindUp) { HasLanded = true; Land(Current); }
+        if (!HasLanded && _time >= Current.WindUp) { HasLanded = true; Thrown?.Invoke(Current); Land(Current); }
         // Landing may itself have begun something new, or cancelled this one
         if (Current != null && HasLanded && _time >= Current.WindUp + Current.Recover) Cancel();
     }

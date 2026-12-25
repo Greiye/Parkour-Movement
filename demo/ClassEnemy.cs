@@ -24,7 +24,7 @@ public partial class ClassEnemy : CombatDummy
         Shirt = kit.Definition.Shirt;
         _facing = -GlobalBasis.Z;
         base._Ready();
-        foreach (var name in new[] { "jog", "sprint", "strafe_left", "strafe_right", "walk_back" }) PoseClips.Loop(_anim.GetAnimation(name));
+        foreach (var name in new[] { "jog", "sprint", "strafe_left", "strafe_right", "walk_back", "box_stance", "karate_front_stance", "karate_back_stance" }) PoseClips.Loop(_anim.GetAnimation(name));
 
         // None of the player's buttons reach it
         PadLayout.Register(ClassController.Unused);
@@ -35,6 +35,7 @@ public partial class ClassEnemy : CombatDummy
         Classes.Use(kit);
         Combatant.MaxHealth = Combatant.Health = kit.Definition.Health * Squad.Tuning.Health;
         Classes.Performed += (clip, seconds) => OneShot(clip, 0f, 0.99f, seconds);
+        Striker.Thrown += strike => { if (strike.Lands > 0f && Current == strike.Clip) OneShot(strike.Clip, strike.Lands, 0.99f, strike.Recover, 0f); };
         Motor.Dashed += StepAside;
         Motor.Rolled += () => OneShot(Motor.Roll == RollKind.Back ? "back_roll" : "forward_roll", 0f, 0.99f, Motor.ScaleDuration(Motor.RollBaseDuration));
         Motor.CartwheelKicked += () => { var (clip, _, to, blend) = FlipPose.Of(Motor); OneShot(clip, Motor.FlipProgress, to, Motor.FlipDuration * (1f - Motor.FlipProgress), blend); };
