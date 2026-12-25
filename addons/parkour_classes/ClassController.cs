@@ -77,7 +77,7 @@ public partial class ClassController : Node
 
     private bool Able => Self.IsAlive && Self.Stunned <= 0f && Self.HeldBy == null;
     public bool CanAct => KitHasButtons && Able && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && !Sword.IsBusy && Disarmed <= 0f;
-    public bool CanDodge => KitHasButtons && Able && !Self.Crawling && Sword.State is not (SwordState.Swing or SwordState.Bounce or SwordState.Bound) && Motor.FreeToAct && _recover <= 0f && (!Striker.IsBusy || Striker.HasLanded);
+    public bool CanDodge => KitHasButtons && Able && !Self.Crawling && Sword.State is not (SwordState.WindUp or SwordState.Swing or SwordState.Bounce or SwordState.Bound) && Motor.FreeToAct && _recover <= 0f && (!Striker.IsBusy || Striker.HasLanded);
 
     // An attack out of a wall run, a slide, a hang
     public bool CanActMoving => TriggersLive && !Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && Disarmed <= 0f;
@@ -115,6 +115,7 @@ public partial class ClassController : Node
         Striker.Started += _ => _quiet = 0f;
         Striker.Aim = strike => ZoneFor(false, strike.Left);
         ReadySword();
+        ReadyContext();
     }
 
     // Null goes back to plain parkour.
@@ -242,6 +243,7 @@ public partial class ClassController : Node
         Self.Agility = Motor.Row.Rating;
         _stepsIn = wishDir.Dot(Self.Facing) > -0.3f;       // not while backing off
         TickAvoid(dt);
+        TickContext(dt);
         Kit.Advance(dt);
         string slide = SlideButton();
         if (slide != null) { Kit.Forget(PadSlot.RB); Striker.Cancel(); Self.Guarding = false; }
@@ -253,6 +255,7 @@ public partial class ClassController : Node
         // Last, so the motor's step this frame sees the right buttons
         ParkourButtons();
         if (KitListens) Motor.DashAction = Motor.SlideAction = Motor.FlipAction = Motor.FreerunAction = Motor.ProneAction = Motor.RagdollAction = Unused;
+        if (ContextTakes) Motor.RagdollAction = Unused;
         if (BlocksJump) Motor.JumpAction = Unused;
         if (slide != null) Motor.SlideAction = slide;
         Pad?.EndFrame();
@@ -391,7 +394,9 @@ public partial class ClassController : Node
     private Combatant Nearest(float range)
     {
         Combatant best = null;
-        foreach (var foe in Foes(range)) if (best == null || Distance(foe) < Distance(best)) best = foe;
+        // Whoever has given up only when there is nobody else
+        float Far(Combatant foe) => Distance(foe) + (foe.Yielded > 0f ? 100f : 0f);
+        foreach (var foe in Foes(range)) if (best == null || Far(foe) < Far(best)) best = foe;
         return best;
     }
 

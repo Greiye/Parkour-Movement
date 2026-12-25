@@ -79,7 +79,17 @@ public partial class BrawlerKit : ClassKit
             (PadSlot.LB, "Put down"), (PadSlot.LT, "Hide behind it (hold)"), (PadSlot.RT, "Throw it, also in a parkour move")),
         PadLayer.Of("Holding", "someone by the scruff", (PadSlot.X, "Headbutt"), (PadSlot.Y, "Face smash, at a table, rail, car or wall. Knee, away from them"), (PadSlot.B, "Boot them off"),
             (PadSlot.RB, "Throw"), (PadSlot.LB, "Let go"), (PadSlot.RT, "Bum's rush, head first")),
+        PadLayer.Of("Now", "when it comes up", (PadSlot.LB, "Someone against a wall: head slam. In a slide: leg grab")),
     ];
+    public override Strike FinishingBlow => Haymaker;
+    private static readonly Strike LegGrab = new(2.1f, 1.8f, 6f, 0.12f, 0.45f) { Poise = 14f, Knockback = 0f, Floor = 1.3f, Unblockable = true, Moving = true, On = Wounds.Legs, Clip = "prone_grab_right", Weapon = Fists };
+    public override ContextMove ContextFor(Situation now, Combatant foe) => Armed != null ? null : now switch
+    {
+        Situation.AtWall => new("Head slam", () => SlamHead(foe)),
+        Situation.Sliding => new("Leg grab", () => { if (Self.Spend(9f)) Striker.Begin(LegGrab); }),
+        _ => null,
+    };
+
     public override string SheetNote => "Two swings and then the haymaker lands it much sooner. Swinging and rushing don't stop for light blows.";
 
     public override string Status => Holding ? $"Holding {_hold.HeldFor:0.0}/{_hold.LongestHold:0} s" : Armed is { } prop ? $"{prop.Kind.Name}: {Mathf.CeilToInt(prop.Health / prop.Kind.Health * 100f)}% whole" : $"String XXY: {new string('X', _swings)}{(WallBehind(out _) ? "   WALL BEHIND" : "")}";
@@ -209,7 +219,7 @@ public partial class BrawlerKit : ClassKit
 
     // Boots, throws and rushes: what someone is sent into hurts more than the boot did
 
-    private void Send(Combatant foe) => (_booted, _sent, _sentWay) = (foe, Flying, ((foe.Body.GlobalPosition - Self.Body.GlobalPosition) with { Y = 0f }).Normalized());
+    private void Send(Combatant foe) { foe.PassedOn(); (_booted, _sent, _sentWay) = (foe, Flying, ((foe.Body.GlobalPosition - Self.Body.GlobalPosition) with { Y = 0f }).Normalized()); }
 
     private void Follow(float dt)
     {
@@ -321,19 +331,6 @@ public partial class BrawlerKit : ClassKit
         float time = FlyAt(foe, Mathf.Max(Speed, 9f), 4f);
         Host.Motor.TryStand();      // up from a slide
         Striker.Begin(strike with { WindUp = time, Timed = true, Only = foe, Arc = foe != null ? 7f : strike.Arc });
-    }
-
-    // Whoever stands at the edge above goes over it
-    private void PullOff()
-    {
-        if (!Self.Spend(12f)) return;
-        var motor = Host.Motor;
-        Host.Recover(0.45f);
-        Host.Sound("seize", motor.LedgePoint);
-        Vector3 at = motor.LedgePoint - motor.LedgeNormal * 0.6f + Vector3.Up * 0.7f;
-        Vector3 past = (motor.LedgeNormal + motor.LedgeNormal.Cross(Vector3.Up)).Normalized();     // out over the edge, beside whoever hangs there
-        CombatFx.Burst(Self.Body.GetParent(), motor.LedgePoint + Vector3.Up * 0.1f, CombatFx.Stone, 8, 1.5f, 0.06f);
-        Area.Hit(Self, at, 1.4f, new HitInfo { Damage = 6f, Poise = 12f, Stun = 1f, Knockback = 11f, Direction = past, Floor = 1.3f, Unblockable = true }, each: foe => Host.Sound("punch", Area.Middle(foe)));
     }
 
     // Somebody by the scruff

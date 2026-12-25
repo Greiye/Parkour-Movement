@@ -72,6 +72,7 @@ public class RangerKit : ClassKit
             (PadSlot.LB, "Next arrow: tap. Hold to pick"), (PadSlot.LT, "Draw (hold)"), (PadSlot.RT, "Snap shot")),
         PadLayer.Of("Line", "after a line arrow hits, its end still in the hand", (PadSlot.RT, "Tie it to the floor or wall aimed at"), (PadSlot.LT, "Let it go, and the arrow is back")),
         PadLayer.Of("+LT", "while LT is held", (PadSlot.RT, "Loose")),
+        PadLayer.Of("Now", "when it comes up", (PadSlot.LB, "On a line: one-handed shot. Just rolled: snap shot")),
         PadLayer.Of("+LB", "while LB is held", (PadSlot.X, Names[0]), (PadSlot.Y, Names[1]), (PadSlot.B, Names[2]), (PadSlot.RB, Names[3])),
     ];
     public override string SheetNote => "Piton arrows are holds and line arrows are lines to climb or slide down, for anyone.";
@@ -133,6 +134,15 @@ public class RangerKit : ClassKit
         }
         else if (Ready("read") && Pressed("ranger_read")) ReadGround();
     }
+
+    public override Strike FinishingBlow => Shove with { Damage = 20f };
+    // The bow hardly drawn
+    public override ContextMove ContextFor(Situation now, Combatant foe) => _far != null || _left[_now] <= 0 ? null : now switch
+    {
+        Situation.Line => new("One-handed shot", () => { _draw = Mathf.Max(_draw, 0.45f); Loose(); }),
+        Situation.Dodged => new("Snap shot", () => { _draw = Mathf.Max(_draw, 0.6f); Loose(); }),
+        _ => null,
+    };
 
     private void Loose()
     {

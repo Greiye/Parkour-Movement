@@ -89,9 +89,20 @@ public class BoxerKit : MonkKit
         PadLayer.Of("Back", "stick held back", (PadSlot.X, "Body jab"), (PadSlot.Y, "Body cross"), (PadSlot.B, "Body hook")),
         PadLayer.Of("LT", "as you punch", (PadSlot.X, "Feint"), (PadSlot.Y, "Feint"), (PadSlot.B, "Feint")),
         PadLayer.Of("!", "after a slip", (PadSlot.X, "Counter jab"), (PadSlot.Y, "Counter cross"), (PadSlot.B, "Counter hook")),
+        PadLayer.Of("Now", "when it comes up", (PadSlot.LB, "Just dodged: counter hook. Someone against a wall: body flurry")),
     ];
     public override string SheetNote => "With a wall close behind, slips are free and counters hit hardest. A punch out of a roll comes up as a rising hook. Let go of RT to feint a loaded punch.";
     public override string Status => $"{(PeekABoo ? "Peek-a-boo" : "Long guard")}{(Clinched ? "   CLINCH" : Rolling ? "   ROLLING" : "")}{(Power && !InMotion && !Clinched ? "   LOADED" : "")}{(_wall ? "   ON THE ROPES" : "")}{(_counter > 0f ? "   COUNTER" : "")}";
+
+    public override Strike FinishingBlow => Uppercut;
+    private int _flurry;
+    private static readonly Strike[] Flurry = [BodyHook, BodyCross, BodyJab];
+    public override ContextMove ContextFor(Situation now, Combatant foe) => now switch
+    {
+        Situation.Dodged when foe != null => new("Counter hook", () => Throw(Hook with { Damage = Hook.Damage * 1.5f, Poise = Hook.Poise * 1.5f, WindUp = 0.08f }, 6f, false)),
+        Situation.AtWall => new("Body flurry", () => _flurry = Flurry.Length),
+        _ => null,
+    };
 
     private bool Fresh(string action) => Host.KitHasButtons && JustPressed(action);     // and leaves the press to whoever takes it
     protected override void Swap() => PeekABoo = !PeekABoo;
@@ -107,6 +118,8 @@ public class BoxerKit : MonkKit
         _leaning = Mathf.Min(1f, _leaning + dt / ((_weaving ? WeaveTime : LeanTime) * (_tight ? 0.75f : 1f)));
         _wall = Area.Ray(Self, Host.Chest, Host.Chest - Self.Facing, out _, out _, out _);
         if (!Striker.IsBusy) _loaded = _loadedOnSlip = false;
+        if (Self.Stunned > 0f || !Host.KitHasButtons) _flurry = 0;
+        if (_flurry > 0 && Host.CanAct) Throw(Flurry[--_flurry] with { Range = 1.8f }, 5f, false);
         _acting = Mathf.Max(0f, _acting - dt);
         _sinceParry = Fresh("monk_parry") ? 0f : _sinceParry + dt;
         if (Fresh("monk_slip")) _slipHeld = 0f;
@@ -124,7 +137,7 @@ public class BoxerKit : MonkKit
     }
 
     protected override void Stance() => _stance = 0f;
-    public override void Exit() { base.Exit(); Hold.Release(); (_roll, _slipHeld, _stance, _next, _leaning) = (0f, -1f, -1f, -1, 1f); }
+    public override void Exit() { base.Exit(); Hold.Release(); (_roll, _slipHeld, _stance, _next, _leaning, _flurry) = (0f, -1f, -1f, -1, 1f, 0); }
 
     public override void Tick(float dt, Vector3 wishDir)
     {
@@ -171,6 +184,7 @@ public class BoxerKit : MonkKit
     // Half a punch. Whoever is near enough to mind it covers up, and wide open below
     private void Feint(bool left)
     {
+        Self.Spend(CombatRules.FeintCost);
         Striker.Cancel();
         DropParry();
         Act(left ? "feint_left" : "feint_right", FeintTime);

@@ -378,6 +378,26 @@ public static partial class PoseClips
         new(1f, new(12, 6, 22), new(-12, 6, 20, 15), Guard, Guard) { Bend = 4 },
     };
 
+    // Knee up high, then the heel straight down
+    private static readonly Pose[] Stomp =
+    {
+        new(0f, new(8, 6, 16), new(-6, 6, 14, 8), Guard, Guard) { Bend = 6 },
+        new(0.24f, new(-4, 6, 10, 4), new(92, 4, 105, 5), Wide, Wide) { Bend = 4, Hips = new(0f, 0.02f, 0f) },
+        new(0.35f, new(-6, 6, 30, 8), new(34, 2, 24, -8), Down, Down) { Bend = 20, Nod = 18, Hips = new(0f, -0.08f, 0.06f) },
+        new(0.6f, new(-4, 6, 26, 8), new(30, 2, 24, -6), Down, Down) { Bend = 16, Nod = 14, Hips = new(0f, -0.06f, 0.05f) },
+        new(1f, new(8, 6, 16), new(-6, 6, 14, 8), Guard, Guard) { Bend = 4 },
+    };
+
+    // The hand turned over and driven back past the hip, with a look over the shoulder
+    private static readonly Pose[] ReverseStab =
+    {
+        new(0f, new(12, 6, 24), new(-10, 6, 20, 12), Guard, Guard) { Bend = 6 },
+        new(0.15f, new(16, 6, 28), new(-10, 6, 20, 12), Guard, A(0.1f, -0.3f, 1f, 0f, 0.3f, 1f)) { Bend = 12, Twist = 18, Nod = 4 },
+        new(0.33f, new(2, 6, 26), new(-26, 6, 14, 20), Guard, A(0.25f, -0.45f, -0.9f, 0.1f, -0.2f, -1f)) { Bend = 4, Twist = -32, Turn = -55, Hips = new(0f, -0.06f, -0.08f) },
+        new(0.55f, new(2, 6, 26), new(-24, 6, 14, 20), Guard, A(0.25f, -0.45f, -0.85f, 0.1f, -0.3f, -0.9f)) { Bend = 4, Twist = -28, Turn = -45, Hips = new(0f, -0.06f, -0.06f) },
+        new(1f, new(12, 6, 24), new(-10, 6, 20, 12), Guard, Guard) { Bend = 6 },
+    };
+
     // Adds every clip to the player. The names end in _right or _left where a side leads.
     public static void AddTo(AnimationPlayer player, Skeleton3D skeleton)
     {
@@ -426,6 +446,8 @@ public static partial class PoseClips
         Add("knee_strike", KneeStrike, false);
         Add("flying_kick", FlyingKick, false);
         Add("elbow_strike", ElbowStrike, false);
+        Add("stomp", Stomp, false);
+        Add("reverse_stab", ReverseStab, false);
         foreach (var (name, poses, sides, loop) in Wrestling) Add(name, poses, sides, loop);
         foreach (var (name, poses) in Lucha) Add(name, poses, false);
         foreach (var (name, poses, sides) in Staff) Add(name, poses, sides);

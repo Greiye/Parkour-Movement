@@ -58,7 +58,17 @@ public class RogueKit : ClassKit
         PadLayer.Of("", "In combat", (PadSlot.X, "Off hand"), (PadSlot.Y, "Main hand"), (PadSlot.B, "Shove. From behind: takedown"), (PadSlot.RB, "Sidestep"),
             (PadSlot.LT, "Aim knives (hold)"), (PadSlot.RT, "Throw knife"), (PadSlot.L3, "Stealth, stand up")),
         PadLayer.Of("+LT", "while LT is held", (PadSlot.RT, "Throw knife")),
+        PadLayer.Of("Now", "when it comes up", (PadSlot.LB, "Someone behind you: reverse stab. On a ledge: pull them down")),
     ];
+    public override Strike FinishingBlow => Takedown;
+    private static readonly Strike BackStab = new(1.7f, 7f, 20f, 0.09f, 0.28f) { Poise = 16f, Stun = 0.4f, Knockback = 1f, Blade = true, Clip = "reverse_stab", Weapon = Daggers, Xp = 20f };
+    public override ContextMove ContextFor(Situation now, Combatant foe) => now switch
+    {
+        Situation.Behind => new("Reverse stab", () => { if (!Self.Spend(6f)) return; Reveal(); Striker.Begin(BackStab with { Only = foe }); }),
+        Situation.Ledge => new("Pull them down", PullOff),
+        _ => null,
+    };
+
     public override string SheetNote => $"Alternate {PadLayout.Name(PadSlot.X, true)} and {PadLayout.Name(PadSlot.Y, true)} to build flow.";
 
     public override string Status => $"Flow {Flow}/{MostFlow}   Knives {Weapons?.Knives ?? 0}{(Stealthed ? "   STEALTH" : "")}";

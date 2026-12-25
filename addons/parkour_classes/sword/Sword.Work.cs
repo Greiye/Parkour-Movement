@@ -43,6 +43,8 @@ public partial class Sword
 
     private void CallOff()
     {
+        Fighter.Spend(CombatRules.FeintCost);
+        foreach (var foe in Combatant.All) if (foe != Fighter && foe.Team != Fighter.Team && foe.FallsForFeints && CombatRules.InReach(Fighter.Body.GlobalPosition, Fighter.Facing, 3f, 1.8f, foe.Body.GlobalPosition, foe.Radius)) foe.Fool(0.7f);
         _feint = _queued = false;
         (Spot, _rest) = (_from == Vector2.Zero ? new Vector2(-0.8f, 0.6f) : new Vector2(-_from.X, _from.Y).LimitLength(0.9f), 0.7f);
         _flipped = Spot.X < 0f;

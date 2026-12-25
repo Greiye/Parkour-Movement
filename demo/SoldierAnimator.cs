@@ -82,7 +82,7 @@ public partial class SoldierAnimator : Node
         motor.LedgeReleased += () => { _lock = 0f; _airClip = "jump_air"; };
         motor.FlipStarted += kind =>
         {
-            var (clip, from, to, blend) = FlipPose.Of(motor, _tucked = TuckedAerials != Input.IsActionPressed(motor.SlideAction));
+            var (clip, from, to, blend) = FlipPose.Of(motor, _tucked = TuckedAerials != (motor.TuckHeld || Input.IsActionPressed(motor.SlideAction)));
             if (kind == FlipKind.KipUp)
             {
                 if (_supine > 0.5f) (_yaw, _roll, blend) = (_yaw + Mathf.Pi, 0f, 0f); // as in GetUp
@@ -290,7 +290,7 @@ public partial class SoldierAnimator : Node
         Hands.HandsFree = !Player.Weapons.IsRaised && !Player.Classes.KitHasButtons && !shoving;
         if (motor.Ragdoll != null) (motor.Ragdoll.View, motor.Ragdoll.RightHandBusy) = (Player.Camera.GlobalBasis, Player.Weapons.IsShown);
         bool aerial = motor.IsFlipping && motor.Flip is FlipKind.SideLeft or FlipKind.SideRight;
-        if (aerial && motor.FlipProgress < 0.9f && _tucked != (TuckedAerials != Input.IsActionPressed(motor.SlideAction))) SwapAerial(motor);
+        if (aerial && motor.FlipProgress < 0.9f && _tucked != (TuckedAerials != (motor.TuckHeld || Input.IsActionPressed(motor.SlideAction)))) SwapAerial(motor);
         _tuckTurn = Mathf.MoveToward(_tuckTurn, !aerial ? 0f : _tucked ? 0.06f : -0.03f, dt * 0.5f);
 
         bool onFloor = Player.IsOnFloor() && !(_leaping && v.Y > 1f); // pressed to a wall, the floor can still count for a moment after a jump

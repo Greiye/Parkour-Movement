@@ -6,6 +6,8 @@ using ParkourMovement;
 public partial class ClassEnemy : CombatDummy
 {
     public string Kind { get; init; }
+    public EnemyType Type => EnemyType.For(Kind);
+    public bool Leader { get; init; }           // as tough as the types that are
     public EnemySquad Squad { get; init; }
     public ClassController Classes { get; private set; }
     public EnemyBrain Brain { get; private set; }
@@ -20,7 +22,7 @@ public partial class ClassEnemy : CombatDummy
 
     public override void _Ready()
     {
-        var kit = DemoPlayer.KitNamed(Kind);
+        var kit = DemoPlayer.KitNamed(Type?.Class ?? Kind);
         Shirt = kit.Definition.Shirt;
         _facing = -GlobalBasis.Z;
         base._Ready();
@@ -33,7 +35,8 @@ public partial class ClassEnemy : CombatDummy
         Motor.UseStamina = false;
         AddChild(Classes = new ClassController { Motor = Motor, Self = Combatant, Striker = Striker, Pad = new VirtualPad() });
         Classes.Use(kit);
-        Combatant.MaxHealth = Combatant.Health = kit.Definition.Health * Squad.Tuning.Health;
+        Type?.Shape(Combatant);
+        Combatant.MaxHealth = Combatant.Health = Most;
         Classes.Performed += (clip, seconds) => OneShot(clip, 0f, 0.99f, seconds);
         Striker.Thrown += strike => { if (strike.Lands > 0f && Current == strike.Clip) OneShot(strike.Clip, strike.Lands, 0.99f, strike.Recover, 0f); };
         Motor.Dashed += StepAside;
@@ -52,7 +55,7 @@ public partial class ClassEnemy : CombatDummy
         AddChild(new StaffArms { Classes = Classes, Ik = arms, Skeleton = _skeleton, Owns = true });
         LimpLimbs.On(Combatant, _skeleton);
         if (kit.UsesProps) AddChild(new PropHands { Classes = Classes, Ik = arms, Skeleton = _skeleton, Listens = false });
-        Brain = new EnemyBrain(Classes, Squad, GlobalPosition, _facing);
+        Brain = new EnemyBrain(Classes, Squad, GlobalPosition, _facing) { Type = Type };
         Squad.Brains.Add(Brain);
     }
 
@@ -63,9 +66,12 @@ public partial class ClassEnemy : CombatDummy
     protected override bool GetsUp => Squad.Tuning.GetUp;
     protected override string Thought => Squad.Tuning.ShowThoughts && Brain.Doing != "" ? $"{Kind}: {Brain.Doing}{(Brain.HasTurn ? " *" : "")}\n{(Brain.Said == "" ? "" : $"\"{Brain.Said}\"\n")}" : "";
 
+    private float Most => Classes.Kit.Definition.Health * Squad.Tuning.Health * (Type?.Health ?? 1f);
+
     protected virtual void Tune()
     {
-        float most = Classes.Kit.Definition.Health * Squad.Tuning.Health;
+        float most = Most;
+        Combatant.Tough = Squad.Tuning.Tough && (Leader || Type is { Tough: true });
         if (!Mathf.IsEqualApprox(most, Combatant.MaxHealth)) (Combatant.Health, Combatant.MaxHealth) = (Combatant.Health * most / Combatant.MaxHealth, most);
         Combatant.Might = Squad.Tuning.Damage;
     }

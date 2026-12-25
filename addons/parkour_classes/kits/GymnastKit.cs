@@ -69,7 +69,17 @@ public class GymnastKit : ClassKit
             (PadSlot.RB, "Flip dodge toward the stick. Hold for straight, sideways adds a twist"), (PadSlot.LB, "Handstand. On your back: kip-up"),
             (PadSlot.LT, "High flip. With someone ahead: spring over them, off their shoulders"), (PadSlot.RT, "Stick the landing: spends the routine")),
         PadLayer.Of("!", "in a handstand", (PadSlot.X, "Heels down on whoever is in front"), (PadSlot.LB, "Come down")),
+        PadLayer.Of("Now", "when it comes up", (PadSlot.LB, "In a side aerial: tuck (hold). On a bar: flyaway kick")),
     ];
+    private bool _tuck;
+    public override Strike FinishingBlow { get; } = new(2f, 1.8f, 22f, 0.3f, 0.45f) { Clip = "round_kick", Weapon = Fists };
+    public override ContextMove ContextFor(Situation now, Combatant foe) => now switch
+    {
+        Situation.SideAerial => new("Tuck (hold)", () => _tuck = true),
+        Situation.Bar => new("Flyaway kick", () => { Link("Flyaway kick"); FlyWith(new Strike(2f, 1.8f, 17f * Flair, 0.2f, 0.25f) { Poise = 24f, Knockback = 8f, Floor = 1f, Weapon = Fists, Clip = "flying_kick" }, 12f, 10f, 6f); }),
+        _ => null,
+    };
+
     public override string SheetNote => $"Link different moves to raise the routine. Bars, walls, vaults and ledges count. Press {PadLayout.Name(PadSlot.RT, true)} just before you touch down for half as much again.";
 
     // Hurt limbs and tight places
@@ -100,7 +110,7 @@ public class GymnastKit : ClassKit
         Lose();
     }
 
-    public override void Exit() { (_stick, _over, _under, _again) = (-1f, 0f, null, false); Motor.FlipHeld = Motor.StaysUp = false; }
+    public override void Exit() { (_stick, _over, _under, _again) = (-1f, 0f, null, false); Motor.TuckHeld = _tuck = false; Motor.FlipHeld = Motor.StaysUp = false; }
 
     // What else in the motor is a move of the routine
     private Action _handstand, _bar, _giant, _wall, _vault, _ledge, _kick, _climb, _roll, _balance;
@@ -159,6 +169,7 @@ public class GymnastKit : ClassKit
     public override void Tick(float dt, Vector3 wishDir)
     {
         _wait -= dt;
+        Motor.TuckHeld = _tuck &= Motor.IsFlipping && Host.ContextTakes;
         Motor.FlipHeld = Held("gym_flip");
         _straight |= Motor.IsLayout;
         _twisted |= Motor.FlipTwist != 0f;

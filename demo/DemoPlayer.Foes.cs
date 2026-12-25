@@ -40,9 +40,9 @@ public partial class DemoPlayer
     }
 
     // One that whoever asked looks after: the switches above leave it alone
-    public ClassEnemy MakeFoe(string kind, Vector3 at, EnemySquad squad, float yaw, float size = 1f)
+    public ClassEnemy MakeFoe(string kind, Vector3 at, EnemySquad squad, float yaw, float size = 1f, bool leader = false)
     {
-        var foe = new ClassEnemy { Kind = kind, Squad = squad, Pants = ClassEnemy.RedPants, Size = size, Position = at, Rotation = new Vector3(0f, yaw, 0f) };
+        var foe = new ClassEnemy { Kind = kind, Squad = squad, Leader = leader, Pants = ClassEnemy.RedPants, Size = size, Position = at, Rotation = new Vector3(0f, yaw, 0f) };
         TakeIn(foe);
         return foe;
     }

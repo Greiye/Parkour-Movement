@@ -60,7 +60,17 @@ public class FighterKit : ClassKit
         PadLayer.Of("", "In combat", (PadSlot.X, "Light attack, 3-hit chain"), (PadSlot.Y, "Heavy attack"), (PadSlot.B, "Shove, both hands"), (PadSlot.RB, "Dodge roll"),
             (PadSlot.LB, "War cry"), (PadSlot.LT, "Guard (hold)"), (PadSlot.RT, "Skills (hold)")),
         PadLayer.Of("+RT", "while RT is held", (PadSlot.X, "Spin"), (PadSlot.Y, "Leap"), (PadSlot.B, "Bash"), (PadSlot.LB, "Throw knife")),
+        PadLayer.Of("Now", "when it comes up", (PadSlot.LB, "Just stopped a blow: riposte. Someone down: stomp")),
     ];
+
+    public override Strike FinishingBlow => Heavy;
+    private static readonly Strike Answer = new(1.9f, 7f, 18f, 0.04f, 0.3f) { Poise = 22f, Knockback = 3f, Blade = true, Weapon = Knife, Xp = 20f };
+    public override ContextMove ContextFor(Situation now, Combatant foe) => now switch
+    {
+        Situation.Parried => new("Riposte", () => { if (Self.Spend(8f)) Striker.Begin(Answer with { Only = foe, Weapon = WeaponInHand, Blade = WeaponInHand != Fists }); }),
+        Situation.Downed => new("Stomp", () => { if (Self.Spend(8f)) Striker.Begin(ClassController.Stomp with { Only = foe, Weapon = Fists }); }),
+        _ => null,
+    };
 
     public override string Status => $"Chain {_chain + 1}/3   {Cooling("spin", "leap", "bash", "cry")}{(Weapons == null ? "" : $"   Knives {Weapons.Knives}")}";
 
