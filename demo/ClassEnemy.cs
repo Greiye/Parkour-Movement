@@ -61,7 +61,7 @@ public partial class ClassEnemy : CombatDummy
     public override void _ExitTree() => Squad.Brains.Remove(Brain);
 
     protected override bool GetsUp => Squad.Tuning.GetUp;
-    protected override string Thought => Squad.Tuning.ShowThoughts && Brain.Doing != "" ? $"{Kind}: {Brain.Doing}{(Brain.HasTurn ? " *" : "")}\n" : "";
+    protected override string Thought => Squad.Tuning.ShowThoughts && Brain.Doing != "" ? $"{Kind}: {Brain.Doing}{(Brain.HasTurn ? " *" : "")}\n{(Brain.Said == "" ? "" : $"\"{Brain.Said}\"\n")}" : "";
 
     protected virtual void Tune()
     {

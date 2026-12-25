@@ -17,6 +17,8 @@ public sealed partial class EnemyBrain
     public bool Fighting => Foe != null && _unseen <= 0.5f;
     public bool HasTurn { get; internal set; }          // one of those who may attack now. The squad hands these out
     public Combatant Self => _host.Self;
+    public string Kind => _host.Kit.Definition.Name;
+    public string Said => Mind?.Said(this) ?? "";       // out loud, for the screen
 
     private readonly ClassController _host;
     private readonly EnemySquad _squad;
@@ -26,9 +28,11 @@ public sealed partial class EnemyBrain
     private readonly Dictionary<EnemyMove, float> _used = new();
     private readonly float _side;                       // which way round it prefers to circle
 
+    private Vector3? _doubt;                            // where it thinks someone is
+    private float _doubting;
     private Vector3 _home, _facing, _lastSeen, _way;
     private EnemyMove _next;
-    private float _clock, _look, _unseen, _rest, _tryFor, _circle, _stuck, _search, _steer, _react = -1f, _guard, _calm;
+    private float _clock, _look, _unseen, _rest, _tryFor, _circle, _stuck, _search, _steer, _react = -1f, _guard, _calm, _known = 1f;
     private int _turn = 1, _blows;
     private bool _blowSeen, _stepping, _moving;
     private Vector3 _was;
@@ -38,6 +42,7 @@ public sealed partial class EnemyBrain
     private const float Fetch = 5f;             // metres it goes for a prop
 
     private EnemyTuning Tuning => _squad.Tuning;
+    private EnemyMind Mind => _squad.Mind;                                                  // null for allies, and switched off
     private Vector3 Here => Self.Body.GlobalPosition;
     private AllyTuning Orders => _squad.Orders;                                             // null without a leader
     private bool Follows => Orders is { Follow: true };
@@ -53,7 +58,7 @@ public sealed partial class EnemyBrain
         _look = GD.Randf() * 0.1f;      // so they don't all look round on the same frame
         _side = GD.Randf() < 0.5f ? -1f : 1f;
         Face = facing;
-        Self.Struck += (hit, _, _) => { if (hit.Source is { } source && source.Team != Self.Team && Self.IsAlive) { _squad.Met.Add(source); if (_squad.Minds(source)) Notice(source); } };
+        Self.Struck += (hit, _, _) => { if (hit.Source is { } source && source.Team != Self.Team && Self.IsAlive) { _squad.Met.Add(source); Mind?.HurtBy(this, source); if (_squad.Minds(source)) Notice(source); } };
         _tree = Behavior.Select(
             Behavior.When(() => !Able, Behavior.Do(_ => { Doing = Self.IsAlive ? "reeling" : ""; _hands.Stop(); })),
             Behavior.When(() => Fighting && Lame, Behavior.Do(FightLow)),
@@ -63,6 +68,7 @@ public sealed partial class EnemyBrain
             Behavior.When(() => Fighting && HasTurn && Tuning.Attack && _rest <= 0f, Behavior.Do(Approach)),
             Behavior.When(() => Fighting, Behavior.Do(Circle)),
             Behavior.When(() => Foe != null, Behavior.Do(Search)),
+            Behavior.When(() => _doubt != null, Behavior.Do(LookInto)),
             Behavior.Do(GoHome));
     }
 
@@ -101,6 +107,7 @@ public sealed partial class EnemyBrain
         _host.Engage(foe);
         if (!first) return;
         _rest = Tuning.Reaction + Tuning.Rest * 0.5f;
+        Mind?.Noticed(this, foe);
         _squad.Alert(this, foe);
     }
 
@@ -112,8 +119,9 @@ public sealed partial class EnemyBrain
         (Doing, Face, Wish) = ("looking into a noise", to, Steer(to.Normalized()) * 0.8f);
     }
 
-    private void Forget()
+    private void Forget(bool escaped = false)
     {
+        if (Foe != null) Mind?.Lost(this, Foe, escaped);
         (Foe, _next, HasTurn, _guard) = (null, null, false, 0f);
         _hands.Stop();
         _host.StandDown();
@@ -127,12 +135,24 @@ public sealed partial class EnemyBrain
         bool alone = _squad.Leader == null;
         if (Foe != null && Home.DistanceTo(Foe.Body.GlobalPosition) > Leash * (alone ? 1f : 1.25f) && (!alone || Far(Foe) > _book.Stand + EnemyTuning.Nearby)) { Forget(); return; }     // an enemy never in the middle of trading blows
         if (!alone) { Choose(dt); return; }
+        if (Self.Stunned > 0f) Mind?.Daze(this, Self.Stunned + 0.5f);
         if (Foe != null)
         {
-            if (Sees(Foe, true)) { (_unseen, _lastSeen, _search) = (0f, Foe.Body.GlobalPosition, 0f); _host.Engage(Foe); }
+            bool seen = Sees(Foe, true);
+            Mind?.Sense(this, Foe, seen, Far(Foe));
+            if (seen) { (_unseen, _lastSeen, _search) = (0f, Foe.Body.GlobalPosition, 0f); _host.Engage(Foe); }
             else _unseen += dt;
             // Someone else, much nearer
-            foreach (var other in _host.Foes(EnemyTuning.Nearby)) if (other != Foe && _squad.Minds(other) && Far(other) < Far(Foe) - 3f && Sees(other, true)) { Notice(other); break; }
+            foreach (var other in _host.Foes(EnemyTuning.Nearby)) if (other != Foe && _squad.Minds(other) && Far(other) - Pull(other) < Far(Foe) - Pull(Foe) - 3f && Sees(other, true)) { Notice(other); break; }
+            return;
+        }
+        _doubt = null;
+        if (Mind is { } mind)
+        {
+            foreach (var foe in _host.Foes(Tuning.Sight)) if (_squad.Minds(foe) && Home.DistanceTo(foe.Body.GlobalPosition) < Leash) mind.Sense(this, foe, Sees(foe, false), Far(foe));
+            if (mind.Sure(this) is { } sure && GodotObject.IsInstanceValid(sure) && sure.IsAlive && _squad.Minds(sure)) Notice(sure);
+            else _doubt = mind.Suspects(this);
+            if (_doubt == null) _doubting = 0f;
             return;
         }
         Combatant best = null;
@@ -170,6 +190,7 @@ public sealed partial class EnemyBrain
         return (alert || ahead || far < EnemyTuning.Nearby) && _host.Striker.CanSee(foe);
     }
 
+    private float Pull(Combatant foe) => Mind?.Pull(this, foe) ?? 0f;
     private float Far(Combatant foe) => Here.DistanceTo(foe.Body.GlobalPosition);
     private static Vector3 Flat(Vector3 v) => v with { Y = 0f };
     private Vector3 ToFoe => Flat(Foe.Body.GlobalPosition - Here);
@@ -178,13 +199,13 @@ public sealed partial class EnemyBrain
     private void Watch(float dt)
     {
         bool coming = Foe.BlowIn > 0f && ToFoe.Length() < 3.4f && Foe.Facing.Dot(-ToFoe.Normalized()) > 0.5f;
-        if (coming && !_blowSeen) { _blows++; if (_react < 0f) _react = Tuning.Reaction; }
+        if (coming && !_blowSeen) { _blows++; _known = Mind?.Reads(this, Foe) ?? 1f; if (_react < 0f) _react = Tuning.Reaction; }
         _blowSeen = coming;
         if ((_calm += dt) > 2f) (_calm, _blows) = (0f, 0);
         if (_react < 0f || (_react -= dt) > 0f) return;
         _react = -1f;
         if (_stepping) { _stepping = false; if (Able && coming && _host.CanDodge) Step(); return; }
-        if (!Able || Lame || _guard > 0f || GD.Randf() > Tuning.BlockChance * (_blows >= 3 ? 1.6f : 1f)) return;
+        if (!Able || Lame || _guard > 0f || GD.Randf() > Tuning.BlockChance * Mathf.Max(_known, _blows >= 3 ? 1.6f : 1f)) return;
         bool dodge = Tuning.Dodge && _book.Dodge != null && _host.CanDodge && (!Tuning.Block || _book.Guard == null || GD.Randf() < 0.35f);
         // Only just before it lands: any sooner and the step is over by then
         if (dodge && Foe.BlowIn > StepAhead) (_stepping, _react) = (true, Foe.BlowIn - StepAhead);
@@ -327,7 +348,17 @@ public sealed partial class EnemyBrain
         if (Tuning.Chase && to.Length() > 0.8f && _search == 0f && _unseen < EnemyTuning.Forget * 2f) { Wish = to.Normalized(); Run = to.Length() > 3f; Face = to; return; }
         _search += dt;
         Face = Self.Facing.Rotated(Vector3.Up, Mathf.Sin(_search * 2.2f) * 1.2f);
-        if (_search > EnemyTuning.Forget) { _search = 0f; Forget(); }
+        if (_search > EnemyTuning.Forget) { _search = 0f; Forget(true); }
+    }
+
+    // Turns to it, then goes and has a look
+    private void LookInto(float dt)
+    {
+        Doing = "looking into it";
+        Vector3 to = Flat(_doubt.Value - Here);
+        if ((_doubting += dt) > 8f || to.Length() < 1f) { Mind?.Dismiss(this); (_doubt, _doubting) = (null, 0f); return; }
+        Face = to;
+        if (Tuning.Chase && _doubting > 0.8f) Wish = to.Normalized() * 0.7f;
     }
 
     private void GoHome(float dt)
@@ -419,6 +450,10 @@ public sealed class EnemySquad(EnemyTuning tuning)
     public System.Func<Combatant, bool> Spares { get; init; }       // those it leaves alone
     internal HashSet<Combatant> Met { get; } = new();               // who has hit one of them
 
+    // What they notice and learn. Allies do without: they watch over their leader
+    public EnemyMind Mind => Leader == null && Tuning.Mind ? _mind ??= new(this) : null;
+    private EnemyMind _mind;
+
     // Someone who has hit their leader
     public void Heed(Combatant foe) => Met.Add(foe);
 
@@ -447,6 +482,7 @@ public sealed class EnemySquad(EnemyTuning tuning)
     // The nearest few may attack, whoever has a turn keeps it a while, the rest wait round about
     public void Tick(float dt)
     {
+        Mind?.Tick(dt);
         foreach (var brain in Brains) _since[brain] = brain.HasTurn ? _since.GetValueOrDefault(brain) + dt : 0f;
         if ((_wait -= dt) > 0f) return;
         _wait = 0.25f;

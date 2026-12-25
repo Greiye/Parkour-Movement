@@ -494,5 +494,12 @@ attacks, blocks, dodges, searches and goes home. Each frame call `Brain.Tick(dt)
 
 - `EnemyPlaybook` has one entry per class: how far off it stands and its attacks as buttons, such as `"X X Y"` or `"LT*0.9 LT+RT"`. A new class without one fights as the Generalist does.
 - `EnemyTuning` has every switch and slider, and changes count at once.
+- `EnemyMind` joins on the reusable AI base in [`addons/agent_ai`](../agent_ai/README.md), which this addon needs. Its numbers are at the top of the file. Switch it off with `EnemyTuning.Mind`, or one part of it with `Squad.Mind.Group.Switches`:
+  - **Senses:** running can be heard from 9 m, through walls and from behind. They turn and go to look, but only sight or a blow makes them attack. Rangers and Gunslingers see better, Rogues and Trappers hear better.
+  - **Wary:** for 12 seconds after a fight they notice sooner.
+  - **Habits:** use one unarmed or kicking blow for half your attacks, five times or more, and they stop it 1.6 times as often. Clever classes catch on sooner. It fades between fights.
+  - **Grudges:** they turn sooner on whoever has hurt them most, when there are several to choose from.
+  - **Lines** such as "What was that?" show with *Show what they think*.
+  - It doesn't decide who attacks: the turns are the squad's, as before. The base's roles, needs, unlocks, toying, human flaws and movement copying aren't used here yet.
 - For allies, give the squad a `Leader`, an `AllyTuning` and a `Focus`, which says whom the leader is fighting, and put their `Combatant` on the leader's `Team` with `Leader` set, so that they look and shoot past them. They follow, and choose whom to fight by `AllyTuning.Target`. `demo/ClassAlly.cs` is the example.
 - They steer round walls and hop over low things, but don't climb or plan a route. Fighters and Rogues don't throw knives, and Grapplers, Jiu-Jitsu Fighters and Brawlers strike and charge but don't grab. A Brawler picks up a prop it is standing by, then swings, smashes or throws it.
