@@ -63,7 +63,7 @@ public partial class TestStations : Node3D
         new("Knife climb", "Throw one just above your reach and one higher, then jump at them. Attack pulls one out", 14, new(29.5f, 0.1f, 36f), -Mathf.Pi / 2f),
         new("Cat leap", "Sprint and jump just before the edge: the far top is out of reach, the hands catch it", 12, new(44f, 2.1f, -34f), -Mathf.Pi / 2f),
         new("Tic-tac", "Run at the slanted wall and jump: one step on it sends you up to the ledge on the left", 11, new(45f, 0.1f, -26f), -Mathf.Pi / 2f),
-        new("Zip line", "Run and jump at the cable. Jump leaps off, slide lets go", 8, new(43f, 4.1f, -18f), -Mathf.Pi / 2f),
+        new("Zip line", "Run and jump at the cable. Push to climb along it, slide lets it run and then lets go, jump leaps off", 8, new(43f, 4.1f, -18f), -Mathf.Pi / 2f),
         new("Pipe", "Jump at the pipe while moving along it. Jump climbs on top; slide on top swings back under", 10, new(48f, 0.1f, -10f), -Mathf.Pi / 2f),
         new("Corner swing", "Run along the wall. Just before the corner, steer right into it and jump", 12, new(44f, 0.1f, -3f), -Mathf.Pi / 2f),
         new("Squeeze", "Walk into the narrow gap", 8, new(46f, 0.1f, 8f), -Mathf.Pi / 2f),

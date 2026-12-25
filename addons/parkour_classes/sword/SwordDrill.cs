@@ -19,11 +19,16 @@ public sealed class SwordDrill
     public float Shown { get; set; } = 0.55f;       // seconds a side is held before the cut
     public float Reach { get; set; } = 2.3f;
     public float Slowness { get; set; } = 0.22f;    // seconds behind the other's blade
+    public float Reads { get; set; } = 0.6f;        // the chance that it sees in time where a cut comes from, 0..1
+    public float Fooled { get; set; } = 0.15f;       // of that, what is left just after a feint
     public Vector2? Coming { get; private set; }    // the side of the cut on its way
 
     private float _wait = 1f, _show, _pull;
     private int _next;
     private Vector2 _guard;
+    private SwordState _theirs;
+    private float _wary;                            // seconds the last feint still tells
+    private Vector2? _wrong;                        // where it takes this one to be coming from, when it is mistaken
 
     public void Tick(float dt, Combatant foe)
     {
@@ -40,11 +45,31 @@ public sealed class SwordDrill
             _wait = Every;
             return;
         }
-        Vector2 goal = near && Guards && foe.Sword is { Drawn: true } other && (other.Steering || other.IsBusy) ? new(-other.Spot.X, other.Spot.Y) : Vector2.Zero;
+        if (foe?.Sword is { Drawn: true } blade) Look(blade, dt);
+        Vector2 goal = near && Guards && _wrong is { } guess ? guess : near && Guards && foe.Sword is { Drawn: true } other && (other.Steering || other.IsBusy) ? new(-other.Spot.X, other.Spot.Y) : Vector2.Zero;
         _guard = _guard.Lerp(goal, 1f - Mathf.Exp(-dt / Slowness));
         (Sword.Steering, Sword.Steer) = (near && Guards, _guard);
         if (!near || !Attacks || (_wait -= dt) > 0f) return;
         Coming = Sides[InTurn ? _next++ % Sides.Length : GD.RandRange(0, Sides.Length - 1)];
         _show = Shown;
+    }
+
+    // Any side well away from the right one
+    private static Vector2 Mistaken(Vector2 right)
+    {
+        Vector2 guess;
+        do guess = AllSides[GD.RandRange(0, AllSides.Length - 2)]; while (guess.Dot(right) > 0.3f);
+        return guess;
+    }
+
+    // Once for each cut it makes up its mind, and a cut that never came leaves it guessing for a moment
+    private void Look(Sword blade, float dt)
+    {
+        var now = blade.State;
+        if (_theirs == SwordState.WindUp && now is SwordState.Ready or SwordState.Recover) _wary = 0.8f;
+        else _wary -= dt;
+        if (now == SwordState.WindUp && _theirs != SwordState.WindUp) _wrong = GD.Randf() > Reads * (_wary > 0f ? Fooled : 1f) ? Mistaken(new(-blade.Side.X, blade.Side.Y)) : null;
+        else if (!blade.IsBusy) _wrong = null;
+        _theirs = now;
     }
 }

@@ -89,6 +89,7 @@ public partial class ParkourMotor
             if (!IsLedgeClimbing && Body.IsOnFloor()) Grip = Mathf.Min(1f, Grip + dt / GripRecovery);
             return false;
         }
+        if (WorksAlongLine) return false;
         Grip -= dt * (OneHanded ? OneHandedDrain : 1f) / Row.GripTime;
         if (Grip > 0f) return false;
         Grip = 0f;

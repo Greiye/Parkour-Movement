@@ -175,6 +175,7 @@ public partial class PauseMenu : CanvasLayer
         var combat = Group(left, "Combat");
         Toggle(combat, "Infinite knives", () => Player.Weapons.InfiniteKnives, on => Player.Weapons.InfiniteKnives = on);
         Toggle(combat, "Aim at body parts with small stick movements", () => Player.Classes.CalledShots, on => Player.Classes.CalledShots = on);
+        Toggle(combat, "Lean over a ledge to aim down", () => Player.Classes.LeansOut, on => Player.Classes.LeansOut = on);
         Toggle(combat, "Aim sway", () => Player.Camera.AimSway, on => Player.Camera.AimSway = on);
         AddFamiliarity(combat);
         Slide(combat, () => $"Combat weight: {(CombatTempo.Weight <= 0f ? "none, as quick as it gets" : $"{CombatTempo.Weight:0.0}")}", 0, 2.5, 0.1, () => CombatTempo.Weight, v => CombatTempo.Weight = (float)v);
@@ -244,6 +245,10 @@ public partial class PauseMenu : CanvasLayer
 
         var enemies = Group(left, "Enemies");
         Toggle(enemies, "Practice enemies", () => Player.Enemies, on => Player.Enemies = on);
+        string[] dummies = [DemoPlayer.PlainFew, DemoPlayer.EveryWeapon, .. DemoPlayer.DummyNames.Values];
+        Choice(enemies, () => "Which", dummies, () => System.Array.IndexOf(dummies, Player.LineUp), i => Player.LineUp = dummies[i]);
+        Slide(enemies, () => $"How eager they are: {(Player.DummyDrive <= 0f ? "they never attack" : $"{Player.DummyDrive * 100f:0}%")}", 0, 100, 10, () => Mathf.Round(Player.DummyDrive * 100f), v => Player.DummyDrive = (float)v / 100f);
+        Toggle(enemies, "Their swords parry", () => Player.DummiesParry, on => Player.DummiesParry = on);
         Toggle(enemies, "Push enemies by running", () => Player.Classes.Shover.Enabled, on => Player.Classes.Shover.Enabled = on);
         Choice(enemies, () => "Held enemies escape", ["Never", "Slowly", "Normally", "Fast"], () => (int)Player.Classes.EscapeTime, i => Player.Classes.EscapeTime = (EscapeTime)i);
         AddFightingEnemies(enemies);

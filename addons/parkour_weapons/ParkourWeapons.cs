@@ -86,6 +86,7 @@ public partial class ParkourWeapons : Node3D
     public bool IsReloading => _reload > 0f;
     public bool IsAiming => Current is Weapon.Pistol or Weapon.Knife && CanUse && Input.IsActionPressed(AimAction);
     public bool IsRaised => _raise > 0f || _swing > 0;  // the arm is up, or swinging
+    public bool IsSwinging => _swing > 0;
     public bool IsShown => Current != Weapon.None && CanUse;
     public Vector3 AimPoint { get; private set; }
     public Vector3? AimOverride { get; set; }           // aims here instead of where the camera looks, for a lock-on
@@ -401,7 +402,9 @@ public partial class ParkourWeapons : Node3D
 
     public float CircleRadius => _circle.Radius;        // pixels
 
-    private Vector3 Shoulder => Skeleton.GlobalTransform * Skeleton.GetBoneGlobalPose(_upperArm).Origin;
+    // The animation's, and what bends the back over it afterwards
+    private Vector3 Shoulder => Skeleton.GlobalTransform * Skeleton.GetBoneGlobalPose(_upperArm).Origin + Lean;
+    public Vector3 Lean { get; set; }      // set by the host
 
     internal bool Cast(Vector3 from, Vector3 to, out Vector3 point, out Vector3 normal, out GodotObject what)
     {

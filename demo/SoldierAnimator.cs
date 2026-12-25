@@ -227,6 +227,18 @@ public partial class SoldierAnimator : Node
 
     public Reel Reel { get; private set; }
     public ParkourClasses.SlipBody Slip { get; private set; }
+    public HandSway Sway { get; private set; }
+    public LooseLegs Legs { get; private set; }
+
+    // How heavy what is in the hands is, next to a sword. Nothing in the middle of a blow or a parkour move
+    private float WeaponWeight()
+    {
+        var classes = Player.Classes;
+        if (!Player.Motor.FreeToAct || classes.Striker.IsBusy || Player.Weapons.IsSwinging) return 0f;
+        if (classes.Sword.Drawn) return classes.Sword.IsBusy ? 0f : 1f;
+        if (classes.InCombat && classes.Kit.Prop != ParkourClasses.KitProp.None) return classes.Kit.Prop == ParkourClasses.KitProp.Staff ? 1.2f : 0.8f;
+        return Player.Weapons.Current switch { ParkourWeapons.Weapon.None => 0f, ParkourWeapons.Weapon.Hammer => 1.3f, _ => 0.7f };
+    }
     private PoseInertia _inertia;
     public LedgeHands Hands { get; private set; }
 
@@ -241,10 +253,11 @@ public partial class SoldierAnimator : Node
         skeleton.AddChild(Slip = new ParkourClasses.SlipBody());
         var ik = new HandIK();
         skeleton.AddChild(ik);
+        skeleton.AddChild(Sway = new HandSway { Amount = WeaponWeight, Tired = () => Mathf.Max(motor.Exertion, 1f - Player.Classes.Self.Stamina / Player.Classes.Self.FullStamina) });
         var legs = StepFeet.LegIk();
         skeleton.AddChild(legs);
         AddChild(_feet = new StepFeet { Motor = motor, Ik = legs, Inertia = _inertia });
-        skeleton.AddChild(new LooseLegs { Motor = motor });
+        skeleton.AddChild(Legs = new LooseLegs { Motor = motor });
         skeleton.AddChild(new ParkourRagdoll { Motor = motor });
         AddChild(Sounds = new MoveSounds { Motor = motor, Skeleton = skeleton });
         Player.Jumped += () => Sounds.Play("jump");
@@ -470,7 +483,7 @@ public partial class SoldierAnimator : Node
         if (motor.IsOnLedge)
         {
             float close = motor.IsLedgeClimbing ? 1f - motor.LedgeProgress : 1f;
-            goal = Player.GlobalBasis.Inverse() * -motor.LedgeNormal * (motor.HangDistance - 0.17f) * close;
+            goal = Player.GlobalBasis.Inverse() * -motor.LedgeNormal * (motor.HangDistance - Mathf.Lerp(0.17f, 0.35f, Legs.OnWall)) * close;
         }
         else if (LeansOnWall(speed, motor)) goal = Player.GlobalBasis.Inverse() * motor.CoverNormal * 0.12f; // the feet stand off, for a lean that shows
         else if (motor.IsLimbClimbing) goal = Player.GlobalBasis.Inverse() * -motor.ClimbNormal * 0.1f;
@@ -726,7 +739,8 @@ public partial class SoldierAnimator : Node
         Vector3 up = Player.Visual.Basis.Y.Normalized();
         _tiltOffset = (Vector3.Up - up) * pivot + Vector3.Up * lift;
         _feet.Dropped = _dip + _landDip + _feet.HipDrop + (Player.IsOnFloor() ? Reel.HipDrop + Slip.HipDrop : 0f);
-        Player.Visual.Position = _wallLean + _tiltOffset + Vector3.Down * _feet.Dropped + Player.GlobalBasis.Inverse() * Player.Smoother.Offset + Player.Camera.Settle;
+        _feet.Ahead = Player.IsOnFloor() ? Player.GlobalBasis.Inverse() * Player.Classes.Self.Facing * Player.Classes.HipsAhead : Vector3.Zero;
+        Player.Visual.Position = _wallLean + _tiltOffset + Vector3.Down * _feet.Dropped + Player.GlobalBasis.Inverse() * Player.Smoother.Offset + Player.Camera.Settle + _feet.Ahead;
         if (motor.FlipTwist == 0f) return;
         // A twist turns about the body's own length, through the hips, whatever way up they are
         if (_hipsBone < 0) (_hipsBone, _neckBone) = (Bone("Hips"), Bone("Neck"));

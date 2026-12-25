@@ -4,7 +4,8 @@ namespace ParkourMovement;
 
 // Gives the legs weight while hanging. Knees and ankles are weights on the end of the thighs and shins, pulled toward the
 // animation. On a ledge the muscles hold them: they swing once after a catch and trail a shimmy to balance it, then hang
-// still. From a bar, zip line or pipe they hang looser and swing on.
+// still. With a wall under the ledge the feet go up against it, and step along it in turn. From a bar, zip line or pipe they
+// hang looser and swing on.
 // Add it under the Skeleton3D of a Mixamo-style humanoid facing +Z, after any leg IK, and set Motor.
 public partial class LooseLegs : SkeletonModifier3D
 {
@@ -18,6 +19,12 @@ public partial class LooseLegs : SkeletonModifier3D
     public float LedgeMaxBend { get; set; } = 38f;
     public float WallGap { get; set; } = 0.09f;         // how close a knee or ankle gets to a wall
 
+    [Export] public bool FeetOnWall { get; set; } = true;
+    public float FootKneeBend { get; set; } = 62f;      // degrees, with the feet against the wall
+    public float FootStride { get; set; } = 0.16f;      // metres a foot is left behind before it steps
+    public float OnWall { get; private set; }           // 0..1, the feet have found it. The host moves the hips out by it
+    public Vector3 Ball(int side) => _legs[side].Ball;  // of the foot, in the world. 0 is the left
+
     // How far the feet are from where the animation would have them, metres
     public float Swing { get; private set; }
 
@@ -26,6 +33,8 @@ public partial class LooseLegs : SkeletonModifier3D
         public int Thigh, Shin, Foot;
         public Vector3 Knee, Ankle, KneeSpeed, AnkleSpeed;          // world space
         public Vector3 Hip, KneeGoal, AnkleGoal;                    // where the animation had them last frame
+        public Vector3 Foothold, From, Ball;                        // on the wall
+        public float Step = 1f, On;                                 // 0..1 on the way to a new foothold, and how much the foot is on the wall
     }
 
     private readonly Leg[] _legs = new Leg[2];
@@ -55,8 +64,11 @@ public partial class LooseLegs : SkeletonModifier3D
         var sk = GetSkeleton();
         Transform3D world = sk.GlobalTransform, local = world.AffineInverse();
         Swing = 0f;
-        foreach (var leg in _legs)
+        _hung = Motor.IsHanging ? _hung + dt : 0f;
+        float on = 0f;
+        for (int side = 0; side < 2; side++)
         {
+            var leg = _legs[side];
             Vector3 hip = world * sk.GetBoneGlobalPose(leg.Thigh).Origin, knee = world * sk.GetBoneGlobalPose(leg.Shin).Origin, ankle = world * sk.GetBoneGlobalPose(leg.Foot).Origin;
             bool jumped = !_ready || hip.DistanceTo(leg.Hip) > 1f;  // a respawn
             if (_weight <= 0f || jumped)
@@ -77,8 +89,67 @@ public partial class LooseLegs : SkeletonModifier3D
                 Pose(sk, leg, local * knee.Lerp(leg.Knee, _weight), local * loosely.Lerp(leg.Ankle, _weight));
                 (leg.Hip, leg.KneeGoal, leg.AnkleGoal) = (hip, knee, ankle);
             }
+            Plant(sk, side, hip, dt, jumped);
+            on += leg.On * 0.5f;
         }
+        OnWall = on;
         _ready = true;
+    }
+
+    private const float ToeUp = 45f, BallAhead = 0.13f, AnkleHigh = 0.08f, AfterCatch = 0.25f;     // degrees; metres from ankle to the ball of the foot, forward and down; seconds left to swing
+    private float _hung;
+
+    // The ball of the foot against the wall, toes up as far as an ankle goes, the knee bent and out to the side
+    private void Plant(Skeleton3D sk, int side, Vector3 hip, float dt, bool jumped)
+    {
+        var leg = _legs[side];
+        Transform3D world = sk.GlobalTransform, local = world.AffineInverse();
+        Vector3 normal = Motor.LedgeNormal, spot = default, wall = default;
+        float thigh = leg.Knee.DistanceTo(hip), shin = leg.Ankle.DistanceTo(leg.Knee), toe = Mathf.DegToRad(ToeUp);
+        float reach = Mathf.Sqrt(thigh * thigh + shin * shin + 2f * thigh * shin * Mathf.Cos(Mathf.DegToRad(FootKneeBend)));
+        bool found = FeetOnWall && _hung > AfterCatch && !Motor.OneHanded && FindWall(hip + Vector3.Down * reach * 0.85f, out wall, out _) && Mathf.Abs((hip - wall).Dot(normal)) < reach * 0.8f;
+        Vector3 right = Vector3.Up.Cross(normal).Normalized();
+        Vector3 toBall = -normal * (BallAhead * Mathf.Cos(toe) + AnkleHigh * Mathf.Sin(toe)) + Vector3.Up * (BallAhead * Mathf.Sin(toe) - AnkleHigh * Mathf.Cos(toe));
+        if (found)
+        {
+            float off = (hip - wall).Dot(normal) + toBall.Dot(normal);
+            spot = hip - normal * off + Vector3.Down * Mathf.Sqrt(Mathf.Max(reach * reach - off * off, 0.04f)) + right * (side == 0 ? -0.05f : 0.05f) + toBall;
+            // Straight in to the wall that is really there, which may be a window or its end
+            found = FindWall(spot, out Vector3 at, out Vector3 face) && face.Dot(normal) > 0.8f && Mathf.Abs((at - spot).Dot(normal)) < 0.12f;
+            spot = at;
+        }
+        leg.On = jumped ? 0f : Mathf.MoveToward(leg.On, found ? 1f : 0f, dt * (found ? 4f : 7f));
+        if (leg.On <= 0f || !found && leg.Foothold == default) { leg.Foothold = spot; leg.Step = 1f; leg.Ball = leg.Ankle; return; }
+        var other = _legs[1 - side];
+        if (found)
+        {
+            if (leg.On < 0.15f) leg.Foothold = spot;
+            float left = leg.Foothold.DistanceTo(spot);
+            if (leg.Step >= 1f && left > FootStride && (other.Step >= 0.8f || left > FootStride * 2f)) (leg.From, leg.Step) = (leg.Foothold, 0f);
+            if (leg.Step < 1f)
+            {
+                leg.Step = Mathf.Min(1f, leg.Step + dt / Motor.ScaleDuration(0.2f));
+                Vector3 ahead = right * Motor.ShimmyDirection * FootStride * 0.8f;      // a little past where it hangs now
+                leg.Foothold = leg.From.Lerp(spot + ahead - normal * ahead.Dot(normal), Mathf.SmoothStep(0f, 1f, leg.Step)) + normal * 0.07f * Mathf.Sin(leg.Step * Mathf.Pi);
+            }
+        }
+        float weight = Mathf.SmoothStep(0f, 1f, leg.On);
+        Vector3 ankle = hip + (leg.Foothold - toBall - hip).LimitLength((thigh + shin) * 0.99f), way = (ankle - hip).Normalized();
+        float far = ankle.DistanceTo(hip), down = (thigh * thigh - shin * shin + far * far) / (2f * far);
+        Vector3 bend = right * (side == 0 ? -0.8f : 0.8f) + Vector3.Up * 0.3f - normal * 0.35f;
+        bend = (bend - way * bend.Dot(way)).Normalized();
+        Vector3 knee = hip + way * down + bend * Mathf.Sqrt(Mathf.Max(thigh * thigh - down * down, 0f));
+        Vector3 loose = world * sk.GetBoneGlobalPose(leg.Shin).Origin, end = world * sk.GetBoneGlobalPose(leg.Foot).Origin;
+        Pose(sk, leg, local * loose.Lerp(knee, weight), local * end.Lerp(ankle, weight));
+
+        // The sole: in the rest pose the toes are ahead (+Z) and the sole is down
+        Vector3 toes = -normal * Mathf.Cos(toe) + Vector3.Up * Mathf.Sin(toe), top = normal * Mathf.Sin(toe) + Vector3.Up * Mathf.Cos(toe);
+        Transform3D foot = sk.GetBoneGlobalPose(leg.Foot);
+        Quaternion flat = (world.Basis.Orthonormalized().Transposed() * new Basis(top.Cross(toes), top, toes) * sk.GetBoneGlobalRest(leg.Foot).Basis.Orthonormalized()).GetRotationQuaternion();
+        Vector3 size = foot.Basis.Scale;
+        foot.Basis = new Basis(foot.Basis.GetRotationQuaternion().Slerp(flat, weight)).Scaled(size);
+        sk.SetBoneGlobalPose(leg.Foot, foot);
+        leg.Ball = world * foot.Origin + toBall;
     }
 
     private void Simulate(Leg leg, Vector3 hip, Vector3 knee, Vector3 ankle, float dt, Vector3 ahead)

@@ -45,6 +45,7 @@ public partial class ClassEnemy : CombatDummy
         var arms = new HandIK();
         _skeleton.AddChild(_bend = new SlipBody { Classes = Classes });
         _skeleton.AddChild(arms);
+        _skeleton.AddChild(new HandSway { Amount = () => !Classes.InCombat || !Combatant.IsAlive || Striker.IsBusy || Classes.Sword.IsBusy ? 0f : Classes.Sword.Drawn ? 1f : Classes.Kit.Prop != KitProp.None ? 0.8f : 0f, Tired = () => 1f - Combatant.Stamina / Combatant.FullStamina });
         AddChild(new StrikeArms { Classes = Classes, Ik = arms, Skeleton = _skeleton, Slip = _bend });
         AddChild(new SwordArms { Sword = Classes.Sword, Ik = arms, Skeleton = _skeleton, Offset = () => Vector3.Down * Sunk });
         AddChild(new KitProps { Classes = Classes, Skeleton = _skeleton });

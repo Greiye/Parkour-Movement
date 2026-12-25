@@ -3,7 +3,7 @@ using Godot;
 
 namespace ParkourMovement;
 
-// Zip lines, and hanging along pipes. A thin bar jumped at along its length is hung from hand over hand; jumped at
+// Lines to climb hand over hand or slide down, and hanging along pipes. A thin bar jumped at along its length is hung from hand over hand; jumped at
 // across, it is swung on. Jump pulls up on top of a pipe; slide, while balancing on one, swings down under it.
 public partial class ParkourMotor
 {
@@ -16,7 +16,10 @@ public partial class ParkourMotor
     public event Action PipeGrabbed;
     public event Action PipeReleased;
 
-    public bool IsOnZip { get; private set; }
+    [Export] public float LineClimb { get; set; } = 8f;     // metres up a 45 degree line that a normal character's stamina lasts for. On the level it goes three times as far
+
+    public bool IsOnZip { get; private set; }       // holding on to a line
+    public bool IsZipping { get; private set; }     // and sliding down it
     public bool IsOnPipe { get; private set; }
     public bool IsClimbingPipe => IsOnPipe && _pipeUp > 0f;
     public Vector3 LineDirection { get; private set; }  // the way the character faces along the line or pipe
@@ -43,8 +46,8 @@ public partial class ParkourMotor
             if (along > length - 1.5f || (high + way * along).DistanceTo(hands) > 0.55f || !Fits(high + way * along + Vector3.Down * HangReach)) continue;
             (_lineStart, LineDirection, _lineLength, LineDistance) = (high, way, length, along);
             BarPoint = LinePoint;
-            ZipSpeed = Mathf.Max(velocity.Dot(way), 1.5f);
-            IsOnZip = true;
+            if (wishDir.Dot(way) < 0f) TurnOnLine();    // facing the way it was jumped at
+            (ZipSpeed, IsZipping, IsOnZip) = (0f, false, true);
             StartHold(0.12f);
             ZipStarted?.Invoke();
             return true;
@@ -61,7 +64,51 @@ public partial class ParkourMotor
         ResetAirCounters();
     }
 
-    private void StepZip(float dt, ref StepResult result)
+    private void TurnOnLine() => (_lineStart, LineDirection, LineDistance) = (_lineStart + LineDirection * _lineLength, -LineDirection, _lineLength - LineDistance);
+
+    // Hangs still until told otherwise. Pushing climbs along it, and the slide button lets it run
+    private void StepZip(float dt, Vector3 wishDir, ref StepResult result)
+    {
+        if (IsZipping) { StepSlideDown(dt, ref result); return; }
+        result.JumpConsumed = true;
+        float along = wishDir.Dot(Flat(LineDirection).Normalized());
+        if (JumpPressed)
+        {
+            ReleaseZip();
+            result.Velocity = Flat(LineDirection).Normalized() * (along < -0.3f ? -1f : 1f) * 3.5f * Row.MoveSpeed + Vector3.Up * 2.4f;
+            return;
+        }
+        if (Input.IsActionJustPressed(SlideAction))
+        {
+            if (Mathf.Abs(LineDirection.Y) < 0.03f) { ReleaseZip(); Drop(LineDirection); result.Velocity = Vector3.Zero; return; }     // nowhere to slide to
+            if (LineDirection.Y > 0f) TurnOnLine();
+            (IsZipping, ZipSpeed) = (true, 1.5f);
+        }
+        else if (Mathf.Abs(along) > 0.3f)
+        {
+            float up = LineDirection.Y * Mathf.Sign(along), steep = Mathf.Clamp(up / 0.707f, 0f, 1.4f), was = LineDistance;
+            bool spent = UseStamina && Stamina <= 0f && up > -0.03f;       // out of breath there is only hanging on, or down
+            if (!spent)
+            {
+                LineDistance = Mathf.Clamp(LineDistance + along * PipeSpeed / (Row.ManeuverTime * CadenceScale) * (1f - 0.35f * steep) * (OneHanded ? 0.5f : 1f) * dt, 0.3f, _lineLength - 0.3f);
+                Vector3 feet = LinePoint + Vector3.Down * HangReach;
+                if (up < 0f && Hit(feet + Vector3.Up * 0.3f, Vector3.Down, 0.35f, out _)) { ReleaseZip(); result.Velocity = Vector3.Zero; return; }     // the feet are down: stand
+                if (!Fits(feet)) LineDistance = was;
+                float gone = Mathf.Abs(LineDistance - was);
+                if (gone > 0f) _lineWork = 0.15f;
+                Tire(gone / LineClimb * 0.98f * Mathf.Lerp(1f / 3f, 1f, steep));
+            }
+        }
+        _lineWork -= dt;
+        BarPoint = LinePoint;
+        MoveHeld(dt, BarPoint + Vector3.Down * HangReach, ref result);
+    }
+
+    // The arms are at work and there is breath for it: then it is the stamina that goes, not the grip
+    private bool WorksAlongLine => IsOnZip && UseStamina && Stamina > 0f && (IsZipping || _lineWork > 0f);
+    private float _lineWork;
+
+    private void StepSlideDown(float dt, ref StepResult result)
     {
         result.JumpConsumed = true;
         bool jump = JumpPressed;
@@ -84,7 +131,7 @@ public partial class ParkourMotor
     private void ReleaseZip()
     {
         if (!IsOnZip) return;
-        IsOnZip = false;
+        IsOnZip = IsZipping = false;
         _zipCooldown = 0.6f;
         _holdTime = 0.12f;
         _wasOnFloor = false;

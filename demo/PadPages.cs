@@ -54,7 +54,7 @@ public static class PadPages
         (string, string)[] limbs = [("limb_left_hand", "Left hand"), ("limb_right_hand", "Right hand"), ("limb_left_leg", "Left leg"), ("limb_right_leg", "Right leg")];
         return new("Climbing and limp", "The same for every class. Limb climbing is a switch in the pause menu.",
         [
-            PadLayer.Bound("Hang", "on a ledge, bar, pole, pipe or zip line", ("forward", "Shimmy, climb, swing"), ("jump", "Climb up or leap off"), ("slide", "Let go")),
+            PadLayer.Bound("Hang", "on a ledge, bar, pole, pipe or zip line", ("forward", "Shimmy, climb, swing"), ("jump", "Climb up or leap off"), ("slide", "Let go. On a line: slide down, then let go")),
             PadLayer.Bound("Limb", "limb climbing. Hold a limb's button to place it", [("forward", "Climb, or steer the limb"), ("jump", "Spring up"), ("slide", "Let go"), .. limbs]),
             PadLayer.Bound("Limp", "while {ragdoll} is held. Hands grab what they touch", [("forward", "Steer, reach out"), ("jump", "Spread out"), ("slide", "Tuck, or pull up"), ("ragdoll", "Let go to recover"), .. limbs]),
         ]);

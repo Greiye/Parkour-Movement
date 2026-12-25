@@ -275,7 +275,7 @@ public abstract class ClassKit
     protected Combatant Ahead(float range, float degrees)
     {
         Vector3 here = Self.Body.GlobalPosition, way = Host.LookFlat;
-        if (Host.Target is { } locked && Area.Middle(locked).DistanceTo(Area.Middle(Self)) <= range + locked.Radius) return locked;
+        if (Host.Target is { } locked && GodotObject.IsInstanceValid(locked.Body) && Area.Middle(locked).DistanceTo(Area.Middle(Self)) <= range + locked.Radius) return locked;
         Combatant best = null;
         float least = Mathf.DegToRad(degrees);
         foreach (var foe in Host.Foes(range))
