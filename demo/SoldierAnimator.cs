@@ -237,7 +237,7 @@ public partial class SoldierAnimator : Node
         if (!Player.Motor.FreeToAct || classes.Striker.IsBusy || Player.Weapons.IsSwinging) return 0f;
         if (classes.Sword.Drawn) return classes.Sword.IsBusy ? 0f : 1f;
         if (classes.InCombat && classes.Kit.Prop != ParkourClasses.KitProp.None) return classes.Kit.Prop == ParkourClasses.KitProp.Staff ? 1.2f : 0.8f;
-        return (Player.Weapons.IsAiming ? 0.5f : 1f) * Player.Weapons.Current switch { ParkourWeapons.Weapon.None => 0f, ParkourWeapons.Weapon.Hammer => 1.3f, _ => 0.7f };
+        return (Player.Weapons.IsAiming ? 1f - 0.5f * Player.Weapons.FirstPerson : 1f) * Player.Weapons.Current switch { ParkourWeapons.Weapon.None => 0f, ParkourWeapons.Weapon.Hammer => 1.3f, _ => 0.7f };
     }
     private PoseInertia _inertia;
     public LedgeHands Hands { get; private set; }

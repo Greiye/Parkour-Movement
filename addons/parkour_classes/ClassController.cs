@@ -338,6 +338,7 @@ public partial class ClassController : Node
     public void Recover(float seconds) => _recover = Mathf.Max(_recover, seconds);
 
     public void StayInCombat() => _quiet = 0f;
+    public bool KeepsWeaponOut { get; set; }        // in hand even with nobody to fight, as a training dummy's is
 
     private void ToggleLock()
     {
