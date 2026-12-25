@@ -6,6 +6,7 @@ namespace ParkourMovement;
 public partial class ParkourMotor
 {
     private float _dashPace;    // speed of the dash under way
+    private bool _easedStep;    // and that it is a dodge which slows to a stop
 
     public Vector3 DashDirection => _dashDir;       // of the last dash or dodge step, world space
 
@@ -36,23 +37,26 @@ public partial class ParkourMotor
 
     private bool CanDodge(Vector3 dir) => Body.IsOnFloor() && FreeToAct && Flat(dir).LengthSquared() > 0.01f && TryStand();
 
-    // A roll covering this distance. Refused when a wall is in the way.
-    public bool TryDodgeRoll(Vector3 dir, float distance)
+    // A roll covering this distance in this time, whatever the agility. Refused when a wall is in the way.
+    public bool TryDodgeRoll(Vector3 dir, float distance, float seconds = 0.75f)
     {
         if (!CanDodge(dir)) return false;
         dir = Flat(dir).Normalized();
-        StartRoll(dir, FaceView ? Flat(-Body.GlobalBasis.Z).Normalized() : dir, distance / ScaleDuration(RollBaseDuration), Row);
+        StartRoll(dir, FaceView ? Flat(-Body.GlobalBasis.Z).Normalized() : dir, distance / seconds, Row, seconds);
         return IsRolling;
     }
 
-    // A quick step on the feet, or a charge
-    public bool TryDodgeStep(Vector3 dir, float distance, float duration)
+    public float StepDuration => _dashLength;       // of that dodge step
+
+    // A quick step on the feet, or a charge. Eased, it is quickest at first and has all but stopped by the end
+    public bool TryDodgeStep(Vector3 dir, float distance, float duration, bool eased = false)
     {
         if (!CanDodge(dir)) return false;
         _dashDir = Flat(dir).Normalized();
         _dashTimer = _dashLength = duration;
         _dashKeep = Flat(Body.Velocity).Length();
         _dashPace = _dashEnd = distance / duration;
+        _easedStep = eased;
         _magicDash = false;
         Dashed?.Invoke();
         return true;

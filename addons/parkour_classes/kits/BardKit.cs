@@ -95,7 +95,7 @@ public partial class BardKit : ClassKit
         Crescendo = Mathf.Max(0f, Crescendo - 0.8f * dt);
         Moves();
         if (Choosing) return;
-        if (Dodge("bard_dodge", wishDir, d => Host.Motor.TryDodgeRoll(d, 3f), 0.22f)) { Gain(OnBeat ? MoveGain : 0f); return; }
+        if (Dodge("bard_dodge", wishDir, DodgeRules.Roll, 0.22f)) { Gain(OnBeat ? MoveGain : 0f); return; }
         if (!CanActAnywhere) return;
         if (Crescendo >= 10f && Pressed("bard_finale")) { Finale(); return; }
         if (_known[_picked] && Crescendo >= ReplayCost && Pressed("bard_replay")) { Crescendo -= ReplayCost; Perform(_picked); Host.Recover(0.25f); return; }

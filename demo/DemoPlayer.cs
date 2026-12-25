@@ -574,6 +574,7 @@ public partial class DemoPlayer : CharacterBody3D
         if (_push != Vector3.Zero) v -= _push.Normalized() * Mathf.Clamp(v.Dot(_push.Normalized()), 0f, _push.Length());
         Classes.Sprinting = IsSprinting;
         (Classes.AimPitch, Classes.Running) = (Camera.Pitch, IsSprinting && new Vector2(v.X, v.Z).Length() > BaseRunSpeed * 0.8f);
+        Classes.StickPush = input.Length();
         Classes.Tick(dt, wishDir);
         Motor.MustCrawl = Classes.Self.Crawling;
         HoldMode();
@@ -644,7 +645,7 @@ public partial class DemoPlayer : CharacterBody3D
         if (Classes.FacesTarget)
         {
             Vector3 aim = Classes.Aim;
-            Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-aim.X, -aim.Z), LockTurnSpeed * dt), 0f);
+            Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-aim.X, -aim.Z), Mathf.Min(LockTurnSpeed, Classes.Striker.TurnRate) * dt), 0f);
         }
         else if (!Motor.IsWallJumping && !Classes.Calling) RotateY(-stick.X * StickLookSpeed.X * dt);
         if (Classes.Called is { } part && Classes.Calling)

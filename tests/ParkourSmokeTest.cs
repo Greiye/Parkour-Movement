@@ -1627,8 +1627,9 @@ public partial class ParkourSmokeTest : Node
         await Frames(20);
         Check("Slides scrape until they end", looped && metal && !sounds.IsLooping("slide_loop_metal") && heard.Contains("skid") && heard.Contains("slide_end_metal"), string.Join(", ", heard.Distinct()));
         await Tap("jump"); // up off the ground first
-        await Until(() => motor.IsRising, 5);
-        await Until(() => !motor.IsRising, 90);
+        await Until(() => motor.IsRising || motor.IsFlipping, 5);
+        await Until(() => motor.FreeToAct && _player.IsOnFloor(), 120);
+        await Frames(5);
         heard.Clear();
         Input.ActionPress("jump");
         await Frames(3);
@@ -2289,7 +2290,7 @@ public partial class ParkourSmokeTest : Node
         var target = GetNode<Target>("ParkourTest/Course/Target_1");
         for (int i = 0; i < 260 && target.IsDown; i++) await Frames(1);
         await Place(new Vector3(12f, 0.05f, 36f), rating, -Mathf.Pi / 2f);
-        await Frames(3);
+        await Until(() => _player.IsOnFloor(), 20);
         await move();
         for (int i = 0; i < 90 && !under(); i++) await Frames(1);
         // Look at the target the way a player would

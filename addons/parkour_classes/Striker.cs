@@ -5,6 +5,8 @@ using ParkourWeapons;
 
 namespace ParkourClasses;
 
+public enum StrikeHeight { High, Middle, Low }
+
 // One melee attack: it lands once, at the end of the wind-up.
 public sealed record Strike(float Range, float Arc, float Damage, float WindUp, float Recover)
 {
@@ -21,6 +23,20 @@ public sealed record Strike(float Range, float Arc, float Damage, float WindUp, 
     public string Weapon { get; init; }                 // what it is done with, for familiarity. Null teaches nothing
     public float Xp { get; init; } = 10f;               // taught by a hit
     public float Pace { get; init; } = 1f;              // set by the Striker: how much slower than written, for the unpractised
+    public float Written { get; init; } = -1f;          // likewise: the wind-up before any of that
+    public float Drag { get; init; } = 1f;              // likewise: how many times longer than written it takes
+    private readonly bool? _timed;
+    public bool Timed { get => _timed ?? Moving; init => _timed = value; }      // lasts as long as a flight or a step does, so its weight doesn't slow it
+    private readonly StrikeHeight? _height;
+    public bool Round => Across || Blade || Arc >= 1.9f;        // comes from the side, so leaning aside doesn't get out of its way
+
+    // Where it comes in, for whoever ducks it. Aimed is the part it goes for, if any
+    public StrikeHeight Height(BodyZone? aimed) => (On?[0] ?? aimed) switch
+    {
+        BodyZone.LeftLeg or BodyZone.RightLeg => StrikeHeight.Low,
+        BodyZone.Head => StrikeHeight.High,
+        _ => Clip is "leg_sweep" or "low_sweep" ? StrikeHeight.Low : Round ? StrikeHeight.High : StrikeHeight.Middle,
+    };
     public float Poise { get; init; }
     public bool NeverKills { get; init; }
     public float Slow { get; init; }                    // seconds, as in HitInfo
@@ -57,15 +73,25 @@ public partial class Striker : Node
     public event Action<Strike> Thrown;                         // at full stretch, whether or not anyone is there
     public event Action<Strike, Combatant, HitResult> Landed;   // once for each one reached
 
-    private float _time;
+    public Func<bool> StepsIn { get; set; }                     // whether the body may go into a blow just now. Null is never
+
+    // Written seconds that go by in dt: a string of slow blows is as easy to keep up as one of quick ones
+    public float InTempo(float dt) => Current == null ? dt : dt / Current.Drag;
+
+    // How fast it can still turn, radians a second
+    public float TurnRate => Current is { Timed: false } && !HasLanded && CombatTempo.Weight > 0f && _time > Current.WindUp * CombatTempo.Committed ? CombatTempo.TurnRate : float.MaxValue;
+
+    private float _time, _missed;
 
     public void Begin(Strike strike)
     {
         strike = LowBlow.Able(Fighter, strike);
         if (strike.Blade && Fighter.Sword is { Drawn: true } sword) strike = strike with { Weapon = sword.Item.Id };
+        strike = CombatTempo.Apply(strike, Fighter);
         if (strike.Weapon != null && Familiarity != null) strike = Practised(strike);
         Current = strike;
-        _time = 0f;
+        _time = _missed = 0f;
+        Fighter.Coming = (strike.Height(AimOf(strike)), strike.Round);
         HasLanded = false;
         Started?.Invoke(strike);
     }
@@ -82,7 +108,20 @@ public partial class Striker : Node
         };
     }
 
-    public void Cancel() { Current = null; Fighter.BlowIn = 0f; }
+    public void Cancel() { Current = null; Fighter.BlowIn = 0f; Fighter.Lunge = Vector3.Zero; }
+
+    private BodyZone? AimOf(Strike strike) => strike is { On: null, Whole: false } and ({ Clip: null } or { Aimed: true }) ? Aim?.Invoke(strike) : null;
+
+    // The weight goes in with it: from standing, up to full speed and back within the wind-up. Not into someone already at arm's length
+    private Vector3 StepIn()
+    {
+        if (HasLanded || Current is not { Timed: false, Damage: > 0f, Knockback: > 0f, WindUp: > 0f } || CombatTempo.Weight <= 0f || StepsIn?.Invoke() != true) return Vector3.Zero;
+        Vector3 here = Fighter.Body.GlobalPosition, way = Fighter.Facing;
+        foreach (var other in Combatant.All)
+            if (other != Fighter && other.IsAlive && (other.Body.GlobalPosition - here) is var to && Mathf.Abs(to.Y) < 1.5f && (to with { Y = 0f }).Length() < 0.6f + other.Radius && way.Dot(to) > 0f) return Vector3.Zero;
+        float t = Mathf.Clamp(_time / Current.WindUp, 0f, 1f), far = Current.Written > 0.19f ? CombatTempo.StepHeavy : CombatTempo.StepLight;
+        return way * far * 6f * t * (1f - t) / Current.WindUp;
+    }
 
     public void Tick(float dt)
     {
@@ -90,24 +129,28 @@ public partial class Striker : Node
         if (!Fighter.IsAlive || (!HasLanded && (Fighter.Stunned > 0f || Fighter.HeldBy != null))) { Cancel(); return; }
         _time += dt;
         Fighter.BlowIn = Mathf.Max(0f, HasLanded ? 0f : Current.WindUp - _time);
+        Fighter.Lunge = StepIn();
         if (!HasLanded && _time >= Current.WindUp) { HasLanded = true; Thrown?.Invoke(Current); Land(Current); }
         // Landing may itself have begun something new, or cancelled this one
-        if (Current != null && HasLanded && _time >= Current.WindUp + Current.Recover) Cancel();
+        if (Current != null && HasLanded && _time >= Current.WindUp + Current.Recover + _missed) Cancel();
     }
 
     private void Land(Strike strike)
     {
         bool hurt = false, hands = strike is { On: null, Whole: false } and ({ Clip: null } or { Aimed: true });
         strike.OnSwing?.Invoke();
+        var (height, round) = Fighter.Coming;
+        int reached = 0;
         foreach (var target in Reached(strike))
         {
+            reached++;
             Vector3 way = target.Body.GlobalPosition - Fighter.Body.GlobalPosition;
             float health = target.Health;
             var result = target.Take(new HitInfo
             {
                 Source = Fighter, Direction = new Vector3(way.X, 0f, way.Z).Normalized(), Damage = strike.Damage * (hands ? Fighter.Wounds.Force : 1f), Knockback = strike.Knockback,
                 Stun = strike.Stun, BackstabMult = strike.BackstabMult, Unblockable = strike.Unblockable,
-                Poise = strike.Poise, NeverKills = strike.NeverKills, Slow = strike.Slow, Root = strike.Root, Burn = strike.Burn, Floor = strike.Floor, Drain = strike.Drain, Recover = strike.Recover,
+                Poise = strike.Poise, NeverKills = strike.NeverKills, Slow = strike.Slow, Root = strike.Root, Burn = strike.Burn, Floor = strike.Floor, Drain = strike.Drain, Recover = strike.Recover, Height = height, Round = round,
                 On = strike.On, At = hands && Aim != null ? target.PointOn(Aim(strike)) : null, Cuts = strike.Blade,
                 Along = strike.Blade ? Fighter.Body.GlobalBasis.X * (strike.Left ? 1f : -1f) + Vector3.Down * 0.6f : null,
             });
@@ -115,6 +158,7 @@ public partial class Striker : Node
             Landed?.Invoke(strike, target, result);
             if (result == HitResult.Hit) strike.OnHit?.Invoke(target);
         }
+        if (reached == 0 && strike is { Timed: false, Damage: > 0f, Range: > 0f } && CombatTempo.Weight > 0f) _missed = strike.Recover * (CombatTempo.Miss - 1f);
         Prop.Swept(Fighter, strike);
         Familiarity?.Earn(strike.Weapon, strike.Xp, hurt);
     }

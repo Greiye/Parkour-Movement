@@ -96,8 +96,8 @@ public class ShieldbearerKit : ClassKit
 
     public override void Tick(float dt, Vector3 wishDir)
     {
-        if (_chainLeft > 0f && (_chainLeft -= dt) <= 0f) _chain = 0;
-        if (Dodge("shield_roll", wishDir, d => Host.Motor.TryDodgeRoll(d, 3.5f), 0.24f)) { _charging = 0f; IsRaised = false; return; }
+        if (_chainLeft > 0f && (_chainLeft -= InTempo(dt)) <= 0f) _chain = 0;
+        if (Dodge("shield_roll", wishDir, DodgeRules.Roll, 0.24f)) { _charging = 0f; IsRaised = false; return; }
         Charging(dt);
         Raise(dt);
         if (Thrown is { IsReturning: false } && Pressed("shield_throw")) Recall();
@@ -199,7 +199,6 @@ public class ShieldbearerKit : ClassKit
 
     private void Charge()
     {
-        if (!Self.CanSpend(ChargeCost)) { Self.Spend(ChargeCost); return; }
         var foe = Ahead(ChargeDistance + 1f, 35f);
         if (!Self.Body.IsOnFloor()) _charging = FlyAt(foe, 11f, ChargeDistance) + 0.1f;
         else if (Host.Motor.TryDodgeStep(foe != null ? foe.Body.GlobalPosition - Self.Body.GlobalPosition : Self.Facing, ChargeDistance, ChargeTime)) _charging = ChargeTime;

@@ -108,13 +108,21 @@ public partial class Sword : Node
     {
         if (!Fighter.Spend(work.Stamina)) return false;
         (_from, _for, _work, _feint) = (from, Steering ? null : Called?.Part, work, false);
-        _pace = work.Pace * (Familiarity?.Time(Item.Id) ?? 1f) / CharacterStats.Scale(Fighter.Stats.Strength, 0.8f, 1.25f);
+        _pace = work.Pace * (Familiarity?.Time(Item.Id) ?? 1f) / CharacterStats.Scale(Fighter.Stats.Strength, 0.9f, 1.1f) * (Fighter.Tired ? CombatTempo.Tired : 1f);
+        Fighter.Coming = from == Vector2.Zero || Mathf.Abs(from.Y) > Mathf.Abs(from.X) ? (Low ? StrikeHeight.Low : StrikeHeight.Middle, false) : (Low ? StrikeHeight.Low : StrikeHeight.High, true);
         _queued = _hurt = false;
         _struck.Clear();
         _start = Pose;
-        Enter(SwordState.WindUp, WindUpTime * _pace);
+        Enter(SwordState.WindUp, WindUpNow * _pace);
         return true;
     }
+
+    // Seconds, with the weight of combat on them
+    private float WindUpNow => CombatTempo.Sword(WindUpTime, 0.147f, Fighter);
+    private float SwingNow => CombatTempo.Sword(SwingTime, 0.053f, Fighter);
+    private float RecoverNow => CombatTempo.Sword(RecoverTime, 0.207f, Fighter);
+    public float CutsIn => State == SwordState.WindUp ? _length - _time + SwingNow * _pace * 0.5f : 0f;
+    private bool Low => _for is BodyZone.LeftLeg or BodyZone.RightLeg;
 
     private void Heave() => _bind.Lean += (_bind.A == this ? 0.14f : -0.14f) * Fighter.Stats.Grip;
 
@@ -165,14 +173,14 @@ public partial class Sword : Node
 
         _time += dt;
         float t = Mathf.Clamp(_time / Mathf.Max(_length, 0.001f), 0f, 1f);
-        Fighter.BlowIn = State == SwordState.WindUp ? _length - _time + SwingTime * _pace * 0.4f : 0f;
+        Fighter.BlowIn = State == SwordState.WindUp ? _length - _time + SwingNow * _pace * 0.4f : 0f;
         switch (State)
         {
             case SwordState.WindUp:
                 Pose = _start.InterpolateWith(BladePose.Cut(_from, 0f), Mathf.SmoothStep(0f, 1f, t));
                 if (t < 1f) break;
                 if (_feint) { CallOff(); break; }
-                Enter(SwordState.Swing, SwingTime * _pace);
+                Enter(SwordState.Swing, SwingNow * _pace);
                 Clear();
                 Swung?.Invoke(_from == Vector2.Zero);
                 break;
@@ -180,7 +188,7 @@ public partial class Sword : Node
                 float was = Mathf.Clamp((_time - dt) / _length, 0f, 1f);
                 Sweep(was, t, dt);
                 if (State != SwordState.Swing || t < 1f) break;
-                Finish(-_from.LimitLength(0.9f), RecoverTime * _pace);
+                Finish(-_from.LimitLength(0.9f), RecoverNow * _pace);
                 break;
             case SwordState.Bounce:
                 Pose = BladePose.Cut(_from, Mathf.Max(0f, _bounced - 0.45f * Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, t * 2.5f))));
@@ -277,7 +285,7 @@ public partial class Sword : Node
 
     private HitInfo Blow(Combatant foe) => new()
     {
-        Source = Fighter, Direction = ((foe.Body.GlobalPosition - Fighter.Body.GlobalPosition) with { Y = 0f }).Normalized(), Swept = true, Poise = _work.Poise, Recover = RecoverTime * _pace,
+        Source = Fighter, Direction = ((foe.Body.GlobalPosition - Fighter.Body.GlobalPosition) with { Y = 0f }).Normalized(), Swept = true, Poise = _work.Poise, Recover = RecoverNow * _pace, Height = Fighter.Coming.Height, Round = Fighter.Coming.Round,
         Damage = (_from == Vector2.Zero ? ThrustDamage : Damage) * _work.Damage * Fighter.Wounds.Force * (Familiarity?.Damage(Item.Id) ?? 1f), Knockback = Knockback * _work.Knockback, Stun = 0.15f, BackstabMult = _from == Vector2.Zero ? 2f : 1f,
     };
 

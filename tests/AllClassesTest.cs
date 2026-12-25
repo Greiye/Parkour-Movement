@@ -137,7 +137,7 @@ public partial class AllClassesTest : Node
 
         await Face(Vector3.Forward * 1.1f, DummyMode.Attack);
         await Until(() => _foe.Striker.IsBusy, 200);
-        await Frames(25);
+        await Until(() => Foe.BlowIn < 0.12f, 60);
         await Tap("monk_parry");
         await Until(() => kit.Opening, 20);
         Check("Parry opens them up", kit.Opening && Self.Health == Self.MaxHealth, $"{kit.Label(PadSlot.X)}, health {Self.Health}");
@@ -146,9 +146,12 @@ public partial class AllClassesTest : Node
         Check("Elbow out of a parry", Dealt > before + 7f, $"{Dealt - before}");
 
         await Face(Vector3.Forward * 1.1f, DummyMode.Attack);
-        await Until(() => _foe.Striker.IsBusy, 200);
-        await Frames(27);
+        await Until(() => Foe.BlowIn > 0f, 200);
+        await Until(() => Foe.BlowIn < 0.12f, 60);
+        Hold("left");
         await Tap("monk_slip");
+        await Frames(3);
+        Free();
         await Until(() => kit.Opening, 20);
         Check("Slip opens them up", kit.Opening && Self.Health == Self.MaxHealth, $"health {Self.Health}");
 
@@ -298,7 +301,7 @@ public partial class AllClassesTest : Node
 
         await Face(Vector3.Forward * 1.1f, DummyMode.Attack);
         await Until(() => _foe.Striker.IsBusy, 200);
-        await Frames(25);
+        await Until(() => Foe.BlowIn < 0.12f, 60);
         await Tap("monk_parry");
         await Until(() => kit.Countering, 20);
         Check("Block opens the counter", kit.Countering && Self.Health == Self.MaxHealth, $"{kit.Label(PadSlot.Y)}, health {Self.Health}");
@@ -396,7 +399,7 @@ public partial class AllClassesTest : Node
         await Press("monk_kick", 5);
         bool flowed = Classes.Striker.Current?.Clip?.StartsWith("low_sweep") == true;
         await Frames(60);
-        await Press("monk_left", 16);
+        await Press("monk_left", 8);
         var same = Classes.Striker.Current;
         await Press("monk_left", 2);
         Check("Runs into another kick, not into the same", flowed && Classes.Striker.Current == same, $"{flowed}, {same?.Clip}");
@@ -482,7 +485,9 @@ public partial class AllClassesTest : Node
 
         await Face(Vector3.Forward * 1.6f);
         Vector3 from = _player.GlobalPosition;
+        Hold("backward");
         await Press("gym_flip", 50);
+        Free();
         Check("Flip dodge goes back", _player.GlobalPosition.Z > from.Z + 1.2f, $"{_player.GlobalPosition.Z - from.Z:0.0} m");
 
         // Different moves add up, the same one again costs
@@ -525,7 +530,9 @@ public partial class AllClassesTest : Node
         {
             await Until(() => Classes.CanAct && Motor.FreeToAct, 120);
             int had = kit.Routine.Count;
+            if (action == "gym_flip") Hold("backward");
             await Press(action, 4);
+            Free();
             Check($"{action} with no one near", kit.Routine.Count != had, string.Join(", ", kit.Routine));
         }
     }
@@ -638,7 +645,7 @@ public partial class AllClassesTest : Node
         Check("Puts it down", hands.Held == null && Whole(chair), $"{chair.GlobalPosition - Open}");
 
         chair = await With(PropKind.Chair, 1.6f);
-        await Press("brawl_haymaker", 60);
+        await Press("brawl_haymaker", 28);
         Check("Smashes it over them", Dealt > 28f && !Whole(chair) && Foe.Floored > 0f, $"{Dealt}, floored {Foe.Floored:0.0}");
 
         foreach (var kind in new[] { PropKind.Bottle, PropKind.Stool, PropKind.Barrel })
@@ -1317,7 +1324,9 @@ public partial class AllClassesTest : Node
 
     private static void Hold(string action) => Mixed.Press(action);
     private static void Free() { foreach (var a in InputMap.GetActions()) if (!a.ToString().StartsWith("ui_")) Mixed.Release(a); }
-    private async Task Press(string action, int then) { await Tap(action); await Frames(then); }
+    private async Task Press(string action, int then) { await Tap(action); await Beats(then); }
+    // As many written frames as that: while a blow is under way they go by as slowly as it does
+    private async Task Beats(int n) { for (float gone = 0f; gone < n; gone += Classes.Striker.InTempo(1f)) await Frames(1); }
     private async Task Tap(string action) { Mixed.Press(action); await Frames(1); Mixed.Release(action); }
     private async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
     private async Task<bool> Until(Func<bool> done, int frames) { for (int i = 0; i < frames && !done(); i++) await Frames(1); return done(); }

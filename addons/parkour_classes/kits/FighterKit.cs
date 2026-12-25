@@ -97,8 +97,8 @@ public class FighterKit : ClassKit
 
     public override void Tick(float dt, Vector3 wishDir)
     {
-        if (_chainLeft > 0f && (_chainLeft -= dt) <= 0f) _chain = 0;
-        if (Dodge("fighter_dodge", wishDir, d => Host.Motor.TryDodgeRoll(d, 3.5f), 0.24f)) return;
+        if (_chainLeft > 0f && (_chainLeft -= InTempo(dt)) <= 0f) _chain = 0;
+        if (Dodge("fighter_dodge", wishDir, DodgeRules.Roll, 0.24f)) return;
         Self.Guarding = Held("fighter_palette2") && !Palette && Host.CanAct;
         if (Weapons != null && Leads)
         {

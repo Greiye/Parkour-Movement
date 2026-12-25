@@ -107,12 +107,12 @@ public partial class BrawlerKit : ClassKit
     public override void Tick(float dt, Vector3 wishDir)
     {
         _hold.EscapeTime = Host.EscapeTime;
-        if (_stringLeft > 0f && (_stringLeft -= dt) <= 0f) _swings = 0;
+        if (_stringLeft > 0f && (_stringLeft -= InTempo(dt)) <= 0f) _swings = 0;
         Self.Armour = _rush > 0f || Striker is { IsBusy: true, HasLanded: false } ? 12f : 0f;
         Follow(dt);
         if (Holding) { WhileHolding(wishDir); return; }
         if (_rush > 0f) { Rushing(dt); return; }
-        if (Dodge("brawl_dodge", wishDir, d => Host.Motor.TryDodgeRoll(d, 3.5f), 0.24f)) return;
+        if (Dodge("brawl_dodge", wishDir, DodgeRules.Roll, 0.24f)) return;
         if (Armed != null) { WhileArmed(); return; }
         if (InMotion && CanActAnywhere)
         {
@@ -193,10 +193,10 @@ public partial class BrawlerKit : ClassKit
         motor.Launch((Self.Body.Velocity with { Y = 0f }) * 0.8f + Vector3.Up * 2f);     // up with it, or it would be dropped lying down
         motor.TryStand();
     }
-    private void SwingProp() { if (Self.Stamina >= 5f && Props.Swing()) Self.Spend(5f); }
-    private void SmashProp() { if (Self.Stamina >= 12f && Props.Swing(over: true)) Self.Spend(12f); }
-    private void ThrowProp() { if (Self.Stamina >= 9f && Props.Throw()) Self.Spend(9f); }
-    private void SlamProp() { if (Self.Stamina >= 12f && Props.Throw(Self.Body.GlobalPosition + Self.Facing * 1.2f)) Self.Spend(12f); }
+    private void SwingProp() { if (Props.Swing()) Self.Spend(5f); }
+    private void SmashProp() { if (Props.Swing(over: true)) Self.Spend(12f); }
+    private void ThrowProp() { if (Props.Throw()) Self.Spend(9f); }
+    private void SlamProp() { if (Props.Throw(Self.Body.GlobalPosition + Self.Facing * 1.2f)) Self.Spend(12f); }
 
     // Whatever it stops, it takes itself
     private bool Hidden(HitInfo hit)
@@ -254,7 +254,7 @@ public partial class BrawlerKit : ClassKit
     {
         if (!Self.Spend(16f) || !Host.Motor.TryDodgeStep(Self.Facing, RushFar, RushTime)) return;
         (_rush, _rushWay, _caught) = (RushTime, Self.Facing, null);
-        Striker.Begin(new Strike(0f, 0f, 0f, RushTime, 0.2f) { Clip = "shoulder_rush", Whole = true });     // only the look of it. Rushing decides who it hits
+        Striker.Begin(new Strike(0f, 0f, 0f, RushTime, 0.2f) { Timed = true, Clip = "shoulder_rush", Whole = true });     // only the look of it. Rushing decides who it hits
     }
 
     private void Rushing(float dt)
@@ -306,7 +306,7 @@ public partial class BrawlerKit : ClassKit
         float time = FlyAt(foe, 11f, 4f);
         CombatFx.Burst(Self.Body.GetParent(), Host.Chest - off * 0.6f + Vector3.Down * 0.5f, CombatFx.Stone, 10, 2f, 0.07f, off);
         Host.Sound("body_fall", Host.Chest, -6f, 1.4f);
-        Striker.Begin(OffWall with { WindUp = time, Only = foe, Arc = foe != null ? 7f : OffWall.Arc, OnHit = Send });
+        Striker.Begin(OffWall with { WindUp = time, Timed = true, Only = foe, Arc = foe != null ? 7f : OffWall.Arc, OnHit = Send });
     }
 
     // Out of a parkour move, at whoever is ahead
@@ -320,7 +320,7 @@ public partial class BrawlerKit : ClassKit
         var foe = Ahead(5f, 60f);
         float time = FlyAt(foe, Mathf.Max(Speed, 9f), 4f);
         Host.Motor.TryStand();      // up from a slide
-        Striker.Begin(strike with { WindUp = time, Only = foe, Arc = foe != null ? 7f : strike.Arc });
+        Striker.Begin(strike with { WindUp = time, Timed = true, Only = foe, Arc = foe != null ? 7f : strike.Arc });
     }
 
     // Whoever stands at the edge above goes over it

@@ -61,11 +61,11 @@ public class StaffFighterKit : ClassKit, IStaffUser
     public override void Tick(float dt, Vector3 wishDir)
     {
         Staff.Tick(dt);
-        if (_sweepsLeft > 0f && (_sweepsLeft -= dt) <= 0f) _sweeps = 0;
+        if (_sweepsLeft > 0f && (_sweepsLeft -= InTempo(dt)) <= 0f) _sweeps = 0;
         Block();
         if (Vault(dt, wishDir)) return;
         if (Airborne && Pressed("staff_dodge")) { Host.Say("Roll from the ground"); return; }
-        if (Dodge("staff_dodge", wishDir, d => Host.Motor.TryDodgeRoll(d, 3.5f), 0.24f)) return;
+        if (Dodge("staff_dodge", wishDir, DodgeRules.Roll, 0.24f)) return;
         if (!Host.CanAct) return;
         if (Pressed("staff_sweep")) Sweep();
         else if (Pressed("staff_smash")) { if (Airborne) DropSmash(); else Smash(); }
@@ -136,7 +136,6 @@ public class StaffFighterKit : ClassKit, IStaffUser
 
     private void VaultKick()
     {
-        if (!Self.CanSpend(10f)) { Swing(null, 10f); return; }
         float force = Mathf.Clamp(Speed / 7f, 0.8f, 1.4f), time = FlyAt(Ahead(6f, 40f), 9.5f, 3.5f);
         Swing(new Strike(1.8f, 1.8f, 14f * force, time, 0.25f) { Poise = 16f * force, Knockback = 6f, Clip = "flying_kick", Moving = true }, 10f);
         Host.Sound("swing", Host.Chest, -4f, 0.9f);
@@ -195,7 +194,6 @@ public class StaffFighterKit : ClassKit, IStaffUser
         bool moving = !Host.Motor.FreeToAct || Airborne;
         string why = moving && !VaultFromMoves ? "Only from the ground" : Airborne && Ground > 1.2f + Patience * Mathf.Max(3f, -Self.Body.Velocity.Y) ? "Too high to plant the staff" : "";
         if (why != "") { Host.Say(why); return false; }
-        if (!Self.CanSpend(VaultCost)) { Self.Spend(VaultCost); return false; }
         Host.Sound("swing", Host.Chest, -10f, 0.8f);
         return true;
     }

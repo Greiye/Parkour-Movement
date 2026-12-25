@@ -86,7 +86,7 @@ public partial class LuchadorKit : ClassKit
         _splash.Tick(dt);
         _moonsault.Tick(dt);
 
-        if (Dodge("lucha_tumble", wishDir, d => Host.Motor.TryDodgeRoll(d, 3.5f), 0.24f)) return;
+        if (Dodge("lucha_tumble", wishDir, DodgeRules.Roll, 0.24f)) return;
         if (Spring(wishDir) || !CanActAnywhere) return;
         if (Splash() || Plancha() || Moonsault(wishDir) || !Host.CanAct) return;
         if (Rana() || Dropkick()) return;

@@ -16,7 +16,7 @@ public static class MoveList
         new("Ground", "Crouch", null, "{slide} while standing or walking"),
         new("Ground", "Prone", null, "Hold {slide}, or {prone}. {slide} rises to a crouch, {jump} stands up"),
         new("Ground", "Lie on your back", null, "{dash} while prone rolls over, and back again. You can aim, shoot and throw from there"),
-        new("Ground", "Slide", Maneuver.Slide, "{slide} at a run or faster. It ends prone; {jump} out of it stays up"),
+        new("Ground", "Slide", Maneuver.Slide, "{slide} at a run or faster. It ends lying face up; {jump} out of it stays up"),
         new("Ground", "Slide-hop", Maneuver.Slide, "{jump} out of a slide keeps the speed. {slide} again as you land adds to it"),
         new("Ground", "Landing roll", Maneuver.Roll, "Automatic when landing from a height"),
         new("Ground", "Back and side rolls", Maneuver.Roll, "Automatic when you fall backward or sideways: steer that way in the air"),

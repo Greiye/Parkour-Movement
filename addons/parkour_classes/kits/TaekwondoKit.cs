@@ -47,7 +47,7 @@ public class TaekwondoKit : MonkKit
     public override string SheetNote => "High kicks hit hardest and pass over the crouched, low ones slow, middle ones break balance.";
     public override string Status => $"{Heights[_height]} kicks{(Chambered ? "   CHAMBERED" : "")}{(Opening ? "   OPENING" : "")}";
 
-    protected override (float, float, float, float) SlipStep(Vector3 wishDir) => Mathf.Abs(wishDir.Dot(Self.Facing)) > 0.6f ? (3.75f, 0.24f, 0.2f, 0.5f) : (2f, 0.16f, 0.18f, 0.45f);
+    protected override (float, float, float, float) SlipStep(Vector3 wishDir) => (DodgeRules.Step.Distance, DodgeRules.Step.Time, 0.2f, DodgeRules.Cooldown);
 
     private bool CanLeap => Toward > 0.5f && Ahead(Round.Range * 0.75f, 80f) == null;  // with room for it
 

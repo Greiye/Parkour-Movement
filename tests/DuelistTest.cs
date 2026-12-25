@@ -77,7 +77,7 @@ public partial class DuelistTest : Node
         bool up = Mine.Steering && Mine.Spot.X > 0.5f;
         await Frames(12);
         Free();
-        Check("It steps with the blade still up", up && Mathf.Abs(_player.GlobalPosition.X - from) > 1.2f, $"steering {up}, {_player.GlobalPosition.X - from} m");
+        Check("It steps with the blade still up", up && Mathf.Abs(_player.GlobalPosition.X - from) > 0.7f, $"steering {up}, {_player.GlobalPosition.X - from} m");
     }
 
     private async Task Lunges()
@@ -241,7 +241,7 @@ public partial class DuelistTest : Node
         await Frames(5);
         Check("The sword can be put away", !Mine.Drawn && Classes.InCombat && Kit.Label(PadSlot.X) == "Punch", Kit.Label(PadSlot.X));
         await Tap("duel_cut");
-        await Frames(25);
+        await Frames(45);
         float punch = Dealt;
         await Tap("duel_lunge");
         await Frames(40);

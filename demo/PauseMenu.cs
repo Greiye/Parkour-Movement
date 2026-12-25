@@ -177,6 +177,7 @@ public partial class PauseMenu : CanvasLayer
         Toggle(combat, "Aim at body parts with small stick movements", () => Player.Classes.CalledShots, on => Player.Classes.CalledShots = on);
         Toggle(combat, "Aim sway", () => Player.Camera.AimSway, on => Player.Camera.AimSway = on);
         AddFamiliarity(combat);
+        Slide(combat, () => $"Combat weight: {(CombatTempo.Weight <= 0f ? "none, as quick as it gets" : $"{CombatTempo.Weight:0.0}")}", 0, 2.5, 0.1, () => CombatTempo.Weight, v => CombatTempo.Weight = (float)v);
         Slide(combat, () => $"Staff vault height: {StaffFighterKit.VaultHeight:0.0} m", 1, 6, 0.25, () => StaffFighterKit.VaultHeight, v => StaffFighterKit.VaultHeight = (float)v);
         Slide(combat, () => $"Staff vault speed: {StaffFighterKit.VaultDistance * 100f:0}%", 25, 200, 5, () => Mathf.Round(StaffFighterKit.VaultDistance * 100f), v => StaffFighterKit.VaultDistance = (float)v / 100f);
         Toggle(combat, "Staff vaults out of parkour moves", () => StaffFighterKit.VaultFromMoves, on => StaffFighterKit.VaultFromMoves = on);

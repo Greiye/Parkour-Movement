@@ -65,7 +65,7 @@ public class MonkKit : ClassKit
 
     public override PadLayer[] Sheet { get; } =
     [
-        PadLayer.Of("", "In combat", (PadSlot.X, "Left hand"), (PadSlot.Y, "Right hand"), (PadSlot.B, "Front kick. Forward: push kick. Back: sweep. Sideways: cartwheel kick"), (PadSlot.RB, "Slip toward the stick, weave without it"),
+        PadLayer.Of("", "In combat", (PadSlot.X, "Left hand"), (PadSlot.Y, "Right hand"), (PadSlot.B, "Front kick. Forward: push kick. Back: sweep. Sideways: cartwheel kick"), (PadSlot.RB, "Slip toward the stick"),
             (PadSlot.LT, "Parry"), (PadSlot.RT, "Power (hold). In a parkour move: kick"), (PadSlot.LB, "Iron stance or flow stance")),
         PadLayer.Of("!", "after a slip or a parry", (PadSlot.X, "Elbow"), (PadSlot.Y, "Knee"), (PadSlot.B, "Palm")),
     ];
@@ -107,7 +107,7 @@ public class MonkKit : ClassKit
     {
         _opening = Mathf.Max(0f, _opening - dt);
         _slipping = Mathf.Max(0f, _slipping - dt);
-        if (_stringLeft > 0f && (_stringLeft -= dt) <= 0f) _string = "";
+        if (_stringLeft > 0f && (_stringLeft -= InTempo(dt)) <= 0f) _string = "";
         if (_parry > 0f && (_parry -= dt) <= 0f) { Self.Spend(8f); Host.Recover(ParryMiss); }
         Self.Armour = Armoured ? 15f : 0f;
         Bounce(dt);
@@ -143,14 +143,16 @@ public class MonkKit : ClassKit
         return true;
     }
 
-    protected virtual (float Distance, float Time, float Untouchable, float Wait) SlipStep(Vector3 wishDir) => (2f, 0.14f, 0.2f, 0.4f);
+    protected virtual (float Distance, float Time, float Untouchable, float Wait) SlipStep(Vector3 wishDir) => (DodgeRules.Slip.Distance, DodgeRules.Slip.Time, 0.2f, DodgeRules.Cooldown);
 
     private bool Slip(Vector3 wishDir)
     {
         if (!CanDefend || Iron || !Host.CanDodge || !Ready("slip") || !Pressed("monk_slip")) return false;
+        if (AvoidOnTheSpot(wishDir)) { Cool("slip", DodgeRules.AvoidWait); return true; }
+        Host.Strain();
         var (distance, time, untouchable, wait) = SlipStep(wishDir);
         bool step = wishDir.LengthSquared() > 0.01f;
-        if (step && !Host.Motor.TryDodgeStep(wishDir, distance, time)) return false;
+        if (step && !Go(new(distance, time), wishDir)) return false;
         if (!Self.Spend(SlipCost)) return false;
         Striker.Cancel();
         Self.Guarding = false;
@@ -179,7 +181,7 @@ public class MonkKit : ClassKit
         }
         if (y && Power && Staggered() is { } victim) { Finish(victim); return; }
         float lean = wishDir.Dot(Self.Facing);
-        if (b && Mathf.Abs(wishDir.Dot(Self.Body.GlobalBasis.X)) > 0.8f && Self.Stamina >= 10f && CartwheelKick(wishDir)) { Self.Spend(10f); _string = ""; return; }
+        if (b && Mathf.Abs(wishDir.Dot(Self.Body.GlobalBasis.X)) > 0.8f && CartwheelKick(wishDir)) { Self.Spend(10f); _string = ""; return; }
         var strike = x ? LeftHand : y ? RightHand : lean > 0.5f ? PushKick : lean < -0.5f ? Sweep with { OnHit = Trip } : FrontKick;
         Throw(Stringed(strike, x ? 'X' : y ? 'Y' : 'B'), x ? 4f : y ? 6f : 10f, Power);
     }

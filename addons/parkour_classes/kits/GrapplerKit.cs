@@ -92,7 +92,7 @@ public partial class GrapplerKit : ClassKit, IHolds
         Hold.EscapeTime = Host.EscapeTime;
         if (Holding) { WhileHolding(dt, wishDir); return; }
         if (_elbow) { Dropping(dt); return; }
-        if (Dodge("grap_dodge", wishDir, d => Host.Motor.TryDodgeRoll(d, 3.5f), 0.24f)) { _dodged = OffDodge; return; }
+        if (Dodge("grap_dodge", wishDir, DodgeRules.Roll, 0.24f)) { _dodged = OffDodge; return; }
         if (Host.CanAct) _dodged = Mathf.Max(0f, _dodged - dt);
         Self.Guarding = Held("grap_guard_pin") && Host.CanAct;
         if (!Host.CanAct || Self.Guarding) return;
@@ -115,7 +115,7 @@ public partial class GrapplerKit : ClassKit, IHolds
         else if (Pressed("grap_palm")) Striker.Begin(Palm);
         else if (Self.Body.IsOnFloor() && Pressed("grap_charge") && Self.Spend(15f))
         {
-            Host.Motor.TryDodgeStep(Host.Aim, 3f, 0.16f);
+            Go(DodgeRules.Charge, Host.Aim);
             Striker.Begin(Charge);
         }
     }

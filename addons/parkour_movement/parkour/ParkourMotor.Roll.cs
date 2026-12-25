@@ -20,7 +20,9 @@ public partial class ParkourMotor
     public bool IsRolling { get; private set; }
     public RollKind Roll { get; private set; }
     public Vector3 RollFacing { get; private set; }             // the way the character looks; a back or side roll doesn't travel that way
-    public float RollProgress => IsRolling ? Mathf.Clamp(1f - _rollTimer / ScaleDuration(RollBaseDuration), 0f, 1f) : 0f;
+    public float RollProgress => IsRolling ? Mathf.Clamp(1f - _rollTimer / RollDuration, 0f, 1f) : 0f;
+
+    public float RollDuration { get; private set; } = 0.6f;     // of this roll, or the last
 
     private float _rollTimer;
     private float _rollAirTime;
@@ -40,7 +42,7 @@ public partial class ParkourMotor
 
     private bool RoomToRoll(Vector3 dir) => !Hit(Body.GlobalPosition + Vector3.Up * ChestHeight, dir, 1.2f, out _);
 
-    private void StartRoll(Vector3 dir, Vector3 facing, float speed, AgilityRow row)
+    private void StartRoll(Vector3 dir, Vector3 facing, float speed, AgilityRow row, float seconds = 0f)
     {
         if (!RoomToRoll(dir)) return; // land normally
         float ahead = dir.Dot(facing);
@@ -50,9 +52,9 @@ public partial class ParkourMotor
         else (Roll, RollFacing) = (RollKind.Forward, dir);
 
         IsRolling = true;
-        _rollTimer = ScaleDuration(RollBaseDuration);
+        _rollTimer = RollDuration = seconds > 0f ? seconds : ScaleDuration(RollBaseDuration);
         _rollAirTime = 0f;
-        _rollVelocity = dir * (Mathf.Max(speed, RollSpeed * row.MoveSpeed) + _lastFallSpeed * row.RollMomentum) / CadenceScale;   // slower roll, same distance
+        _rollVelocity = seconds > 0f ? dir * speed : dir * (Mathf.Max(speed, RollSpeed * row.MoveSpeed) + _lastFallSpeed * row.RollMomentum) / CadenceScale;   // slower roll, same distance
         _jumpLock = 0f;
         _dashTimer = 0f;
         Rolled?.Invoke();

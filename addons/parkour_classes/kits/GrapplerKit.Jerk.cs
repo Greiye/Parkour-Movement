@@ -52,7 +52,7 @@ public partial class GrapplerKit
             if (Holding || _elbow || !Host.CanAct || Self.Guarding) return null;
             if (High) return InGrasp(Grab, AimedPart);
             if (_dodged > 0f) return InGrasp(RockBottom, BodyPart.Torso);
-            if (Host.Running && Self.Body.IsOnFloor()) return Self.CanSpend(TackleCost) ? InGrasp(RunningTackle, BodyPart.Torso) : null;
+            if (Host.Running && Self.Body.IsOnFloor()) return InGrasp(RunningTackle, BodyPart.Torso);
             if (Downed() is { } down) return (down, AimedPart == BodyPart.Ankles ? BodyPart.Ankles : BodyPart.Torso);
             return InGrasp(Grab, AimedPart);
         }

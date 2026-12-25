@@ -238,10 +238,12 @@ public partial class BodyPartTest : Node
         Self.Take(new HitInfo { Damage = 8f, At = Self.PointOn(BodyZone.Torso), Cuts = true });
         Wounds.Roll = () => Never;
         float after = Self.Health;
+        _player.HealsTo = 1f;       // else it would stay as it is
         await Frames(500);
         bool drained = Self.Health < after - 3f && Self.Wounds.Bleeding;
         float low = Self.Health;
         await Frames(1300);
+        _player.HealsTo = 1f / 3f;
         Check("Bleeding drains and holds healing back", drained && !Self.Wounds.Bleeding && Self.Health > low + 1f, $"{after:0.0}, {low:0.0}, then {Self.Health:0.0}");
 
         Self.Wounds.Take(60f, [BodyZone.LeftLeg], false, false);

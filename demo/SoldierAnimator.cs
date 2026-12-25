@@ -63,7 +63,7 @@ public partial class SoldierAnimator : Node
         motor.MantleEnded += () => { _lock = 0f; _wasAirborne = false; _airTime = 0f; };
         motor.Rolled += () =>
         {
-            float time = motor.ScaleDuration(motor.RollBaseDuration);
+            float time = motor.RollDuration;
             if (motor.Roll == RollKind.Forward) OneShot("forward_roll", 0f, 0.99f, time);
             else if (motor.Roll == RollKind.Back) OneShot("back_roll", 0f, 0.99f, time);
             else { Play("crouch_idle", 1f, 0.1f); _lock = time; }
@@ -189,7 +189,7 @@ public partial class SoldierAnimator : Node
     private void StepOff(ParkourMotor motor)
     {
         Vector3 way = Player.GlobalBasis.Inverse() * motor.DashDirection;
-        float time = Mathf.Max(motor.ScaleDuration(0.4f), 0.32f);
+        float time = Mathf.Max(motor.StepDuration * 1.1f, 0.32f);
         if (Player.Classes is { KitHasButtons: true, Kit.StepClip: "" }) return;
         if (Player.Classes is { KitHasButtons: true, Kit.StepClip: { } own }) OneShot(own + (way.X < 0f ? "_left" : "_right"), 0f, 0.99f, time * 1.2f);
         else if (!FacesView || way.Z < -0.75f) OneShot("dash", 0.35f, 1.1f, motor.ScaleDuration(0.4f));

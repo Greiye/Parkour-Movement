@@ -127,7 +127,7 @@ public partial class ClassSmokeTest : Node
         dealt = await Deal(plain with { Unblockable = true }, setUp: f => f.Guarding = true);
         Check("Unblockable goes through guard", dealt == 20f, $"{dealt}");
         await Deal(plain, setUp: f => { f.Guarding = true; f.Stamina = 10f; });
-        Check("Guard break", foe.Combatant.Stunned > 0.7f && !foe.Combatant.Guarding, $"stunned {foe.Combatant.Stunned:0.00} s");
+        Check("Guard break", foe.Combatant.Stunned > 0.5f && !foe.Combatant.Guarding, $"stunned {foe.Combatant.Stunned:0.00} s");
         dealt = await Deal(plain with { Damage = 9f, BackstabMult = 2f }, yaw: 0f);
         Check("Backstab doubles", dealt == 18f, $"{dealt}");
         dealt = await Deal(plain with { Damage = 9f, BackstabMult = 2f });
@@ -156,7 +156,7 @@ public partial class ClassSmokeTest : Node
 
         me.Combatant.Restore();
         me.Combatant.Stamina = 12f;
-        Check("Spend stops at zero", me.Combatant.Spend(20f) && me.Combatant.Stamina == 0f && !me.Combatant.Spend(20f), "from 12");
+        Check("Spend stops at zero", me.Combatant.Spend(20f) && me.Combatant.Stamina == 0f && !me.Combatant.Tired && me.Combatant.Spend(20f) && me.Combatant.Tired, "from 12, and then worn out");
 
         foe.Combatant.Restore();
         foe.GlobalPosition = Open + Vector3.Forward * 1.2f;
@@ -226,10 +226,15 @@ public partial class ClassSmokeTest : Node
         await Frames(40);
         float angle = Self.Facing.AngleTo((foe.GlobalPosition - _player.GlobalPosition) with { Y = 0f });
         Check("Lock-on faces the target", angle < 0.1f, $"{angle:0.00} rad");
+        int whole = 0;
         await Tap("test_hit");
-        await Frames(16);
+        for (; Classes.Striker.IsBusy || whole < 5; whole++) await Frames(1);
+        await Frames(10);
+        kit.Presses = 0;
+        await Tap("test_hit");
+        await Frames(whole - 6);
         await Tap("test_hit"); // 0.1 s before the first one is over
-        await Frames(15);
+        await Frames(25);
         Check("An early press is remembered", kit.Presses == 2, $"{kit.Presses}");
         Mixed.Press("look_left");
         await Frames(4);
@@ -318,7 +323,9 @@ public partial class ClassSmokeTest : Node
 
     // --- classes
 
-    private async Task Press(string action, int then) { await Tap(action); await Frames(then); }
+    private async Task Press(string action, int then) { await Tap(action); await Beats(then); }
+    // As many written frames as that: while a blow is under way they go by as slowly as it does
+    private async Task Beats(int n) { for (float gone = 0f; gone < n; gone += Classes.Striker.InTempo(1f)) await Frames(1); }
 
     // A fresh foe ahead of a fresh player, locked on
     private async Task<CombatDummy> Face(Vector3 offset, float yaw = Mathf.Pi, DummyMode mode = DummyMode.Idle)
@@ -403,12 +410,14 @@ public partial class ClassSmokeTest : Node
 
         await Face(near, mode: DummyMode.Attack);
         await Until(() => _foe.Striker.IsBusy, 200);
-        await Frames(24);
+        await Until(() => _foe.Combatant.BlowIn < 0.12f, 60);
         Vector3 from = _player.GlobalPosition;
+        Mixed.Press("backward");
         await Press("fighter_dodge", 2);
+        Mixed.Release("backward");
         float left = Self.Stamina;
         await Frames(48);
-        Check("Dodge rolls out of an attack", Self.Health == 130f && from.DistanceTo(_player.GlobalPosition) > 3f, $"lost {130f - Self.Health}, {from.DistanceTo(_player.GlobalPosition):0.0} m");
+        Check("Dodge rolls out of an attack", Self.Health == 130f && from.DistanceTo(_player.GlobalPosition) > 1.6f, $"lost {130f - Self.Health}, {from.DistanceTo(_player.GlobalPosition):0.0} m");
         Check("Dodging costs stamina", left is > 80f and < 85f, $"{left:0}");
 
         await Face(near);
@@ -575,9 +584,9 @@ public partial class ClassSmokeTest : Node
         await Face(near);
         await Press("grap_palm", 25);
         Check("Palm strike", Dealt == 7f, $"{Dealt}");
-        await Face(Vector3.Forward * 3.5f);
+        await Face(Vector3.Forward * 2.6f);
         await Press("grap_charge", 40);
-        Check("Shoulder charge closes 3 m", Dealt == 10f, $"{Dealt}");
+        Check("Shoulder charge closes 1.6 m", Dealt == 10f, $"{Dealt}");
 
         await Face(Vector3.Forward * 3f);
         _player.GlobalPosition = Open + Vector3.Up * 2.5f;

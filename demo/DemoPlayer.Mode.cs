@@ -21,7 +21,7 @@ public partial class DemoPlayer
         if (!InputMap.HasAction(HealAction))
         {
             InputMap.AddAction(HealAction, 0.5f);
-            InputMap.ActionAddEvent(HealAction, new InputEventKey { PhysicalKeycode = Key.H, Device = -1 });
+            InputMap.ActionAddEvent(HealAction, new InputEventKey { PhysicalKeycode = Key.J, Device = -1 });
             InputMap.ActionAddEvent(HealAction, new InputEventJoypadButton { ButtonIndex = JoyButton.DpadUp, Device = -1 });
         }
         AddChild(Kits = new HealthKits { Classes = Classes, Action = HealAction });

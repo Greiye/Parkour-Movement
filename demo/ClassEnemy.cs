@@ -37,7 +37,7 @@ public partial class ClassEnemy : CombatDummy
         Classes.Performed += (clip, seconds) => OneShot(clip, 0f, 0.99f, seconds);
         Striker.Thrown += strike => { if (strike.Lands > 0f && Current == strike.Clip) OneShot(strike.Clip, strike.Lands, 0.99f, strike.Recover, 0f); };
         Motor.Dashed += StepAside;
-        Motor.Rolled += () => OneShot(Motor.Roll == RollKind.Back ? "back_roll" : "forward_roll", 0f, 0.99f, Motor.ScaleDuration(Motor.RollBaseDuration));
+        Motor.Rolled += () => OneShot(Motor.Roll == RollKind.Back ? "back_roll" : "forward_roll", 0f, 0.99f, Motor.RollDuration);
         Motor.CartwheelKicked += () => { var (clip, _, to, blend) = FlipPose.Of(Motor); OneShot(clip, Motor.FlipProgress, to, Motor.FlipDuration * (1f - Motor.FlipProgress), blend); };
         Motor.FlipStarted += _ => { var (clip, from, to, blend) = FlipPose.Of(Motor); OneShot(clip, from, to, Motor.FlipDuration, blend); };
         Combatant.Died += () => { Classes.StandDown(); Motor.CancelAll(); };
@@ -84,12 +84,13 @@ public partial class ClassEnemy : CombatDummy
         if (_push != Vector3.Zero) v -= _push.Normalized() * Mathf.Clamp(v.Dot(_push.Normalized()), 0f, _push.Length());
         Classes.AimPitch = 0f;
         Classes.Running = Brain.Run && new Vector2(v.X, v.Z).Length() > RunSpeed * 0.7f;
+        Classes.StickPush = wish.Length();
         Classes.Tick(dt, wish.LimitLength());
         Cover(Combatant.IsAlive && Combatant.Stunned <= 0f && Combatant.HeldBy == null && !_floored && !IsCrawling);
         if (Combatant.Carried) { (Velocity, _push) = (Vector3.Zero, Vector3.Zero); return; }
 
         if (Brain.Face.LengthSquared() > 0.01f && Combatant.IsAlive && Combatant.Stunned <= 0f && Motor.FreeToAct)
-            Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-Brain.Face.X, -Brain.Face.Z), (Striker.IsBusy || IsCrawling ? 0.4f : 1f) * Turn * dt), 0f);
+            Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-Brain.Face.X, -Brain.Face.Z), Mathf.Min((Striker.IsBusy || IsCrawling ? 0.4f : 1f) * Turn, Striker.TurnRate) * dt), 0f);
         Vector3 target = wish * (Brain.Run ? RunSpeed : WalkSpeed) * Squad.Tuning.Speed * Classes.MoveScale;
         if (IsCrawling) target = wish.LimitLength(1f) * CrawlSpeed * (Classes.MoveScale > 0f ? 1f : 0f) * (Striker.IsBusy ? 0.3f : 1f);
         float ease = 1f - Mathf.Exp(-(IsOnFloor() ? Accelerate * Classes.Grip : 1.5f) * dt);
@@ -132,7 +133,7 @@ public partial class ClassEnemy : CombatDummy
     private void StepAside()
     {
         Vector3 way = GlobalBasis.Inverse() * Motor.DashDirection;
-        float time = Mathf.Max(Motor.ScaleDuration(0.4f), 0.32f);
+        float time = Mathf.Max(Motor.StepDuration * 1.1f, 0.32f);
         if (Classes.Kit.StepClip == "") return;
         if (Classes.Kit.StepClip is { } own) OneShot(own + (way.X < 0f ? "_left" : "_right"), 0f, 0.99f, time * 1.2f);
         else if (way.Z > 0.75f) OneShot("dodge_back", 0.08f, 0.72f, time);

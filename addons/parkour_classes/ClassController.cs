@@ -58,7 +58,7 @@ public partial class ClassController : Node
     public int PlainAgility { get => _rating; set => _rating = value; }
     private (float Skid, float PerSpeed, float Start) _feet;
     private float _quiet, _recover, _fall, _landed;
-    private bool _flicked;
+    private bool _flicked, _stepsIn;
 
     // Why the last press came to nothing, or what it picked, for the screen
     public string Notice => _noticeLeft > 0f ? _notice : "";
@@ -84,7 +84,7 @@ public partial class ClassController : Node
 
     public bool BlocksJump => Self.Stunned > 0f || Self.Crawling || Self.Rooted > 0f || Self.Wounds.LegsHurt == 2 || Self.HeldBy != null || Sword.Other != null || (Kit?.BlocksJump ?? false);
     public float MoveScale => !Able ? 0f : Kit == null ? (Shover?.MoveScale ?? 1f) * Self.Wounds.Pace
-        : Self.Pace * (Shover?.MoveScale ?? 1f) * Kit.Definition.SpeedScale * (InCombat ? Kit.MoveScale : 1f) * (Striker.IsBusy || _recover > 0f ? 0.35f : 1f) * (Self.Guarding ? 0.5f : 1f) * SwordPace;
+        : Self.Pace * (Shover?.MoveScale ?? 1f) * Kit.Definition.SpeedScale * (InCombat ? Kit.MoveScale : 1f) * (Avoiding != Avoid.None ? 0f : Striker.IsBusy && !Striker.HasLanded && CombatTempo.Weight > 0f ? 0.5f : Striker.IsBusy || _recover > 0f ? 0.35f : 1f) * (Self.Guarding ? 0.5f : 1f) * SwordPace;
 
     // How quickly the feet change speed. The host multiplies its ground acceleration by it.
     public float Grip => 1f / (Self.Weight * Self.Weight);
@@ -153,7 +153,8 @@ public partial class ClassController : Node
             return;
         }
         kit.Host = this;
-        Self.TooTired = () => Say("Too tired");
+        Self.TooTired = () => Say("Worn out: slower until you get your breath back");
+        Striker.StepsIn = () => KitHasButtons && Self.Body.IsOnFloor() && Motor.FreeToAct && _stepsIn;
         foreach (var action in kit.Actions) PadLayout.Register(action.Name, action.Slot);
         ApplyMoves();
         Motor.Agility.Rating = kit.Definition.Agility;
@@ -237,11 +238,14 @@ public partial class ClassController : Node
         if (!upright) { if (Striker.Current is not { Moving: true }) Striker.Cancel(); Self.Guarding = false; }
         Self.Height = (Motor.IsProne || Self.Crawling ? 0.5f : Motor.IsSliding || Motor.IsCrouching ? 1.1f : 1.8f) * Self.Size;
 
+        Self.Agility = Motor.Row.Rating;
+        _stepsIn = wishDir.Dot(Self.Facing) > -0.3f;       // not while backing off
+        TickAvoid(dt);
         Kit.Advance(dt);
         string slide = SlideButton();
         if (slide != null) { Kit.Forget(PadSlot.RB); Striker.Cancel(); Self.Guarding = false; }
         if (InCombat) Kit.Tick(dt, wishDir);
-        Self.HeadShift = Kit.Lean.Head(Self.Facing);
+        Self.HeadShift = (Kit.Lean + AvoidLean).Head(Self.Facing);
         TickSword(dt);
         Striker.Tick(dt);
 
@@ -345,6 +349,7 @@ public partial class ClassController : Node
     private void Draw()
     {
         InCombat = true;
+        _grown = 0f;
         if (Kit.Fences && SwordGone <= 0f) SwordOut = true;
         Sword.Drawn = SwordOut;      // or the press that draws goes to the class
         _quiet = 0f;

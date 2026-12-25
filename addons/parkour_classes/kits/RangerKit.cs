@@ -100,7 +100,7 @@ public class RangerKit : ClassKit
         _perch = low && Still ? _perch + dt : 0f;
 
         if (Choosing) return;
-        if (Dodge("ranger_roll", wishDir, d => motor.TryDodgeRoll(d, 3.5f), 0.24f)) { _draw = 0f; return; }
+        if (Dodge("ranger_roll", wishDir, DodgeRules.Roll, 0.24f)) { _draw = 0f; return; }
         if (!CanActAnywhere) { if (Self.Stunned > 0f) _draw = 0f; return; }
 
         if (Held("ranger_draw"))

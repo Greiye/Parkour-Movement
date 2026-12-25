@@ -24,7 +24,7 @@ public enum KitProp { None, Bow, Hatchet, Staff, Lute, Cards, Flute, Violin, Har
 public abstract class ClassKit
 {
     public const float PressMemory = 0.18f;     // seconds an early press waits for its chance
-    public const float DodgeCost = 18f, DodgeCooldown = 0.35f;
+    public const float DodgeCost = 18f, DodgeCooldown = DodgeRules.Cooldown;
 
     public ClassController Host { get; internal set; }
     public abstract ClassDefinition Definition { get; }
@@ -116,6 +116,7 @@ public abstract class ClassKit
 
     protected bool Ready(string key) => CooldownLeft(key) <= 0f;
     protected float CooldownLeft(string key) => _cooldowns.GetValueOrDefault(key);
+    protected float InTempo(float dt) => Striker.InTempo(dt);      // for whatever counts the seconds between blows
     protected void Cool(string key, float seconds) => _cooldowns[key] = seconds;
 
     // In a mix only some of its buttons are its own, and perhaps not where the class has them. Null when it stands alone
@@ -207,14 +208,39 @@ public abstract class ClassKit
         }
     }
 
-    public string Why(string action) => action != _dodge ? Host.Disarmed > 0f ? $"Weapon back in {Host.Disarmed:0.0} s" : WhyNot(action) : !Ready("dodge") ? Wait("Dodge", "dodge") : Self.Stamina < DodgeCost * 0.5f ? "Too tired" : "";
+    public string Why(string action) => action != _dodge ? Host.Disarmed > 0f ? $"Weapon back in {Host.Disarmed:0.0} s" : WhyNot(action) : !Ready("dodge") ? Wait("Dodge", "dodge") : "";
     private string _dodge;
 
-    // Toward the stick, or straight back. It can cut an attack short once that has landed.
+    public virtual bool Plants => true;                 // hardly any stick and it ducks, leans or lifts a leg on the spot
+
+    // Hardly any stick: out of the way of one kind of blow, with the feet where they are
+    protected bool AvoidOnTheSpot(Vector3 wishDir)
+    {
+        if (!Plants || !Host.Plants(wishDir)) return false;
+        Host.Strain();
+        Striker.Cancel();
+        Host.Sword.Cancel();
+        Self.Spend(DodgeRules.AvoidCost);
+        Self.Guarding = false;
+        Host.BeginAvoid(wishDir);
+        return true;
+    }
+
+    protected bool Go(DodgeMove move, Vector3 way)
+    {
+        float far = move.Distance * (Self.Tired || !Self.CanAfford(DodgeCost) ? DodgeRules.TiredReach : 1f);
+        return move.Roll ? Host.Motor.TryDodgeRoll(way, far, move.Time) : Host.Motor.TryDodgeStep(way, far, move.Time, true);
+    }
+
+    protected bool Dodge(string action, Vector3 wishDir, DodgeMove move, float untouchable) => Dodge(action, wishDir, d => Go(move, d), untouchable);
+
+    // Toward the stick. It can cut an attack short once that has landed.
     protected bool Dodge(string action, Vector3 wishDir, Func<Vector3, bool> move, float untouchable)
     {
         _dodge = action;
-        if (!Host.CanDodge || !Ready("dodge") || Self.Stamina < DodgeCost * 0.5f || !Pressed(action)) return false;
+        if (!Host.CanDodge || !Ready("dodge") || !Pressed(action)) return false;
+        if (AvoidOnTheSpot(wishDir)) { Cool("dodge", DodgeRules.AvoidWait); return true; }
+        Host.Strain();
         if (!move(wishDir.LengthSquared() > 0.01f ? wishDir : -Self.Facing)) return false;
         Striker.Cancel();
         Host.Sword.Cancel();

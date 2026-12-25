@@ -102,7 +102,7 @@ public class SorcererKit : ClassKit
         else if (_gathering) { Release(); return; }
 
         if (Choosing) return;
-        if (Dodge("sorcerer_step", wishDir, d => Host.Motor.TryDodgeStep(d, 2.6f, 0.2f), 0.18f)) return;
+        if (Dodge("sorcerer_step", wishDir, DodgeRules.Robes, 0.18f)) return;
         if (!Host.CanAct) return;
         if (Mana >= 4f && Pressed("sorcerer_bolt"))
         {

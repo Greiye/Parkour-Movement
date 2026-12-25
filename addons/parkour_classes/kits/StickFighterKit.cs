@@ -68,9 +68,9 @@ public class StickFighterKit : ClassKit
     {
         KeepTempo(dt);
         _bound = Mathf.Max(0f, _bound - dt);
-        if (_stringLeft > 0f && (_stringLeft -= dt) <= 0f) _string = "";
+        if (_stringLeft > 0f && (_stringLeft -= InTempo(dt)) <= 0f) _string = "";
 
-        if (Dodge("stick_step", wishDir.LengthSquared() > 0.01f ? wishDir : Self.Body.GlobalBasis.X * (_aside = -_aside), d => Host.Motor.TryDodgeStep(d, 2.8f, 0.17f), 0.2f)) { _beat = 0; return; }
+        if (Dodge("stick_step", wishDir, DodgeRules.Step, 0.2f)) { _beat = 0; return; }
         Block();
         if (Drumming()) return;
         if (CanActAnywhere && InMotion && Pressed("stick_drum")) { Flying(); return; }
@@ -82,7 +82,6 @@ public class StickFighterKit : ClassKit
         else if (Pressed("stick_disarm")) Disarm();
         else if (Ready("whirl") && Pressed("stick_whirl")) Whirl();
     }
-    private float _aside = 1f;
 
     // ---- Shared: the sticks and their tempo
 

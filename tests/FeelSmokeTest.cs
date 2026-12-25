@@ -111,7 +111,9 @@ public partial class FeelSmokeTest : Node
         await Drop(5f, 8);
         Check("It comes off the player's health", Mathf.IsEqualApprox(Self.Health, Self.MaxHealth - hurt), $"{Self.Health:0} left");
         float left = Self.Health;
+        _player.HealsTo = 1f;
         await Frames(60 * 8);
+        _player.HealsTo = 1f / 3f;
         Check("Health comes back with rest", Self.Health > left + 5f, $"{left:0} to {Self.Health:0}");
         Motor.FallDamage = false;
         Check("Fall damage can be switched off", await Drop(5f, 8) == 0f, "none");

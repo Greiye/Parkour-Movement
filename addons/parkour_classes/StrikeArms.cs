@@ -93,7 +93,7 @@ public partial class StrikeArms : Node
         int hand = strike.Left ? 0 : 1;
         float across = hand == 0 ? -1f : 1f;
         // A slow wind-up comes down from overhead, a quick one straight across
-        Vector3 start = strike.WindUp / strike.Pace > 0.19f ? Vector3.Up * 0.8f - ahead * 0.1f : right * across * 0.5f + ahead * 0.2f;
+        Vector3 start = strike.Written > 0.19f ? Vector3.Up * 0.8f - ahead * 0.1f : right * across * 0.5f + ahead * 0.2f;
         Vector3 end = ahead * 0.93f - Vector3.Up * 0.12f;
         if (Classes.BlowPoint(strike) is { } mark) end = ((mark - Shoulder(hand)) / _arm).LimitLength(0.95f);       // at the part it is meant for
         Vector3 way = start.Lerp(end, s);

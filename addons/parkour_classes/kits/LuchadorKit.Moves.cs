@@ -18,7 +18,7 @@ public partial class LuchadorKit
     private int _chops;
     private float _chopLeft;
 
-    private void ChopTick(float dt) { if (_chopLeft > 0f && (_chopLeft -= dt) <= 0f) _chops = 0; }
+    private void ChopTick(float dt) { if (_chopLeft > 0f && (_chopLeft -= InTempo(dt)) <= 0f) _chops = 0; }
 
     private bool Chop()
     {

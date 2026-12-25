@@ -91,7 +91,8 @@ public class CapoeiristaKit : MonkKit
     // Low turn: round on the hands and out of the way
     public override string StepClip => "low_turn";
     protected override float SlipCost => 4f;
-    protected override (float, float, float, float) SlipStep(Vector3 wishDir) => (2.4f, 0.22f, 0.24f, 0.35f);
+    protected override (float, float, float, float) SlipStep(Vector3 wishDir) => (DodgeRules.Step.Distance, DodgeRules.Step.Time, 0.24f, DodgeRules.Cooldown);
+    public override bool Plants => false;              // nor does it ever stand still
 
     // ---- Over the hands
 

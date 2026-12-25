@@ -651,7 +651,9 @@ public partial class GrapplingTest : Node
         _landing = null;
     }
 
-    private async Task Press(string action, int then) { Mixed.Press(action); await Frames(1); Mixed.Release(action); await Frames(then); }
+    private async Task Press(string action, int then) { Mixed.Press(action); await Frames(1); Mixed.Release(action); await Beats(then); }
+    // As many written frames as that: while a blow is under way they go by as slowly as it does
+    private async Task Beats(int n) { for (float gone = 0f; gone < n; gone += Classes.Striker.InTempo(1f)) await Frames(1); }
 
     private async Task Face(Vector3 offset, float yaw = Mathf.Pi, DummyMode mode = DummyMode.Idle)
     {

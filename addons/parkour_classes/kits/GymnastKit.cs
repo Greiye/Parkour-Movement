@@ -173,7 +173,7 @@ public class GymnastKit : ClassKit
         if (_again && Striker.HasLanded && !Held("gym_circles")) _again = false;
         if (!Host.CanAct) return;
         Vector3 way = Toward(wishDir, 5f);
-        if (Pressed("gym_cartwheel")) { if (Self.Stamina <= 0f || CartwheelKick(way, Flair)) Self.Spend(9f); else Host.Say(No); }
+        if (Pressed("gym_cartwheel")) { if (CartwheelKick(way, Flair)) Self.Spend(9f); else Host.Say(No); }
         else if (Pressed("gym_handspring")) Handspring(way);
         else if (Pressed("gym_circles") || _again) Circles();
         else if (Pressed("gym_over")) Over();
