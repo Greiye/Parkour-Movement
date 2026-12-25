@@ -28,7 +28,7 @@ public partial class EnemyTest : Node
         foreach (var arg in OS.GetCmdlineUserArgs()) { if (arg == "--trace") _trace = true; if (arg.StartsWith("--part=")) part = arg[7..].ToInt(); if (arg.StartsWith("--class=")) only = arg[8..]; }
         try
         {
-            if (part is 0 or 1) { await Notices(); await Chases(); }
+            if (part is 0 or 1) { await Notices(); await Suspects(); await Learns(); await Chases(); }
             if (part is 0 or 2) { await Switches(); await Spawning(); await Menu(); }
             if (part is 0 or 3) { await Turns(); await Defends(); await GivesUp(); }
             if (part == 5) await Cost();
@@ -56,6 +56,61 @@ public partial class EnemyTest : Node
         foe = await One("Fighter", 12f, away: true);
         foe.Combatant.Take(new HitInfo { Source = Self, Damage = 1f, Direction = Vector3.Forward });
         Check("Struck from behind, it knows by whom", foe.Brain.Foe == Self, foe.Brain.Doing);
+    }
+
+    // With the AI base joined on: by ear only, it goes to look but isn't sure
+    private async Task Suspects()
+    {
+        Tuning.Attack = false;
+        var heard = new System.Collections.Generic.List<string>();
+        var foe = await One("Fighter", 6f, away: true);
+        var brain = foe.Brain;
+        var mind = foe.Squad.Mind;
+        // Footsteps as strong as a runner's, from behind
+        for (int i = 0; i < 60 && brain.Foe == null; i++)
+        {
+            mind.Group.Senses.Report(mind.IdOf(brain), "noise", new System.Collections.Generic.Dictionary<string, double> { ["hearing"] = 0.8 }, new System.Text.Json.Nodes.JsonObject { ["x"] = Open.X + 3f, ["y"] = 0f, ["z"] = Open.Z - 6f }, mind.Group.Now);
+            await Frames(1);
+            if (!heard.Contains(brain.Doing)) heard.Add(brain.Doing);
+        }
+        Check("A noise makes it look, not fight", heard.Contains("looking into it") && brain.Foe == null, string.Join(", ", heard));
+        Check("It says so", brain.Said != "", brain.Said);
+        Self.Hidden = true;     // or it sees the player on its way back
+        int frames = await Until(() => brain.Doing == "waiting", 900);
+        Self.Hidden = false;
+        Check("Finding nothing, it goes home", brain.Doing == "waiting" && foe.GlobalPosition.DistanceTo(Open + Vector3.Forward * 6f) < 1f, $"{brain.Doing} after {frames / 60f:0.0} s");
+        Tuning.Mind = false;
+        foe = await One("Fighter", 5f);
+        await Frames(60);
+        Check("Switched off, it notices as before", foe.Squad.Mind == null && foe.Brain.Foe == Self, foe.Brain.Doing);
+        Tuning.Mind = Tuning.Attack = true;
+    }
+
+    private async Task Learns()
+    {
+        Tuning.Attack = false;
+        var foe = await One("Fighter", 1.4f);
+        await Until(() => foe.Classes.InCombat, 60);
+        var (brain, mind) = (foe.Brain, foe.Squad.Mind);
+        float known = 0f, first = 0f, other = 0f;
+        async Task<float> Blow(Strike strike)
+        {
+            _player.Classes.Striker.Begin(strike);
+            await Frames(3);
+            float read = mind.Reads(brain, Self);
+            await Until(() => !_player.Classes.Striker.IsBusy, 90);
+            await Frames(20);       // a new blow, not the same one seen twice
+            return read;
+        }
+        var jab = new Strike(1.2f, 1.6f, 1f, 0.3f, 0.2f);
+        first = await Blow(jab);
+        for (int i = 0; i < 6; i++) known = await Blow(jab);
+        other = await Blow(jab with { Left = true });
+        Check("Reads a blow used over and over, and not another", first == 1f && known > 1f && other == 1f, $"{first}, {known}, {other}");
+        float before = mind.Pull(brain, Self);
+        foe.Combatant.Take(new HitInfo { Source = Self, Damage = 1f, Direction = Vector3.Forward });
+        Check("Bears whoever hurt it a grudge", mind.Pull(brain, Self) > before, $"{before:0.0} to {mind.Pull(brain, Self):0.0} m");
+        Tuning.Attack = true;
     }
 
     private async Task Chases()

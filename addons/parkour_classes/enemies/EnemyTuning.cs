@@ -11,6 +11,7 @@ public class EnemyTuning
     public bool Dodge { get; set; } = true;
     public bool TakeTurns { get; set; } = true;         // off, all of them attack at once
     public bool GetUp { get; set; } = true;             // some time after they are beaten
+    public bool Mind { get; set; } = true;              // hear, get suspicious, learn a foe's favourite blow and hold grudges
     public bool ShowThoughts { get; set; }              // what each is doing, over its head
 
     public float Health { get; set; } = 1f;             // these four multiply the class's own
