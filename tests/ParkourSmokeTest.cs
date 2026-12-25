@@ -27,6 +27,8 @@ public partial class ParkourSmokeTest : Node
         _player.Motor.ClumsyMovement = false; // random stumbles are tested on their own
         _player.Motor.AttemptBeyondSkill = _player.Motor.LimitedGrip = false; // likewise attempts and grip
         Check("Stamina is on by default", _player.Motor.UseStamina, "on");
+        Cadence();
+        Stats();
         _player.Motor.UseStamina = false; // has its own tests
         _player.Motor.FreerunToggle = false; // held in these tests; the toggle has its own
 
@@ -160,6 +162,61 @@ public partial class ParkourSmokeTest : Node
 
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
         GetTree().Quit(_failures == 0 ? 0 : 1);
+    }
+
+    // The agility speed curve is nonlinear: slow low-to-mid range (Soul Reaver cadence at 8),
+    // very fast top end kept. These anchors lock the shape; speed is a playstyle, not a mandate,
+    // so rating 8 is the viable baseline and 17-20 is expression, not a requirement.
+    private void Cadence()
+    {
+        var motor = _player.Motor;
+        int rating = motor.Agility.Rating;
+        bool Near(float a, float b) => Mathf.Abs(a - b) < 0.005f;
+        bool Anchor(int r, float maneuver, float move) =>
+            Near(AgilityTable.Get(r).ManeuverTime, maneuver) && Near(AgilityTable.Get(r).MoveSpeed, move);
+        Check("Agility curve anchors: slow mid, fast top",
+            Anchor(1, 1.45f, 0.72f) && Anchor(8, 1.18f, 0.92f) && Anchor(12, 0.95f, 1.05f) && Anchor(20, 0.52f, 1.36f),
+            $"maneuver x{AgilityTable.Get(1).ManeuverTime:0.00}/{AgilityTable.Get(8).ManeuverTime:0.00}/{AgilityTable.Get(12).ManeuverTime:0.00}/{AgilityTable.Get(20).ManeuverTime:0.00} at 1/8/12/20");
+        motor.Agility.Rating = 8;
+        Check("Rating 8 is Soul Reaver cadence",
+            Near(motor.ScaleDuration(motor.MantleBaseDuration), 0.531f)
+            && Near(motor.ScaleDuration(motor.RollBaseDuration), 0.708f)
+            && Near(motor.ScaleDuration(motor.LedgeClimbBaseDuration), 1.298f)
+            && Near(motor.ScaleGroundSpeed(5.5f), 5.06f),
+            $"mantle {motor.ScaleDuration(motor.MantleBaseDuration):0.000} s, roll {motor.ScaleDuration(motor.RollBaseDuration):0.000} s, ledge climb {motor.ScaleDuration(motor.LedgeClimbBaseDuration):0.000} s, run {motor.ScaleGroundSpeed(5.5f):0.00} m/s");
+        motor.Agility.Rating = 20;
+        Check("Rating 20 stays very fast",
+            Near(motor.ScaleDuration(motor.MantleBaseDuration), 0.234f) && Near(motor.ScaleGroundSpeed(5.5f), 7.48f),
+            $"mantle {motor.ScaleDuration(motor.MantleBaseDuration):0.000} s, run {motor.ScaleGroundSpeed(5.5f):0.00} m/s");
+        Check("Timing dials default to the shipped curve", motor.CadenceScale == 1f && motor.PaceScale == 1f,
+            $"{motor.CadenceScale:0.00} / {motor.PaceScale:0.00}");
+        motor.Agility.Rating = rating;
+    }
+
+    // Seven stats: six on CharacterStats plus the motor's Agility. Intellect and Willpower are
+    // derived scales only; 8 is normal (x1), endpoints locked so the ranges cannot drift silently.
+    private void Stats()
+    {
+        var stats = new ParkourClasses.CharacterStats();
+        bool Near(float a, float b) => Mathf.Abs(a - b) < 0.005f;
+        Check("Intellect and Willpower are normal at 8",
+            stats.Intellect == 8 && stats.Willpower == 8
+            && Near(stats.Research, 1f) && Near(stats.MapMemory, 1f)
+            && Near(stats.ManaBurnTolerance, 1f) && Near(stats.HoldEscape, 1f),
+            $"research x{stats.Research:0.00}, map memory x{stats.MapMemory:0.00}, mana burn x{stats.ManaBurnTolerance:0.00}");
+        stats[ParkourClasses.Stat.Intellect] = 1;
+        stats[ParkourClasses.Stat.Willpower] = 20;
+        Check("Intellect and Willpower endpoints, through the indexer",
+            stats.Intellect == 1 && stats.Willpower == 20
+            && Near(stats.Research, 0.6f) && Near(stats.Appraisal, 0.7f) && Near(stats.MapMemory, 0.5f) && Near(stats.CraftQuality, 0.7f)
+            && Near(stats.ManaBurnTolerance, 1.8f) && Near(stats.FearResist, 1.8f) && Near(stats.HoldEscape, 1.6f) && Near(stats.PainFunction, 1.5f),
+            $"at 1: research x{stats.Research:0.00}; at 20: mana burn x{stats.ManaBurnTolerance:0.00}, hold escape x{stats.HoldEscape:0.00}");
+        stats.Intellect = 20;
+        stats.Willpower = 1;
+        Check("Intellect and Willpower other endpoints",
+            Near(stats.Research, 1.8f) && Near(stats.MapMemory, 2f)
+            && Near(stats.ManaBurnTolerance, 0.6f) && Near(stats.HoldEscape, 0.7f),
+            $"at 20: research x{stats.Research:0.00}, map memory x{stats.MapMemory:0.00}; at 1: mana burn x{stats.ManaBurnTolerance:0.00}");
     }
 
     private void Check(string name, bool ok, string detail)
@@ -1672,17 +1729,29 @@ public partial class ParkourSmokeTest : Node
         }
         await Place(new Vector3(-16f, 0.05f, -24f), 8);
         var flat = await Heights(_ => 0f);
-        string bad = "";
+        string bad = "", broke = "";
+        var feet = _player.Animator.GetChildren().OfType<StepFeet>().First();
         foreach (float yaw in new[] { 0f, 1.57f, 3.14f })
         {
             var slope = Slab(new Vector3(8f, 1f, 8f), new Vector3(0f, 30f, 0f), 0.45f);
             await Place(new Vector3(0f, 30.8f, 0f), 8, yaw);
             var on = await Heights(p => slope.GlobalPosition.Y + 0.5f / Mathf.Cos(0.45f) - Mathf.Tan(0.45f) * p.Z);
             if (Mathf.Abs(on.Left - flat.Left) > 0.04f || Mathf.Abs(on.Right - flat.Right) > 0.04f) bad += $" {yaw:0.0}: {on.Left - flat.Left:0.00}, {on.Right - flat.Right:0.00};";
+            // On and off it in the smallest steps: rounding errors must not add up
+            try
+            {
+                for (int i = 0; i < 10000; i++)
+                {
+                    if (i % 200 == 0) _player.GlobalPosition += Vector3.Right * (i % 400 == 0 ? 20f : -20f);
+                    feet._Process(0.001);
+                }
+            }
+            catch (InvalidOperationException e) { broke = e.Message; }
             slope.QueueFree();
             await Frames(1);
         }
         Check("Feet stand on a slope, whichever way it faces", bad == "", bad == "" ? $"ankles {flat.Left:0.00} m up, as on the flat" : bad);
+        Check("Feet go on and off a slope for long at a high frame rate", broke == "", broke == "" ? "steady" : broke);
         // One foot on a kerb
         Slab(new Vector3(8f, 1f, 8f), new Vector3(0f, 29.5f, 0f));
         Slab(new Vector3(2f, 0.2f, 4f), new Vector3(1.02f, 30.1f, 0f));
@@ -2137,7 +2206,7 @@ public partial class ParkourSmokeTest : Node
         await Button(JoyButton.A);
         string first = Lit();
         await Button(JoyButton.LeftShoulder);
-        Check("B goes back to the groups, LB and RB turn them", menu.Visible && back == "Movement" && next == "Combat" && first == "Infinite knives" && Lit() == "Stamina", $"{back}, {next}, {first}, {Lit()}");
+        Check("B goes back to the groups, LB and RB turn them", menu.Visible && back == "Movement" && next == "Skills" && first == "Strikers" && Lit() == "Stamina", $"{back}, {next}, {first}, {Lit()}");
         await Button(JoyButton.B);
         await Button(JoyButton.B);
         await Frames(2);

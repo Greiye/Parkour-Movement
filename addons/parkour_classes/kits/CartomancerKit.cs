@@ -263,7 +263,7 @@ public class CartomancerKit : ClassKit
             var card = cards[i];
             float mult = name == "flush" ? 1.5f : 1.25f;
             if (i == 0) Play(card, mult);
-            else Self.GetTree().CreateTimer(0.18 * i, false).Timeout += () => { if (GodotObject.IsInstanceValid(Self) && Host.Kit == this) Play(card, mult); };
+            else Self.GetTree().CreateTimer(0.18 * i, false).Timeout += () => { if (GodotObject.IsInstanceValid(Self) && Host.Kit?.Includes(this) == true) Play(card, mult); };
         }
     }
 

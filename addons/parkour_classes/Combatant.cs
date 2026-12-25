@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace ParkourClasses;
@@ -8,6 +9,11 @@ namespace ParkourClasses;
 public partial class Combatant : Node3D
 {
     public const string Group = "combatants";
+
+    // Everyone in the tree, kept by hand so hot paths need no GetNodesInGroup scan or array.
+    // Same membership as the group: in on _EnterTree, out on _ExitTree.
+    private static readonly List<Combatant> _all = new();
+    public static IReadOnlyList<Combatant> All => _all;
     public const uint FighterLayer = 4;     // physics layer 3. Not layer 1: the motor climbs and vaults whatever is on that
 
     [Export] public CharacterBody3D Body { get; set; }      // defaults to the parent
@@ -23,7 +29,7 @@ public partial class Combatant : Node3D
     [Export] public float StaminaRegrowth { get; set; } = 24f;      // per second
     [Export] public float GuardRegrowth { get; set; } = 8f;
     [Export] public float GuardBreakStun { get; set; } = 0.9f;
-    [Export] public CharacterStats Stats { get; set; } = new();     // strength, endurance, wisdom, charisma
+    [Export] public CharacterStats Stats { get; set; } = new();     // strength, endurance, wisdom, charisma, intellect, willpower
 
     public float Health { get; set; } = 100f;
     public float Stamina { get; set; } = 100f;
@@ -94,6 +100,9 @@ public partial class Combatant : Node3D
     public float Pace => Rooted > 0f ? 0f : (Slowed > 0f ? CombatRules.SlowPace : 1f) * (Hasted > 0f ? CombatRules.HastePace : 1f) * (Crawling ? 1f : Wounds.Pace);
     private float _burn;
 
+    public Vector3 HeadShift { get; set; }          // how far a slip has the head from where it would be, metres
+    public bool HeadOffLine => HeadShift.Length() > 0.2f;
+
     public Wounds Wounds { get; } = new();          // the state of each part of the body
 
     // What breaks do to it: a limb that hangs loose, and no standing on a broken leg
@@ -139,14 +148,18 @@ public partial class Combatant : Node3D
     {
         Body ??= GetParent() as CharacterBody3D;
         AddToGroup(Group);
+        if (!_all.Contains(this)) _all.Add(this);
     }
+
+    public override void _ExitTree() => _all.Remove(this);
 
     public override void _Ready() => (Health, Poise) = (MaxHealth, MostPoise);
 
     public HitResult Take(HitInfo hit)
     {
         if (!IsAlive || (hit.Source != null && hit.Source != this && hit.Source.Team == Team)) return HitResult.None;
-        if (Invulnerable > 0f || (Ducking && hit is { Ranged: false, Swept: false, OnBlade: false } && hit.On is not [BodyZone.LeftLeg or BodyZone.RightLeg, ..])) { Struck?.Invoke(hit, HitResult.Evaded, 0f); return HitResult.Evaded; }
+        bool atHead = hit.On is [BodyZone.Head] || (hit.On == null && hit.At is { } aimed && ZoneAt(aimed) == BodyZone.Head);
+        if (Invulnerable > 0f || (HeadOffLine && atHead) || (Ducking && hit is { Ranged: false, Swept: false, OnBlade: false } && hit.On is not [BodyZone.LeftLeg or BodyZone.RightLeg, ..])) { Struck?.Invoke(hit, HitResult.Evaded, 0f); return HitResult.Evaded; }
 
         Vector3 here = Body.GlobalPosition, from = hit.Source?.Body.GlobalPosition ?? here - hit.Direction;
         if (Cover is { IsAlive: true } cover && CombatRules.GuardCovers(from, here, Facing)) { cover.Take(hit with { Source = this, Unblockable = true, Knockback = 0f }); return HitResult.Blocked; }

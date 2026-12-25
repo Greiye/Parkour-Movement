@@ -30,7 +30,7 @@ public class BoxerKit : MonkKit
     private bool Clinched => Hold.Victim != null;
     public override bool HandsFull => Clinched;
     public override bool BlocksJump => Clinched;
-    public override float MoveScale => Clinched ? 0.45f : 1f;
+    public override float MoveScale => Clinched ? 0.45f : _leaning < 1f || Rolling ? 0f : 1f;     // through a slip or a roll the feet stay under it
 
     private static readonly string[] Punches = ["monk_left", "monk_right", "monk_kick"];
     private float _roll, _slipHeld = -1f, _stance = -1f, _acting, _sinceParry = 9f;
@@ -48,7 +48,22 @@ public class BoxerKit : MonkKit
 
     public override KitStance? StandsIn => _acting > 0f || Clinched ? null : new("box_stance", 0f, 1f);
     public override float? ReadyHands => _acting > 0f || Clinched ? null : 1f;
-    public override KitPose Pose => _acting > 0f || Clinched ? default : PeekABoo && Held("monk_parry") ? new(KitPoseKind.Guard) : base.Pose;
+    public override KitPose Pose => _acting > 0f || Clinched ? default : _leaning < 0.9f || (PeekABoo && Held("monk_parry")) ? new(KitPoseKind.Guard) : base.Pose;
+
+    // The head goes first and furthest, the feet follow. In peek-a-boo less far, quicker, and with the hands up
+    private const float LeanTime = 0.52f, WeaveTime = 0.62f, Tight = 0.68f;
+    private float _leaning = 1f, _right, _ahead, _weave = 1f;
+    private bool _weaving, _tight;
+
+    public override BodyLean Lean => _leaning >= 1f || Rolling || Clinched ? default : (_weaving ? BodyLean.Weave(_weave, _leaning) : BodyLean.Slip(_right, _ahead, _leaning)) * (_tight ? Tight : 1f);
+
+    protected override void Slipping(Vector3 wishDir)
+    {
+        (_leaning, _tight, _weaving) = (0f, PeekABoo, wishDir.LengthSquared() < 0.01f);
+        if (_weaving) { _weave = -_weave; return; }     // the other way each time
+        _right = wishDir.Dot(Self.Facing.Cross(Vector3.Up));
+        _ahead = wishDir.Dot(Self.Facing);
+    }
 
     public override string Label(PadSlot slot) => Clinched ? slot switch { PadSlot.X or PadSlot.Y or PadSlot.B => "Punch out of it", PadSlot.LB => "Clinch: let go to break", _ => "" } : slot switch
     {
@@ -78,15 +93,17 @@ public class BoxerKit : MonkKit
     public override string SheetNote => "With a wall close behind, slips are free and counters hit hardest. A punch out of a roll comes up as a rising hook. Let go of RT to feint a loaded punch.";
     public override string Status => $"{(PeekABoo ? "Peek-a-boo" : "Long guard")}{(Clinched ? "   CLINCH" : Rolling ? "   ROLLING" : "")}{(Power && !InMotion && !Clinched ? "   LOADED" : "")}{(_wall ? "   ON THE ROPES" : "")}{(_counter > 0f ? "   COUNTER" : "")}";
 
-    private bool Fresh(string action) => Host.KitHasButtons && Host.IsJustPressed(action);     // and leaves the press to whoever takes it
+    private bool Fresh(string action) => Host.KitHasButtons && JustPressed(action);     // and leaves the press to whoever takes it
     protected override void Swap() => PeekABoo = !PeekABoo;
     protected override void Open() => _counter = CounterTime;
     protected override float SlipCost => _wall ? 0f : 5f;
-    protected override (float, float, float, float) SlipStep(Vector3 wishDir) => PeekABoo ? (1.4f, 0.1f, 0.2f, 0.28f) : (2f, 0.26f, 0.24f, 0.45f);
+    public override string StepClip => "";
+    protected override (float, float, float, float) SlipStep(Vector3 wishDir) => PeekABoo ? (0.3f, 0.1f, 0.2f, 0.28f) : (0.45f, 0.2f, 0.24f, 0.45f);     // a small step: the head is what gets out of the way
 
     protected override void Always(float dt)
     {
         _counter = Mathf.Max(0f, _counter - dt);
+        _leaning = Mathf.Min(1f, _leaning + dt / ((_weaving ? WeaveTime : LeanTime) * (_tight ? 0.75f : 1f)));
         _wall = Area.Ray(Self, Host.Chest, Host.Chest - Self.Facing, out _, out _, out _);
         if (!Striker.IsBusy) _loaded = _loadedOnSlip = false;
         _acting = Mathf.Max(0f, _acting - dt);
@@ -106,7 +123,7 @@ public class BoxerKit : MonkKit
     }
 
     protected override void Stance() => _stance = 0f;
-    public override void Exit() { base.Exit(); Hold.Release(); (_roll, _slipHeld, _stance, _next) = (0f, -1f, -1f, -1); }
+    public override void Exit() { base.Exit(); Hold.Release(); (_roll, _slipHeld, _stance, _next, _leaning) = (0f, -1f, -1f, -1, 1f); }
 
     public override void Tick(float dt, Vector3 wishDir)
     {
@@ -130,9 +147,9 @@ public class BoxerKit : MonkKit
         if (!Self.Spend(_wall ? 0f : 6f)) return false;
         float aside = _wish.Dot(Self.Facing.Cross(Vector3.Up));
         _side = Mathf.Abs(aside) > 0.3f ? (aside > 0f ? 1 : -1) : -_side;
-        (_roll, _next) = (RollTime, -1);
+        (_roll, _next, _leaning) = (RollTime, -1, 1f);      // the roll takes over from the slip it began as
         Untouchable(RollTime);
-        if (_wish.LengthSquared() > 0.01f) Host.Motor.TryDodgeStep(_wish, 0.9f, RollTime * 0.8f);
+        if (_wish.LengthSquared() > 0.01f) Host.Motor.TryDodgeStep(_wish, 0.4f, RollTime * 0.8f);
         Act(_side > 0 ? "roll_under_left" : "roll_under_right", RollTime);
         return true;
     }

@@ -43,9 +43,10 @@ public partial class ClassEnemy : CombatDummy
         Combatant.Died += () => { Classes.StandDown(); Motor.CancelAll(); };
 
         var arms = new HandIK();
+        _skeleton.AddChild(_bend = new SlipBody { Classes = Classes });
         _skeleton.AddChild(arms);
-        AddChild(new StrikeArms { Classes = Classes, Ik = arms, Skeleton = _skeleton });
-        AddChild(new SwordArms { Sword = Classes.Sword, Ik = arms, Skeleton = _skeleton, Offset = () => Vector3.Down * _reel.HipDrop });
+        AddChild(new StrikeArms { Classes = Classes, Ik = arms, Skeleton = _skeleton, Slip = _bend });
+        AddChild(new SwordArms { Sword = Classes.Sword, Ik = arms, Skeleton = _skeleton, Offset = () => Vector3.Down * Sunk });
         AddChild(new KitProps { Classes = Classes, Skeleton = _skeleton });
         AddChild(new StaffArms { Classes = Classes, Ik = arms, Skeleton = _skeleton, Owns = true });
         LimpLimbs.On(Combatant, _skeleton);
@@ -132,6 +133,7 @@ public partial class ClassEnemy : CombatDummy
     {
         Vector3 way = GlobalBasis.Inverse() * Motor.DashDirection;
         float time = Mathf.Max(Motor.ScaleDuration(0.4f), 0.32f);
+        if (Classes.Kit.StepClip == "") return;
         if (Classes.Kit.StepClip is { } own) OneShot(own + (way.X < 0f ? "_left" : "_right"), 0f, 0.99f, time * 1.2f);
         else if (way.Z > 0.75f) OneShot("dodge_back", 0.08f, 0.72f, time);
         else OneShot(way.X < 0f ? "side_step_left" : "side_step_right", 0f, 0.99f, time);

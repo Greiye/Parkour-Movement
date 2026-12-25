@@ -1,6 +1,6 @@
 # Parkour classes
 
-Twenty-four classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Karate, Taekwondo, Capoeirista, Brawler, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Grappler, Jiu-Jitsu Fighter, Gunslinger, Shieldbearer, Staff Fighter and Luchador. Each plays differently on the same pad.
+Twenty-five classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Karate, Taekwondo, Capoeirista, Brawler, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Stick Fighter, Grappler, Jiu-Jitsu Fighter, Gunslinger, Shieldbearer, Staff Fighter and Luchador. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -94,6 +94,16 @@ A class that fights with props says so with `ClassKit.UsesProps` and gives `Host
 | LT | Raise shield (hold). Look down to guard the legs |
 | RT | Throw shield. Again: call it back |
 
+| Button | Stick Fighter |
+|---|---|
+| X | Left stick |
+| Y | Right stick |
+| B | Disarm. Nothing to take: wrist crack |
+| RB | Side step |
+| LB | Whirl, all round |
+| LT | Cross block (hold), parry as it goes up |
+| RT | Drumroll (hold). In a parkour move: flying double |
+
 Hanging from a ledge, LT or RT pulls whoever stands above off it.
 
 | Button | Luchador | High up, or out of a parkour move |
@@ -138,6 +148,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Wizard | 6 | 85 | Everything | Writes spells a glyph at a time, casts them again, and prepares them for later |
 | Cartomancer | 10 | 95 | Everything | A real deck of 52: suits, court cards that fight, and hands |
 | Generalist | 9 | 105 | Everything | Bow, blade, bolt and snare. A different tool right after another hits harder |
+| Stick Fighter | 12 | 95 | Everything | Two short sticks that never stop: each blow quickens the next, three strings end in something nastier, and B takes the weapon out of a hand |
 | Grappler | 8 | 120 | Climbs, vaults, slides, no wall tricks | Grabs go through guard; walls and other people do the damage |
 | Jiu-Jitsu Fighter | 10 | 105 | Climbs, vaults, slides, no wall tricks | Gets them down, then breaks an arm or a leg, or chokes them out |
 | Gunslinger | 11 | 90 | Everything | Shoots in every move; dives; slows time in the middle of one |
@@ -159,6 +170,15 @@ The Boxer and Taekwondo, past what the Monk has:
 | Taekwondo: B at a run, RT in a wall run | 540 kick |
 
 The Fighter fights with a knife, and carries two to throw.
+
+### Stick Fighter
+
+- **Strings:** X X Y is a temple shot (stuns), X Y X Y a four count (breaks poise), Y Y X a knee breaker (slows). The button that would finish one is named for it on the pad panel.
+- **Tempo:** every blow within 0.8 s of the last makes the next 6% faster, five times over.
+- **Disarm:** `ClassController.Disarm(foe)`, for any class. A knife or sword is taken with `TakeWeapon`, so it starts at no familiarity, and put by. A class's own weapon (bow, staff, hatchet, instrument, sticks, a drawn sword) is knocked away for `PickUpTime` (3 s): it can move and dodge until then, but not attack. Fists are nothing to take. After a parry it is quicker and leaves them reeling.
+- **In motion:** RT is a flying double in the air, a shin rap from a slide, and an ankle rap from a ledge.
+
+`tests/stick_fighter_test.tscn` covers it.
 
 ## The shield
 
@@ -198,6 +218,7 @@ Shoves, bashes, cries, grabs and throws teach nothing.
 | Duelist | Swords x2.5 |
 | Rogue | Blades x1.5 (daggers, thrown knives) |
 | Fighter | Blades x1.25 (knife), unarmed x1.25 (heavy, spin, leap, left hand) |
+| Stick Fighter | Sticks x1.5 |
 | Grappler, Brawler | Unarmed x1.5 |
 | Luchador | Unarmed x1.3 |
 | Gunslinger | Handguns x1.5 |
@@ -210,7 +231,7 @@ after it a hit on the one who shoved does half as much again (`Combatant.Exposed
 
 ## Character stats
 
-`Combatant.Stats` (`CharacterStats`) rates Strength, Endurance, Wisdom and Charisma from 1 to 20 beside the motor's Agility. 8 is normal and changes nothing.
+`Combatant.Stats` (`CharacterStats`) rates Strength, Endurance, Wisdom, Charisma, Intellect and Willpower from 1 to 20 beside the motor's Agility — seven stats in all. 8 is normal and changes nothing.
 
 | | At 1 | At 20 | What it does |
 |---|---|---|---|
@@ -218,6 +239,8 @@ after it a hit on the one who shoved does half as much again (`Combatant.Exposed
 | Endurance | Stamina cost x1.4, holds x0.6 | x0.5, x2 | Stamina spent and regained, how long a hold lasts |
 | Wisdom | No warning | 1.9 s | How early an escape or a blow is announced |
 | Charisma | 2% health | 40% | The health under which a taunted enemy gives up |
+| Intellect | Research x0.6, map memory x0.5 | x1.8, x2 | Research, appraisal, how long an unsketched map stays accurate, craft quality (derived scales; no kit reads them yet) |
+| Willpower | Mana-burn tolerance x0.6, hold escape x0.7 | x1.8, x1.6 | Bearing mana burn, resisting fear, refusing a hold, working while hurt (derived scales; no kit reads them yet) |
 
 ## Health for each body part
 Every fighter's `Combatant.Wounds` keeps the health of the head, torso, arms and legs beside the overall health. The rules come from Iron Sparrow's `wounds.js`.
@@ -232,6 +255,12 @@ Every fighter's `Combatant.Wounds` keeps the health of the head, torso, arms and
 - **For the player:** neither happens to the player unless `PlayerToo` is on. A player who crawls can't use class moves.
 - **Off:** `Wounds.Enabled = false` leaves the single health bar. Joint locks still break limbs then, and those hang limp; blows no longer break any. It is a switch in the demo's pause menu.
 - **Harsher or milder:** `Wounds.Rules` has the damage to heads and limbs, toughness, bleeding, breaks, how much wounds hold you back, and healing. The demo has a slider for each under **Body parts**.
+
+## Called shots
+With a target locked, a small push of the right stick, or 40 pixels of mouse, moves the aim to the next part of them that way and it stays there: up from the torso is the head, aside an arm, down a leg. A full push aside still changes target. Blows, shots, grabs and sword swings go for that part, and `PartGlow` lights it. With no lock, the crosshair picks it. While LT steers the sword, the stick is the blade's.
+
+- **In your own game:** `ClassController.Called` is the part picked and `PartCalled` says when it changes. Send mouse movement to `CallBy` while `Calling`, and keep the camera still. `CalledShots = false` turns it off.
+- **Slips:** a kit's `Lean` bends the body through `SlipBody`. While that takes the head off the line (`Combatant.HeadOffLine`), blows and shots at the head go past it.
 
 ## Hit impact
 `HitImpact` makes blows land. Damage, stun and knockback stay as they are; it is only what is seen, heard and felt, and it grows with the blow (`Strength`, 0 to 1).
@@ -393,7 +422,7 @@ A class's stamina (attacks, dodges, guarding) is separate from the motor's `Stam
 
 ## Stats
 
-`Combatant.Stats` holds strength, endurance, wisdom and charisma, 1 to 20 like agility (which does for dexterity). 8 is normal and
+`Combatant.Stats` holds strength, endurance, wisdom, charisma, intellect and willpower, 1 to 20 like agility (which does for dexterity) — seven stats in all. 8 is normal and
 changes nothing. Read one with `Self.Stats.Strength` or `Self.Stats[Stat.Strength]`; `CharacterStats.Scale(rating, at1, at20)` turns one
 into a multiplier. A class doesn't set them, so they stay when it changes.
 
@@ -405,6 +434,21 @@ and your ground acceleration by `Grip`, add `Self.Push` to the velocity, and jum
 because the motor climbs whatever is on layer 1. `demo/DemoPlayer.cs` is a full example. `Classes.Use(new RogueKit())` picks a class; `Use(null)` is plain parkour.
 
 A new class is one file that extends `ClassKit`: its `Definition` (with a `Shirt` color, so it can be told apart), its `Actions`, a `Label` for each button, the same for its `Sheet`, and `Tick`. `FighterKit` is the simplest to copy.
+
+## Skills to mix
+
+Every button of every class is a skill of its own, and any of them can go on any button: pause menu > Skills. `skills/` holds it.
+
+- A `Skill` is one button of one class. `SkillBook.Of(kit)` reads them from the kit's `Sheet`, so a new class is mixable once it is a kit. It needs only its name in `SkillBook.Types`, the class types the page (and later the skill tree) is grouped by.
+- `Skill.Requires` is for a skill tree to fill in, from `SkillBook.Prerequisites`. Nothing reads it yet.
+- A `Loadout` says which skill is on which button. It begins as a class, which gives the body: speed, health, weight, parkour moves. `loadout.Kit(make)` is that class's own kit while nothing is changed, and otherwise a `MixKit`.
+- A `MixKit` runs each class that has a skill on the pad as a whole, with its own mana, arrows, stance and weapon, and lets it hear only its own buttons. The weapon in hand is that of whoever acted last: a Duelist's sword comes out with the first press of a sword skill, and goes away as another class acts.
+- When a skill opens up more buttons (a drawn bow's arrow, a hold's throws, a palette, a list to pick from), its class has those buttons until it ends. It says which in `TakesOver`, or lends them all with `HandsFull`.
+- Mixed skills sit on the pad's buttons, so they follow what the player changed on the Buttons page.
+
+To keep a kit mixable, ask `Pressed`, `Held` and `JustPressed` with its own action names and never `Input`, hand the weapons module `InputOf(action)`, look for a kit with `Kit.As<T>()` rather than `Kit is T` (`Kit.InHand` is the one whose weapon is out), and override `TakesOver` for buttons that mean something else for a while.
+
+`tests/mix_test.tscn` plays mixes (`-- --part=fuzz --seed=N` mashes random ones), and `-- --mixed` runs `class_test`, `all_classes_test`, `grappling_test`, `jiu_jitsu_test`, `duelist_test`, `stick_fighter_test` and `no_enemy_test` on classes whose skills have changed buttons.
 
 ## Enemies with classes
 

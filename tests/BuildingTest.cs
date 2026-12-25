@@ -355,15 +355,16 @@ public partial class BuildingTest : Node
         Check("Shimmies round the tower's rim", hung && Motor.IsHanging && turned > 30f, $"{turned:0} degrees round");
     }
 
-    // Walls all round and a roof over every station, and the way from hall to hall is open
+    // Walls all round and a roof over every station of the test hall (the campaign has a site of its own and starts in the street), and the way from hall to hall is open
     private async Task Indoors()
     {
         await Frames(1);
         var space = _player.GetWorld3D().DirectSpaceState;
         bool Hits(Vector3 from, Vector3 to) => space.IntersectRay(PhysicsRayQueryParameters3D.Create(from, to)).Count > 0;
-        var outside = TestStations.All.Where(s => !Hits(s.Position + Vector3.Up * 2f, s.Position + Vector3.Up * 30f)
+        var hall = TestStations.All.Where(s => s.Position != TavernCampaign.Start).ToArray();
+        var outside = hall.Where(s => !Hits(s.Position + Vector3.Up * 2f, s.Position + Vector3.Up * 30f)
             || new[] { Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Back }.Any(d => !Hits(s.Position + Vector3.Up, s.Position + Vector3.Up + d * 200f))).Select(s => s.Title).ToArray();
-        Check("Every station is indoors", outside.Length == 0, outside.Length == 0 ? $"{TestStations.All.Length} stations" : string.Join(", ", outside));
+        Check("Every station is indoors", outside.Length == 0, outside.Length == 0 ? $"{hall.Length} stations" : string.Join(", ", outside));
         await Place(new Vector3(-30f, 0.05f, -41f), 8, 0f);
         Input.ActionPress("forward");
         await Until(() => At.Z < -46f, 200);

@@ -183,6 +183,7 @@ public partial class SoldierAnimator : Node
     {
         Vector3 way = Player.GlobalBasis.Inverse() * motor.DashDirection;
         float time = Mathf.Max(motor.ScaleDuration(0.4f), 0.32f);
+        if (Player.Classes is { KitHasButtons: true, Kit.StepClip: "" }) return;
         if (Player.Classes is { KitHasButtons: true, Kit.StepClip: { } own }) OneShot(own + (way.X < 0f ? "_left" : "_right"), 0f, 0.99f, time * 1.2f);
         else if (!FacesView || way.Z < -0.75f) OneShot("dash", 0.35f, 1.1f, motor.ScaleDuration(0.4f));
         else if (way.Z > 0.75f) OneShot("dodge_back", 0.08f, 0.72f, time);
@@ -218,6 +219,7 @@ public partial class SoldierAnimator : Node
     }
 
     public Reel Reel { get; private set; }
+    public ParkourClasses.SlipBody Slip { get; private set; }
     private PoseInertia _inertia;
     public LedgeHands Hands { get; private set; }
 
@@ -229,6 +231,7 @@ public partial class SoldierAnimator : Node
         skeleton.AddChild(_inertia = new PoseInertia());
         skeleton.AddChild(Upper = new UpperBody { Motor = motor });
         skeleton.AddChild(Reel = new Reel());
+        skeleton.AddChild(Slip = new ParkourClasses.SlipBody());
         var ik = new HandIK();
         skeleton.AddChild(ik);
         var legs = StepFeet.LegIk();
@@ -693,15 +696,15 @@ public partial class SoldierAnimator : Node
         else Player.Visual.Rotation = new Vector3(pitch, _yaw + spin, _roll + Mathf.Pi * over);
         if (motor.IsOnBar) _tipPivot = 0.9f; else if (motor.IsBalancing) _tipPivot = 0f; // and stays there while it straightens up
         if (motor.IsOnBar) _tip = new Quaternion(Vector3.Up.Cross(motor.SwingForward).Normalized(), -motor.SwingAngle);
-        else if (motor.IsBalancing) _tip = _tip.Slerp(new Quaternion(Vector3.Up.Cross(motor.BeamSide).Normalized(), 0.45f * motor.Lean), 1f - Mathf.Exp(-12f * dt));
+        else if (motor.IsBalancing) _tip = _tip.Slerp(new Quaternion(Vector3.Up.Cross(motor.BeamSide).Normalized(), 0.45f * motor.Lean), 1f - Mathf.Exp(-12f * dt)).Normalized();
         else if (LeansOnWall(speed, motor))
         {
             // As far over as brings the shoulders to the wall
             float gap = (Player.GlobalPosition - motor.CoverPoint).Dot(motor.CoverNormal) + 0.12f - (LeanFacing(motor, out _) ? 0.14f : 0.23f);
             _tipPivot = 0f;
-            _tip = _tip.Slerp(new Quaternion(Vector3.Up.Cross(-motor.CoverNormal).Normalized(), Mathf.Clamp(gap / 1.4f, 0f, 0.26f)), 1f - Mathf.Exp(-8f * dt));
+            _tip = _tip.Slerp(new Quaternion(Vector3.Up.Cross(-motor.CoverNormal).Normalized(), Mathf.Clamp(gap / 1.4f, 0f, 0.26f)), 1f - Mathf.Exp(-8f * dt)).Normalized();
         }
-        else _tip = _tip.Slerp(Quaternion.Identity, 1f - Mathf.Exp(-7f * dt));
+        else _tip = _tip.Slerp(Quaternion.Identity, 1f - Mathf.Exp(-7f * dt)).Normalized();
         if (_tip.GetAngle() > 0.001f)
         {
             // Tilts that belong to the world rather than the model: a swing, or a wobble on a beam
@@ -711,7 +714,7 @@ public partial class SoldierAnimator : Node
         }
         Vector3 up = Player.Visual.Basis.Y.Normalized();
         _tiltOffset = (Vector3.Up - up) * pivot + Vector3.Up * lift;
-        _feet.Dropped = _dip + _landDip + _feet.HipDrop + (Player.IsOnFloor() ? Reel.HipDrop : 0f);
+        _feet.Dropped = _dip + _landDip + _feet.HipDrop + (Player.IsOnFloor() ? Reel.HipDrop + Slip.HipDrop : 0f);
         Player.Visual.Position = _wallLean + _tiltOffset + Vector3.Down * _feet.Dropped + Player.GlobalBasis.Inverse() * Player.Smoother.Offset + Player.Camera.Settle;
         if (motor.FlipTwist == 0f) return;
         // A twist turns about the body's own length, through the hips, whatever way up they are
@@ -724,7 +727,7 @@ public partial class SoldierAnimator : Node
     private Vector3 _wallLean, _tiltOffset;
     private float _leanSide = 1f;
     private float _roll, _climbLean, _lunge, _brace, _skidLean, _dip, _oneHand, _landing, _landClock = 10f, _landTime = 1f, _landDip, _startLean, _tipPivot, _turned;
-    private Quaternion _tip = Quaternion.Identity;
+    private Quaternion _tip = Quaternion.Identity; // normalized at each step, since rounding adds up and Slerp then throws
 
     // What a cross-fade of this long comes to when speeds are kept: it starts gently, so it takes longer to settle
     private static float Settling(float blend) => blend <= 0f ? 0f : Mathf.Clamp(blend * 1.6f + 0.08f, 0.16f, 0.6f);

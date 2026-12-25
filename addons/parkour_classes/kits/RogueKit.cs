@@ -16,6 +16,7 @@ public class RogueKit : ClassKit
     ];
 
     public override bool ClaimsSprintToggle => true;
+    internal protected override bool TakesOver(PadSlot slot) => (_aiming && slot == PadSlot.RT) || base.TakesOver(slot);
     public override float MoveScale => _aiming ? 0.6f : 1f;
 
     private const string Daggers = WeaponFamiliarity.Daggers;
@@ -169,14 +170,14 @@ public class RogueKit : ClassKit
             if (!_aiming) Weapons.Draw(Weapon.Knife);
             _aiming = true;
             Host.StayInCombat();
-            Weapons.AimAction = "rogue_aim";
-            Weapons.AttackAction = "rogue_fire";
+            Weapons.AimAction = InputOf("rogue_aim");
+            Weapons.AttackAction = InputOf("rogue_fire");
             Weapons.AimOverride = Host.Target != null ? Host.Target.Body.GlobalPosition + Vector3.Up * 1.2f : null;
-            if (Host.IsJustPressed("rogue_fire")) Reveal();
+            if (JustPressed("rogue_fire")) Reveal();
         }
         else if (_aiming) PutKnifeAway();
         // A throw already begun is allowed to finish
-        else if (Weapons.Current != Weapon.None && !Weapons.IsRaised) { Weapons.Draw(Weapon.None); Weapons.AimOverride = null; }
+        else if (Leads && Weapons.Current != Weapon.None && !Weapons.IsRaised) { Weapons.Draw(Weapon.None); Weapons.AimOverride = null; }
     }
 
     private void PutKnifeAway()

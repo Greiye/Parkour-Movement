@@ -10,6 +10,7 @@ public partial class StrikeArms : Node
     public ClassController Classes { get; set; }
     public HandIK Ik { get; set; }
     public Skeleton3D Skeleton { get; set; }
+    public SlipBody Slip { get; set; }          // optional: the shoulders have moved with it
 
     private readonly int[] _shoulder = new int[2];
     private float _arm, _guard, _hold, _high;
@@ -25,7 +26,7 @@ public partial class StrikeArms : Node
         _arm = (At("RightArm").DistanceTo(At("RightForeArm")) + At("RightForeArm").DistanceTo(At("RightHand"))) * Skeleton.GlobalBasis.Scale.X;
     }
 
-    private Vector3 Shoulder(int side) => Skeleton.GlobalTransform * Skeleton.GetBoneGlobalPose(_shoulder[side]).Origin;
+    private Vector3 Shoulder(int side) => Skeleton.GlobalTransform * Skeleton.GetBoneGlobalPose(_shoulder[side]).Origin + (Slip?.Shoulder(side) ?? Vector3.Zero);
 
     public override void _Process(double delta)
     {
@@ -42,8 +43,9 @@ public partial class StrikeArms : Node
         _hold = Mathf.MoveToward(_hold, victim != null ? 1f : 0f, dt * 10f);
         _high = Mathf.MoveToward(_high, high ? 1f : 0f, dt * 3f);
         var hold = Classes.Kit?.Hold;
-        if (Classes.Striker.Current is { Clip: not null }) return;      // a kick, or anything else with its own animation
+        if (Classes.Striker.Current is { Clip: not null } own) { Guide(own); return; }      // a kick, or anything else with its own animation
         bool posed = PoseArms(dt);
+        if (PoseSticks(dt)) return;
         if (!Classes.KitHasButtons || Classes.Motor.IsRolling || hold is { Ground: not GroundPosition.None } or { Locked: not null } || (hold != null && hold.ClipOf(hold.Move) != null) || hold?.Move is HoldMove.Suplex or HoldMove.BellyToBack) return;
 
         Vector3 ahead = hold?.Toward ?? self.Facing, right = ahead.Cross(Vector3.Up);
@@ -92,7 +94,9 @@ public partial class StrikeArms : Node
         float across = hand == 0 ? -1f : 1f;
         // A slow wind-up comes down from overhead, a quick one straight across
         Vector3 start = strike.WindUp / strike.Pace > 0.19f ? Vector3.Up * 0.8f - ahead * 0.1f : right * across * 0.5f + ahead * 0.2f;
-        Vector3 way = start.Lerp(ahead * 0.93f - Vector3.Up * 0.12f, s);
+        Vector3 end = ahead * 0.93f - Vector3.Up * 0.12f;
+        if (Classes.BlowPoint(strike) is { } mark) end = ((mark - Shoulder(hand)) / _arm).LimitLength(0.95f);       // at the part it is meant for
+        Vector3 way = start.Lerp(end, s);
         if (strike.Blade || strike.Across)
         {
             // A cut carries on across the body once it has landed
@@ -102,6 +106,16 @@ public partial class StrikeArms : Node
             return;
         }
         Set(hand, Shoulder(hand) + way * _arm, weight);
+    }
+
+    // A captured punch goes where it was filmed. For one called at a part, the hand is led there as it lands
+    private void Guide(Strike strike)
+    {
+        if (strike is not { Aimed: true, Lands: > 0f } || Classes.Called == null || Classes.BlowPoint(strike) is not { } mark) return;
+        float time = Classes.Striker.Progress * (strike.WindUp + strike.Recover);
+        int hand = strike.Left ? 0 : 1;
+        Vector3 from = Shoulder(hand);
+        Set(hand, from + (mark - from).LimitLength(_arm * 0.95f), Mathf.SmoothStep(strike.WindUp * 0.4f, strike.WindUp * 0.95f, time) * (1f - Mathf.SmoothStep(strike.WindUp + strike.Recover * 0.15f, strike.WindUp + strike.Recover * 0.7f, time)));
     }
 
     private float _posing;

@@ -17,6 +17,7 @@ public partial class Projectile : Node3D
     public float Life { get; init; } = 3f;
     public bool Sticks { get; init; }                       // stays in the wall, for its owner to remove
     public Combatant Homing { get; init; }
+    public BodyZone? HomesOn { get; init; }         // the middle of them, without
     public float Turn { get; init; } = 3f;                  // radians per second, when homing
     public Color? Trail { get; init; }
 
@@ -57,7 +58,7 @@ public partial class Projectile : Node3D
         if ((_age += dt) > Life) { Spent?.Invoke(this); QueueFree(); return; }
         if (IsInstanceValid(Homing) && Homing.IsAlive && Homing.IsInsideTree())
         {
-            Vector3 way = Velocity.Normalized(), to = (Area.Middle(Homing) - GlobalPosition).Normalized();
+            Vector3 way = Velocity.Normalized(), to = ((HomesOn is { } part ? Homing.PointOn(part) : Area.Middle(Homing)) - GlobalPosition).Normalized();
             float angle = way.AngleTo(to);
             if (angle > 0.001f) Velocity = way.Slerp(to, Mathf.Min(1f, Turn * dt / angle)).Normalized() * Velocity.Length();
         }
@@ -71,7 +72,7 @@ public partial class Projectile : Node3D
             var result = foe.Take(Hit with { Source = Source, Direction = (Velocity with { Y = 0f }).Normalized(), Ranged = true, At = Hit.On == null ? at : null });
             if (result == HitResult.None) continue;
             if (IsInstanceValid(this) && !IsQueuedForDeletion()) Struck?.Invoke(this, foe, result);
-            if (result == HitResult.Evaded && foe.Invulnerable > 0f) continue;     // it passes them by
+            if (result == HitResult.Evaded && (foe.Invulnerable > 0f || foe.HeadOffLine)) continue;     // it passes them by
             if (Pierces-- > 0) continue;
             QueueFree();
             return;
@@ -92,9 +93,11 @@ public partial class Projectile : Node3D
         at = to;
         Combatant best = null;
         float nearest = float.MaxValue;
-        foreach (var node in source.GetTree().GetNodesInGroup(Combatant.Group))
+        var all = Combatant.All;   // the registry, not a group scan: this runs every physics frame a shot flies
+        for (int i = 0; i < all.Count; i++)
         {
-            if (node is not Combatant other || other == source || other.Team == source.Team || !other.IsAlive || done.Contains(other)) continue;
+            var other = all[i];
+            if (other == source || other.Team == source.Team || !other.IsAlive || done.Contains(other)) continue;
             Vector3 feet = other.Body.GlobalPosition;
             float tall = other.Floored > 0f ? 0.5f : other.Height;
             var pair = Geometry3D.GetClosestPointsBetweenSegments(from, to, feet + Vector3.Up * 0.15f, feet + Vector3.Up * Mathf.Max(0.2f, tall - 0.1f));

@@ -18,13 +18,32 @@ public partial class ClassController
     public bool SwordOut { get; private set; }                      // chosen over the class's own weapons
     public float SwordGone { get; private set; }                    // seconds
     public bool Steering => Sword.Drawn && Sword.Steering;          // the look belongs to the blade
-    public bool SwordTakes(PadSlot slot) => Sword.Drawn && KitHasButtons && !Kit.HandsFull && slot switch
+    public bool SwordTakes(PadSlot slot) => VerbOn(slot) != null;
+    private PadSlot? VerbOn(PadSlot slot)
+    {
+        if (!Sword.Drawn || !KitHasButtons || Kit.HandsFull) return null;
+        foreach (var verb in Verbs) if (Kit.SwordOn(verb) == slot && Claims(verb)) return verb;
+        return null;
+    }
+    private static readonly PadSlot[] Verbs = [PadSlot.LT, PadSlot.B, PadSlot.X];
+    private bool Claims(PadSlot verb) => verb switch
     {
         PadSlot.LT => true,
         PadSlot.X => Kit.Fences || Sword.Steering || Sword.IsBusy || !(IsHeld(Kit.ActionOn(PadSlot.RT) ?? Unused) || IsHeld(Kit.ActionOn(PadSlot.LB) ?? Unused)),
         PadSlot.B => Sword.Other != null,
         _ => false,
     };
+
+    // What to listen to for one of them, wherever the class has it
+    private string ListensTo(PadSlot verb, string action) => Kit.SwordOn(verb) is not { } slot ? Unused : slot == verb ? action : Kit.ActionOn(slot);
+
+    // In or out of the hand without a word, for a class whose own weapon it is
+    internal void WearSword(bool on)
+    {
+        if (on ? SwordGone > 0f || !InCombat || SwordOut : !SwordOut) return;
+        if (!on) Sword.Cancel();
+        SwordOut = on;
+    }
 
     private Vector2 _mouseSpot;
     private bool _byMouse;
@@ -83,7 +102,7 @@ public partial class ClassController
 
         Sword.Able = KitHasButtons && (Motor.FreeToAct || (Kit.Fences && Motor.IsDashing)) && !Striker.IsBusy && _recover <= 0f && !Kit.HandsFull && Shover is not { IsShoving: true };
         bool was = Sword.Steering;
-        Sword.Steering = Sword.Able && (Pad?.IsHeld(PadSlot.LT) ?? Input.IsActionPressed(SteerAction));
+        Sword.Steering = Sword.Able && (Pad?.IsHeld(PadSlot.LT) ?? Input.IsActionPressed(ListensTo(PadSlot.LT, SteerAction)));
         if (Sword.Steering)
         {
             StayInCombat();
@@ -92,8 +111,8 @@ public partial class ClassController
             if (Pad != null || stick.Length() > 0.15f) _byMouse = false;
             Sword.Steer = _byMouse ? _mouseSpot : stick;
         }
-        if (Sword.Able && SwordTakes(PadSlot.X) && (Pad?.IsPressed(PadSlot.X) ?? Input.IsActionJustPressed(SwingAction))) { StayInCombat(); Sword.Swing(); }
-        if (Sword.Able && SwordTakes(PadSlot.B) && (Pad?.IsPressed(PadSlot.B) ?? Input.IsActionJustPressed(BreakAction))) Sword.Break();
+        if (Sword.Able && Claims(PadSlot.X) && (Pad?.IsPressed(PadSlot.X) ?? Input.IsActionJustPressed(ListensTo(PadSlot.X, SwingAction)))) { StayInCombat(); Sword.Swing(); }
+        if (Sword.Able && Claims(PadSlot.B) && (Pad?.IsPressed(PadSlot.B) ?? Input.IsActionJustPressed(ListensTo(PadSlot.B, BreakAction)))) Sword.Break();
         if (Sword.Other != null) StayInCombat();
         Self.Guarding = false;
         Sword.Tick(dt);
@@ -112,8 +131,9 @@ public partial class ClassController
     private float SwordPace => !Sword.Drawn ? 1f : Sword.Other != null ? 0.15f : Sword.IsBusy || Sword.Steering ? 0.6f : 1f;
 
     // What the sword has a button for, or null when it hasn't
-    public string SwordLabel(PadSlot slot) => !SwordTakes(slot) ? null : slot switch
+    public string SwordLabel(PadSlot slot) => VerbOn(slot) switch
     {
+        null => null,
         PadSlot.LT => "Hold: steer the blade",
         PadSlot.B => Sword.IsCaught ? "" : Sword.HasCaught ? "Disarm" : "Shove free",
         _ => Sword.IsLocked ? "Mash: push" : Sword.IsCaught ? "Mash: pull free" : Sword.Steering ? "Swing from there" : "Swing",

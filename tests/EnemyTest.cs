@@ -151,7 +151,7 @@ public partial class EnemyTest : Node
         Button("Chase").ButtonPressed = false;
         Button("Take turns").ButtonPressed = false;
         Check("Switches in the menu", !Tuning.Chase && !Tuning.TakeTurns, "");
-        Label Said(string start) => menu.FindChildren("*", "Label", true, false).Cast<Label>().Single(l => l.Text.StartsWith(start));
+        Label Said(string start) => Button("Fighting enemies").GetParent().FindChildren("*", "Label", true, false).Cast<Label>().Single(l => l.Text.StartsWith(start));
         var slider = Said("Damage:").GetParent().FindChildren("*", "HSlider", true, false).Cast<HSlider>().Single();
         slider.Value = 150;
         Check("Sliders in the menu", Mathf.IsEqualApprox(Tuning.Damage, 1.5f) && Said("Damage:").Text == "Damage: 150%", Said("Damage:").Text);
@@ -302,7 +302,12 @@ public partial class EnemyTest : Node
         foe.Classes.Props.Taken += _ => taken++;
         foe.Classes.Props.Thrown += _ => thrown++;
         foe.Classes.Striker.Started += s => { if (s.Whole && s.Damage > 0f && foe.Classes.Props.Held != null) swung++; };
-        for (int i = 0; i < 1500 && (taken < 2 || swung + thrown < 2); i++) { await Frames(1); Self.Health = Self.MaxHealth; }
+        for (int i = 0; i < 3000 && (taken < 2 || swung + thrown < 2); i++)       // which move it picks is chance
+        {
+            await Frames(1);
+            Self.Health = Self.MaxHealth;
+            if (_player.GlobalPosition.DistanceTo(Open) > 1.5f) _player.GlobalPosition = Open;      // knocked out of the ring, away from the props
+        }
         Check("A Brawler fights with props", taken >= 1 && swung + thrown >= 2, $"{taken} taken, {swung} swung, {thrown} thrown");
         foreach (var node in GetTree().GetNodesInGroup(Prop.Group)) if (node is Prop p && p.GlobalPosition.DistanceTo(Open) < 14f) p.QueueFree();
     }

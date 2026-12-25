@@ -179,7 +179,7 @@ public class StaffFighterKit : ClassKit, IStaffUser
     {
         if (_chain > 0 && Self.Body.IsOnFloor() && Ready("vault") && _plant <= 0f && Speed < 1.5f) _chain = 0;
         if (_plant > 0f) { if ((_plant -= dt) <= 0f) Spring(); return true; }
-        if (Ready("vault") && Pressed("staff_vault") && MayVault()) _vaultWanted = Patience;
+        if (Ready("vault") && Host.Disarmed <= 0f && Pressed("staff_vault") && MayVault()) _vaultWanted = Patience;
         if (_vaultWanted <= 0f) return false;
         _vaultWanted -= dt;
         if (!Plant(wishDir)) return false;

@@ -14,7 +14,11 @@ public enum PadPart { LT, LB, LeftStick, L3, Up, Left, Right, Down, Back, RT, RB
 public sealed record PadLayer(string Tag, string When, (PadPart Part, string Text)[] Lines)
 {
     public static PadLayer Of(string tag, string when, params (PadSlot Slot, string Text)[] lines)
-        => new(tag, when, lines.Select(l => (Part: PadSheet.PartOf(l.Slot), l.Text)).Where(l => l.Part != PadSheet.Nowhere).ToArray());
+        => new(tag, when, lines.Select(l => (Part: PadSheet.PartOf(l.Slot), l.Text)).Where(l => l.Part != PadSheet.Nowhere).ToArray()) { _slots = lines };
+
+    // The words for one of the class's own buttons, wherever the player has it
+    public string TextOf(PadSlot slot) => Array.Find(_slots, l => l.Slot == slot).Text;
+    private (PadSlot Slot, string Text)[] _slots = [];
 
     public PadLayer With(PadPart part, string text) => this with { Lines = [.. Lines, (part, text)] };
 
@@ -81,7 +85,7 @@ public static class PadSheet
         var layers = kit.Sheet.ToArray();
         var shared = new List<(PadPart, string)>
         {
-            (PadPart.LeftStick, "Move, aim dodges and throws"), (PadPart.RightStick, "Flick: next target"),
+            (PadPart.LeftStick, "Move, aim dodges and throws"), (PadPart.RightStick, "Nudge: body part, flick: target"),
         };
         void Bound(string action, string text) { if (PartOf(action) is { } part) shared.Add((part, text)); }
         Bound("jump", "Jump, vault, climb");

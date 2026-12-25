@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Godot;
 
 namespace ParkourClasses;
@@ -9,9 +8,23 @@ namespace ParkourClasses;
 public static class Area
 {
     public static List<Combatant> Within(Combatant self, Vector3 at, float radius, bool allies = false)
-        => self.GetTree().GetNodesInGroup(Combatant.Group).OfType<Combatant>()
-            .Where(c => c.IsAlive && !c.IsQueuedForDeletion() && (c.Team == self.Team) == allies && Middle(c).DistanceTo(at) <= radius + c.Radius)
-            .OrderBy(c => Middle(c).DistanceSquaredTo(at)).ToList();
+    {
+        // By hand over the registry: this runs every physics frame for every placed trap or ward,
+        // so no group scan and no LINQ iterators. Nearest first, ties keep registry order.
+        var found = new List<Combatant>();
+        var all = Combatant.All;
+        for (int i = 0; i < all.Count; i++)
+        {
+            var c = all[i];
+            if (!c.IsAlive || c.IsQueuedForDeletion() || (c.Team == self.Team) != allies) continue;
+            float reach = radius + c.Radius, dist = Middle(c).DistanceSquaredTo(at);
+            if (dist > reach * reach) continue;
+            int j = found.Count;
+            while (j > 0 && Middle(found[j - 1]).DistanceSquaredTo(at) > dist) j--;
+            found.Insert(j, c);
+        }
+        return found;
+    }
 
     public static Vector3 Middle(Combatant c) => c.Body.GlobalPosition + Vector3.Up * Mathf.Min(1f, c.Height * 0.55f);
 

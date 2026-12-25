@@ -310,7 +310,7 @@ public partial class LedgeHands : Node
         for (int i = 0; i < 2; i++)
         {
             if (_t[i] >= 1f) continue;
-            _t[i] = Mathf.Min(1f, _t[i] + dt / (0.16f * Motor.Row.ManeuverTime));
+            _t[i] = Mathf.Min(1f, _t[i] + dt / Motor.ScaleDuration(0.16f));
             _at[i] = _from[i].Lerp(_to[i], _t[i]) + Vector3.Up * 0.07f * Mathf.Sin(_t[i] * Mathf.Pi);
         }
     }

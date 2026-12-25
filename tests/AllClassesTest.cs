@@ -20,7 +20,7 @@ public partial class AllClassesTest : Node
     private Combatant Self => _player.Classes.Self;
     private Combatant Foe => _foe.Combatant;
     private float Dealt => Foe.MaxHealth - Foe.Health;
-    private T Kit<T>() where T : ClassKit => (T)Classes.Kit;
+    private T Kit<T>() where T : ClassKit => Classes.Kit.As<T>();
 
     public override async void _Ready()
     {
@@ -40,7 +40,7 @@ public partial class AllClassesTest : Node
             foreach (var (name, test) in all)
             {
                 if (only != "" && only != name) continue;
-                _player.UseClass(name);
+                Mixed.Use(_player, name);
                 Check($"{name} equips", Classes.Kit?.Definition.Name == name, Classes.Kit?.Definition.Name ?? "none");
                 await test();
             }
@@ -673,7 +673,8 @@ public partial class AllClassesTest : Node
         bool lasts = Whole(chair) && hands.Held == chair;
         await Press("brawl_rush", 40);
         Check("Swings, smashes and throws at nobody", lasts && hands.Held == null, $"kept until thrown {lasts}");
-        var bottle = Prop.Spawn(_scene, PropKind.Bottle, Open + new Vector3(0.5f, 0f, -9.9f));
+        if (IsInstanceValid(chair)) chair.QueueFree();      // still in the air, and would knock the next one back
+        var bottle = Prop.Spawn(_scene, PropKind.Bottle, Open + new Vector3(0.5f, 0f, -9.3f));      // in reach where SlideAt presses
         await SlideAt("brawl_rush", 5f);
         Check("Snatches a bottle in a slide", hands.Held?.Kind == PropKind.Bottle && _wasRunning, $"{hands.Held?.Kind.Name}, bottle at {(IsInstanceValid(bottle) ? bottle.GlobalPosition - Open : default)}, player {_player.GlobalPosition - Open}");
         hands.PutDown();
@@ -719,7 +720,7 @@ public partial class AllClassesTest : Node
         Check("Blink", _player.GlobalPosition.DistanceTo(from) is > 2.8f and < 3.7f, $"{_player.GlobalPosition.DistanceTo(from):0.0} m");
         while (kit.Now != 0) await Press("sorcerer_shape", 4);
         float full = 0f;
-        await WallRunAt("sorcerer_gather", 9f, async () => { Hold("sorcerer_gather"); await Until(() => kit.Ring > 0.5f || !Motor.IsWallRunning, 60); full = kit.Ring; Input.ActionRelease("sorcerer_gather"); });
+        await WallRunAt("sorcerer_gather", 9f, async () => { Hold("sorcerer_gather"); await Until(() => kit.Ring > 0.5f || !Motor.IsWallRunning, 60); full = kit.Ring; Mixed.Release("sorcerer_gather"); });
         Check("Gathers and casts in a wall run", Dealt > 10f && full > 0.5f, $"{Dealt}, ring {full:0.0}");
     }
 
@@ -887,7 +888,7 @@ public partial class AllClassesTest : Node
         await Tool(GeneralistKit.Tool.Bolt);
         await Press("general_light", 20);
         float bolt = Dealt;
-        Input.ActionPress("general_tool"); await Frames(16); await Press("general_heavy", 2); Free();
+        Mixed.Press("general_tool"); await Frames(16); await Press("general_heavy", 2); Free();
         await Frames(26);
         await Look(0f);
         float before = Dealt;
@@ -1314,10 +1315,10 @@ public partial class AllClassesTest : Node
         if (!ok) _failures++;
     }
 
-    private static void Hold(string action) => Input.ActionPress(action);
-    private static void Free() { foreach (var a in InputMap.GetActions()) if (!a.ToString().StartsWith("ui_")) Input.ActionRelease(a); }
+    private static void Hold(string action) => Mixed.Press(action);
+    private static void Free() { foreach (var a in InputMap.GetActions()) if (!a.ToString().StartsWith("ui_")) Mixed.Release(a); }
     private async Task Press(string action, int then) { await Tap(action); await Frames(then); }
-    private async Task Tap(string action) { Input.ActionPress(action); await Frames(1); Input.ActionRelease(action); }
+    private async Task Tap(string action) { Mixed.Press(action); await Frames(1); Mixed.Release(action); }
     private async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
     private async Task<bool> Until(Func<bool> done, int frames) { for (int i = 0; i < frames && !done(); i++) await Frames(1); return done(); }
 

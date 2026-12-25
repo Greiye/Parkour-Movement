@@ -113,7 +113,7 @@ public partial class StepFeet : Node
         }
         float quick = 1f - Mathf.Exp(-(on ? 18f : 30f) * dt);
         (_fitLeft, _fitRight) = (Mathf.Lerp(_fitLeft, left, quick), Mathf.Lerp(_fitRight, right, quick));
-        (_tiltLeft, _tiltRight) = (_tiltLeft.Slerp(tiltLeft, quick), _tiltRight.Slerp(tiltRight, quick));
+        (_tiltLeft, _tiltRight) = (_tiltLeft.Slerp(tiltLeft, quick).Normalized(), _tiltRight.Slerp(tiltRight, quick).Normalized()); // rounding adds up, and Slerp then throws
         HipDrop = Mathf.Lerp(HipDrop, Mathf.Clamp(-Mathf.Min(left, right), 0f, FitRange), 1f - Mathf.Exp(-12f * dt));
         if (!on && HipDrop < 0.001f) HipDrop = 0f;
     }
