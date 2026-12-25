@@ -380,7 +380,7 @@ Moving into a low block steps onto it, leading foot planted on top. It needs no 
 Holding the dash past its end becomes a low lunge (`LungeSpeed`, `LungeBaseDuration`). Still held, it goes into a roll; with slide held, a lunge or any roll ends prone. Rolls follow the way the body falls. Set `FaceView` while your character faces the view (aiming, first person), so backing off an edge gives a back roll.
 
 ## Loose legs
-`LooseLegs` lets the legs swing from ledges and bars: they carry on after a catch, trail a shimmy and bump the wall. `Stiffness` and `Damping` tune it. On a ledge they hang firm and only swing a little to balance the body (`LedgeStiffness`, `LedgeDamping`, `LedgeMaxBend`). Add it under the skeleton after any leg IK.
+`LooseLegs` lets the legs swing from ledges and bars: they carry on after a catch, trail a shimmy and bump the wall. `Stiffness` and `Damping` tune it. On a ledge they hang firm and only swing a little to balance the body (`LedgeStiffness`, `LedgeDamping`, `LedgeMaxBend`), until both feet go up against the wall, a moment after the catch, and step along it in turn as they shimmy (`FeetOnWall`). Where there is no wall under the ledge they stay loose. Add it under the skeleton after any leg IK.
 
 ## Motion smoothing
 The motor moves the body exactly where each move needs it. Two things keep that from looking mechanical:
@@ -403,7 +403,7 @@ Jump at a thin horizontal bar to swing on it. Hold forward to build the swing, j
 
 Jump at a pipe while moving along it to hang from it: forward and back move hand over hand, jump climbs on top (or leaps off while moving) and slide drops. On top you balance, and slide swings back under.
 
-**Zip lines:** add a `ZipLine` node and set `End`. Jump at the cable to ride it to its lower end. Jump leaps off with the speed, slide lets go.
+**Zip lines:** add a `ZipLine` node and set `End`. Jump at the cable to take hold of it, still. Push along it to climb hand over hand, up or down: 8 m up a 45° line takes a normal character's whole stamina (`LineClimb`), and out of breath they can only hang on or go down. Slide lets it run to the lower end, slide again lets go, and jump leaps off. `tests/lines_test.tscn` covers it.
 
 ## Momentum
 **Slide-hop:** jumping out of a slide keeps its speed, and sliding again as you land adds 6% each time, up to `SlideHopMaxSpeed` (11.5 m/s). Each further wall-run in one airtime adds 8%, up to `WallRunMaxSpeed`; those are magic.

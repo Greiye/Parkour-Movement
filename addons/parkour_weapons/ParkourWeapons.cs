@@ -465,7 +465,7 @@ public partial class ParkourWeapons : Node3D
             // Aiming on purpose brings the sights up to the eye, when the body is the right way up
             bool sights = IsAiming && Current == Weapon.Pistol && (Skeleton.GlobalBasis.Y.Normalized().Y > 0.7f) && !Motor.IsFlipping && !Motor.IsRolling && !Motor.IsCrawling && !Motor.IsSliding;
             _sights = Mathf.MoveToward(_sights, sights ? 1f : 0f, dt * 7f);
-            Vector3 eye = Skeleton.GlobalTransform * Skeleton.GetBoneGlobalPose(_head).Origin + Vector3.Up * 0.03f;
+            Vector3 eye = Skeleton.GlobalTransform * Skeleton.GetBoneGlobalPose(_head).Origin + Lean + Vector3.Up * 0.03f;
             wrist = wrist.Lerp(eye + aim * _arm * 0.95f + aim.Cross(Vector3.Up).Normalized() * 0.02f, _sights);
             blade = (AimPoint - wrist).Normalized();
             if (Current == Weapon.Knife) Cock(aim, out wrist, out blade);

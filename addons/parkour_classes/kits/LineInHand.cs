@@ -19,8 +19,8 @@ public partial class LineInHand : Node3D
         MeshInstance3D Rope(float thick, Material paint) => CombatFx.Shape(new CylinderMesh { TopRadius = thick, BottomRadius = thick, Height = 1f, RadialSegments = 5, Rings = 1 }, paint);
         AddChild(_held = Rope(0.012f, CombatFx.Matt(new Color(0.55f, 0.75f, 0.4f))));
         AddChild(_planned = Rope(0.018f, _paint));
-        AddChild(_ring = CombatFx.Shape(new TorusMesh { InnerRadius = 0.13f, OuterRadius = 0.17f, Rings = 24, RingSegments = 6 }, _paint));
-        AddChild(_why = new Label3D { Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = true, PixelSize = 0.003f, FontSize = 36, OutlineSize = 10 });
+        AddChild(_ring = CombatFx.Shape(new TorusMesh { InnerRadius = 0.17f, OuterRadius = 0.23f, Rings = 24, RingSegments = 6 }, _paint));
+        AddChild(_why = new Label3D { Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = true, PixelSize = 0.005f, FontSize = 40, OutlineSize = 10 });
     }
 
     public void Show(Vector3 hand, Vector3 far, Vector3 at, string why)

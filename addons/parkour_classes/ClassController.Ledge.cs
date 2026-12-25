@@ -7,15 +7,15 @@ public partial class ClassController
 {
     [Export] public bool LeansOut { get; set; } = true;
     public float LeaningOut { get; private set; }                       // 0..1
-    public float HipsAhead => 0.25f * LeaningOut;                       // metres the hips go forward while the feet stay
+    public float HipsAhead => 0.18f * LeaningOut;                       // metres the hips go forward while the feet stay
 
-    private const float LeanFrom = 50f, LeanAll = 35f, EdgeWithin = 0.6f;     // degrees down it starts, degrees the back bends, metres
+    private const float LeanFrom = 50f, LeanAll = 35f, EdgeWithin = 0.6f, HipsLower = 0.13f;     // degrees down it starts, degrees the back bends, metres
     private float _edgeLook;
     private bool _atEdge;
 
-    public BodyLean LedgeLean => new BodyLean(0f, Mathf.DegToRad(LeanAll), 0f, 0.07f) * LeaningOut;
+    public BodyLean LedgeLean => new BodyLean(0f, Mathf.DegToRad(LeanAll), 0f, HipsLower) * LeaningOut;
     // Where that brings the shoulders and the eyes to from where they were, in the world
-    public Vector3 LeanedOut => Self.Facing * (HipsAhead + 0.45f * Mathf.Sin(Mathf.DegToRad(LeanAll) * LeaningOut)) + Vector3.Down * (0.07f + 0.45f * (1f - Mathf.Cos(Mathf.DegToRad(LeanAll)))) * LeaningOut;
+    public Vector3 LeanedOut => Self.Facing * (HipsAhead + 0.45f * Mathf.Sin(Mathf.DegToRad(LeanAll) * LeaningOut)) + Vector3.Down * (HipsLower + 0.45f * (1f - Mathf.Cos(Mathf.DegToRad(LeanAll)))) * LeaningOut;
 
     private void TickLean(float dt)
     {
