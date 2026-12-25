@@ -85,7 +85,7 @@ public partial class ParkourMotor
     }
 
     // Keeps the speed it is entered with for a moment, sliding to a stop
-    private void StartCrouch(bool prone, ref StepResult result)
+    private void StartCrouch(bool prone, ref StepResult result, bool onBack = false)
     {
         EndBalance();
         _proneHold = 0f;
@@ -94,15 +94,15 @@ public partial class ParkourMotor
         _crouchAir = 0f;
         LowerCollider(CrouchHeight);
         CrouchStarted?.Invoke();
-        if (prone) GoProne();
+        if (prone) GoProne(onBack);
         result.JumpConsumed = true;
     }
 
     private bool PronePressed() => InputMap.HasAction(ProneAction) && Input.IsActionJustPressed(ProneAction);
 
-    private void GoProne()
+    private void GoProne(bool onBack = false)
     {
-        IsProne = true;
+        (IsProne, IsSupine) = (true, onBack);
         _proneHold = -1f;
         if (!IsCrawling) SetCrawl(true);
         ProneStarted?.Invoke();

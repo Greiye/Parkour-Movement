@@ -197,7 +197,7 @@ public partial class SwordTest : Node
         // Moved at different moments, to see how much time there is for it
         int good = 0;
         string seen = "";
-        for (int late = 0; late <= 18; late += 2)
+        for (int late = 0; late <= 40; late += 2)
         {
             await TheySwing(new(1f, 0f), new(0.5f, 0f), as_: async () => { await Frames(late); Lean(-1f, 0f); });
             bool parried = _met.Contains(BladeMeeting.Parry) && Self.Health >= Self.MaxHealth && _foe.Combatant.Exposed > 0.5f && _foe.Combatant.Stunned > 0f;

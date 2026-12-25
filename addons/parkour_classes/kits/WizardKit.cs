@@ -87,7 +87,7 @@ public class WizardKit : ClassKit
         _row.Rotation = new Vector3(0f, Self.Body.GetTree().GetFrame() * 0.01f, 0f);
 
         if (Storing) { Keep(); return; }
-        if (Dodge("wizard_step", wishDir, d => Host.Motor.TryDodgeStep(d, 2.4f, 0.2f), 0.18f)) return;
+        if (Dodge("wizard_step", wishDir, DodgeRules.Robes, 0.18f)) return;
         if (!CanActAnywhere) return;
         if (Pressed("wizard_cast"))
         {

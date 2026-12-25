@@ -141,6 +141,8 @@ public partial class SoundTest : Node
         await Frames(25);
         Check("A cut and a cry", Heard("swing", "cut", "hurt"), Hits());
         _hits.Clear();
+        await Frames(40);
+        _hits.Clear();
         await Tap("fighter_shout");
         await Frames(10);
         Check("A war cry is a voice, not a punch", Heard("war_cry") && !_hits.Contains("punch") && !_hits.Contains("swing"), Hits());

@@ -68,11 +68,11 @@ public class GeneralistKit : ClassKit
     public override void Tick(float dt, Vector3 wishDir)
     {
         Materials = Mathf.Min(MostMaterials, Materials + 0.25f * dt);
-        if (_followLeft > 0f && (_followLeft -= dt) <= 0f) (_follow, _last) = (0, -1);
+        if (_followLeft > 0f && (_followLeft -= InTempo(dt)) <= 0f) (_follow, _last) = (0, -1);
         Swap(Choose("general_tool", _tool, 4, dt));
         if (Choosing) return;
         if (Pressed("general_back")) Swap(_before);
-        if (Dodge("general_roll", wishDir, d => Host.Motor.TryDodgeRoll(d, 3f), 0.22f)) return;
+        if (Dodge("general_roll", wishDir, DodgeRules.Roll, 0.22f)) return;
         if (!CanActAnywhere) return;
         if (Pressed("general_use")) { Use(false); return; }
         if (!Host.CanAct) return;

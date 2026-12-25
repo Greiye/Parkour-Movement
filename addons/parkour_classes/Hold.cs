@@ -177,7 +177,7 @@ public partial class Hold : Node
 
         if (Clinching)
         {
-            Fighter.Stamina = Mathf.Min(100f, Fighter.Stamina + ClinchRest * dt);
+            Fighter.Stamina = Mathf.Min(Fighter.FullStamina, Fighter.Stamina + ClinchRest * dt);
             Victim.Stamina = Mathf.Max(0f, Victim.Stamina - ClinchDrain * dt);
             Victim.Breathless = Mathf.Max(Victim.Breathless, 0.2f);
         }
@@ -240,7 +240,7 @@ public partial class Hold : Node
                 GroundPosition.HalfGuard => 1.2f, GroundPosition.FullMount => 0.8f, GroundPosition.BackControl => 0.75f, GroundPosition.SideControl => 1f,
                 _ => Move == HoldMove.Overhead ? 0.6f : Part switch { BodyPart.Head => 0.9f, BodyPart.Wrists => 1.3f, BodyPart.Ankles => 0.8f, _ => Behind ? 0.7f : 1f },
             };
-            return EscapeRate * time * place * (Pinning ? 0.5f : 1f) * (Locked != null ? LockedEscape : 1f) * (0.6f + 0.4f * Victim.Stamina / 100f) * Victim.Stats.Grip / Fighter.Stats.Grip * (Fighter.Cows(Victim) ? 0.35f : 1f);
+            return EscapeRate * time * place * (Pinning ? 0.5f : 1f) * (Locked != null ? LockedEscape : 1f) * (0.6f + 0.4f * Victim.Stamina / Victim.MostStamina) * Victim.Stats.Grip / Fighter.Stats.Grip * (Fighter.Cows(Victim) ? 0.35f : 1f);
         }
     }
 

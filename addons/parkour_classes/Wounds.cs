@@ -20,8 +20,8 @@ public sealed class WoundRules
 
     public bool LimpLimbs { get; set; } = true;         // a broken arm or leg hangs loose, whatever its owner is doing
     public float Floppiness { get; set; } = 1f;         // how loosely
-    public bool Crawl { get; set; } = true;             // no one stands on a broken leg
-    public int CrawlLegs { get; set; } = 1;             // how many broken it takes
+    public bool Crawl { get; set; } = true;             // no one stands on two broken legs
+    public int CrawlLegs { get; set; } = 2;             // how many broken it takes
     public float CrawlSpeed { get; set; } = 1f;
     public bool PlayerToo { get; set; }                 // the last few are for the player as well
     public float LockTime { get; set; } = 1f;           // how long a joint lock or a choke takes
@@ -168,6 +168,16 @@ public sealed class Wounds
         if (Bleeding) return;
         for (int i = 0; i < Count; i++)
             if ((_health[i] = Mathf.Min(Most[i], _health[i] + MendRate * Rules.Healing * dt)) >= Most[i]) _broken[i] = false;
+    }
+
+    // Bandaged: nothing bleeds any more. Splinted too, the breaks hold
+    public void Dress(bool splint)
+    {
+        for (int i = 0; i < Count; i++)
+        {
+            (_bleed[i], _clot[i]) = (0, 0f);
+            if (splint) _broken[i] = false;
+        }
     }
 
     public void Reset()

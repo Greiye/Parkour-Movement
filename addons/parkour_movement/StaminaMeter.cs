@@ -2,12 +2,14 @@ using Godot;
 
 namespace ParkourMovement;
 
-// A thin bar low on the screen, shown only while stamina is not full: white, amber when low, red while out of breath.
+// A thin bar low on the screen, shown only while stamina is not full, unless told to stay: white, amber when low, red while out of breath.
 [GlobalClass]
 public partial class StaminaMeter : CanvasLayer
 {
     [Export] public ParkourMotor Motor { get; set; }
 
+    public bool Always { get; set; }
+    public bool Hidden { get; set; }
     public bool IsShown => _bar.Visible;
 
     private Control _bar;
@@ -21,7 +23,7 @@ public partial class StaminaMeter : CanvasLayer
 
     public override void _Process(double delta)
     {
-        bool on = Motor.UseStamina && Motor.Stamina < 0.98f;
+        bool on = Motor.UseStamina && !Hidden && (Always || Motor.Stamina < 0.98f);
         _fade = Mathf.MoveToward(_fade, on ? 1f : 0f, (float)delta * (on ? 5f : 1.5f));
         _bar.Visible = _fade > 0f;
         if (_bar.Visible) _bar.QueueRedraw();

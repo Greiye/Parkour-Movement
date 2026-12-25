@@ -177,6 +177,7 @@ public partial class PauseMenu : CanvasLayer
         Toggle(combat, "Aim at body parts with small stick movements", () => Player.Classes.CalledShots, on => Player.Classes.CalledShots = on);
         Toggle(combat, "Aim sway", () => Player.Camera.AimSway, on => Player.Camera.AimSway = on);
         AddFamiliarity(combat);
+        Slide(combat, () => $"Combat weight: {(CombatTempo.Weight <= 0f ? "none, as quick as it gets" : $"{CombatTempo.Weight:0.0}")}", 0, 2.5, 0.1, () => CombatTempo.Weight, v => CombatTempo.Weight = (float)v);
         Slide(combat, () => $"Staff vault height: {StaffFighterKit.VaultHeight:0.0} m", 1, 6, 0.25, () => StaffFighterKit.VaultHeight, v => StaffFighterKit.VaultHeight = (float)v);
         Slide(combat, () => $"Staff vault speed: {StaffFighterKit.VaultDistance * 100f:0}%", 25, 200, 5, () => Mathf.Round(StaffFighterKit.VaultDistance * 100f), v => StaffFighterKit.VaultDistance = (float)v / 100f);
         Toggle(combat, "Staff vaults out of parkour moves", () => StaffFighterKit.VaultFromMoves, on => StaffFighterKit.VaultFromMoves = on);
@@ -319,6 +320,10 @@ public partial class PauseMenu : CanvasLayer
         Press(practice, "New random course", () => { Close(); Course.Go(GD.Randi() % 10000); });
         Toggle(practice, "Slow motion button", () => Player.SlowMotion.Allowed, on => Player.SlowMotion.Allowed = on);
         Slide(practice, () => $"Slow motion speed: {Player.SlowMotion.Scale * 100f:0}%", 10, 90, 5, () => Mathf.Round(Player.SlowMotion.Scale * 100f), v => Player.SlowMotion.Scale = (float)v / 100f);
+        Toggle(practice, "Debug mode: top stats, nothing runs out", () => GameMode.Debug, on => { GameMode.Debug = on; Refresh(); });
+        Toggle(practice, "Infinite health kits", () => Player.Kits.Infinite, on => Player.Kits.Infinite = on);
+        Toggle(practice, "Health kits only stop bleeding and splint", () => Player.Kits.Delve, on => Player.Kits.Delve = on);
+        Press(practice, "Take a photo", () => { Close(); Player.CreateTween().TweenCallback(Callable.From(Player.Capture.TakePhoto)).SetDelay(0.2); });
         var duelist = Group(left, "Duelist");
         void Duel(string text, float min, float max, float step, string unit, System.Func<float> now, System.Action<float> set)
             => Slide(duelist, () => $"{text}: {now():0.##}{unit}", min, max, step, () => now(), v => set((float)v));

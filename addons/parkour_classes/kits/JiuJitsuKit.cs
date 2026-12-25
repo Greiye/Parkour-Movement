@@ -75,7 +75,7 @@ public partial class JiuJitsuKit : ClassKit, IHolds
     {
         Hold.EscapeTime = Host.EscapeTime;
         if (Holding) { WhileHolding(dt); return; }
-        if (Dodge("bjj_dodge", wishDir, d => Host.Motor.TryDodgeRoll(d, 3.5f), 0.24f)) return;
+        if (Dodge("bjj_dodge", wishDir, DodgeRules.Roll, 0.24f)) return;
         Self.Guarding = Held("bjj_guard") && Host.CanAct;
         if (!Host.CanAct || Self.Guarding) return;
         if (Pressed("bjj_kick")) PushKick();

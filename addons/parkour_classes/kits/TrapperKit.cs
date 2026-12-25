@@ -84,7 +84,7 @@ public class TrapperKit : ClassKit
             if (_links[foe] is var link && link.Left > dt && GodotObject.IsInstanceValid(foe)) _links[foe] = (link.Count, link.Left - dt); else _links.Remove(foe);
         Pick(dt);
         if (Choosing) return;
-        if (Dodge("trapper_dodge", wishDir, d => Host.Motor.TryDodgeRoll(d, 3f), 0.22f)) return;
+        if (Dodge("trapper_dodge", wishDir, DodgeRules.Roll, 0.22f)) return;
         if (!CanActAnywhere) return;
         if (Pressed("trapper_throw")) { if (InMotion) StickHere(); else Throw(); return; }
         if (Ready("lure") && Pressed("trapper_lure")) { Lure(); return; }

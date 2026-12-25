@@ -202,7 +202,7 @@ public partial class NoEnemyTest : Node
         _player.Velocity = Vector3.Forward * 8f;
         Mixed.Press("forward");
         Mixed.Press("sprint");
-        await Frames(20);
+        await Frames(36);     // from a stop, with the slowest of them
         await Tap(Classes.InCombat ? Action(PadSlot.RB) : "slide", 6);
         Check("Slides", Motor.IsSliding, "for the triggers");
     }

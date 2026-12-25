@@ -27,7 +27,8 @@ public partial class LimpLimbs : SkeletonModifier3D
     }
 
     private readonly Limb[] _limbs = new Limb[4];
-    private int _hips, _neck;
+    private int _hips, _neck, _spine;
+    private float _lurch;
     private PhysicsRayQueryParameters3D _ray;
 
     public static LimpLimbs On(Combatant owner, Skeleton3D skeleton)
@@ -41,7 +42,7 @@ public partial class LimpLimbs : SkeletonModifier3D
     {
         var sk = GetSkeleton();
         int Bone(string ending) { for (int i = 0; i < sk.GetBoneCount(); i++) if (sk.GetBoneName(i).EndsWith(ending)) return i; return -1; }
-        (_hips, _neck) = (Bone("Hips"), Bone("Neck"));
+        (_hips, _neck, _spine) = (Bone("Hips"), Bone("Neck"), Bone("Spine"));
         for (int i = 0; i < 4; i++) _limbs[i] = new Limb { Zone = Parts[i].Zone, Upper = Bone(Parts[i].Upper), Lower = Bone(Parts[i].Lower), End = Bone(Parts[i].End) };
     }
 
@@ -55,6 +56,7 @@ public partial class LimpLimbs : SkeletonModifier3D
         if (dt <= 0f) return;
         var sk = GetSkeleton();
         Transform3D world = sk.GlobalTransform, local = world.AffineInverse();
+        Lurch(sk, dt);
         foreach (var limb in _limbs)
         {
             if (limb.End < 0) continue;
@@ -70,6 +72,26 @@ public partial class LimpLimbs : SkeletonModifier3D
             Fall(limb, root, joint, tip, world, sk, dt);
             Pose(sk, limb, local * joint.Lerp(limb.Joint, limb.Weight), local * tip.Lerp(limb.Tip, limb.Weight));
         }
+    }
+
+    // On one good leg: each time the bad one takes the weight, the trunk drops over to that side and gets off it again
+    private void Lurch(Skeleton3D sk, float dt)
+    {
+        float goal = 0f;
+        if (Whose.Limping && _spine >= 0)
+        {
+            bool left = Whose.Wounds.Broken(BodyZone.LeftLeg);
+            Limb bad = _limbs[left ? 2 : 3], good = _limbs[left ? 3 : 2];
+            Vector3 at = sk.GetBoneGlobalPose(bad.End).Origin, other = sk.GetBoneGlobalPose(good.End).Origin;
+            float size = Mathf.Max(sk.GetBoneGlobalPose(_hips).Origin.Y, 0.001f);
+            goal = Mathf.Clamp((other.Y - at.Y) / size * 5f, -0.3f, 1f) * 0.24f * (left ? 1f : -1f);
+        }
+        _lurch = Mathf.Lerp(_lurch, goal, 1f - Mathf.Exp(-14f * dt));
+        if (Mathf.Abs(_lurch) < 0.002f) return;
+        Transform3D spine = sk.GetBoneGlobalPose(_spine);
+        Vector3 ahead = (sk.GetBoneGlobalPose(_limbs[2].Upper).Origin - sk.GetBoneGlobalPose(_limbs[3].Upper).Origin).Cross(Vector3.Up).Normalized();
+        spine.Basis = new Basis(ahead, -_lurch) * spine.Basis;
+        sk.SetBoneGlobalPose(_spine, spine);
     }
 
     private void Fall(Limb limb, Vector3 root, Vector3 joint, Vector3 tip, Transform3D world, Skeleton3D sk, float dt)

@@ -13,6 +13,7 @@ public partial class SoldierAnimator : Node
     public MoveSounds Sounds { get; private set; }
     public ImpactFx Impacts { get; private set; }
     public MoveHint Hints { get; private set; }
+    public StaminaMeter Meter { get; private set; }
 
     private readonly System.Collections.Generic.Dictionary<string, float> _gaits = new();
     private Skeleton3D _skeleton;
@@ -53,7 +54,8 @@ public partial class SoldierAnimator : Node
         motor.WallKicked += () => { OneShot("wall_kick", 0.12f, 0.96f, 0.5f); _airClip = "wall_kick_air"; };
         motor.SlideStarted += () => OneShot("slide_start", 0.2f, 0.45f, 0.18f);
         motor.SlideEnded += () => _lock = 0f;
-        motor.ProneStarted += () => { if (Current is "slide" or "slide_start") OneShot("slide_prone", 0f, 0.99f, motor.ScaleDuration(0.55f), 0.15f); };
+        motor.ProneStarted += () => { if (Current is "slide" or "slide_start") { Play("back_dive", 1f, 0.35f); _lock = 0.45f; } };     // settles onto the back the way it slid, feet first
+        motor.RolledOver += () => { if (Current == "back_dive") LieBack(); };
         motor.Rising += front => GetUp(front, motor.ScaleDuration(motor.RiseTime));
         motor.WallRunStarted += () => { _lock = 0f; _airClip = "jump_air"; };
         motor.RollEnded += () => { if (Current is "forward_roll" or "back_roll" or "crouch_idle") _lock = 0f; };
@@ -61,7 +63,7 @@ public partial class SoldierAnimator : Node
         motor.MantleEnded += () => { _lock = 0f; _wasAirborne = false; _airTime = 0f; };
         motor.Rolled += () =>
         {
-            float time = motor.ScaleDuration(motor.RollBaseDuration);
+            float time = motor.RollDuration;
             if (motor.Roll == RollKind.Forward) OneShot("forward_roll", 0f, 0.99f, time);
             else if (motor.Roll == RollKind.Back) OneShot("back_roll", 0f, 0.99f, time);
             else { Play("crouch_idle", 1f, 0.1f); _lock = time; }
@@ -131,22 +133,27 @@ public partial class SoldierAnimator : Node
         Player.Jumped += () => Leap(new Vector2(Player.Velocity.X, Player.Velocity.Z).Length() > 1.4f);
     }
 
-    [Export] public bool TuckedAerials { get; set; }     // side aerials balled up rather than with the legs out straight. Slide, held as it starts, does the other
+    [Export] public bool TuckedAerials { get; set; }     // side aerials balled up rather than with the legs out straight. Slide, held at any point of it, does the other
 
     private static string AerialClip(FlipKind kind, bool tucked) => (tucked ? "side_aerial_tuck" : "side_aerial") + (kind == FlipKind.SideLeft ? "_left" : "_right");
     private string AerialClip(FlipKind kind) => AerialClip(kind, _tucked);
     private bool _tucked;
+    private float _tuckTurn;
     private float _supine;      // 0 on the front, 1 on the back
     private bool _together;     // landed on something small, and hasn't moved off yet
 
     // Off the front, pushing up on both hands; off the back, sitting up over one
     private void GetUp(bool front, float time, float to = 0.99f)
     {
+        if (!front && Current == "back_dive") { OneShot("sit_up", 0f, to, time, 0.15f); return; }
         if (front || _supine < 0.5f) { OneShot("push_up", 0f, to, time, 0.15f); return; }
         // Lying on the back is lying on the front turned over: the same pose as facing the other way, tipped back
         (_yaw, _roll, _supine) = (_yaw + Mathf.Pi, 0f, 0f);
         OneShot("sit_up", 0f, to, time, 0f);
     }
+
+    // From the pose of lying back in a dive or a slide to the same one as lying down has it, turned over: see GetUp
+    private void LieBack() { (_yaw, _roll, _supine) = (_yaw + Mathf.Pi, 0f, 1f); Play("supine_aim", 1f, 0f); }
 
     public void ShoveOff(float seconds) { if (Player.IsOnFloor()) OneShot("two_hand_shove", 0f, 0.99f, seconds); }
 
@@ -182,7 +189,7 @@ public partial class SoldierAnimator : Node
     private void StepOff(ParkourMotor motor)
     {
         Vector3 way = Player.GlobalBasis.Inverse() * motor.DashDirection;
-        float time = Mathf.Max(motor.ScaleDuration(0.4f), 0.32f);
+        float time = Mathf.Max(motor.StepDuration * 1.1f, 0.32f);
         if (Player.Classes is { KitHasButtons: true, Kit.StepClip: "" }) return;
         if (Player.Classes is { KitHasButtons: true, Kit.StepClip: { } own }) OneShot(own + (way.X < 0f ? "_left" : "_right"), 0f, 0.99f, time * 1.2f);
         else if (!FacesView || way.Z < -0.75f) OneShot("dash", 0.35f, 1.1f, motor.ScaleDuration(0.4f));
@@ -242,7 +249,7 @@ public partial class SoldierAnimator : Node
         AddChild(Sounds = new MoveSounds { Motor = motor, Skeleton = skeleton });
         Player.Jumped += () => Sounds.Play("jump");
         AddChild(Impacts = new ImpactFx { Motor = motor, Camera = Player.Camera });
-        AddChild(new StaminaMeter { Motor = motor });
+        AddChild(Meter = new StaminaMeter { Motor = motor });
         AddChild(Hints = new MoveHint { Motor = motor });
         var hands = Hands = new LedgeHands { Motor = motor, Ik = ik };
         AddChild(hands);
@@ -259,6 +266,7 @@ public partial class SoldierAnimator : Node
         Upper.ViewDirection = -Player.Camera.GlobalBasis.Z;
         Upper.Attention = Player.Weapons.IsRaised || Player.Camera.Inside > 0.5f || motor.IsHolding ? 0f : 1f;
 
+        if (Current == "back_dive" && _lock <= 0f && motor.IsSupine && !motor.IsDiving) LieBack();      // before the body is turned below, so that both change at once
         Turn(dt, v, speed, motor);
         LeanToWall(dt, speed, motor);
         Tilt(dt, motor, speed);
@@ -268,7 +276,9 @@ public partial class SoldierAnimator : Node
         Hands.Facing = Player.GlobalBasis * Facing;
         Hands.HandsFree = !Player.Weapons.IsRaised && !Player.Classes.KitHasButtons && !shoving;
         if (motor.Ragdoll != null) (motor.Ragdoll.View, motor.Ragdoll.RightHandBusy) = (Player.Camera.GlobalBasis, Player.Weapons.IsShown);
-        if (motor.IsFlipping && motor.Flip is FlipKind.SideLeft or FlipKind.SideRight && motor.FlipProgress < 0.3f && Input.IsActionJustPressed(motor.SlideAction)) SwapAerial(motor);
+        bool aerial = motor.IsFlipping && motor.Flip is FlipKind.SideLeft or FlipKind.SideRight;
+        if (aerial && motor.FlipProgress < 0.9f && _tucked != (TuckedAerials != Input.IsActionPressed(motor.SlideAction))) SwapAerial(motor);
+        _tuckTurn = Mathf.MoveToward(_tuckTurn, !aerial ? 0f : _tucked ? 0.06f : -0.03f, dt * 0.5f);
 
         bool onFloor = Player.IsOnFloor() && !(_leaping && v.Y > 1f); // pressed to a wall, the floor can still count for a moment after a jump
         _airTime = onFloor || motor.IsLimbClimbing || motor.IsMantling || motor.IsVaulting || motor.IsSteppingUp || motor.IsOnLedge || motor.IsHolding ? 0f : _airTime + dt;
@@ -327,11 +337,11 @@ public partial class SoldierAnimator : Node
         {
             _wasAirborne = false;
             if (_supine > 0.5f && !motor.IsProne) GetUp(false, motor.ScaleDuration(0.5f), 0.7f);
-            if (_lock > 0f && Current == (motor.IsProne ? "slide_prone" : "sit_up")) return;
+            if (_lock > 0f && Current == (motor.IsSupine ? "back_dive" : "sit_up")) return;
             _lock = 0f;
             _crawlTime = motor.IsCrawling ? _crawlTime + dt : 0f;
             if (motor.IsDiving) { Play(motor.IsSupine ? "back_dive" : "prone_aim", 1f, 0.12f); return; }
-            if (Current == "back_dive" && motor.IsSupine) { (_yaw, _supine) = (_yaw + Mathf.Pi, 1f); Play("supine_aim", 1f, 0f); return; }     // the same pose, as GetUp has it
+            if (Current == "back_dive" && motor.IsSupine) return;       // until LieBack
             // Lying still holds the pose, but only once it has blended in: at rate 0 the blend would never finish
             if (motor.IsSupine) { if (speed > 0.1f) Play("supine_crawl", speed * 1.6f, 0.3f); else Play("supine_aim", 1f, 0.4f); }
             else if (motor.IsProne && speed <= 0.1f && _crawlTime > 0.35f) Play("prone_aim", 1f, 0.3f);
@@ -572,7 +582,7 @@ public partial class SoldierAnimator : Node
             // Lies as it was, whichever way they look; pushing along, in line with the way it goes, head or feet first
             (_backward, _strafe, Upper.Square) = (false, 0f, 0f);
             _yaw -= _turned;
-            if (speed < 0.1f) return;
+            if (speed < 0.1f || Current == "back_dive" && !motor.IsDiving) return;
             Vector3 way = Player.GlobalBasis.Inverse() * velocity;
             if (motor.IsDiving) { _yaw = Mathf.LerpAngle(_yaw, Mathf.Atan2(-way.X, -way.Z), 1f - Mathf.Exp(-TurnSpeed * dt)); return; }    // feet last
             float along = Mathf.Atan2(way.X, way.Z);
@@ -637,6 +647,7 @@ public partial class SoldierAnimator : Node
         else if (motor.IsFlipping && motor.Flip is FlipKind.SideLeft or FlipKind.SideRight)
         {
             float t = motor.FlipProgress;
+            t += _tuckTurn * 4f * t * (1f - t);     // balled up it comes round sooner, stretched out later; both end on the feet
             roll = Mathf.Tau * t * t * (3f - 2f * t) * (motor.Flip == FlipKind.SideRight ? 1f : -1f);
             pivot = 0.95f; // turn around the hips
         }
@@ -647,7 +658,7 @@ public partial class SoldierAnimator : Node
         }
         else if (!motor.IsFallen && !motor.IsOnLedge) roll = motor.Sway * 0.16f * Mathf.Min(speed / 2f, 1f);
         // Over onto the back: a roll along the body's length, the head staying where it is
-        _supine = Mathf.MoveToward(_supine, motor.IsSupine && !motor.IsDiving ? 1f : 0f, dt / (motor.IsProne ? 0.55f : 0.3f));
+        _supine = Mathf.MoveToward(_supine, motor.IsSupine && !motor.IsDiving && Current != "back_dive" ? 1f : 0f, dt / (motor.IsProne ? 0.55f : 0.3f));
         float over = Mathf.SmoothStep(0f, 1f, _supine);
         if (_supine > 0f) pivot = 0.17f;
         // A flip that lands or meets a wall early finishes its turn quickly instead of snapping upright

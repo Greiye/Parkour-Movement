@@ -97,6 +97,7 @@ public class BoxerKit : MonkKit
     protected override void Swap() => PeekABoo = !PeekABoo;
     protected override void Open() => _counter = CounterTime;
     protected override float SlipCost => _wall ? 0f : 5f;
+    public override bool Plants => false;              // the slip already is one
     public override string StepClip => "";
     protected override (float, float, float, float) SlipStep(Vector3 wishDir) => PeekABoo ? (0.3f, 0.1f, 0.2f, 0.28f) : (0.45f, 0.2f, 0.24f, 0.45f);     // a small step: the head is what gets out of the way
 

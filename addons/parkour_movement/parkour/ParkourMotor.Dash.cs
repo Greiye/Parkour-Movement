@@ -43,6 +43,7 @@ public partial class ParkourMotor
             _dashEnd = Mathf.Max(along, onFloor ? DashExitSpeed : 6f);
             _dashCooldown = row.DashCooldown;
             if (!onFloor) _airDashesUsed++;
+            _easedStep = false;
             _magicDash = !onFloor && _airDashesUsed > RealAirDashes;
             Dashed?.Invoke();
             if (_magicDash) Burst(_dashDir);
@@ -55,7 +56,9 @@ public partial class ParkourMotor
         {
             _dashTimer -= dt;
             float left = Mathf.Clamp(_dashTimer / Mathf.Max(_dashLength, 0.01f), 0f, 1f);
-            float speed = onFloor || left <= 0f ? Mathf.Lerp(_dashEnd, _dashPace, left * left) : _dashPace; // a body in the air has nothing to slow it
+            // Of the average: from 2.2 times down to 0.4, looked at half way through the frame
+            float mid = Mathf.Clamp(left + dt * 0.5f / Mathf.Max(_dashLength, 0.01f), 0f, 1f);
+            float speed = _easedStep ? _dashPace * (0.4f + 1.8f * mid * mid) : onFloor || left <= 0f ? Mathf.Lerp(_dashEnd, _dashPace, left * left) : _dashPace; // a body in the air has nothing to slow it
             if (onFloor && _dashEnd < _dashPace && left < 0.85f && CrashInto(_dashDir * speed, ScaleGroundSpeed(CrashSpeed), 0.9f, ref result)) return true;
             result.Velocity.X = _dashDir.X * speed;
             result.Velocity.Z = _dashDir.Z * speed;

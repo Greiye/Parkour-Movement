@@ -32,6 +32,7 @@ public sealed partial class EnemyBrain
     private int _turn = 1, _blows;
     private bool _blowSeen, _stepping, _moving;
     private Vector3 _was;
+    private Vector3? _planted;                         // how far it pushes the stick to dodge on the spot
 
     private const float StepAhead = 0.12f;      // seconds
     private const float Fetch = 5f;             // metres it goes for a prop
@@ -195,6 +196,15 @@ public sealed partial class EnemyBrain
     {
         _hands.Play(_book.Dodge);
         _guard = 0.15f;
+        _planted = null;
+        // Half the time without giving ground, and then mostly out of the way of what is coming
+        if (_host.Kit.Plants && !_book.KeepsAway && GD.Randf() < 0.5f)
+        {
+            var (height, round) = Foe.Coming;
+            Vector3 ahead = ToFoe.Normalized();
+            _planted = GD.Randf() < 0.25f ? ahead * 0.4f : height == StrikeHeight.Low ? ahead * 0.4f : round || height == StrikeHeight.High ? Vector3.Zero : ahead.Rotated(Vector3.Up, Mathf.Pi * 0.5f * _turn) * 0.4f;
+            _steer = 0f;
+        }
         _turn = -_turn;
     }
 
@@ -203,7 +213,7 @@ public sealed partial class EnemyBrain
         _guard -= dt;
         Doing = _hands.Playing && _host.Pad.IsHeld(PadSlot.LT) || Self.Guarding ? "blocking" : "dodging";
         Face = ToFoe;
-        if (Doing == "dodging") Wish = (_book.KeepsAway ? -ToFoe.Normalized() : ToFoe.Normalized().Rotated(Vector3.Up, Mathf.DegToRad(100f) * _turn)) * 0.9f;
+        if (Doing == "dodging") Wish = _planted ?? (_book.KeepsAway ? -ToFoe.Normalized() : ToFoe.Normalized().Rotated(Vector3.Up, Mathf.DegToRad(100f) * _turn)) * 0.9f;
         if (_host.Kit.Counter is { } answer) { _hands.Play(answer.ToString()); _guard = 0f; }
         else if (_guard <= 0f) { _hands.Stop(); _rest = Mathf.Min(_rest, 0.1f); }     // and hits back
     }

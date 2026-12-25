@@ -145,7 +145,7 @@ public partial class PropTest : Node
         await Frames(5);
         float before = box.Health;
         _player.Classes.Striker.Begin(new Strike(1.6f, 1.6f, 12f, 0.1f, 0.2f));
-        await Frames(20);
+        await Until(() => !_player.Classes.Striker.IsBusy, 90);
         float dented = box.Health;
         _player.Motor.CancelAll();
         await Press(_player.Classes.Kit.Actions.First(a => a.Slot == PadSlot.B).Name, 40);
@@ -306,7 +306,9 @@ public partial class PropTest : Node
         await Frames(10);
     }
 
-    private async Task Press(string action, int then, int down = 1) { Input.ActionPress(action); await Frames(down); Input.ActionRelease(action); await Frames(then); }
+    private async Task Press(string action, int then, int down = 1) { Input.ActionPress(action); await Frames(down); Input.ActionRelease(action); await Beats(then); }
+    // As many written frames as that: while a blow is under way they go by as slowly as it does
+    private async Task Beats(int n) { for (float gone = 0f; gone < n; gone += _player.Classes.Striker.InTempo(1f)) await Frames(1); }
 
     private void Check(string name, bool ok, string detail)
     {

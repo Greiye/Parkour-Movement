@@ -26,6 +26,7 @@ public class RangerKit : ClassKit
         Shove = new(2f, 1.4f, 0f, 0.08f, 0.25f) { Poise = 15f, Knockback = 6f, Stun = 0.3f, Both = true },
         KickOff = new(2.1f, 1.6f, 10f, 0.1f, 0.2f) { Poise = 14f, Knockback = 6f, Clip = "front_kick", Moving = true };
 
+    public static bool EndlessArrows { get; set; } = true;      // for the player: new ones made as they go. Off, only those picked up again
     private readonly int[] _left = [.. Most];
     private readonly List<(Projectile Arrow, Handhold Hold)> _pitons = new();
     private readonly List<Projectile> _spentHeads = new();
@@ -92,14 +93,14 @@ public class RangerKit : ClassKit
     {
         _now = Choose("ranger_arrow", _now, 4, dt);
         PickUp();
-        if ((_fletch += dt) >= Fletching) { _fletch = 0f; for (int i = 0; i < 4; i++) _left[i] = Mathf.Min(_left[i] + 1, Most[i]); }
+        if ((EndlessArrows || !Self.IsPlayer) && (_fletch += dt) >= Fletching) { _fletch = 0f; for (int i = 0; i < 4; i++) _left[i] = Mathf.Min(_left[i] + 1, Most[i]); }
 
         var motor = Host.Motor;
         bool low = motor.IsProne || motor.IsCrouching || motor.IsOnLedge || motor.IsHolding;
         _perch = low && Still ? _perch + dt : 0f;
 
         if (Choosing) return;
-        if (Dodge("ranger_roll", wishDir, d => motor.TryDodgeRoll(d, 3.5f), 0.24f)) { _draw = 0f; return; }
+        if (Dodge("ranger_roll", wishDir, DodgeRules.Roll, 0.24f)) { _draw = 0f; return; }
         if (!CanActAnywhere) { if (Self.Stunned > 0f) _draw = 0f; return; }
 
         if (Held("ranger_draw"))

@@ -249,7 +249,7 @@ public partial class MixTest : Node
         Free();
         await Frames(10);
         Check("The first press draws, then LT steers", !before && drawn && steers && !blade.Steering, $"{before}, {drawn}, {steers}, {Text(PadSlot.LT)}");
-        await Tap(PadSlot.Y, 60);
+        await Tap(PadSlot.Y, 90);
         float cut = Dealt;
         Check("The swing is on another button", cut > 0f, $"{cut}, {Text(PadSlot.Y)}");
         await Tap(PadSlot.X, 40);
@@ -460,7 +460,9 @@ public partial class MixTest : Node
     private void Hold(PadSlot slot) { if (Key(slot) is { } key) Input.ActionPress(key); }
     private void Release(PadSlot slot) { if (Key(slot) is { } key) Input.ActionRelease(key); }
     private static void Free() { foreach (var a in InputMap.GetActions()) if (!a.ToString().StartsWith("ui_")) Input.ActionRelease(a); }
-    private async Task Tap(PadSlot slot, int then) { Hold(slot); await Frames(1); Release(slot); await Frames(then); }
+    private async Task Tap(PadSlot slot, int then) { Hold(slot); await Frames(1); Release(slot); await Beats(then); }
+    // As many written frames as that: while a blow is under way they go by as slowly as it does
+    private async Task Beats(int n) { for (float gone = 0f; gone < n; gone += Classes.Striker.InTempo(1f)) await Frames(1); }
     private async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
 
     private async Task Face(float away)

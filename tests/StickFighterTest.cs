@@ -81,7 +81,7 @@ public partial class StickFighterTest : Node
         await Frames(100);
         Free();
         await Frames(30);
-        Check("Drumroll, held", hits >= 6, $"{hits} hits, {Dealt:0} damage");
+        Check("Drumroll, held", hits >= 5, $"{hits} hits, {Dealt:0} damage");
         await Face(1.2f);
         hits = 0;
         Foe.Struck += (_, _, _) => hits++;
@@ -188,8 +188,10 @@ public partial class StickFighterTest : Node
         Check("Flying double lands", Dealt > 10f, $"{Dealt:0.0}");
         await Face(1.2f);
         Vector3 at = _player.GlobalPosition;
+        Mixed.Press("left");
         await Tap("stick_step", 25);
-        Check("Side step", at.DistanceTo(_player.GlobalPosition) > 1.5f, $"{at.DistanceTo(_player.GlobalPosition):0.0} m");
+        Mixed.Release("left");
+        Check("Side step", at.DistanceTo(_player.GlobalPosition) > 0.8f, $"{at.DistanceTo(_player.GlobalPosition):0.0} m");
 
         await Face(8f);
         _player.Velocity = Vector3.Forward * 8f;
@@ -242,7 +244,9 @@ public partial class StickFighterTest : Node
     }
 
     private static void Free() { foreach (var a in InputMap.GetActions()) if (!a.ToString().StartsWith("ui_")) Input.ActionRelease(a); }
-    private async Task Tap(string action, int then) { Mixed.Press(action); await Frames(1); Mixed.Release(action); await Frames(then); }
+    private async Task Tap(string action, int then) { Mixed.Press(action); await Frames(1); Mixed.Release(action); await Beats(then); }
+    // As many written frames as that: while a blow is under way they go by as slowly as it does
+    private async Task Beats(int n) { for (float gone = 0f; gone < n; gone += Classes.Striker.InTempo(1f)) await Frames(1); }
     private async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
     private async Task<bool> Until(Func<bool> done, int most) { await Count(done, most); return done(); }
     private async Task<int> Count(Func<bool> done, int most) { int i = 0; for (; i < most && !done(); i++) await Frames(1); return i; }

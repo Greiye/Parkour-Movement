@@ -8,7 +8,7 @@ namespace ParkourMovement;
 public partial class ParkourMotor
 {
     [ExportGroup("Precision jump")]
-    [Export] public float PrecisionSpeed { get; set; } = 2.6f;      // fastest standing jump, before agility
+    [Export] public float PrecisionSpeed { get; set; } = 2.95f;      // fastest standing jump, before agility
     [Export] public float PrecisionTargetSize { get; set; } = 0.8f; // wider targets are left to ordinary jumps
     [Export] public float PrecisionStick { get; set; } = 0.25f;     // seconds spent absorbing the landing
 

@@ -147,7 +147,7 @@ public partial class FamiliarityPlayTest : Node
         striker.Begin(spin with { Arc = 1.4f });
         var narrow = striker.Current;
         await Frames(50);
-        Check("Mastered strikes are quicker and stronger, and wider unless all round", Near(full.WindUp, 0.12f * 0.8f) && Near(full.Damage, 12f * 1.15f) && full.Arc == 7f && Near(narrow.Arc, 1.4f * 1.15f), $"{full.WindUp:0.000} s, {full.Damage:0.0}, {narrow.Arc:0.00}");
+        Check("Mastered strikes are quicker and stronger, and wider unless all round", Near(full.WindUp, CombatTempo.Apply(spin, _player.Classes.Self).WindUp * 0.8f) && Near(full.Damage, 12f * 1.15f) && full.Arc == 7f && Near(narrow.Arc, 1.4f * 1.15f), $"{full.WindUp:0.000} s, {full.Damage:0.0}, {narrow.Arc:0.00}");
 
         // The real buttons, for each class
         async Task<float> Press(string name, string action, string weapon)

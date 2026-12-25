@@ -16,7 +16,7 @@ public partial class ShieldOnArm : Node3D
 
     public override void _Process(double delta)
     {
-        bool ahead = Classes.Self.Guarding || Classes.Striker.Current is { Left: true, Across: false, WindUp: <= 0.19f };
+        bool ahead = Classes.Self.Guarding || Classes.Striker.Current is { Left: true, Across: false, Written: <= 0.19f };
         _ahead = Mathf.MoveToward(_ahead, ahead ? 1f : 0f, (float)delta * 9f);
         Transform3D grip = GlobalTransform.Orthonormalized();
         var flat = grip * new Transform3D(new Basis(Vector3.Up, Mathf.Pi * 0.5f), new(-0.07f, 0f, 0.08f));

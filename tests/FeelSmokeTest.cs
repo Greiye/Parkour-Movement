@@ -111,7 +111,9 @@ public partial class FeelSmokeTest : Node
         await Drop(5f, 8);
         Check("It comes off the player's health", Mathf.IsEqualApprox(Self.Health, Self.MaxHealth - hurt), $"{Self.Health:0} left");
         float left = Self.Health;
+        _player.HealsTo = 1f;
         await Frames(60 * 8);
+        _player.HealsTo = 1f / 3f;
         Check("Health comes back with rest", Self.Health > left + 5f, $"{left:0} to {Self.Health:0}");
         Motor.FallDamage = false;
         Check("Fall damage can be switched off", await Drop(5f, 8) == 0f, "none");
@@ -410,7 +412,7 @@ public partial class FeelSmokeTest : Node
             Input.ActionPress("right");
             await Frames(2);
             await Tap("flip");
-            if (slide) { await Frames(2); Input.ActionPress("slide"); }
+            if (slide) { while (Motor.FlipProgress < 0.4f) await Frames(1); Input.ActionPress("slide"); }
             await Frames(8);
             string clip = animator.Current;
             Input.ActionRelease("slide");
@@ -423,8 +425,75 @@ public partial class FeelSmokeTest : Node
         string tucked = await Aerial(false);
         animator.TuckedAerials = false;
         Check("Side aerial tucks by option or button", plain == "side_aerial_right" && swapped == "side_aerial_tuck_right" && tucked == "side_aerial_tuck_right", $"{plain}, {swapped}, {tucked}");
+        Check("And lands on the feet either way", _player.IsOnFloor() && !Motor.IsFallen && !Motor.IsRagdolling && _player.Visual.GlobalBasis.Y.Normalized().Y > 0.95f, $"{_player.Visual.GlobalBasis.Y.Normalized().Y:0.00}");
+        Check("The view turns with the body from the start", new ParkourCamera().FirstPersonTilt, "on");
+        await SlideOnBack();
+        await Overhead();
         var cue = _player.GetNode<FlipCue>("FlipCue");
         Check("The ring is white in time and red when not", cue.Color == Colors.White && cue.FailColor.R > 0.7f && cue.FailColor.B < 0.4f, "white, red");
+    }
+
+    // Feet first from the slide until up again
+    private async Task SlideOnBack()
+    {
+        await Place(Open);
+        var skeleton = _player.Animator.Upper.GetSkeleton();
+        Vector3 At(string bone) { for (int i = 0; i < skeleton.GetBoneCount(); i++) if (skeleton.GetBoneName(i).EndsWith(bone)) return skeleton.GlobalTransform * skeleton.GetBoneGlobalPose(i).Origin; return default; }
+        Input.ActionPress("forward");
+        Input.ActionPress("sprint");
+        await Frames(40);
+        await Tap("slide");
+        Input.ActionRelease("sprint");
+        await Frames(3);
+        Vector3 way = (_player.Velocity with { Y = 0f }).Normalized();
+        bool slid = Motor.IsSliding;
+        for (int i = 0; i < 120 && Motor.IsSliding; i++) await Frames(1);
+        Input.ActionRelease("forward");
+        float worst = 1f, chest = 1f;
+        for (int i = 0; i < 60; i++)
+        {
+            await Frames(1);
+            Vector3 legs = ((At("LeftFoot") + At("RightFoot")) / 2f - At("Hips")) with { Y = 0f };
+            worst = Mathf.Min(worst, legs.Normalized().Dot(way));
+            // Up out of the chest: the right side of the body crossed with the way the spine goes
+            chest = Mathf.Min(chest, (At("LeftArm") - At("RightArm")).Normalized().Cross((At("Neck") - At("Hips")).Normalized()).Y);
+        }
+        Check("A slide ends face up, feet still first", slid && Motor.IsProne && Motor.IsSupine && worst > 0.9f && chest > 0.3f, $"legs {worst:0.00}, chest {chest:0.00}, {_player.Animator.Current}");
+        await Tap("jump");
+        await Frames(3);
+        string up = _player.Animator.Current;
+        await Frames(120);
+        Check("And sits up from it", up == (Motor.HasKipUp ? "kip_up" : "sit_up") && _player.IsOnFloor() && !Motor.IsCrouching, up);
+    }
+
+    // The pistol straight up, in each view
+    private async Task Overhead()
+    {
+        string bad = "";
+        var box = new StaticBody3D { CollisionLayer = 1 };
+        box.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(3f, 0.2f, 3f) } });
+        await Place(Open);
+        AddChild(box);
+        box.GlobalPosition = _player.GlobalPosition + Vector3.Up * 6.6f;
+        await Tap("pistol");
+        Input.ActionPress("aim");
+        foreach (var view in Enum.GetValues<CameraView>())
+        {
+            _player.Camera.View = view;
+            _player.Camera.ResetPitch();
+            await Frames(40);
+            _player.Camera.AddPitch(3f);
+            await Frames(60);
+            Vector3 aim = _player.Weapons.AimPoint;
+            if (_player.Camera.Pitch < 1.5f || !aim.IsFinite() || Mathf.Abs(aim.Y - box.GlobalPosition.Y) > 0.3f || _player.Camera.Camera.GlobalPosition.Y < 0f) bad += $" {view}: pitch {_player.Camera.Pitch:0.00}, aim {aim}, eye {_player.Camera.Camera.GlobalPosition};";
+        }
+        Input.ActionRelease("aim");
+        await Tap("pistol");
+        _player.Camera.ResetPitch();
+        _player.Camera.View = CameraView.ThirdPerson;
+        box.QueueFree();
+        await Frames(30);
+        Check("Aims at what is straight overhead in every view", bad == "", bad == "" ? "3 views" : bad);
     }
 
     private async Task Wall()

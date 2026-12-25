@@ -103,8 +103,8 @@ public class RogueKit : ClassKit
     {
         if (!Host.Motor.IsCrouching) _seen = false;
         Self.Hidden = Stealthed;
-        if (_flowLeft > 0f && (_flowLeft -= dt) <= 0f) { Flow = 0; _lastHand = ""; }
-        if (Dodge("rogue_dash", wishDir, d => Host.Motor.TryDodgeStep(d, 4f, 0.28f), 0.22f)) { PutKnifeAway(); return; }
+        if (_flowLeft > 0f && (_flowLeft -= InTempo(dt)) <= 0f) { Flow = 0; _lastHand = ""; }
+        if (Dodge("rogue_dash", wishDir, DodgeRules.Dash, 0.22f)) { PutKnifeAway(); return; }
 
         Aim();
         if (!Host.CanAct) return;

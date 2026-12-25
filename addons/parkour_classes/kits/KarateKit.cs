@@ -10,7 +10,7 @@ public class KarateKit : MonkKit
 
     private const float Third = 1f / 3f;
     private static readonly Strike
-        Lunge = new(1.5f, 1.2f, 10f, 0.17f, 0.3f) { Poise = 10f, Left = true, Weapon = Fists, Clip = "karate_lunge_punch", Lands = Third, Aimed = true, Moving = true },
+        Lunge = new(1.5f, 1.2f, 10f, 0.17f, 0.3f) { Poise = 10f, Left = true, Weapon = Fists, Clip = "karate_lunge_punch", Lands = Third, Aimed = true, Moving = true, Timed = false },
         Reverse = new(1.5f, 1.2f, 14f, 0.15f, 0.3f) { Poise = 14f, Weapon = Fists, Clip = "karate_reverse_punch", Lands = Third, Aimed = true },
         Front = new(1.9f, 1.2f, 13f, 0.19f, 0.32f) { Poise = 12f, Knockback = 3f, Weapon = Fists, Clip = "karate_front_kick", Lands = Third },
         Side = new(2.1f, 1.1f, 14f, 0.22f, 0.36f) { Poise = 16f, Knockback = 8f, Weapon = Fists, Clip = "karate_side_kick", Lands = Third },
@@ -35,7 +35,7 @@ public class KarateKit : MonkKit
     protected override float ParryTime => BackStance ? 0.26f : 0.2f;
     protected override void Swap() => BackStance = !BackStance;
     protected override void Open() => _counter = CounterTime;
-    protected override (float, float, float, float) SlipStep(Vector3 wishDir) => (2.2f, 0.18f, 0.18f, 0.45f);
+    protected override (float, float, float, float) SlipStep(Vector3 wishDir) => (DodgeRules.Step.Distance, DodgeRules.Step.Time, 0.18f, DodgeRules.Cooldown);
 
     public override void Exit() { base.Exit(); (_counter, _focus) = (0f, 0f); }
 
@@ -95,7 +95,7 @@ public class KarateKit : MonkKit
     {
         if (!Self.Spend(stamina)) return false;
         _focus = 0f;
-        if (strike.Left) StepToward(strike.WindUp);     // before the punch, whose clip then has the last word
+        if (strike.Left) StepToward(CombatTempo.Apply(strike, Self).WindUp);     // before the punch, whose clip then has the last word
         Striker.Begin(focused ? strike with { Damage = strike.Damage * 2f, Poise = strike.Poise * 2f, Knockback = strike.Knockback + 3f } : strike);
         return true;
     }

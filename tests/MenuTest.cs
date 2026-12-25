@@ -182,6 +182,7 @@ public partial class MenuTest : Node
         Check("The staff hits, and reaches further than the hammer", Mathf.Abs(dealt - swing) < 0.5f && pole.Value.Made.Reach > stone.Value.Made.Reach + 0.5f, $"{dealt:F1} of {swing:F1}, {pole.Value.Made.Reach:F2} m against {stone.Value.Made.Reach:F2} m");
 
         // Thrown, it is the same knife in the air, and there is only one of it
+        GameMode.Debug = false;        // or there is always another
         hero.Weapons.Draw(mine.Value);
         weapons.TryThrow(); await Wait(40);
         Check("Thrown, it is gone from the hand", mine.Value.Count == 0, $"{mine.Value.Count}");

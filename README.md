@@ -14,7 +14,7 @@ Rating 8 is normal movement. Rating 1 is a ponderous character: unfit and in hea
 | Crouch, crawl, prone | 1 | – |
 | Zip line | 4 | – |
 | Mantle (ledge pull-up) | 6 | Reach 0.9–1.6 m above the feet at the grab (a standing jump adds about 1.3 m), duration |
-| Slide | 7 | Needs a run first, and ends prone unless you jump out of it. Lasts 0.70–1.09 s, faster at higher ratings; lowers the collider and stays low until there is headroom |
+| Slide | 7 | Needs a run first, and ends lying face up, feet first, unless you jump out of it. Lasts 0.70–1.09 s, faster at higher ratings; lowers the collider and stays low until there is headroom |
 | Pole climb | 7 | Climbing speed |
 | Precision jump | 8 | Reach |
 | Bar swing, pipe hang | 8 | Speed along a pipe |
@@ -133,7 +133,9 @@ The demo names gamepad buttons as on a Nintendo-style pad: B at the bottom, A on
 | Pause menu and moves list | Esc | Start |
 | Camera: third person, over the shoulder, first person | T | Back |
 | Agility down / up | `[` / `]` | Slider in the pause menu |
-| Photo / start or stop recording | P / V | D-pad up / down |
+| Use a health kit | J | D-pad up |
+| Photo | P | **Take a photo** in the pause menu |
+| Start or stop recording | V | D-pad down |
 | Reset | R | Hold Back |
 | Hide on-screen text | H | – |
 
@@ -495,6 +497,13 @@ While `IsWallJumping` is true, ignore look input in your controller, as `demo/De
 - Clips are `.avi`, or `.mp4` if [ffmpeg](https://ffmpeg.org) is installed. They have no sound.
 - The three are input actions made at the start (`capture_photo`, `capture_record`, `capture_hide`), so they can be rebound like any other.
 - **H** hides the on-screen text and buttons for clean footage. The window title still shows REC.
+
+## Debug mode and normal play
+The demo starts in **debug mode**: every stat at 20, health and stamina always full, and arrows, bullets, knives and health kits that never run out. DEBUG in the top right corner says so. Turn it off under Practice in the pause menu for the class's own stats and finite weapons: 12 rounds and three more magazines, twelve arrows of each sort, and what is thrown has to be picked up. Starting over refills them. `GameMode.Debug` is the switch; the tests start with it off.
+
+The health and stamina bars are always there. `GameMode.InCity = true` hides them, for a place with no fighting; nothing sets it yet.
+
+**Health kits** (`addons/parkour_classes/HealthKits.cs`): one to start with, three at most, more on the floor of the arena and the sword yard. A kit takes 2.5 s at half pace and heals 40 as it goes. Being hit, dodging, attacking or jumping stops it, and what is left of it is kept. Without one, health only comes back to a third. With `Delve` on, a kit only stops bleeding and splints. `res://tests/game_mode_test.tscn` covers all of it.
 
 ## Automated test
 ```

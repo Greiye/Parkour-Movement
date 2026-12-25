@@ -55,6 +55,7 @@ public class GunslingerKit : ClassKit
     {
         "gunslinger_dive" => WhyNoDive(),
         "gunslinger_shoot" or "gunslinger_fan" when Reloading => "Reloading",
+        "gunslinger_shoot" or "gunslinger_fan" or "gunslinger_reload" when Weapons is { OutOfAmmo: true, Ammo: 0 } => "No rounds left",
         _ => "",
     };
 
@@ -81,7 +82,7 @@ public class GunslingerKit : ClassKit
         SlowTime(dt);
         KeepFanning();
         GetUp(dt);
-        if (Dodge("gunslinger_roll", wishDir, d => Host.Motor.TryDodgeRoll(d, 3.5f), 0.24f) || Dive(wishDir)) return;
+        if (Dodge("gunslinger_roll", wishDir, DodgeRules.Roll, 0.24f) || Dive(wishDir)) return;
         if (!CanActAnywhere) return;
         Shoot();
         if (!Host.CanAct) return;
@@ -116,7 +117,7 @@ public class GunslingerKit : ClassKit
     private void Fire(float every, float wide)
     {
         Host.StayInCombat();
-        if (Weapons != null) { TakeUp(); Weapons.TryShoot(every); return; }
+        if (Weapons != null) { TakeUp(); if (Weapons.Ammo <= 0 && Weapons.OutOfAmmo) Host.Say("No rounds left"); else Weapons.TryShoot(every); return; }
         if (!Ready("shot")) return;
         Cool("shot", every > 0f ? every : 0.22f);
         _raised = 0.7f;
@@ -191,7 +192,7 @@ public class GunslingerKit : ClassKit
     private const float DiveUp = 3.6f, FoeRise = 0.5f;
     private float _lying;
 
-    private string WhyNoDive() => !Ready("dive") ? Wait("Dive", "dive") : Self.Stamina < DodgeCost * 0.5f ? "Too tired" : "";
+    private string WhyNoDive() => !Ready("dive") ? Wait("Dive", "dive") : "";
 
     private bool Dive(Vector3 wishDir)
     {

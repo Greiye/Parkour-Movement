@@ -28,7 +28,7 @@ public static class PadPages
             ("dash", "Dash. Hold: lunge"), ("freerun", "Free-running on or off"), ("flip", "Flip: back, round-off, cartwheel or aerial. Crouched: handstand"),
             ("ragdoll", "Hold: go limp"), ("sprint_toggle", "Sprint"), ("camera_view", "Camera view"), ("aim", "Aim. Tap: put a prop down"), ("attack", "Shoot, slash, throw. Empty-handed: pick up what glows, then swing it"),
             ("weapon_next", "Pistol, knives, hammer, none"), ("slowmo", "Slow motion"), ("reset", ButtonMap.Of("reset", true).Any(e => e.IsAction("camera_view")) ? "Hold: start over" : "Start over"), ("pause", "Pause menu"),
-            (ClassController.LockAction, "With a class: lock on, draw or put away weapons"), (CaptureTool.CaptureTool.PhotoAction, "Photo"), (CaptureTool.CaptureTool.RecordAction, "Record"));
+            (ClassController.LockAction, "With a class: lock on, draw or put away weapons"), (DemoPlayer.HealAction, "Use a health kit"), (CaptureTool.CaptureTool.RecordAction, "Record"));
         return new("On foot", $"Without a class, or with one before weapons are drawn. A class has no pistol. Its {PadLayout.Name(PadSlot.LT, true)} and {PadLayout.Name(PadSlot.RT, true)} draw its weapons and act at once, and {MoveList.ButtonFor(ClassController.LockAction, true)} draws them or puts them away.",
         [
             plain,

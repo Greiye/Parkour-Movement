@@ -125,7 +125,7 @@ public class CartomancerKit : ClassKit
         if (_hand.Count >= HandSize) _draw = 0f;
         else if ((_draw += dt) >= DrawEvery) { _draw = 0f; Draw(); }
         if (Choosing) return;
-        if (Dodge("cards_dodge", wishDir, d => Host.Motor.TryDodgeRoll(d, 3f), 0.22f)) return;
+        if (Dodge("cards_dodge", wishDir, DodgeRules.Roll, 0.22f)) return;
         if (!CanActAnywhere) return;
         if (Now != null && Pressed("cards_play")) { Play(Take(Mathf.Min(_picked, _hand.Count - 1)), 1f); Host.Recover(0.3f); return; }
         if (Ready("trick") && Pressed("cards_trick")) { Trick(); return; }

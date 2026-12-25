@@ -139,12 +139,12 @@ public class DuelistKit : ClassKit
     }
 
     // Toward someone near enough, stopping where the blade reaches them, or straight ahead when nobody is
-    private void Advance(float reach, float seconds)
+    private void Advance(float reach)
     {
         var foe = Ahead(reach + BladeReach + 0.4f, 50f);
         Vector3 to = foe != null ? (foe.Body.GlobalPosition - Self.Body.GlobalPosition) with { Y = 0f } : Host.Aim * (reach + BladeReach);
         float far = Mathf.Min(to.Length() - BladeReach, reach);
-        if (far > 0.25f) Host.Motor.TryDodgeStep(to.Normalized(), far, seconds);
+        if (far > 0.25f) Host.Motor.TryDodgeStep(to.Normalized(), far, Mathf.Max(Blade.CutsIn, 0.16f));     // there as the blade is
         Host.StayInCombat();
     }
     private const float BladeReach = 1.25f;
@@ -157,7 +157,7 @@ public class DuelistKit : ClassKit
     {
         if (!Blade.Do(Vector2.Zero, Lunging)) return;
         Cool("lunge", LungeWait);
-        Advance(Rules.LungeReach, 0.24f);
+        Advance(Rules.LungeReach);
     }
 
     // --- Beat: the flat of the blade against theirs. It hardly cuts, but they are open after it, and already open they lose the weapon
@@ -185,14 +185,14 @@ public class DuelistKit : ClassKit
             CombatFx.Burst(Self.Body.GetParent(), Host.Chest + Self.Facing * 0.6f, CombatFx.Gold, 14, 3f, 0.07f);
         }
         else if (!Blade.Do(Blade.Side, StepIn)) return;
-        Advance(1.2f, 0.16f);
+        Advance(1.2f);
     }
 
     private Vector2 OpenSide(Combatant foe)
         => foe?.Sword is { Drawn: true } theirs && (theirs.Steering || theirs.IsBusy) ? SwordDrill.AllSides.MaxBy(s => s.DistanceTo(new(-theirs.Spot.X, theirs.Spot.Y))) : Blade.Side;
 
     // --- Step: on the feet, so the blade stays up
-    private bool Step(Vector3 wishDir) => Dodge("duel_step", wishDir, d => Host.Motor.TryDodgeStep(d, 2.2f, 0.18f), 0.15f);
+    private bool Step(Vector3 wishDir) => Dodge("duel_step", wishDir, DodgeRules.Fence, 0.15f);
 
     // --- Deflect: LT in the middle of a parkour move
     private const float DeflectTime = 0.35f;

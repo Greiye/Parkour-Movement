@@ -34,7 +34,7 @@ The newer classes. LT and RT work in every move but limb climbing and going limp
 | X | Bow shove | Elbow | Quick bolt: feeds the ring | Hatchet | Shove |
 | Y | Kick off: spring back | Knee | Set alight: the next spell burns | Set: the picked trap | Scout: flies along and shoots. Again: call it back |
 | B | Read the ground | Palm. Monk, with the stick sideways: cartwheel kick | Push | Spring a trap by hand, or take back one close by | Fit: the picked part to the nearest machine |
-| RB | Dodge roll | Slip toward the stick, weave without it | Sidestep | Dodge | Dodge |
+| RB | Dodge roll | Slip toward the stick | Sidestep | Dodge | Dodge |
 | LB | Next arrow: tap. Hold to pick | Iron stance or flow stance | Next shape: tap. Hold to pick | Next trap: tap. Hold to pick | Next part: tap. Hold to pick |
 | LT | Draw (hold) | Parry | Blink | Lure | Lure |
 | RT | Snap shot | Power (hold). In a parkour move: kick | Gather (hold), let go to cast | Throw it. In a parkour move: stick it here, or throw it with nothing in reach | Squire: throw it where it should stand |
@@ -251,7 +251,7 @@ Every fighter's `Combatant.Wounds` keeps the health of the head, torso, arms and
 - **What they do:** one hurt leg means no sprinting and 70% speed, two mean 50% and no jumping. Each hurt arm weakens blows and makes aim and reloading worse, and two stop climbing. Rest mends them once the bleeding stops. `Restore` makes everything whole.
 - **On the body:** `WoundMarks.On(fighter, skeleton)` leaves a gash, a hole or a bruise where each hit landed. Bleeding ones run, and all fade as the part heals. `HitInfo.Along` is the way a blade went, without it a cut is a hole. Decals need the Forward+ or Mobile renderer.
 - **Limp limbs:** a broken arm or leg hangs loose while its owner fights on (`LimpLimbs.On(fighter, skeleton)`, which swings it by hand, with no physics bodies). Blows go over to the good arm, and with none left to the forehead. Enemies with two limp arms no longer guard. A sword needs the right arm, and picking things up needs both.
-- **Crawling:** one broken leg, or both with `CrawlLegs = 2`, puts them on the floor. They crawl after you, swipe at your shins, drag at your ankles, or bite with no arm left (`LowBlow`). Mount one, or kick it.
+- **Crawling:** both legs broken, or one with `CrawlLegs = 1`, puts them on the floor; on one they limp (`Combatant.Limping`). They crawl after you, swipe at your shins, drag at your ankles, or bite with no arm left (`LowBlow`). Mount one, or kick it.
 - **For the player:** neither happens to the player unless `PlayerToo` is on. A player who crawls can't use class moves.
 - **Off:** `Wounds.Enabled = false` leaves the single health bar. Joint locks still break limbs then, and those hang limp; blows no longer break any. It is a switch in the demo's pause menu.
 - **Harsher or milder:** `Wounds.Rules` has the damage to heads and limbs, toughness, bleeding, breaks, how much wounds hold you back, and healing. The demo has a slider for each under **Body parts**.
@@ -419,6 +419,41 @@ Knockback is multiplied by the attacker's weight and divided by the target's. St
 last longer with weight too. In combat there are no skids, only `Grip`. Weight doesn't change top speed, jumps or air control.
 
 A class's stamina (attacks, dodges, guarding) is separate from the motor's `Stamina` (sprinting and hard moves).
+Nothing is refused for lack of it. Worn out, dodges go half as far and wind-ups take 30% longer until 30% of it is back.
+Dodging a blow in that state makes the player's `MostStamina` 0.5 longer, up to 5 a fight and 150 in all. `StaminaCap` limits how much of it can be had.
+
+## The weight of a blow
+
+Kits write their strikes quick. `CombatTempo.Apply` makes them slower as `Striker` begins them, for players and enemies alike:
+
+| At `Weight` 1.5 | Wind-up | Recovery |
+|---|---|---|
+| Any blow | +0.18 s | x1.375, +0.18 s |
+| Fighter's light attack | 0.25 s | 0.40 s |
+| Fighter's heavy attack | 0.44 s | 0.65 s |
+| Sword (`Sword.WindUpTime` and the rest) | 0.36 s, then a swing of 0.28 s | 0.55 s |
+
+- **Combat weight** in the pause menu goes from 0, as written, to 2.5.
+- Agility 20 saves a fifth and agility 1 costs a tenth. Strength changes a sword's pace by at most a tenth.
+- The body goes 0.25 m into a light blow and 0.5 m into a heavy one. Hitting nothing costs 30% more recovery.
+- For the last 40% of a wind-up, a locked-on player and every enemy turn at 3 rad/s at most. Free look stays free.
+- Blows timed by a flight or a step (`Strike.Timed`, which `Moving` implies) are left alone.
+- Count the time between blows with `InTempo(dt)`, so that strings are as easy to keep up at any weight.
+
+## Dodges
+
+`DodgeRules` has the metres and seconds of each, the same at any agility: a combat roll 1.9 m in 0.75 s, a slip 0.6 m, a step 0.9 to 1 m, the Rogue's dash 1.6 m. Landing rolls are as they were.
+
+With the stick pushed less than half way the feet stay where they are, and what the body does beats one kind of blow, for a quarter of a second:
+
+| Stick | Move | Gets out of the way of |
+|---|---|---|
+| Middle | Duck | Hooks, round kicks, sideways cuts, anything at the head |
+| A little aside or back | Lean | Straight punches and kicks, thrusts, cuts from above |
+| A little toward them | Lift a leg | Sweeps and anything at the legs |
+
+It costs 6 stamina, and a blow of your own can follow 0.15 s into it. Enemies do it too. The Boxer's slip and the Capoeirista's low turn stay as they are.
+`Strike.Height` and `Strike.Round` say which kind a blow is. `tests/tempo_test.tscn` covers this and the weight of blows.
 
 ## Stats
 

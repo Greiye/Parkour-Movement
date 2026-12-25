@@ -68,8 +68,8 @@ public partial class ButtonMapTest : Node
         Check("Keys are left alone", ButtonMap.Name("dash", false) == "E" && ButtonMap.Name("freerun", false) == "Q");
         Check("Class moves and limbs keep theirs", ButtonMap.Name(PadLayout.ActionOf(PadSlot.X), true) == "X" && ButtonMap.Name("limb_right_leg", true) == "Y");
         await Pick("dash", false);
-        await Tap(Key.J);
-        Check("A free key moves nothing", ButtonMap.Name("dash", false) == "J" && !Page.Said.Contains("Moved"), Page.Said);
+        await Tap(Key.K);
+        Check("A free key moves nothing", ButtonMap.Name("dash", false) == "K" && !Page.Said.Contains("Moved"), Page.Said);
         await Pick("dash", false);
         await Mouse(MouseButton.Xbutton1);
         Check("A mouse button works too", ButtonMap.Name("dash", false) == "Mouse 4", ButtonMap.Name("dash", false));
@@ -238,7 +238,7 @@ public partial class ButtonMapTest : Node
         Check("The Bard has the D-pad", playing && ButtonMap.Name("slowmo", true) == "", ButtonMap.Name("slowmo", true));
         await Pick("slowmo", true);
         await Pad(JoyButton.DpadUp);
-        Check("The menu changes the real ones", ButtonMap.Name("slowmo", true) == "D-pad up" && ButtonMap.Name(CaptureTool.CaptureTool.PhotoAction, true) == "D-pad left", Page.Said);
+        Check("The menu changes the real ones", ButtonMap.Name("slowmo", true) == "D-pad up" && ButtonMap.Name(DemoPlayer.HealAction, true) == "D-pad left", Page.Said);
         await Close();
         _player.UseClass("");
         await Frames(2);
