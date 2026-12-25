@@ -117,7 +117,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     {
         if (!IsCrawling && strike.Clip == null) return false;
         string clip = IsCrawling && strike.Clip?.StartsWith("prone") != true ? strike.Left ? "prone_swipe_left" : "prone_swipe_right" : strike.Clip;
-        OneShot(clip, 0f, 0.99f, strike.WindUp + strike.Recover);
+        if (clip == strike.Clip && strike.Lands > 0f) OneShot(clip, 0f, strike.Lands, strike.WindUp);      // the rest of it follows the blow
+        else OneShot(clip, 0f, 0.99f, strike.WindUp + strike.Recover);
         return true;
     }
 

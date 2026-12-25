@@ -247,7 +247,7 @@ public partial class ParkourMotor
         }
         Vector2 move = _poleWish == Vector3.Zero ? Vector2.Zero : _poleMove;
         if (move.Y > 0f) _poleSlide = false;
-        PoleClimb = _poleSlide ? -PoleSlideSpeed : move.Y * PoleClimbSpeed / row.ManeuverTime;
+        PoleClimb = _poleSlide ? -PoleSlideSpeed : move.Y * PoleClimbSpeed / (row.ManeuverTime * CadenceScale);
         _poleSpin *= Mathf.Exp(-1.8f * dt);
         float turn = _poleSpin + move.X * 2f;
 

@@ -185,11 +185,13 @@ public partial class DemoPlayer : CharacterBody3D
         Hear(striker, self);
         striker.Started += strike =>
         {
-            if (strike.Clip != null) Animator.PlayMove(strike.Clip, strike.WindUp + strike.Recover);
+            if (strike.Lands > 0f) Animator.WindUp(strike.Clip, strike.Lands, strike.WindUp);
+            else if (strike.Clip != null) Animator.PlayMove(strike.Clip, strike.WindUp + strike.Recover);
             else if (strike.Both) Animator.ShoveOff(strike.WindUp + strike.Recover);
         };
-        Classes.Heard += (name, at, volume, pitch) => HitSounds.Play(name, at, volume, pitch);
+        striker.Thrown += strike => { if (strike.Lands > 0f) Animator.FollowThrough(strike.Clip, strike.Lands, strike.Recover); };
         Classes.Performed += Animator.PlayMove;
+        Classes.Heard += (name, at, volume, pitch) => HitSounds.Play(name, at, volume, pitch);
         Motor.Ragdoll.Grabbed += (what, _) => { Flash("Grab"); if (what is CombatDummy foe) _grabbed.Add(foe.Combatant); };
         Motor.Ragdoll.LetGo += _ => { if (!Motor.Ragdoll.IsHolding(0) && !Motor.Ragdoll.IsHolding(1)) _grabbed.Clear(); };
         self.Struck += (hit, result, damage) =>
@@ -413,10 +415,10 @@ public partial class DemoPlayer : CharacterBody3D
         return sound;
     }
 
-    public static readonly string[] ClassNames = { "None", "Fighter", "Duelist", "Rogue", "Ranger", "Monk", "Boxer", "Taekwondo", "Capoeirista", "Brawler", "Gymnast", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Stick Fighter", "Grappler", "Jiu-Jitsu Fighter", "Gunslinger", "Shieldbearer", "Staff Fighter", "Luchador" };
+    public static readonly string[] ClassNames = { "None", "Fighter", "Duelist", "Rogue", "Ranger", "Monk", "Boxer", "Karate", "Taekwondo", "Capoeirista", "Brawler", "Gymnast", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Stick Fighter", "Grappler", "Jiu-Jitsu Fighter", "Gunslinger", "Shieldbearer", "Staff Fighter", "Luchador" };
 
     public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Duelist" => new DuelistKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(), "Jiu-Jitsu Fighter" => new JiuJitsuKit(), "Gunslinger" => new GunslingerKit(),
-        "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Taekwondo" => new TaekwondoKit(), "Capoeirista" => new CapoeiristaKit(), "Brawler" => new BrawlerKit(), "Gymnast" => new GymnastKit(),
+        "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Karate" => new KarateKit(), "Taekwondo" => new TaekwondoKit(), "Capoeirista" => new CapoeiristaKit(), "Brawler" => new BrawlerKit(), "Gymnast" => new GymnastKit(),
         "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), "Stick Fighter" => new StickFighterKit(), "Shieldbearer" => new ShieldbearerKit(), "Staff Fighter" => new StaffFighterKit(), "Luchador" => new LuchadorKit(), _ => null };
 
     // Every class's buttons, for mixing

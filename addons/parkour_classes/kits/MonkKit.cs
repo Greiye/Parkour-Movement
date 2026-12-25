@@ -7,7 +7,7 @@ using ParkourWeapons;
 namespace ParkourClasses;
 
 // Hands, feet and timing. Slip or parry a blow and the next X, Y or B becomes an elbow, a knee or a palm. RT in any parkour move is a kick.
-// Boxer and Taekwondo are the same body with other strikes.
+// Boxer, Karate and Taekwondo are the same body with other strikes.
 public class MonkKit : ClassKit
 {
     public override ClassDefinition Definition { get; } = Body("Monk", 13, new(0.95f, 0.42f, 0.03f));
@@ -132,10 +132,12 @@ public class MonkKit : ClassKit
     protected virtual void Swap() => Iron = !Iron;
     protected virtual bool HasStances => true;      // otherwise LB is free for something else
 
+    protected virtual float ParryTime => ParryWindow;
+
     protected virtual bool Defend()
     {
         if (!CanDefend || !(Host.CanAct || Host.CanActMoving) || !Pressed("monk_parry")) return false;
-        (Self.Parrying, _parry) = (ParryWindow, ParryWindow);
+        (Self.Parrying, _parry) = (ParryTime, ParryTime);
         Host.Sound("swing", Host.Chest, -14f, 1.8f);
         Host.StayInCombat();
         return true;

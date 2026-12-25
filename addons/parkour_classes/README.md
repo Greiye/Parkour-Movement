@@ -1,6 +1,6 @@
 # Parkour classes
 
-Twenty-four classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Taekwondo, Capoeirista, Brawler, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Stick Fighter, Grappler, Jiu-Jitsu Fighter, Gunslinger, Shieldbearer, Staff Fighter and Luchador. Each plays differently on the same pad.
+Twenty-five classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Karate, Taekwondo, Capoeirista, Brawler, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Stick Fighter, Grappler, Jiu-Jitsu Fighter, Gunslinger, Shieldbearer, Staff Fighter and Luchador. Each plays differently on the same pad.
 
 ## Two stances
 
@@ -29,7 +29,7 @@ The same in every class: left stick moves, **A** jumps, vaults and climbs, **R3*
 
 The newer classes. LT and RT work in every move but limb climbing and going limp, so they are live in a wall run or a slide.
 
-| Button | Ranger | Monk, Boxer, Taekwondo | Sorcerer | Trapper | Tinkerer |
+| Button | Ranger | Monk, Boxer, Karate, Taekwondo | Sorcerer | Trapper | Tinkerer |
 |---|---|---|---|---|---|
 | X | Bow shove | Elbow | Quick bolt: feeds the ring | Hatchet | Shove |
 | Y | Kick off: spring back | Knee | Set alight: the next spell burns | Set: the picked trap | Scout: flies along and shoots. Again: call it back |
@@ -135,7 +135,8 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Rogue | 12 | 85 | Wall-runs, cat leaps, air dash | Alternate X and Y for up to +40%; double damage from behind; knives stick in walls and can be climbed |
 | Ranger | 11 | 95 | Everything | Arrows that stick in walls as climbing holds and zip lines anyone can use |
 | Monk | 13 | 100 | Everything | Slips and parries open elbow, knee and palm; strikes in every move; floors, never kills |
-| Boxer | 10 | 100 | Everything | A Monk with hands only: slips, counters, a knockout build-up. Body shots, rolls, feints and a clinch, below |
+| Boxer | 10 | 100 | Everything | A Monk with hands only: slips, counters, a loaded punch. Jab, cross, hook and uppercut from a real boxer. Body shots, rolls, feints and a clinch, below |
+| Karate | 11 | 100 | Everything | Few blows, each with the whole body: a lunge punch that closes the distance, three kicks, and a block that opens one very hard reverse punch. Real katas behind the moves |
 | Taekwondo | 13 | 100 | Everything | A Monk who kicks, further and higher, and out of a full turn |
 | Capoeirista | 15 | 100 | Everything | A Monk who never stands still: sways, sweeps from under blows, kicks out of cartwheels and handstands |
 | Gymnast | 17 | 80 | Everything | Links different moves into a routine, bars and walls included, and spends the score on a stuck landing |
@@ -230,7 +231,7 @@ after it a hit on the one who shoved does half as much again (`Combatant.Exposed
 
 ## Character stats
 
-`Combatant.Stats` (`CharacterStats`) rates Strength, Endurance, Wisdom and Charisma from 1 to 20 beside the motor's Agility. 8 is normal and changes nothing.
+`Combatant.Stats` (`CharacterStats`) rates Strength, Endurance, Wisdom, Charisma, Intellect and Willpower from 1 to 20 beside the motor's Agility — seven stats in all. 8 is normal and changes nothing.
 
 | | At 1 | At 20 | What it does |
 |---|---|---|---|
@@ -238,6 +239,8 @@ after it a hit on the one who shoved does half as much again (`Combatant.Exposed
 | Endurance | Stamina cost x1.4, holds x0.6 | x0.5, x2 | Stamina spent and regained, how long a hold lasts |
 | Wisdom | No warning | 1.9 s | How early an escape or a blow is announced |
 | Charisma | 2% health | 40% | The health under which a taunted enemy gives up |
+| Intellect | Research x0.6, map memory x0.5 | x1.8, x2 | Research, appraisal, how long an unsketched map stays accurate, craft quality (derived scales; no kit reads them yet) |
+| Willpower | Mana-burn tolerance x0.6, hold escape x0.7 | x1.8, x1.6 | Bearing mana burn, resisting fear, refusing a hold, working while hurt (derived scales; no kit reads them yet) |
 
 ## Health for each body part
 Every fighter's `Combatant.Wounds` keeps the health of the head, torso, arms and legs beside the overall health. The rules come from Iron Sparrow's `wounds.js`.
@@ -419,7 +422,7 @@ A class's stamina (attacks, dodges, guarding) is separate from the motor's `Stam
 
 ## Stats
 
-`Combatant.Stats` holds strength, endurance, wisdom and charisma, 1 to 20 like agility (which does for dexterity). 8 is normal and
+`Combatant.Stats` holds strength, endurance, wisdom, charisma, intellect and willpower, 1 to 20 like agility (which does for dexterity) — seven stats in all. 8 is normal and
 changes nothing. Read one with `Self.Stats.Strength` or `Self.Stats[Stat.Strength]`; `CharacterStats.Scale(rating, at1, at20)` turns one
 into a multiplier. A class doesn't set them, so they stay when it changes.
 

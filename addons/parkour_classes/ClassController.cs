@@ -46,6 +46,7 @@ public partial class ClassController : Node
     public void Perform(string clip, float seconds) => Performed?.Invoke(clip, seconds);
     public void Sound(string name, Vector3 at, float volume = 0f, float pitch = 1f) => Heard?.Invoke(name, at, volume, pitch);
 
+
     private readonly record struct ButtonNames(StringName Jump, StringName Dash, StringName Slide, StringName Flip, StringName Freerun, StringName Prone, StringName Ragdoll,
         StringName Attack, StringName Aim, StringName Pistol, StringName Knife, StringName Hammer, StringName Next);
     private ButtonNames _names;
@@ -388,8 +389,9 @@ public partial class ClassController : Node
     // Living opponents within this distance
     public IEnumerable<Combatant> Foes(float range)
     {
-        foreach (var node in GetTree().GetNodesInGroup(Combatant.Group))
-            if (IsFoe(node, out var foe) && Distance(foe) < range) yield return foe;
+        var all = Combatant.All;   // the registry, not a group scan; by index, so one leaving mid-scan cannot throw
+        for (int i = 0; i < all.Count; i++)
+            if (IsFoe(all[i], out var foe) && Distance(foe) < range) yield return foe;
     }
 
     private bool IsFoe(Node node, out Combatant foe)

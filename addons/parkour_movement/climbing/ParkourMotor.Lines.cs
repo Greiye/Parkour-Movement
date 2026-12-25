@@ -166,7 +166,7 @@ public partial class ParkourMotor
         else if (Mathf.Abs(along) > 0.3f)
         {
             float was = LineDistance;
-            LineDistance = Mathf.Clamp(LineDistance + along * PipeSpeed / Row.ManeuverTime * (OneHanded ? 0.5f : 1f) * dt, 0.3f, _lineLength - 0.3f);
+            LineDistance = Mathf.Clamp(LineDistance + along * PipeSpeed / (Row.ManeuverTime * CadenceScale) * (OneHanded ? 0.5f : 1f) * dt, 0.3f, _lineLength - 0.3f);
             if (!Fits(LinePoint + Vector3.Down * HangReach)) LineDistance = was;
             BarPoint = LinePoint;
         }

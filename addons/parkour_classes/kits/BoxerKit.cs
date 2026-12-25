@@ -3,24 +3,24 @@ using Godot;
 
 namespace ParkourClasses;
 
-// The Monk with no kicks: slips, counters and one loaded punch. Long Guard reaches further, Peek-a-boo blocks and slips quicker.
+// Real punches from a boxer in motion capture, out of a boxer's stance. The Monk with no kicks: slips, counters and one loaded punch. Long Guard reaches further, Peek-a-boo blocks and slips quicker.
 // Body shots take the breath out of people, feints draw a guard up over nothing, and a clinch gets the Boxer's own breath back.
 public class BoxerKit : MonkKit
 {
     public override ClassDefinition Definition { get; } = Body("Boxer", 10, new(0.95f, 0.85f, 0.1f));
 
     private static readonly Strike
-        Jab = new(1.35f, 1.3f, 5f, 0.05f, 0.12f) { Poise = 4f, Left = true, Weapon = Fists },
-        Cross = new(1.4f, 1.3f, 10f, 0.09f, 0.2f) { Poise = 9f, Weapon = Fists },
-        Hook = new(1.2f, 2f, 12f, 0.13f, 0.24f) { Poise = 14f, Left = true, Knockback = 2.5f, Weapon = Fists },
-        Uppercut = new(1.15f, 1.3f, 13f, 0.14f, 0.28f) { Poise = 18f, Knockback = 2f, Weapon = Fists },
+        Jab = new(1.35f, 1.3f, 6f, 0.09f, 0.17f) { Poise = 5f, Left = true, Weapon = Fists, Clip = "box_jab", Lands = Third, Aimed = true },
+        Cross = new(1.4f, 1.3f, 12f, 0.13f, 0.25f) { Poise = 11f, Weapon = Fists, Clip = "box_cross", Lands = Third, Aimed = true },
+        Hook = new(1.2f, 2f, 14f, 0.16f, 0.28f) { Poise = 16f, Left = true, Knockback = 2.5f, Weapon = Fists, Clip = "box_hook", Lands = Third, Aimed = true },
+        Uppercut = new(1.15f, 1.3f, 15f, 0.18f, 0.32f) { Poise = 20f, Knockback = 2f, Weapon = Fists, Clip = "box_uppercut", Lands = Third, Aimed = true },
         BodyJab = new(1.35f, 1.3f, 4f, 0.11f, 0.2f) { Drain = 14f, Knockback = 0.5f, Poise = 4f, Left = true, Weapon = Fists, Clip = "body_straight_left" },
         BodyCross = new(1.4f, 1.3f, 8f, 0.14f, 0.26f) { Drain = 22f, Knockback = 0.5f, Poise = 8f, Weapon = Fists, Clip = "body_straight_right" },
         BodyHook = new(1.2f, 1.8f, 10f, 0.17f, 0.31f) { Drain = 30f, Knockback = 0.5f, Poise = 12f, Left = true, Weapon = Fists, Clip = "body_hook" },
         Rising = new(1.3f, 1.8f, 15f, 0.14f, 0.26f) { Poise = 20f, Knockback = 3f, Weapon = Fists },
         TieUp = new(1.25f, 1.5f, 0f, 0.14f, 0.3f) { Knockback = 0f, Unblockable = true, Clip = "reach_in" };
 
-    private const float CounterTime = 0.35f, LoadTime = 0.35f, HoldTime = 0.2f, RollAfter = 0.12f, FeintTime = 0.24f;
+    private const float CounterTime = 0.35f, LoadTime = 0.35f, HoldTime = 0.2f, RollAfter = 0.12f, FeintTime = 0.24f, Third = 1f / 3f;
 
     public static float RollTime { get; set; } = 0.55f;     // under and up the other side
     public static float BodyDrain { get; set; } = 1f;       // of the stamina a body shot takes
@@ -46,6 +46,8 @@ public class BoxerKit : MonkKit
     protected override bool Armoured => _loadedOnSlip && Striker.IsBusy;
     private bool _loadedOnSlip;
 
+    public override KitStance? StandsIn => _acting > 0f || Clinched ? null : new("box_stance", 0f, 1f);
+    public override float? ReadyHands => _acting > 0f || Clinched ? null : 1f;
     public override KitPose Pose => _acting > 0f || Clinched ? default : _leaning < 0.9f || (PeekABoo && Held("monk_parry")) ? new(KitPoseKind.Guard) : base.Pose;
 
     // The head goes first and furthest, the feet follow. In peek-a-boo less far, quicker, and with the hands up

@@ -148,6 +148,7 @@ public sealed class MixKit : ClassKit
     public override Godot.Control Overlay => Kits.Select(k => k.Overlay).FirstOrDefault(o => o != null);
     public override Hold Hold => Kits.Select(k => k.Hold).Where(h => h != null).OrderBy(h => h.Victim == null).FirstOrDefault();
     public override KitStance? StandsIn => Front.StandsIn;
+    public override float? ReadyHands => Front.ReadyHands;
     public override string StepClip => Front.StepClip;
     public override BodyLean Lean => Kits.Select(k => k.Lean).FirstOrDefault(l => l != default);
     public override bool KeepsButtons => Kits.Any(k => k.KeepsButtons);

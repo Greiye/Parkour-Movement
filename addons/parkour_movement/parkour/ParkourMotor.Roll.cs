@@ -52,7 +52,7 @@ public partial class ParkourMotor
         IsRolling = true;
         _rollTimer = ScaleDuration(RollBaseDuration);
         _rollAirTime = 0f;
-        _rollVelocity = dir * (Mathf.Max(speed, RollSpeed * row.MoveSpeed) + _lastFallSpeed * row.RollMomentum);
+        _rollVelocity = dir * (Mathf.Max(speed, RollSpeed * row.MoveSpeed) + _lastFallSpeed * row.RollMomentum) / CadenceScale;   // slower roll, same distance
         _jumpLock = 0f;
         _dashTimer = 0f;
         Rolled?.Invoke();
