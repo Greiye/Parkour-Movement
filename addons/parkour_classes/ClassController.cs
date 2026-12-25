@@ -388,8 +388,9 @@ public partial class ClassController : Node
     // Living opponents within this distance
     public IEnumerable<Combatant> Foes(float range)
     {
-        foreach (var node in GetTree().GetNodesInGroup(Combatant.Group))
-            if (IsFoe(node, out var foe) && Distance(foe) < range) yield return foe;
+        var all = Combatant.All;   // the registry, not a group scan; by index, so one leaving mid-scan cannot throw
+        for (int i = 0; i < all.Count; i++)
+            if (IsFoe(all[i], out var foe) && Distance(foe) < range) yield return foe;
     }
 
     private bool IsFoe(Node node, out Combatant foe)

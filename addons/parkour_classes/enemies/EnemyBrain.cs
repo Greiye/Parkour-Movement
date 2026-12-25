@@ -268,9 +268,15 @@ public sealed partial class EnemyBrain
     }
 
     // Any it can do from about here is likelier than one it would have to walk for
+    private readonly List<EnemyMove> _able = new();   // reused by Pick, so picking allocates nothing
+
     private EnemyMove Pick(float far)
     {
-        var able = _book.Moves.Where(m => !_used.TryGetValue(m, out float when) || _clock - when > m.Every).Where(m => !m.Prop || _host.Props is { Held: null } hands && hands.Nearest(Fetch) != null).ToList();
+        var able = _able;
+        able.Clear();
+        foreach (var m in _book.Moves)
+            if ((!_used.TryGetValue(m, out float when) || _clock - when > m.Every)
+                && (!m.Prop || _host.Props is { Held: null } hands && hands.Nearest(Fetch) != null)) able.Add(m);
         float Weigh(EnemyMove m) => m.Weight * (far >= m.From && far <= m.To ? 3f : _book.KeepsAway && m.To < 3.6f ? 0f : 1f);
         float roll = GD.Randf() * able.Sum(Weigh);
         foreach (var move in able) if ((roll -= Weigh(move)) <= 0f && Weigh(move) > 0f) return move;

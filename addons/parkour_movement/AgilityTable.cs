@@ -3,9 +3,11 @@ using System.Collections.Generic;
 
 namespace ParkourMovement;
 
-// Universal agility table. Rating 1..20, 8 = normal movement (every multiplier is 1.0).
-// Lower ratings are slower and clumsier (1 = unfit, in heavy ill-fitting armor);
-// higher ratings unlock more maneuvers and perform them faster.
+// Universal agility table. Rating 1..20, 8 = normal movement at a deliberate, Soul Reaver-like
+// cadence (maneuvers take 1.18x their base time, ground pace is 0.92x). The speed curve is
+// nonlinear on purpose: the low-to-mid range is compressed and slow, and speed lives at high
+// agility, which stays very fast. Speed is a playstyle, not a mandate: rating 8 must be fully
+// viable on its own. See docs/timing-cadence.md.
 public enum Maneuver
 {
     Vault,
@@ -136,10 +138,15 @@ public static class AgilityTable
             rows[r - 1] = new AgilityRow(
                 Rating: r,
                 Label: LabelFor(r),
-                MoveSpeed: 1f + 0.03f * d,                              // 0.79 .. 1.36
-                SprintSpeed: 1.5f + (d < 0 ? 0.01f : -0.019f) * d,       // 1.43 .. 1.50 .. 1.27: running gets faster, the top end stays human
+                // Nonlinear speed curve, anchored: shallow below 12, steep above it, top end kept.
+                // Run on the demo's 5.5 m/s base: 3.96 at 1, 5.06 at 8, 5.78 at 12, 7.48 at 20.
+                MoveSpeed: Curve(r, (1, 0.72f), (8, 0.92f), (12, 1.05f), (16, 1.20f), (20, 1.36f)),
+                // Sprint multiplier peaks mid-range and eases off, so total sprint (5.5 base) is
+                // 5.46 at 1, 7.19 at 8, 7.97 at 12, 9.50 at 20: the top end stays human.
+                SprintSpeed: Curve(r, (1, 1.38f), (8, 1.42f), (12, 1.38f), (16, 1.32f), (20, 1.27f)),
                 AirControl: 1f + 0.06f * d,                             // 0.58 .. 1.72
-                ManeuverTime: Math.Max(0.4f, 1f - 0.04f * d),           // 1.28 .. 0.52
+                // Maneuver durations: 1.45 at 1, 1.18 at 8 (the cadence anchor), 0.95 at 12, 0.52 at 20.
+                ManeuverTime: Curve(r, (1, 1.45f), (4, 1.32f), (8, 1.18f), (12, 0.95f), (16, 0.70f), (20, 0.52f)),
                 VaultHeight: 0.8f + 0.03f * (r - 1),                    // 0.80 .. 1.37 m
                 StepUpHeight: 0.3f + 0.03f * (r - 1),                   // 0.30 .. 0.87 m; 0.51 at 8, so the BuildingModule's 0.5 m steps are walked up
                 MantleMaxHeight: r >= 6 ? 0.9f + 0.05f * (r - 6) : 0f,  // 0.90 .. 1.60 m
@@ -159,6 +166,19 @@ public static class AgilityTable
             );
         }
         return rows;
+    }
+
+    // Piecewise-linear through anchor ratings, so the shape of the curve is read off the anchors.
+    private static float Curve(int r, params (int Rating, float Value)[] anchors)
+    {
+        for (int i = 1; i < anchors.Length; i++)
+        {
+            var (r1, v1) = anchors[i];
+            if (r > r1) continue;
+            var (r0, v0) = anchors[i - 1];
+            return v0 + (v1 - v0) * (r - r0) / (r1 - r0);
+        }
+        return anchors[^1].Value;
     }
 
     private static string LabelFor(int r) => r switch

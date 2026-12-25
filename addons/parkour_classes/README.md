@@ -230,7 +230,7 @@ after it a hit on the one who shoved does half as much again (`Combatant.Exposed
 
 ## Character stats
 
-`Combatant.Stats` (`CharacterStats`) rates Strength, Endurance, Wisdom and Charisma from 1 to 20 beside the motor's Agility. 8 is normal and changes nothing.
+`Combatant.Stats` (`CharacterStats`) rates Strength, Endurance, Wisdom, Charisma, Intellect and Willpower from 1 to 20 beside the motor's Agility — seven stats in all. 8 is normal and changes nothing.
 
 | | At 1 | At 20 | What it does |
 |---|---|---|---|
@@ -238,6 +238,8 @@ after it a hit on the one who shoved does half as much again (`Combatant.Exposed
 | Endurance | Stamina cost x1.4, holds x0.6 | x0.5, x2 | Stamina spent and regained, how long a hold lasts |
 | Wisdom | No warning | 1.9 s | How early an escape or a blow is announced |
 | Charisma | 2% health | 40% | The health under which a taunted enemy gives up |
+| Intellect | Research x0.6, map memory x0.5 | x1.8, x2 | Research, appraisal, how long an unsketched map stays accurate, craft quality (derived scales; no kit reads them yet) |
+| Willpower | Mana-burn tolerance x0.6, hold escape x0.7 | x1.8, x1.6 | Bearing mana burn, resisting fear, refusing a hold, working while hurt (derived scales; no kit reads them yet) |
 
 ## Health for each body part
 Every fighter's `Combatant.Wounds` keeps the health of the head, torso, arms and legs beside the overall health. The rules come from Iron Sparrow's `wounds.js`.
@@ -419,7 +421,7 @@ A class's stamina (attacks, dodges, guarding) is separate from the motor's `Stam
 
 ## Stats
 
-`Combatant.Stats` holds strength, endurance, wisdom and charisma, 1 to 20 like agility (which does for dexterity). 8 is normal and
+`Combatant.Stats` holds strength, endurance, wisdom, charisma, intellect and willpower, 1 to 20 like agility (which does for dexterity) — seven stats in all. 8 is normal and
 changes nothing. Read one with `Self.Stats.Strength` or `Self.Stats[Stat.Strength]`; `CharacterStats.Scale(rating, at1, at20)` turns one
 into a multiplier. A class doesn't set them, so they stay when it changes.
 
