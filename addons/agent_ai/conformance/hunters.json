@@ -1,0 +1,516 @@
+{
+  "about": "Senses, conditions, alert, levels, switches, toying, human flaws and mimic. Same rules as core.json. `recordings` go to mimic.load() on every group that is built.",
+  "seed": 7,
+  "recordings": [
+    {
+      "step": 0.5,
+      "frames": [
+        {
+          "at": {
+            "distance": 5
+          },
+          "input": {
+            "forward": 0,
+            "side": -1
+          }
+        },
+        {
+          "at": {
+            "distance": 6
+          },
+          "input": {
+            "forward": 0,
+            "side": 1
+          }
+        },
+        {
+          "at": {
+            "distance": 7
+          },
+          "input": {
+            "forward": 0,
+            "side": -1
+          }
+        },
+        {
+          "at": {
+            "distance": 8
+          },
+          "input": {
+            "forward": 0,
+            "side": 1
+          }
+        }
+      ]
+    },
+    {
+      "step": 0.5,
+      "frames": [
+        {
+          "at": {
+            "distance": 30
+          },
+          "input": {
+            "forward": 1,
+            "side": -1
+          }
+        },
+        {
+          "at": {
+            "distance": 31
+          },
+          "input": {
+            "forward": 1,
+            "side": 1
+          }
+        },
+        {
+          "at": {
+            "distance": 32
+          },
+          "input": {
+            "forward": 1,
+            "side": -1
+          }
+        },
+        {
+          "at": {
+            "distance": 33
+          },
+          "input": {
+            "forward": 1,
+            "side": 1
+          }
+        }
+      ]
+    }
+  ],
+  "config": {
+    "senses": {
+      "hold": 1,
+      "decay": 0.25,
+      "kinds": {
+        "sight": {
+          "gain": 1
+        },
+        "hearing": {
+          "gain": 0.5,
+          "max": 0.6
+        }
+      }
+    },
+    "conditions": {
+      "blinded": {
+        "sight": 0
+      },
+      "legBroken": {
+        "move": 0.4
+      },
+      "stunned": {
+        "all": 0
+      }
+    },
+    "alert": {
+      "hold": 2,
+      "decay": 1,
+      "from": {
+        "investigate": 1,
+        "hunt": 3
+      },
+      "levels": [
+        {
+          "name": "calm",
+          "at": 0,
+          "limits": {
+            "chase": 1
+          }
+        },
+        {
+          "name": "high",
+          "at": 4,
+          "limits": {
+            "chase": 3
+          }
+        }
+      ]
+    },
+    "types": {
+      "person": {
+        "human": "person",
+        "sight": "sharp",
+        "intelligence": "clever"
+      },
+      "drone": {
+        "senses": {
+          "hearing": {
+            "max": 1
+          }
+        },
+        "off": [
+          "toying.wound"
+        ]
+      }
+    },
+    "human": {
+      "turn": 360,
+      "styles": {
+        "person": {
+          "reaction": {
+            "min": 0.2,
+            "max": 0.4
+          },
+          "hesitation": {
+            "chance": 0.5,
+            "min": 0.1,
+            "max": 0.2
+          },
+          "aim": {
+            "base": 0.1,
+            "reach": 0.02,
+            "tolerance": 1,
+            "overshoot": 0.1,
+            "scatter": 0.05,
+            "shake": 0.2
+          },
+          "attention": {
+            "focus": {
+              "min": 1,
+              "max": 2
+            },
+            "lapse": {
+              "min": 0.5,
+              "max": 1
+            },
+            "left": 0.2
+          }
+        }
+      }
+    },
+    "mimic": {
+      "scale": {
+        "distance": 10
+      },
+      "play": 1,
+      "variety": 2
+    },
+    "toying": {
+      "keep": 20,
+      "aim": 1,
+      "gap": 2,
+      "gapSpread": 1,
+      "flight": 1,
+      "watch": {
+        "near": 10,
+        "far": 30,
+        "glimpse": 1,
+        "hide": 2
+      },
+      "miss": {
+        "min": 0.3,
+        "max": 1.5
+      },
+      "wound": {
+        "after": 1
+      },
+      "mercy": {
+        "below": 50,
+        "rest": 3
+      },
+      "serious": {
+        "bored": 60,
+        "provoked": 1,
+        "lasts": 2
+      }
+    }
+  },
+  "steps": [
+    {"call":"addAgent","args":["h",{},{"type":"person"}]},
+    {"call":"addAgent","args":["d",{},{"type":"drone","hearing":0.5}]},
+    {"call":"traits.value","args":["h","sight"],"expect":1.5},
+    {"call":"traits.value","args":["d","hearing"],"expect":0.5},
+    {"call":"senses.report","args":["h","p",{"sight":0.8},"z0",0]},
+    {"call":"senses.report","args":["d","p",{"hearing":1},"z0",0]},
+    {"call":"tick","args":[0.5]},
+    {"call":"takeEvents","expect":[{"type":"sense","agent":"h","subject":"p","state":"investigate","was":"idle","place":"z0"}]},
+    {"call":"senses.level","args":["h","p"],"expect":0.6000000000000001},
+    {"call":"senses.level","args":["d","p"],"expect":0.125},
+    {"call":"senses.target","args":["d"],"expect":null},
+    {"call":"human.attention","args":["h"],"expect":1},
+    {"call":"alert.level","expect":"calm"},
+    {"call":"senses.report","args":["h","p",{"sight":0.8},"z1",0.5]},
+    {"call":"senses.report","args":["d","p",{"hearing":1},"z1",0.5]},
+    {"call":"tick","args":[0.5]},
+    {"call":"takeEvents","expect":[{"type":"sense","agent":"h","subject":"p","state":"hunt","was":"investigate","place":"z1"},{"type":"alert","level":"high","was":"calm"}]},
+    {"call":"senses.level","args":["h","p"],"expect":1},
+    {"call":"senses.level","args":["d","p"],"expect":0.25},
+    {"call":"senses.target","args":["d"],"expect":null},
+    {"call":"human.attention","args":["h"],"expect":1},
+    {"call":"alert.level","expect":"high"},
+    {"call":"senses.notice","args":["d","decoy","hearing",1,"crate"]},
+    {"call":"senses.report","args":["h","p",{"sight":0.8},"z2",1]},
+    {"call":"senses.report","args":["d","p",{"hearing":1},"z2",1]},
+    {"call":"tick","args":[0.5]},
+    {"call":"takeEvents","expect":[{"type":"sense","agent":"d","subject":"p","state":"investigate","was":"idle","place":"z2"}]},
+    {"call":"senses.level","args":["h","p"],"expect":1},
+    {"call":"senses.level","args":["d","p"],"expect":0.375},
+    {"call":"senses.target","args":["d"],"expect":{"subject":"p","state":"investigate","level":0.375,"place":"z2"}},
+    {"call":"human.attention","args":["h"],"expect":1},
+    {"call":"alert.level","expect":"high"},
+    {"call":"senses.report","args":["h","p",{"sight":0.8},"z3",1.5]},
+    {"call":"senses.report","args":["d","p",{"hearing":1},"z3",1.5]},
+    {"call":"tick","args":[0.5]},
+    {"call":"takeEvents","expect":[]},
+    {"call":"senses.level","args":["h","p"],"expect":1},
+    {"call":"senses.level","args":["d","p"],"expect":0.5},
+    {"call":"senses.target","args":["d"],"expect":{"subject":"p","state":"investigate","level":0.5,"place":"z3"}},
+    {"call":"human.attention","args":["h"],"expect":0.2},
+    {"call":"alert.level","expect":"high"},
+    {"call":"senses.dismiss","args":["d","decoy"]},
+    {"call":"senses.report","args":["h","p",{"sight":0.8},"z4",2]},
+    {"call":"senses.report","args":["d","p",{"hearing":1},"z4",2]},
+    {"call":"tick","args":[0.5]},
+    {"call":"takeEvents","expect":[]},
+    {"call":"senses.level","args":["h","p"],"expect":1},
+    {"call":"senses.level","args":["d","p"],"expect":0.625},
+    {"call":"senses.target","args":["d"],"expect":{"subject":"p","state":"investigate","level":0.625,"place":"z4"}},
+    {"call":"human.attention","args":["h"],"expect":1},
+    {"call":"alert.level","expect":"high"},
+    {"call":"conditions.apply","args":["h","blinded",2.5,1]},
+    {"call":"senses.report","args":["h","p",{"sight":0.8},"z5",2.5]},
+    {"call":"senses.report","args":["d","p",{"hearing":1},"z5",2.5]},
+    {"call":"tick","args":[0.5]},
+    {"call":"takeEvents","expect":[]},
+    {"call":"senses.level","args":["h","p"],"expect":1},
+    {"call":"senses.level","args":["d","p"],"expect":0.75},
+    {"call":"senses.target","args":["d"],"expect":{"subject":"p","state":"investigate","level":0.75,"place":"z5"}},
+    {"call":"human.attention","args":["h"],"expect":1},
+    {"call":"alert.level","expect":"high"},
+    {"call":"senses.report","args":["h","p",{"sight":0.8},"z6",3]},
+    {"call":"senses.report","args":["d","p",{"hearing":1},"z6",3]},
+    {"call":"tick","args":[0.5]},
+    {"call":"takeEvents","expect":[]},
+    {"call":"senses.level","args":["h","p"],"expect":1},
+    {"call":"senses.level","args":["d","p"],"expect":0.875},
+    {"call":"senses.target","args":["d"],"expect":{"subject":"p","state":"investigate","level":0.875,"place":"z6"}},
+    {"call":"human.attention","args":["h"],"expect":1},
+    {"call":"alert.level","expect":"high"},
+    {"call":"senses.report","args":["h","p",{"sight":0.8},"z7",3.5]},
+    {"call":"senses.report","args":["d","p",{"hearing":1},"z7",3.5]},
+    {"call":"tick","args":[0.5]},
+    {"call":"takeEvents","expect":[{"type":"sense","agent":"d","subject":"p","state":"hunt","was":"investigate","place":"z7"}]},
+    {"call":"senses.level","args":["h","p"],"expect":1},
+    {"call":"senses.level","args":["d","p"],"expect":1},
+    {"call":"senses.target","args":["d"],"expect":{"subject":"p","state":"hunt","level":1,"place":"z7"}},
+    {"call":"human.attention","args":["h"],"expect":1},
+    {"call":"alert.level","expect":"high"},
+    {"call":"senses.report","args":["h","p",{},"z8",4]},
+    {"call":"senses.report","args":["d","p",{"hearing":1},"z8",4]},
+    {"call":"tick","args":[0.5]},
+    {"call":"takeEvents","expect":[]},
+    {"call":"senses.level","args":["h","p"],"expect":1},
+    {"call":"senses.level","args":["d","p"],"expect":1},
+    {"call":"senses.target","args":["d"],"expect":{"subject":"p","state":"hunt","level":1,"place":"z8"}},
+    {"call":"human.attention","args":["h"],"expect":0.2},
+    {"call":"alert.level","expect":"high"},
+    {"call":"senses.report","args":["h","p",{},"z9",4.5]},
+    {"call":"senses.report","args":["d","p",{"hearing":1},"z9",4.5]},
+    {"call":"tick","args":[0.5]},
+    {"call":"takeEvents","expect":[]},
+    {"call":"senses.level","args":["h","p"],"expect":1},
+    {"call":"senses.level","args":["d","p"],"expect":1},
+    {"call":"senses.target","args":["d"],"expect":{"subject":"p","state":"hunt","level":1,"place":"z9"}},
+    {"call":"human.attention","args":["h"],"expect":1},
+    {"call":"alert.level","expect":"high"},
+    {"call":"senses.report","args":["h","p",{},"z10",5]},
+    {"call":"senses.report","args":["d","p",{},"z10",5]},
+    {"call":"tick","args":[0.5]},
+    {"call":"takeEvents","expect":[]},
+    {"call":"senses.level","args":["h","p"],"expect":1},
+    {"call":"senses.level","args":["d","p"],"expect":1},
+    {"call":"senses.target","args":["d"],"expect":{"subject":"p","state":"hunt","level":1,"place":"z9"}},
+    {"call":"human.attention","args":["h"],"expect":1},
+    {"call":"alert.level","expect":"high"},
+    {"call":"senses.report","args":["h","p",{},"z11",5.5]},
+    {"call":"senses.report","args":["d","p",{},"z11",5.5]},
+    {"call":"tick","args":[0.5]},
+    {"call":"takeEvents","expect":[]},
+    {"call":"senses.level","args":["h","p"],"expect":0.875},
+    {"call":"senses.level","args":["d","p"],"expect":1},
+    {"call":"senses.target","args":["d"],"expect":{"subject":"p","state":"hunt","level":1,"place":"z9"}},
+    {"call":"human.attention","args":["h"],"expect":1},
+    {"call":"alert.level","expect":"high"},
+    {"call":"senses.report","args":["h","p",{},"z12",6]},
+    {"call":"senses.report","args":["d","p",{},"z12",6]},
+    {"call":"tick","args":[0.5]},
+    {"call":"takeEvents","expect":[]},
+    {"call":"senses.level","args":["h","p"],"expect":0.75},
+    {"call":"senses.level","args":["d","p"],"expect":0.875},
+    {"call":"senses.target","args":["d"],"expect":{"subject":"p","state":"hunt","level":0.875,"place":"z9"}},
+    {"call":"human.attention","args":["h"],"expect":0.2},
+    {"call":"alert.level","expect":"high"},
+    {"call":"senses.report","args":["h","p",{},"z13",6.5]},
+    {"call":"senses.report","args":["d","p",{},"z13",6.5]},
+    {"call":"tick","args":[0.5]},
+    {"call":"takeEvents","expect":[]},
+    {"call":"senses.level","args":["h","p"],"expect":0.625},
+    {"call":"senses.level","args":["d","p"],"expect":0.75},
+    {"call":"senses.target","args":["d"],"expect":{"subject":"p","state":"hunt","level":0.75,"place":"z9"}},
+    {"call":"human.attention","args":["h"],"expect":0.2},
+    {"call":"alert.level","expect":"high"},
+    {"call":"alert.limits","expect":{"chase":3}},
+    {"call":"conditions.apply","args":["d","legBroken",7]},
+    {"call":"conditions.factor","args":["d","move"],"expect":0.4},
+    {"call":"conditions.active","args":["d"],"expect":["legBroken"]},
+    {"call":"isFooled","args":["h",0.6],"expect":false},
+    {"call":"isFooled","args":["d",0.6],"expect":true},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":{"kind":"miss","at":"left","state":"aim"}}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":{"kind":"miss","at":"left","state":"aim"}}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":{"kind":"miss","at":"left","state":"fire"}}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toyWith","args":["h","p",{"distance":5,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"back","shot":null}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":true,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":true,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":{"kind":"wound","at":"leg","state":"aim"}}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":{"kind":"wound","at":"leg","state":"aim"}}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":{"kind":"wound","at":"leg","state":"fire"}}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"toy","move":"hold","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":false,"health":40,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"mercy","move":"back","shot":null}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"mercy","move":"back","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":false,"health":40,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"mercy","move":"back","shot":null}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"mercy","move":"back","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":false,"health":40,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"mercy","move":"back","shot":null}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"mercy","move":"back","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"mercy","move":"back","shot":null}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"mercy","move":"back","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"mercy","move":"back","shot":null}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"mercy","move":"back","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toying.provoke","args":["p"]},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"serious","move":"closer","shot":null}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"serious","move":"closer","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"serious","move":"closer","shot":null}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"serious","move":"closer","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"serious","move":"closer","shot":null}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"serious","move":"closer","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"serious","move":"closer","shot":null}},
+    {"call":"toyWith","args":["d","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"serious","move":"closer","shot":null}},
+    {"call":"tick","args":[0.5]},
+    {"call":"switches.set","args":["toying",false,"h"]},
+    {"call":"switches.isOn","args":["toying.miss","h"],"expect":false},
+    {"call":"switches.isOn","args":["toying.miss","d"],"expect":true},
+    {"call":"toyWith","args":["h","p",{"distance":20,"clear":true,"seen":false,"health":100,"spots":{"left":{"clearance":0.5},"right":{"clearance":0.7},"graze":{"clearance":0.1}},"zones":{"arm":{"damage":10},"head":{"damage":200},"leg":{"damage":15}}}],"expect":{"mood":"off","move":"hold","shot":null}},
+    {"call":"human.aim","args":["h",[350,0],19],"expect":{"at":[349.97593261616,-0.02120813616000103],"steady":true}},
+    {"call":"human.react","args":["h","target","a",19],"expect":"a"},
+    {"call":"human.aim","args":["h",[20,5],19],"expect":{"at":[349.97593261616,-0.02120813616000103],"steady":false}},
+    {"call":"human.aim","args":["d",[0,5],19],"expect":{"at":[0,5],"steady":true}},
+    {"call":"mimic.next","args":["h",{"distance":6},19],"expect":{"forward":0,"side":-1}},
+    {"call":"tick","args":[0.125]},
+    {"call":"human.react","args":["h","target","a",19.125],"expect":"a"},
+    {"call":"human.aim","args":["h",[20,5],19.125],"expect":{"at":[9.785424102591946,2.970583241006141],"steady":false}},
+    {"call":"human.aim","args":["d",[1,5],19.125],"expect":{"at":[1,5],"steady":true}},
+    {"call":"mimic.next","args":["h",{"distance":6},19.125],"expect":{"forward":0,"side":-1}},
+    {"call":"tick","args":[0.125]},
+    {"call":"human.react","args":["h","target","a",19.25],"expect":"a"},
+    {"call":"human.aim","args":["h",[20,5],19.25],"expect":{"at":[19.511563515953185,4.33942617174185],"steady":true}},
+    {"call":"human.aim","args":["d",[2,5],19.25],"expect":{"at":[2,5],"steady":true}},
+    {"call":"mimic.next","args":["h",{"distance":6},19.25],"expect":{"forward":0,"side":-1}},
+    {"call":"tick","args":[0.125]},
+    {"call":"human.react","args":["h","target","b",19.375],"expect":"a"},
+    {"call":"human.aim","args":["h",[20,5],19.375],"expect":{"at":[19.33956096763319,4.615094352061844],"steady":true}},
+    {"call":"human.aim","args":["d",[3,5],19.375],"expect":{"at":[3,5],"steady":true}},
+    {"call":"mimic.next","args":["h",{"distance":6},19.375],"expect":{"forward":0,"side":-1}},
+    {"call":"tick","args":[0.125]},
+    {"call":"human.react","args":["h","target","b",19.5],"expect":"a"},
+    {"call":"human.aim","args":["h",[20,5],19.5],"expect":{"at":[19.301694267953167,4.389399483741837],"steady":true}},
+    {"call":"human.aim","args":["d",[4,5],19.5],"expect":{"at":[4,5],"steady":true}},
+    {"call":"mimic.next","args":["h",{"distance":6},19.5],"expect":{"forward":0,"side":1}},
+    {"call":"tick","args":[0.125]},
+    {"call":"human.react","args":["h","target","b",19.625],"expect":"b"},
+    {"call":"human.aim","args":["h",[20,5],19.625],"expect":{"at":[19.32719800763317,4.290248743741838],"steady":true}},
+    {"call":"human.aim","args":["d",[5,5],19.625],"expect":{"at":[5,5],"steady":true}},
+    {"call":"mimic.next","args":["h",{"distance":6},19.625],"expect":{"forward":0,"side":1}},
+    {"call":"tick","args":[0.125]},
+    {"call":"human.react","args":["h","target","b",19.75],"expect":"b"},
+    {"call":"human.aim","args":["h",[20,5],19.75],"expect":{"at":[19.469409435953196,4.565490572061846],"steady":true}},
+    {"call":"human.aim","args":["d",[6,5],19.75],"expect":{"at":[6,5],"steady":true}},
+    {"call":"mimic.next","args":["h",{"distance":6},19.75],"expect":{"forward":0,"side":1}},
+    {"call":"tick","args":[0.125]},
+    {"call":"human.react","args":["h","target","b",19.875],"expect":"b"},
+    {"call":"human.aim","args":["h",[20,5],19.875],"expect":{"at":[19.464240415953157,4.430204471741843],"steady":true}},
+    {"call":"human.aim","args":["d",[7,5],19.875],"expect":{"at":[7,5],"steady":true}},
+    {"call":"mimic.next","args":["h",{"distance":28},19.875],"expect":{"forward":0,"side":1}},
+    {"call":"tick","args":[0.125]},
+    {"call":"human.react","args":["h","target","b",20],"expect":"b"},
+    {"call":"human.aim","args":["h",[20,5],20],"expect":{"at":[19.313409067633188,4.454912844061852],"steady":true}},
+    {"call":"human.aim","args":["d",[8,5],20],"expect":{"at":[8,5],"steady":true}},
+    {"call":"mimic.next","args":["h",{"distance":28},20],"expect":{"forward":1,"side":-1}},
+    {"call":"tick","args":[0.125]},
+    {"call":"human.react","args":["h","target","c",20.125],"expect":"b"},
+    {"call":"human.aim","args":["h",[38,5],20.125],"expect":{"at":[19.305461167953183,4.338327783741844],"steady":false}},
+    {"call":"human.aim","args":["d",[9,5],20.125],"expect":{"at":[9,5],"steady":true}},
+    {"call":"mimic.next","args":["h",{"distance":28},20.125],"expect":{"forward":1,"side":-1}},
+    {"call":"tick","args":[0.125]},
+    {"call":"human.react","args":["h","target","c",20.25],"expect":"b"},
+    {"call":"human.aim","args":["h",[40,5],20.25],"expect":{"at":[35.7981733253024,5.560536863559855],"steady":false}},
+    {"call":"human.aim","args":["d",[10,5],20.25],"expect":{"at":[10,5],"steady":true}},
+    {"call":"mimic.next","args":["h",{"distance":28},20.25],"expect":{"forward":1,"side":-1}},
+    {"call":"tick","args":[0.125]},
+    {"call":"human.react","args":["h","target","c",20.375],"expect":"b"},
+    {"call":"human.aim","args":["h",[42,5],20.375],"expect":{"at":[40.165681191055285,6.012176044676666],"steady":false}},
+    {"call":"human.aim","args":["d",[11,5],20.375],"expect":{"at":[11,5],"steady":true}},
+    {"call":"mimic.next","args":["h",{"distance":28},20.375],"expect":{"forward":1,"side":-1}},
+    {"call":"tick","args":[0.125]},
+    {"call":"human.react","args":["h","target","c",20.5],"expect":"c"},
+    {"call":"human.aim","args":["h",[44,5],20.5],"expect":{"at":[44.0179998621324,4.793234343845568],"steady":false}},
+    {"call":"human.aim","args":["d",[12,5],20.5],"expect":{"at":[12,5],"steady":true}},
+    {"call":"mimic.next","args":["h",{"distance":28},20.5],"expect":{"forward":1,"side":1}},
+    {"call":"tick","args":[0.125]},
+    {"call":"human.react","args":["h","target","c",20.625],"expect":"c"},
+    {"call":"human.aim","args":["h",[46,5],20.625],"expect":{"at":[45.9159678481505,4.961779220679439],"steady":true}},
+    {"call":"human.aim","args":["d",[13,5],20.625],"expect":{"at":[13,5],"steady":true}},
+    {"call":"mimic.next","args":["h",{"distance":28},20.625],"expect":{"forward":1,"side":1}},
+    {"call":"tick","args":[0.125]},
+    {"call":"takeEvents","expect":[{"type":"sense","agent":"h","subject":"p","state":"investigate","was":"hunt","place":"z7"},{"type":"sense","agent":"d","subject":"p","state":"investigate","was":"hunt","place":"z9"},{"type":"sense","agent":"h","subject":"p","state":"idle","was":"investigate","place":"z7"},{"type":"sense","agent":"d","subject":"p","state":"idle","was":"investigate","place":"z9"},{"type":"alert","level":"calm","was":"high"}]}
+  ]
+}

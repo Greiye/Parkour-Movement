@@ -1,0 +1,193 @@
+{
+  "about": "Every port of agent-ai must reproduce these results. Steps run in order on one group. Each accepted bark uses one random draw, even if only one line fits.",
+  "seed": 42,
+  "config": {
+    "habits": {
+      "decay": 0.5,
+      "rules": [
+        {
+          "id": "harden",
+          "category": "tool",
+          "key": "lure",
+          "minCount": 4,
+          "minShare": 0.6
+        }
+      ]
+    },
+    "unlocks": [
+      {
+        "id": "search",
+        "all": {
+          "lost": 2
+        }
+      },
+      {
+        "id": "flank",
+        "any": {
+          "chases": 1
+        }
+      }
+    ],
+    "memory": {
+      "decay": 0.5,
+      "kinds": {
+        "stunned": {
+          "regard": -20,
+          "mark": "dented"
+        },
+        "freed": {
+          "regard": 30
+        }
+      }
+    },
+    "roles": {
+      "slots": [
+        {
+          "role": "chase",
+          "max": 1
+        },
+        {
+          "role": "cutOff",
+          "max": 1
+        }
+      ],
+      "fallback": "watch",
+      "sticky": 10
+    },
+    "barks": {
+      "globalGap": 2.0,
+      "speakerGap": 4.0,
+      "replyDelay": 1.5,
+      "lines": {
+        "spotted": {
+          "lines": [
+            "Contact, {zone}."
+          ],
+          "priority": 2,
+          "cooldown": 8.0,
+          "reply": "ack"
+        },
+        "ack": {
+          "lines": [
+            "Copy, {speaker}."
+          ]
+        },
+        "chat": {
+          "lines": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e"
+          ]
+        }
+      }
+    },
+    "needs": {
+      "needs": {
+        "battery": {
+          "rate": 0.01,
+          "threshold": 0.5
+        }
+      },
+      "activities": {
+        "charge": {
+          "need": "battery",
+          "duration": 2.0
+        },
+        "sync": {
+          "need": "battery",
+          "duration": 1.0,
+          "satisfies": 0.25,
+          "partners": 1
+        }
+      }
+    }
+  },
+  "steps": [
+    {"call": "addAgent", "args": ["r1"]},
+    {"call": "addAgent", "args": ["r2"]},
+    {"call": "addAgent", "args": ["r3"]},
+    {"call": "habits.record", "args": ["p", "tool", "lure"]},
+    {"call": "habits.record", "args": ["p", "tool", "emp"]},
+    {"call": "habits.top", "args": ["p", "tool", 2], "expect": ["emp", "lure"]},
+    {"call": "habits.record", "args": ["p", "tool", "lure"]},
+    {"call": "habits.record", "args": ["p", "tool", "lure"]},
+    {"call": "habits.counterKey", "args": ["p", "harden"], "expect": ""},
+    {"call": "habits.record", "args": ["p", "tool", "lure"]},
+    {"call": "habits.share", "args": ["p", "tool", "lure"], "expect": 0.8},
+    {"call": "habits.counterKey", "args": ["p", "harden"], "expect": "lure"},
+    {"call": "bumpFact", "args": ["lost"]},
+    {"call": "takeEvents", "args": [], "expect": []},
+    {"call": "bumpFact", "args": ["lost"]},
+    {"call": "takeEvents", "args": [], "expect": [{"type": "unlock", "id": "search"}]},
+    {"call": "bumpFact", "args": ["lost"]},
+    {"call": "takeEvents", "args": [], "expect": []},
+    {"call": "unlocks.isUnlocked", "args": ["search"], "expect": true},
+    {"call": "unlocks.isUnlocked", "args": ["flank"], "expect": false},
+    {"call": "remember", "args": ["r1", "p", "stunned", {"place": "bay"}]},
+    {"call": "remember", "args": ["r1", "p", "freed", {}]},
+    {"call": "snapshot", "args": ["r1", "p"], "expect": {"role": "", "doing": "", "regard": 10, "marks": ["dented"], "remembers": ["freed", "stunned"]}},
+    {"call": "remember", "args": ["r2", "p", "stunned", {}]},
+    {"call": "remember", "args": ["r3", "p", "stunned", {}]},
+    {"call": "memory.lowestRegard", "args": [["r3", "r2", "r1"], "p"], "expect": "r2"},
+    {"call": "roles.assign", "args": [[{"id": "r2", "scores": {"chase": 5, "cutOff": 1}}, {"id": "r1", "scores": {"chase": 5, "cutOff": 1}}, {"id": "r3", "scores": {"cutOff": 1}}]], "expect": {"r1": "chase", "r2": "cutOff", "r3": "watch"}},
+    {"call": "roles.assign", "args": [[{"id": "r1", "scores": {"chase": 5}}, {"id": "r2", "scores": {"chase": 9}}]], "expect": {"r1": "chase", "r2": "watch"}},
+    {"call": "roles.assign", "args": [[{"id": "r1", "scores": {"chase": 5}}, {"id": "r2", "scores": {"chase": 30}}]], "expect": {"r1": "watch", "r2": "chase"}},
+    {"call": "roles.holders", "args": ["chase"], "expect": ["r2"]},
+    {"call": "say", "args": ["spotted", "r1", {}], "expect": false},
+    {"call": "say", "args": ["spotted", "r1", {"zone": "bay"}, "r2"], "expect": true},
+    {"call": "say", "args": ["chat", "r3", {}], "expect": false},
+    {"call": "tick", "args": [1.0]},
+    {"call": "takeEvents", "args": [], "expect": [{"type": "bark", "event": "spotted", "speaker": "r1", "text": "Contact, bay.", "priority": 2}]},
+    {"call": "tick", "args": [1.0]},
+    {"call": "takeEvents", "args": [], "expect": [{"type": "bark", "event": "ack", "speaker": "r2", "text": "Copy, r1.", "priority": 0}]},
+    {"call": "tick", "args": [3.0]},
+    {"call": "say", "args": ["spotted", "r3", {"zone": "bay"}], "expect": false},
+    {"call": "say", "args": ["chat", "r3", {}], "expect": true},
+    {"call": "takeEvents", "args": [], "expect": [{"type": "bark", "event": "chat", "speaker": "r3", "text": "e", "priority": 0}]},
+    {"call": "tick", "args": [10.0]},
+    {"call": "say", "args": ["chat", "r3", {}], "expect": true},
+    {"call": "takeEvents", "args": [], "expect": [{"type": "bark", "event": "chat", "speaker": "r3", "text": "c", "priority": 0}]},
+    {"call": "tick", "args": [10.0]},
+    {"call": "say", "args": ["chat", "r3", {}], "expect": true},
+    {"call": "takeEvents", "args": [], "expect": [{"type": "bark", "event": "chat", "speaker": "r3", "text": "a", "priority": 0}]},
+    {"call": "tick", "args": [10.0]},
+    {"call": "say", "args": ["chat", "r3", {}], "expect": true},
+    {"call": "takeEvents", "args": [], "expect": [{"type": "bark", "event": "chat", "speaker": "r3", "text": "d", "priority": 0}]},
+    {"call": "tick", "args": [10.0]},
+    {"call": "say", "args": ["chat", "r3", {}], "expect": true},
+    {"call": "takeEvents", "args": [], "expect": [{"type": "bark", "event": "chat", "speaker": "r3", "text": "b", "priority": 0}]},
+    {"call": "tick", "args": [10.0]},
+    {"call": "say", "args": ["chat", "r3", {}], "expect": true},
+    {"call": "takeEvents", "args": [], "expect": [{"type": "bark", "event": "chat", "speaker": "r3", "text": "d", "priority": 0}]},
+    {"call": "tick", "args": [10.0]},
+    {"call": "say", "args": ["chat", "r3", {}], "expect": true},
+    {"call": "takeEvents", "args": [], "expect": [{"type": "bark", "event": "chat", "speaker": "r3", "text": "e", "priority": 0}]},
+    {"call": "tick", "args": [10.0]},
+    {"call": "say", "args": ["chat", "r3", {}], "expect": true},
+    {"call": "takeEvents", "args": [], "expect": [{"type": "bark", "event": "chat", "speaker": "r3", "text": "b", "priority": 0}]},
+    {"call": "needs.level", "args": ["r1", "battery"], "expect": 0.75},
+    {"call": "needs.choose", "args": ["r1", {"charge": 0.9}], "expect": null},
+    {"call": "needs.choose", "args": ["r1", {"charge": 0.2}], "expect": {"activity": "charge", "with": []}},
+    {"call": "needs.begin", "args": ["r1", "charge"]},
+    {"call": "needs.progress", "args": ["r1", 1.0], "expect": false},
+    {"call": "needs.current", "args": ["r1"], "expect": "charge"},
+    {"call": "needs.progress", "args": ["r1", 1.5], "expect": true},
+    {"call": "needs.level", "args": ["r1", "battery"], "expect": 0.0},
+    {"call": "needs.choose", "args": ["r2", {"sync": 0.0}], "expect": {"activity": "sync", "with": ["r3"]}},
+    {"call": "needs.begin", "args": ["r2", "sync", ["r3"]]},
+    {"call": "needs.partners", "args": ["r3"], "expect": ["r2"]},
+    {"call": "needs.progress", "args": ["r2", 0.6], "expect": false},
+    {"call": "needs.progress", "args": ["r3", 0.6], "expect": true},
+    {"call": "needs.level", "args": ["r3", "battery"], "expect": 0.5},
+    {"call": "removeAgent", "args": ["r2"]},
+    {"call": "agents", "args": [], "expect": ["r1", "r3"]},
+    {"call": "roles.holders", "args": ["chase"], "expect": []},
+    {"call": "endSession"},
+    {"call": "habits.count", "args": ["p", "tool", "lure"], "expect": 2.0},
+    {"call": "habits.counterKey", "args": ["p", "harden"], "expect": ""},
+    {"call": "memory.regard", "args": ["r1", "p"], "expect": 5.0},
+    {"call": "memory.hasMark", "args": ["r1", "dented"], "expect": true}
+  ]
+}

@@ -381,6 +381,7 @@ public partial class PauseMenu : CanvasLayer
         Toggle(group, "Take turns", () => tuning.TakeTurns, on => tuning.TakeTurns = on);
         Slide(group, () => $"Attack at once: {tuning.AttackAtOnce}", 1, 8, 1, () => tuning.AttackAtOnce, v => tuning.AttackAtOnce = (int)v);
         Toggle(group, "Get up again", () => tuning.GetUp, on => tuning.GetUp = on);
+        Toggle(group, "Hear, suspect and learn", () => tuning.Mind, on => tuning.Mind = on);
         Toggle(group, "Show what they think", () => tuning.ShowThoughts, on => tuning.ShowThoughts = on);
         Percent("Health", 10, 500, () => tuning.Health, v => tuning.Health = v);
         Percent("Damage", 0, 300, () => tuning.Damage, v => tuning.Damage = v);
