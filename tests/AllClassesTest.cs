@@ -720,8 +720,8 @@ public partial class AllClassesTest : Node
         Check("Blink", _player.GlobalPosition.DistanceTo(from) is > 2.8f and < 3.7f, $"{_player.GlobalPosition.DistanceTo(from):0.0} m");
         while (kit.Now != 0) await Press("sorcerer_shape", 4);
         float full = 0f;
-        await WallRunAt("sorcerer_gather", 9f, async () => { Hold("sorcerer_gather"); await Until(() => kit.Ring > 0.5f || !Motor.IsWallRunning, 60); full = kit.Ring; Mixed.Release("sorcerer_gather"); });
-        Check("Gathers and casts in a wall run", Dealt > 10f && full > 0.5f, $"{Dealt}, ring {full:0.0}");
+        await WallRunAt("sorcerer_gather", 9f, async () => { Hold("sorcerer_gather"); await Until(() => kit.Sweet || !Motor.IsWallRunning, 60); full = kit.Ring; Mixed.Release("sorcerer_gather"); }, 17f);
+        Check("Gathers to the gold and casts in one wall run", Dealt > 20f && full >= 0.85f, $"{Dealt}, ring {full:0.00}");
     }
 
     private async Task Trapper()
@@ -1245,7 +1245,8 @@ public partial class AllClassesTest : Node
         Free();
     }
 
-    private async Task WallRunAt(string action, float ahead, Func<Task> act = null)
+    // Acts once the run has passed z = by: 17 is its first step, 11.5 is most of the way along
+    private async Task WallRunAt(string action, float ahead, Func<Task> act = null, float by = 11.5f)
     {
         await NewFoe(new Vector3(30.9f, 0.05f, 10f - ahead));
         Motor.Agility.Rating = Mathf.Max(Motor.Agility.Rating, 11);
@@ -1256,7 +1257,7 @@ public partial class AllClassesTest : Node
         _player.Velocity = new Vector3(0f, 2f, -7f);
         Hold("forward");
         await Until(() => Motor.IsWallRunning, 40);
-        await Until(() => _player.GlobalPosition.Z < 11.5f || !Motor.IsWallRunning, 60);
+        await Until(() => _player.GlobalPosition.Z < by || !Motor.IsWallRunning, 60);
         _wasRunning = Motor.IsWallRunning;
         if (act != null) await act(); else await Tap(action);
         await Frames(60);
