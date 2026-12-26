@@ -557,3 +557,40 @@ attacks, blocks, dodges, searches and goes home. Each frame call `Brain.Tick(dt)
   - It doesn't decide who attacks: the turns are the squad's, as before. The base's roles, needs, unlocks, toying, human flaws and movement copying aren't used here yet.
 - For allies, give the squad a `Leader`, an `AllyTuning` and a `Focus`, which says whom the leader is fighting, and put their `Combatant` on the leader's `Team` with `Leader` set, so that they look and shoot past them. They follow, and choose whom to fight by `AllyTuning.Target`. `demo/ClassAlly.cs` is the example.
 - They steer round walls and hop over low things, but don't climb or plan a route. Fighters and Rogues don't throw knives, and Grapplers, Jiu-Jitsu Fighters and Brawlers strike and charge but don't grab. A Brawler picks up a prop it is standing by, then swings, smashes or throws it.
+
+## Module contract
+
+Graph rules: [../../MODULES.md](../../MODULES.md). This is the top of the
+graph — the only module allowed to reference three others — so it is also
+where boundary discipline matters most.
+
+- **Purpose:** the 25 classes and everything combat-shaped around them:
+  kits, lock-on, holds/grappling, enemies and allies, fight music, props
+  in fights. If it needs to know both movement and weapons, it lives here.
+- **Entry points:** `ClassController` (Node, on the character; lock-on,
+  stance, class switching), `ClassKit` (base class for kits — a new class
+  is a kit subclass + pad layout), `Combatant`, `CharacterStats`
+  (Resource; Agility/Strength/Endurance/Wisdom/Charisma/Intellect/
+  Willpower, 1–20, 8 normal), `CombatTempo`/`DodgeRules` (wind-up and
+  dodge-cancel rules), `EnemyBrain`/`EnemySquad`/`Ally`, `FightMusic`,
+  `IHolds` for grappling kits.
+- **May reference:** parkour_movement, parkour_weapons, agent_ai
+  (through the `EnemyMind` adapter only — game code stays out of
+  agent_ai itself).
+- **Forbidden:** `WeaponCrafting`, `BuildingModule`, `CaptureTool`, any
+  `demo/` type. Crafted weapons arrive as `MadeWeapon` from
+  parkour_weapons; buildings arrive as geometry/markers from the host.
+- **Test:**
+  ```sh
+  godot --headless --fixed-fps 60 --path . res://tests/class_test.tscn
+  godot --headless --fixed-fps 60 --path . res://tests/all_classes_test.tscn
+  godot --headless --fixed-fps 60 --path . res://tests/enemy_test.tscn
+  godot --headless --fixed-fps 60 --path . res://tests/ally_test.tscn
+  godot --headless --fixed-fps 60 --path . res://tests/grappling_test.tscn
+  godot --headless --fixed-fps 60 --path . res://tests/jiu_jitsu_test.tscn
+  godot --headless --fixed-fps 60 --path . res://tests/no_enemy_test.tscn
+  ```
+  (`-- --class=<Name>` narrows all_classes/no_enemy to one class.)
+- **Changing:** interface-first — a new class verb starts in `ClassKit`/
+  `Combatant` events, then the kit, then demo/menu wiring. Combat timing
+  numbers (`CombatTempo`, `DodgeRules`) list old -> new in the PR.

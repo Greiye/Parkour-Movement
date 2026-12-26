@@ -4,6 +4,8 @@ A reusable Godot 4 (C#) parkour module for high-agility characters. One **agilit
 
 Rating 8 is normal movement. Rating 1 is a ponderous character: unfit and in heavy, ill-fitting armor. Rating 20 is the agility peak.
 
+Modules and their dependency rules: [MODULES.md](MODULES.md) — read it (and the module's own README contract) before changing an addon.
+
 ## Maneuvers
 | Maneuver | Unlocks at | Scales with rating |
 |---|---|---|
