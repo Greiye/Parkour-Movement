@@ -33,13 +33,12 @@ Suggested shape: one `addons/parkour_sports` on top of `parkour_movement` and `p
 | Need | Reuse | Work left |
 |---|---|---|
 | Running, cuts, stops | The motor, skids and turns, `strafe_*`, `walk_back`, `dodge_*` | None for a first version |
-| Defensive stance | `guard`, `box_stance` with strafing | Arms wider and higher, by `HandIK` |
-| Jump shot, lay-up, dunk | `jump_hop`, `jump_stride`, `jump_up`; ledge and bar hang for the rim | Arms from the captures below |
+| Jump shot, lay-up, dunk | `jump_hop`, `jump_stride`, `jump_up`; ledge and bar hang for the rim | Arms from the captures below. The shot button starts the jump |
 | Chest pass | `two_hand_shove` | Let go of the ball at full stretch |
-| Box out, screen | Shoulder rush and shove, with no damage | Foul rules |
-| Steal, block | Strike timing (`Strike`, `Striker`) aimed at the ball instead of the body | A ball that can be knocked loose |
 | Dribble | Nothing | New: ball tied to the hand's rhythm |
-| Hoop, score, court | Nothing | New: rim collision, a trigger under it, rules |
+| Hoop | Nothing | New: backboard and rim collision, a trigger under the rim that knows a basket |
+
+Out of scope with no teams, though the parts exist: defensive stance (`guard`, `box_stance`), box out (shoulder rush), steal and block (`Strike` timing on the ball).
 
 Not worth reusing: punches, kicks, grappling throws and submissions. They are timed to land on a body and carry damage, stun and falls.
 
@@ -53,14 +52,14 @@ CMU Graphics Lab, the source of the boxing and karate clips (credits in `demo/mo
 | Dribble into a shot | 06_14, 06_15 |
 | Shot, free throw, jump shot, lay-up | 124_03, 124_04, 124_05, 124_06 |
 | Lay-up, pass, throw | 15_12 |
-| Spins, feints, drives, defence, pivot | 102_01 to 102_33 |
+| Spins, feints, drives, pivot | 102_11 to 102_21, 102_29 to 102_33 |
 | Catch | 23_23, 141_11, 143_20, 143_22; football 33_01, 34_01 |
 | Throw | 124_01 (baseball pitch), 111_33, 113_24, 79_91 (football), 79_92 (frisbee) |
 
 The ball was not captured, only the player, so its path has to come from the game. `retarget_bvh.py` handles one-second strikes and stance loops; travelling dribble loops need a small extension.
 
-### Mike's to decide
+### Decided by Mike, 2026-12-25
 
-- Basketball as a full game with teams and score, or a ball and a hoop to play with in the yard?
-- Throwing as a sport of its own (distance, targets), or only the mechanic that basketball and fights share?
-- Jumping: the 2026-12-25 fix notes keep it to locomotion modes. A jump shot would need basketball to count as one, or the shot button to do the jump.
+- Basketball is a ball and a hoop to play with. No teams, match rules or fouls.
+- Throwing is a mechanic that basketball and combat share, not a sport of its own.
+- The shot button does the jump in a jump shot, so the jump button stays limited to locomotion modes.
