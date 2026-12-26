@@ -4,7 +4,7 @@ using Godot;
 namespace ParkourMovement;
 
 // Vaulting: jump while running at a low, thin obstacle carries the body over it without losing speed.
-// With AutoVault on, agile characters do it without the jump.
+// With AutoVault on, the Default mode does it without the jump.
 // Picked to suit the approach: a foot on top when slow, both hands and a dive when fast at something big, sideways when
 // coming in at an angle. Free-running turns them into a front flip, or a spin at an angle.
 public enum VaultKind { Speed, Step, Kong, Lazy, Flip, Spin, Handspring }
@@ -18,7 +18,7 @@ public partial class ParkourMotor
     [Export] public float VaultBaseDuration { get; set; } = 0.6f;   // shortest, before agility
 
     [Export] public bool AutoVault { get; set; }              // off: a vault always takes a press
-    [Export] public int AutoVaultRating { get; set; } = 12;         // from this agility, running at an obstacle is enough
+    [Export] public int AutoVaultRating { get; set; } = 1;          // from this agility, and once vaulting is unlocked, running at an obstacle is enough
     [Export] public float AutoVaultSpeed { get; set; } = 3.5f;
 
     public event Action VaultStarted;
@@ -45,7 +45,7 @@ public partial class ParkourMotor
         Vector3 flat = Flat(result.Velocity);
         float speed = flat.Length();
         // Free-running keeps the choice of a flip, so it still waits for the button
-        bool auto = AutoVault && row.Rating >= AutoVaultRating && !IsFreerunning && speed > AutoVaultSpeed && Flat(wishDir).Dot(flat.Normalized()) > 0.7f;
+        bool auto = AutoVault && row.Rating >= AutoVaultRating && Mode == LocomotionMode.Default && speed > AutoVaultSpeed && Flat(wishDir).Dot(flat.Normalized()) > 0.7f;
         // Free-running, the flip button goes over it on the hands
         bool spring = VaultSprings && IsFreerunning && !JumpPressed && Input.IsActionJustPressed(FlipAction) && Row.Has(Maneuver.Handspring) && Allows(Maneuver.Handspring);
         if (!auto && !spring && !JumpPressed) return false;

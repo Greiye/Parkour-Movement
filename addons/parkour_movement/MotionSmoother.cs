@@ -16,6 +16,13 @@ public partial class MotionSmoother : Node
     // World space: add it to where the model and camera would otherwise be
     public Vector3 Offset { get; private set; }
 
+    // Radians to turn the view by, about the vertical: the part of the host's last turn that the screen hasn't come to yet
+    public float YawOffset { get; private set; }
+    private float _turn;
+
+    // For a host that turns the body itself on physics ticks, e.g. to face a target: how far, every tick
+    public void Turned(float radians) => _turn = radians;
+
     private Vector3 _last, _move, _drift, _lastDrift, _driftSpeed, _before;
     private int _state;
     private bool _joined, _placed;
@@ -65,6 +72,7 @@ public partial class MotionSmoother : Node
     public override void _Process(double delta)
     {
         float left = 1f - Mathf.Clamp((float)Engine.GetPhysicsInterpolationFraction(), 0f, 1f);
+        YawOffset = Enabled ? -_turn * left : 0f;
         Offset = Enabled ? _drift - (_move + _drift - _lastDrift) * left : Vector3.Zero; // both trail by the same part of a tick
     }
 }

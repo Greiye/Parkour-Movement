@@ -3,8 +3,8 @@ using ParkourMovement;
 
 namespace ParkourClasses;
 
-// The buttons a class may use, named as on an Xbox pad: X left, Y top, B right. The bottom one always jumps, R3 always locks on, and the D-pad, Start and Back are never a class's, but for the D-pad while a Bard plays freely.
-public enum PadSlot { X, Y, B, RB, LB, LT, RT, L3 }
+// The buttons a class may use, named as on an Xbox pad: X left, Y top, B right, A bottom. A gets low: it ducks, unless the class has a low move there. Jumping is off while fighting. R3 always locks on, and the D-pad, Start and Back are never a class's, but for the D-pad while a Bard plays freely.
+public enum PadSlot { X, Y, B, RB, LB, LT, RT, L3, A }
 
 public sealed record KitAction(string Name, PadSlot Slot);
 
@@ -14,6 +14,7 @@ public static class PadLayout
     // Until the player changes it
     public static (JoyButton Button, JoyAxis Axis, Key Key, MouseButton Mouse) For(PadSlot slot) => slot switch
     {
+        PadSlot.A => (JoyButton.A, JoyAxis.Invalid, Key.Ctrl, MouseButton.None),
         PadSlot.X => (JoyButton.X, JoyAxis.Invalid, Key.None, MouseButton.Left),
         PadSlot.Y => (JoyButton.Y, JoyAxis.Invalid, Key.F, MouseButton.None),
         PadSlot.B => (JoyButton.B, JoyAxis.Invalid, Key.E, MouseButton.None),

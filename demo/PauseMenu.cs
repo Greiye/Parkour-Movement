@@ -157,7 +157,7 @@ public partial class PauseMenu : CanvasLayer
         foreach (var (name, set) in new[] { ("Climbing moves", MoveSet.Climbing), ("Parkour moves", MoveSet.Parkour), ("Free-running moves", MoveSet.Freerunning) })
             Toggle(movement, name, () => motor.Allows(set), on => motor.Moves = on ? motor.Moves | set : motor.Moves & ~set);
         Toggle(movement, "Limb climbing", () => motor.LimbClimbing, on => motor.LimbClimbing = on);
-        Toggle(movement, $"Auto vault (agility {motor.AutoVaultRating}+)", () => motor.AutoVault, on => motor.AutoVault = on);
+        Toggle(movement, "Vault by itself (Default mode)", () => motor.AutoVault, on => motor.AutoVault = on);
         Toggle(movement, "Take cover by itself", () => motor.AutoCover, on => motor.AutoCover = on);
         Toggle(movement, "Tucked side aerials", () => animator.TuckedAerials, on => animator.TuckedAerials = on);
         Choice(movement, () => "Flip with left or right", ["Hardest you can", "Cartwheel", "One-handed cartwheel", "Side aerial"], () => (int)motor.SideMove, i => motor.SideMove = (SideMove)i);
@@ -395,6 +395,7 @@ public partial class PauseMenu : CanvasLayer
         Percent("Speed", 20, 200, () => tuning.Speed, v => tuning.Speed = v);
         Percent("Aggression", 0, 100, () => tuning.Aggression, v => tuning.Aggression = v);
         Percent("Chance to block or dodge", 0, 100, () => tuning.BlockChance, v => tuning.BlockChance = v);
+        Percent("Chance to use a health kit when hurt", 0, 100, () => tuning.HealChance, v => tuning.HealChance = v);
         Slide(group, () => $"Reaction time: {tuning.Reaction * 1000f:0} ms", 0, 1000, 50, () => Mathf.Round(tuning.Reaction * 1000f), v => tuning.Reaction = (float)v / 1000f);
         Slide(group, () => $"See as far as: {tuning.Sight:0} m", 2, 40, 1, () => tuning.Sight, v => tuning.Sight = (float)v);
     }

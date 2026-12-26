@@ -87,9 +87,9 @@ public partial class PadPanel : Control
         Row(o, 2, false, PadSlot.L3); Row(o, 2, true, PadSlot.Y);
         Row(o, 3, true, PadSlot.X);
         Row(o, 4, true, PadSlot.B);
-        string left = Classes.Kit == null ? CameraAction : ClassController.LockAction, jump = Classes.Kit == null ? Classes.Motor.JumpAction : Classes.JumpAction;
+        string left = Classes.Kit == null ? CameraAction : ClassController.LockAction;
         Row(o, 3, false, left, Classes.Kit == null ? "Camera" : Classes.LockPutsAway ? "Weapons away" : "Lock on");
-        Row(o, 4, false, jump, Classes.BlocksJump ? "" : Classes.KitHasButtons ? "Jump, vault, climb" : JumpText?.Invoke() ?? "Jump, vault, climb");
+        Row(o, 4, false, PadSlot.A);
 
         if (Classes.Broken is { } broken && IsInstanceValid(broken) && Camera != null && !Camera.IsPositionBehind(broken.GlobalPosition))
         {
@@ -131,6 +131,9 @@ public partial class PadPanel : Control
     {
         Bar(o + new Vector2(12f, 26f), 230f, self.Health / self.MaxHealth, new Color(0.85f, 0.35f, 0.3f), $"Health {self.Health:0}");
         Bar(o + new Vector2(258f, 26f), 230f, self.Stamina / self.MostStamina, new Color(0.45f, 0.75f, 0.4f), $"Stamina {self.Stamina:0}");
+        // Balance: thin, along the top edge. At nothing it is a stagger
+        DrawRect(new Rect2(o.X + 12f, o.Y + 3f, 476f, 5f), new Color(1f, 1f, 1f, 0.12f));
+        DrawRect(new Rect2(o.X + 12f, o.Y + 3f, 476f * Mathf.Clamp(self.Poise / self.MostPoise, 0f, 1f), 5f), new Color(0.95f, 0.8f, 0.3f, 0.85f));
     }
 
     private void Bar(Vector2 at, float wide, float full, Color color, string text)

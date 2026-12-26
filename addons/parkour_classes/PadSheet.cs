@@ -88,7 +88,8 @@ public static class PadSheet
             (PadPart.LeftStick, "Move, aim dodges and throws"), (PadPart.RightStick, "Nudge: body part, flick: target"),
         };
         void Bound(string action, string text) { if (PartOf(action) is { } part) shared.Add((part, text)); }
-        Bound("jump", "Jump, vault, climb");
+        if (!Array.Exists(kit.Actions, a => a.Slot == PadSlot.A)) shared.Add((PartOf(PadSlot.A), "Duck"));
+        if (kit.LeapSlot != null) shared.Add((PartOf(PadSlot.Y), "At a run: leaping attack"));
         Bound(ClassController.LockAction, "Lock on, or weapons away");
         if (!kit.ClaimsSprintToggle) Bound("sprint_toggle", "Sprint");
         if (layers.Length > 0) layers[0] = layers[0] with { Lines = [.. layers[0].Lines, .. shared] };

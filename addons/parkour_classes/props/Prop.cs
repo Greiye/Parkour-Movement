@@ -153,16 +153,19 @@ public partial class Prop : RigidBody3D, IDamageable
     }
 
     // Walked or run into, at this speed
-    public void Shove(Vector3 way, float speed)
+    // The heavier, the slower it goes. Returns the push it took, in kg m/s
+    public float Shove(Vector3 way, float speed)
     {
-        if (Freeze || IsBroken) return;
-        float lacks = Mathf.Min(speed, 7f) * 0.6f - LinearVelocity.Dot(way);
-        if (lacks <= 0f) return;
+        if (Freeze || IsBroken) return 0f;
+        float lacks = Mathf.Min(speed, 7f) * 0.6f * Mathf.Min(1f, Mathf.Sqrt(EasyMass / Mass)) - LinearVelocity.Dot(way);
+        if (lacks <= 0f) return 0f;
         _ours = true;
         Sleeping = false;
         ApplyCentralImpulse(way * lacks * Mass);
-        if (speed > 5f) Wear((speed - 5f) * 4f, way * speed * 0.5f);
+        if (speed > HarmSpeed) Wear((speed - HarmSpeed) * 4f, way * speed * 0.5f);
+        return lacks * Mass;
     }
+    private const float EasyMass = 12f, HarmSpeed = 8f;      // up to this many kg is pushed along freely; running into it harms it from this speed
 
     // Along the floor at someone's shins, or if it is too heavy for that, half a metre
     public void Kick(Vector3 way, Combatant by)
@@ -189,14 +192,16 @@ public partial class Prop : RigidBody3D, IDamageable
     }
 
     // After a body has moved: what it walked into gives way. v: how fast it meant to go
-    public static void RunInto(CharacterBody3D body, Vector3 v)
+    public static float RunInto(CharacterBody3D body, Vector3 v)
     {
+        float pushed = 0f;
         for (int i = 0; i < body.GetSlideCollisionCount(); i++)
         {
             var hit = body.GetSlideCollision(i);
             for (int k = 0; k < hit.GetCollisionCount(); k++)
-                if (hit.GetCollider(k) is Prop prop && hit.GetNormal(k) is { Y: < 0.5f } normal && (-normal with { Y = 0f }).Normalized() is var way && v.Dot(way) is > 0.5f and var speed) prop.Shove(way, speed);
+                if (hit.GetCollider(k) is Prop prop && hit.GetNormal(k) is { Y: < 0.5f } normal && (-normal with { Y = 0f }).Normalized() is var way && v.Dot(way) is > 0.5f and var speed) pushed += prop.Shove(way, speed);
         }
+        return pushed;
     }
 
     public override void _IntegrateForces(PhysicsDirectBodyState3D state)
@@ -245,8 +250,8 @@ public partial class Prop : RigidBody3D, IDamageable
         if (source == null || source.Team != person.Team)
             person.Take(new HitInfo
             {
-                Source = source, Direction = (was with { Y = 0f }).Normalized(), Damage = Kind.Blow * hard * Rules.Hurt, Knockback = 2f + Mathf.Min(Mass, 25f) * 0.25f * hard, Stun = 0.35f * hard,
-                Poise = 20f + Mass * 1.5f, Floor = Kind.Heavy && hard > 0.6f ? 1.4f : 0f, Ranged = true, At = GlobalPosition,
+                Source = source, Direction = (was with { Y = 0f }).Normalized(), Damage = Kind.Blow * hard * Rules.Hurt, Knockback = 2f + Mathf.Min(Kind.Heft, 25f) * 0.25f * hard, Stun = 0.35f * hard,
+                Poise = 20f + Kind.Heft * 1.5f, Floor = Kind.Heavy && hard > 0.6f ? 1.4f : 0f, Ranged = true, At = GlobalPosition,
             });
         Knocked?.Invoke(this, GlobalPosition, was.Length());
         Thrower = null;

@@ -16,7 +16,7 @@ public partial class ParkourMotor
     public event Action PipeGrabbed;
     public event Action PipeReleased;
 
-    [Export] public float LineClimb { get; set; } = 8f;     // metres up a 45 degree line that a normal character's stamina lasts for. On the level it goes three times as far
+    [Export] public float LineClimb { get; set; } = 5f;     // metres up a 45 degree line that a normal character's stamina lasts for. On the level it goes three times as far
 
     public bool IsOnZip { get; private set; }       // holding on to a line
     public bool IsZipping { get; private set; }     // and sliding down it

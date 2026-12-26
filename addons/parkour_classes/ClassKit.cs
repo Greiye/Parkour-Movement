@@ -194,6 +194,26 @@ public abstract partial class ClassKit
         return tapped ? (now + 1) % count : now;
     }
 
+    // As if its button had just been pressed
+    internal void Hear(PadSlot slot) { if (ActionOn(slot) is { } action) _presses[action] = Memory; }
+    // The button whose move, in the air, is this class's leaping attack. Null for a class that has none
+    public virtual PadSlot? LeapSlot => null;
+
+    // Straight down on the spot, under whatever swings at the head
+    internal bool TryDuck()
+    {
+        if (!Ready("dodge")) return false;
+        Host.Strain();
+        Striker.Cancel();
+        Host.Sword.Cancel();
+        Self.Spend(DodgeRules.AvoidCost);
+        Self.Guarding = false;
+        Host.BeginAvoid(Vector3.Zero);
+        Host.JustDodged();
+        Cool("dodge", DodgeRules.AvoidWait);
+        return true;
+    }
+
     internal virtual void ForgetPresses() => _presses.Clear();
 
     internal virtual void Advance(float dt)

@@ -21,6 +21,7 @@ public class EnemyTuning
     public float Speed { get; set; } = 1f;
     public float Aggression { get; set; } = 0.5f;       // 0..1, how short the rests between attacks are
     public float BlockChance { get; set; } = 0.4f;
+    public float HealChance { get; set; } = 0.05f;      // that one badly hurt has a health kit and uses it. Rolled once each
     public float Reaction { get; set; } = 0.25f;        // seconds
     public float Sight { get; set; } = 16f;             // metres
     public int AttackAtOnce { get; set; } = 2;

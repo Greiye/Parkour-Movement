@@ -237,13 +237,16 @@ public partial class ParkourMotor
         }
         if (Input.IsActionJustPressed(SlideAction)) _poleSlide = true;
 
-        // What a direction means is settled when it is first pushed, so holding it keeps going round
-        if (wishDir.LengthSquared() < 0.01f) _poleWish = Vector3.Zero;
-        else if (_poleWish == Vector3.Zero || _poleWish.Dot(wishDir.Normalized()) < 0.7f)
+        // Forward is up and back is down, wherever the view is from. Sideways goes round the way it looks on the screen, and
+        // which way round that is is settled when it is first pushed, so holding it keeps going round
+        Vector3 pushed = wishDir.LengthSquared() < 0.01f ? Vector3.Zero : (Body.GlobalBasis.Inverse() * wishDir).Normalized();
+        if (pushed == Vector3.Zero) _poleWish = Vector3.Zero;
+        else if (_poleWish == Vector3.Zero || _poleWish.Dot(pushed) < 0.7f)
         {
-            _poleWish = wishDir.Normalized();
-            float toward = -_poleWish.Dot(away), across = _poleWish.Dot(new Vector3(away.Z, 0f, -away.X));
-            _poleMove = Mathf.Abs(toward) >= Mathf.Abs(across) ? new Vector2(0f, Mathf.Sign(toward)) : new Vector2(Mathf.Sign(across), 0f);
+            _poleWish = pushed;
+            float across = wishDir.Normalized().Dot(new Vector3(away.Z, 0f, -away.X));
+            if (Mathf.Abs(across) < 0.2f) across = pushed.X;     // seen from the side, either way round looks the same
+            _poleMove = Mathf.Abs(pushed.Z) >= Mathf.Abs(pushed.X) ? new Vector2(0f, -Mathf.Sign(pushed.Z)) : new Vector2(Mathf.Sign(across), 0f);
         }
         Vector2 move = _poleWish == Vector3.Zero ? Vector2.Zero : _poleMove;
         if (move.Y > 0f) _poleSlide = false;

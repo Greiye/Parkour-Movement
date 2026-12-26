@@ -81,9 +81,12 @@ public partial class DemoPlayer : CharacterBody3D
         _help.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft, Control.LayoutPresetMode.Minsize, 16);
         _help.GrowVertical = Control.GrowDirection.Begin;
         Motor.Agility ??= new ParkourAgility();
-        PadButtons.NintendoStyle = true; // B at the bottom, A on the right. The menu switches it
+        PadButtons.NintendoStyle = false; // as on an Xbox pad. The menu switches it
+        Motor.AutoVault = GetTree().CurrentScene?.SceneFilePath.StartsWith("res://tests/") != true;
+        AddReload();
         SetUpClasses();
         SetUpMode();
+        Hud.GetParent().AddChild(ModeLight = new ModeLight { Player = this });
         Input.MouseMode = Input.MouseModeEnum.Captured;
         // Skinned mesh AABBs ignore the skeleton's scale, so size from the known model height
         Visual.Scale = Vector3.One * (VisualHeight / ModelHeight);
@@ -93,7 +96,7 @@ public partial class DemoPlayer : CharacterBody3D
 
         Motor.Dashed += () => Flash("Dash");
         Motor.Lunged += () => Flash("Lunge");
-        Weapons.Fired += () => Camera.AddPitch(0.012f * (Weapons.Familiarity?.Kick(Weapons.IdInHand) ?? 1f));
+        Weapons.Fired += () => Camera.Kick(0.012f * (Weapons.Familiarity?.Kick(Weapons.IdInHand) ?? 1f));
         Weapons.Slashed += kind => Flash(kind == 3 ? "Stab" : "Slash");
         Weapons.KnifeThrown += () => Flash("Knife throw");
         Weapons.KnifeTaken += () => Flash("Knife back");
@@ -291,8 +294,8 @@ public partial class DemoPlayer : CharacterBody3D
     private string ActionNow(PadSlot slot) => slot switch
     {
         PadSlot.LT => MovesLimbs ? "limb_left_hand" : "aim", PadSlot.RT => MovesLimbs ? "limb_right_hand" : "attack",
-        PadSlot.X => MovesLimbs ? "limb_left_leg" : "dash", PadSlot.Y => MovesLimbs ? "limb_right_leg" : "freerun",
-        PadSlot.B => "slide", PadSlot.RB => "flip", PadSlot.LB => "ragdoll", _ => "sprint",
+        PadSlot.X => MovesLimbs ? "limb_left_leg" : "dash", PadSlot.Y => MovesLimbs ? "limb_right_leg" : "jump",
+        PadSlot.A => "slide", PadSlot.B => "freerun", PadSlot.RB => "flip", PadSlot.LB => "ragdoll", _ => "sprint",
     };
 
     // What the buttons do outside combat, as things stand
@@ -300,17 +303,19 @@ public partial class DemoPlayer : CharacterBody3D
     {
         _ when Classes.Self.HeldBy != null || !Classes.Self.IsAlive => "",
         PadSlot.LB => Motor.IsRagdolling ? "Let go to recover" : "Ragdoll (hold)",
-        PadSlot.B when Motor.IsRagdolling => "Tuck",
+        PadSlot.A when Motor.IsRagdolling => "Tuck",
         PadSlot.LT when MovesLimbs => "Left hand",
         PadSlot.RT when MovesLimbs => "Right hand",
         PadSlot.X when MovesLimbs => "Left leg",
         PadSlot.Y when MovesLimbs => "Right leg",
         _ when Motor.IsRagdolling => "",
         PadSlot.X => Motor.IsProne ? (Motor.IsSupine ? "Roll onto front" : "Roll onto back") : Motor.IsCrouching ? "" : "Dash, lunge (hold)",
-        PadSlot.Y => Motor.IsFreerunning ? "Free-running off" : "Free-running on",
-        PadSlot.B when Motor.IsFlipping && Motor.Flip is FlipKind.SideLeft or FlipKind.SideRight => Animator.TuckedAerials ? "Straighten (hold)" : "Tuck (hold)",
-        PadSlot.B when Motor.IsOnZip && !Motor.IsZipping => "Slide down",
-        PadSlot.B => Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing ? "Let go" : Motor.IsProne ? "Rise to a crouch" : Motor.IsCrouching ? "Stand, prone (hold)" : IsSprinting || Velocity.Length() > 3.5f ? "Slide" : "Crouch, prone",
+        PadSlot.Y => Classes.BlocksJump || Weapons.IsAiming ? "" : JumpNow(),
+        PadSlot.B when Weapons.Current == Weapon.Pistol => "Reload",
+        PadSlot.B => $"Mode: {ModeName}",
+        PadSlot.A when Motor.IsFlipping && Motor.Flip is FlipKind.SideLeft or FlipKind.SideRight => Animator.TuckedAerials ? "Straighten (hold)" : "Tuck (hold)",
+        PadSlot.A when Motor.IsOnZip && !Motor.IsZipping => "Slide down",
+        PadSlot.A => Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing ? "Let go" : Motor.IsProne ? "Rise to a crouch" : Motor.IsCrouching ? "Stand, prone (hold)" : IsSprinting || Velocity.Length() > 3.5f ? "Slide" : "Crouch, prone",
         PadSlot.RB => FlipNow(),
         PadSlot.L3 => Motor.UseStamina ? $"Sprint ({Motor.SprintLasts:0} s)" : "Sprint",
         PadSlot.LT when PropHands.AimText != "" => PropHands.AimText,
@@ -319,6 +324,8 @@ public partial class DemoPlayer : CharacterBody3D
         PadSlot.RT => Weapons.Current switch { Weapon.Pistol => "Shoot", Weapon.Knife => Weapons.IsAiming ? "Throw" : "Slash", Weapon.Hammer => "Swing", _ => "" },
         _ => "",
     };
+
+    private string ModeName => Motor.Mode switch { LocomotionMode.Parkour => "Parkour", LocomotionMode.Freerun => "Free-running", _ => "Default" };
 
     private string FlipNow()
     {
@@ -354,7 +361,7 @@ public partial class DemoPlayer : CharacterBody3D
 
     private string StateNow() => Motor.IsRagdolling ? "limp" : Motor.IsLimbClimbing ? "limb climbing" : Motor.IsSupine ? "prone, face up" : Motor.IsProne ? "prone" : Motor.IsTakingCover ? Motor.IsLowCover ? "behind cover" : "against the wall" : Motor.IsCrouching ? "crouched" : Weapons.Current switch
     {
-        Weapon.Pistol => $"pistol {Rounds}", Weapon.Knife => Weapons.InfiniteKnives ? "knives" : $"knives {Weapons.Knives}", Weapon.Hammer => "hammer", _ => "unarmed",
+        Weapon.Pistol => GameMode.Debug ? $"pistol {Rounds}" : "pistol", Weapon.Knife => Weapons.InfiniteKnives ? "knives" : $"knives {Weapons.Knives}", Weapon.Hammer => "hammer", _ => "unarmed",
     };
 
     // A fighter's blows, whoever throws them
@@ -422,7 +429,10 @@ public partial class DemoPlayer : CharacterBody3D
         return sound;
     }
 
-    public static readonly string[] ClassNames = { "None", "Fighter", "Duelist", "Rogue", "Ranger", "Monk", "Boxer", "Karate", "Taekwondo", "Capoeirista", "Brawler", "Gymnast", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Stick Fighter", "Grappler", "Jiu-Jitsu Fighter", "Gunslinger", "Shieldbearer", "Staff Fighter", "Luchador" };
+    // Easiest first, by how tight the timing is and how much there is to keep track of: six easy, eleven in between, eight hard
+    public static readonly string[] ClassNames = { "None", "Brawler", "Fighter", "Shieldbearer", "Boxer", "Karate", "Generalist",
+        "Taekwondo", "Staff Fighter", "Rogue", "Ranger", "Gunslinger", "Monk", "Stick Fighter", "Sorcerer", "Wizard", "Trapper", "Tinkerer",
+        "Grappler", "Jiu-Jitsu Fighter", "Duelist", "Luchador", "Capoeirista", "Bard", "Cartomancer", "Gymnast" };
 
     public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Duelist" => new DuelistKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(), "Jiu-Jitsu Fighter" => new JiuJitsuKit(), "Gunslinger" => new GunslingerKit(),
         "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Karate" => new KarateKit(), "Taekwondo" => new TaekwondoKit(), "Capoeirista" => new CapoeiristaKit(), "Brawler" => new BrawlerKit(), "Gymnast" => new GymnastKit(),
@@ -442,6 +452,7 @@ public partial class DemoPlayer : CharacterBody3D
         Loadout = loadout;
         Classes.Use(loadout?.Kit(KitNamed));
         if (GameMode.Debug) ApplyMode();
+        Motor.Mode = Classes.Kit?.Definition.Agility >= 12 ? LocomotionMode.Parkour : LocomotionMode.Default;
         CombatDummy.Dress(Visual, Classes.Kit?.Definition.Shirt);
         if (Classes.Kit?.As<GunslingerKit>() is { } gunslinger) gunslinger.Time = SlowMotion;
         foreach (var kit in Classes.Kit is MixKit mix ? mix.Kits : [Classes.Kit]) if (kit?.Hold is { } hold) Follow(kit, hold);
@@ -541,7 +552,9 @@ public partial class DemoPlayer : CharacterBody3D
         if (_backHeld >= 0f && !Input.IsActionPressed("camera_view")) _backHeld = -1f;
         if (_backHeld >= 0f && (_backHeld += (float)delta) >= HoldToReset) { _backHeld = -1f; Respawn(); }
         float dt = (float)delta;
+        float yaw = Rotation.Y;
         Look(dt / (float)Engine.TimeScale); // looking round stays quick in slow motion
+        Smoother.Turned(Classes.FacesTarget ? Mathf.AngleDifference(yaw, Rotation.Y) : 0f);
         Vector2 input = Input.GetVector("left", "right", "forward", "backward");
         Vector3 wishDir = Motor.Stagger((GlobalBasis * new Vector3(input.X, 0f, input.Y)).Normalized());
 
@@ -554,6 +567,7 @@ public partial class DemoPlayer : CharacterBody3D
         Classes.Tick(dt, wishDir);
         Motor.MustCrawl = Classes.Self.Crawling;
         HoldMode();
+        ReadReload(dt);
         KeepHold();
         if (Classes.FlickPull > 0f && HitImpact.Rules.Rumble > 0f) foreach (int pad in Input.GetConnectedJoypads()) Input.StartJoyVibration(pad, Classes.FlickPull * HitImpact.Rules.Rumble, 0f, 0.05f);
         Music.Threatened = _foes.Exists(foe => foe.Combatant.IsAlive && foe.Brain.Fighting);
@@ -595,14 +609,14 @@ public partial class DemoPlayer : CharacterBody3D
         if (!step.TookOver)
         {
             v = step.Velocity;
-            if (step.Jump && !Classes.BlocksJump)
+            if (Classes.TakeLeap() || (step.Jump && !Classes.BlocksJump && !(Weapons.IsAiming && IsOnFloor())))
             {
                 v.Y = JumpVelocity * Motor.JumpScale();
                 Jumped?.Invoke();
             }
             Velocity = v;
             MoveAndSlide();
-            Prop.RunInto(this, v);
+            Classes.Shover.Pushed(Prop.RunInto(this, v));
         }
         else _push = Vector3.Zero;
 
@@ -717,12 +731,12 @@ public partial class DemoPlayer : CharacterBody3D
             (Motor.IsHanging ? Say("On ledge: sideways to shimmy, {jump} up / to the side / away, {slide} drop") : "") +
             (Motor.IsLimbClimbing ? Say("Climbing: push to move. Hold {limb_left_hand}, {limb_right_hand}, {limb_left_leg} or {limb_right_leg} to place one limb. {jump} springs up, {slide} lets go") : "") +
             (Motor.IsOnBar ? Say("On bar: push with the swing, {jump} lets go, {slide} drops") : "") +
-            (Motor.IsOnPole ? Say("On pole: push toward it to climb, sideways to go round, {jump} leaps, {slide} slides down") : "") +
+            (Motor.IsOnPole ? Say("On pole: forward climbs, back climbs down, sideways to go round, {jump} leaps, {slide} slides down") : "") +
             (Motor.IsOnZip ? Say(Motor.IsZipping ? "Sliding: {slide} lets go, {jump} leaps off" : "On a line: push to climb along it, {slide} slides down, {jump} leaps off") : "") +
             (Motor.IsOnPipe ? Say("On pipe: forward and back move, {jump} climbs on top, or leaps while moving, {slide} drops") : "") +
             (Motor.IsBalancing ? $"Balance [{Meter(Motor.Lean)}]\n" : "") +
             (Motor.IsRagdolling ? Say("Limp: {slide} tuck, {jump} spread, hold {ragdoll} to stay limp, let go to recover. {limb_left_hand}, {limb_right_hand}, {limb_left_leg}, {limb_right_leg} move one limb; a hand grabs what it reaches") : "") +
-            (Weapons.Current == Weapon.Pistol ? $"Pistol {(Weapons.IsReloading ? "reloading" : Rounds)}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Knife ? $"{(Weapons.Item.Made != null ? Weapons.Item.Name : Weapons.Item.Taken ? "Taken knife" : "Knives")} {(Weapons.InfiniteKnives ? "unlimited" : Weapons.Knives)}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Hammer ? $"{Weapons.Item.Name}   {FamiliarityText(WeaponInHand)}\n" : "") +
+            (Weapons.Current == Weapon.Pistol && GameMode.Debug ? $"Pistol {(Weapons.IsReloading ? "reloading" : Rounds)}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Knife ? $"{(Weapons.Item.Made != null ? Weapons.Item.Name : Weapons.Item.Taken ? "Taken knife" : "Knives")} {(Weapons.InfiniteKnives ? "unlimited" : Weapons.Knives)}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Hammer ? $"{Weapons.Item.Name}   {FamiliarityText(WeaponInHand)}\n" : "") +
             (!PropHands.Listening ? "" : PropHands.Held is { } prop ? Say(prop.Kind.Heavy ? $"Carrying a {prop.Kind.Name}: {{attack}} throws, tap {{aim}} to put it down" : $"Holding a {prop.Kind.Name}: {{attack}} swings, hold {{aim}} and {{attack}} to throw, tap {{aim}} to put it down") : PropHands.Near is { } near ? Say($"{{attack}} picks up the {near.Kind.Name}") : "") +
             (Classes.Kit != null && UseFamiliarity ? $"{NameOf(WeaponInHand)}   {FamiliarityText(WeaponInHand)}\n" : "") +
             (SlowMotion.IsSlow ? "SLOW MOTION\n" : "") +
