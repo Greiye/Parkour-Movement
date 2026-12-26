@@ -18,7 +18,7 @@ public partial class PauseMenu
         var page = Group(left, "Skills");
         IGrouping<string, Skill>[] types = [.. SkillBook.ByType(DemoPlayer.Skills.Value)];
         int type = 0;
-        SkillTypes = Choice(page, () => "Show skills of", [.. types.Select(t => t.Key)], () => type, i => type = i);
+        SkillTypes = Choice(page, () => "Show skills of", [.. types.Select(t => t.Key)], () => type, i => type = i, persist: false);   // which page of the list, not an option
         foreach (var slot in SkillSlots)
         {
             var picker = Row(page, () => PadLayout.Name(slot, _usingPad), new OptionButton { FitToLongestItem = false, ClipText = true });
