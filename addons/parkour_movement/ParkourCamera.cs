@@ -196,14 +196,21 @@ public partial class ParkourCamera : Node3D
 
     private float _shut;
     private int _nextRay;
+    private PhysicsRayQueryParameters3D _ray;   // reused: Create() + exclude array per ray was ~1.4 KB/frame
+
+    private Godot.Collections.Dictionary Cast(Vector3 from, Vector3 to)
+    {
+        _ray ??= new PhysicsRayQueryParameters3D { Exclude = new Godot.Collections.Array<Rid> { Body.GetRid() } };
+        (_ray.From, _ray.To, _ray.CollisionMask) = (from, to, WorldMask);
+        return GetWorld3D().DirectSpaceState.IntersectRay(_ray);
+    }
     private readonly bool[] _near = new bool[5];
 
     // A low ceiling overhead and walls round about. One ray a frame is enough for something that changes this slowly
     private void Shut(float dt)
     {
         Vector3 from = Body.GlobalPosition + Vector3.Up * 1.5f, way = _nextRay == 4 ? Vector3.Up : Vector3.Forward.Rotated(Vector3.Up, _nextRay * Mathf.Pi * 0.5f);
-        using var query = PhysicsRayQueryParameters3D.Create(from, from + way * (_nextRay == 4 ? 2.5f : 4.5f), WorldMask, new Godot.Collections.Array<Rid> { Body.GetRid() });
-        using var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        using var hit = Cast(from, from + way * (_nextRay == 4 ? 2.5f : 4.5f));
         _near[_nextRay] = hit.Count > 0;
         _nextRay = (_nextRay + 1) % 5;
         int walls = 0;
@@ -216,9 +223,7 @@ public partial class ParkourCamera : Node3D
     {
         if (wanted <= 0.01f) return wanted;
         Vector3 from = GlobalPosition;
-        using var query = PhysicsRayQueryParameters3D.Create(
-            from, from + GlobalBasis.X.Normalized() * (wanted + 0.25f), WorldMask, new Godot.Collections.Array<Rid> { Body.GetRid() });
-        using var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        using var hit = Cast(from, from + GlobalBasis.X.Normalized() * (wanted + 0.25f));
         return hit.Count == 0 ? wanted : Mathf.Clamp(from.DistanceTo(hit["position"].AsVector3()) - 0.25f, 0f, wanted);
     }
 
@@ -263,8 +268,7 @@ public partial class ParkourCamera : Node3D
         Vector3 from = Body.GlobalPosition with { Y = eye.Y }, way = eye - from;
         if (way.Length() < 0.01f) return eye;
         const float margin = 0.12f;
-        using var query = PhysicsRayQueryParameters3D.Create(from, eye + way.Normalized() * margin, WorldMask, new Godot.Collections.Array<Rid> { Body.GetRid() });
-        using var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        using var hit = Cast(from, eye + way.Normalized() * margin);
         return hit.Count == 0 ? eye : from + way.Normalized() * Mathf.Max(from.DistanceTo(hit["position"].AsVector3()) - margin, 0f);
     }
 
