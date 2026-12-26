@@ -90,11 +90,21 @@ public static class MoveList
         return Fill(text, gamepad);
     }
 
+    // Button names only change when the bindings do (ButtonMap.Version) or the pad
+    // style flips, but the pad panel and HUD ask every frame: ActionGetEvents plus
+    // LINQ per row was ~12 KB/frame. Cache by (text/action, pad, version, style).
+    private static readonly Dictionary<(string, bool, int, bool), string> _filled = new();
+    private static readonly Dictionary<(string, bool, int, bool), string> _buttons = new();
+
     // Puts button names in place of {action}
     public static string Fill(string text, bool gamepad)
     {
-        foreach (string action in Actions(text)) text = text.Replace("{" + action + "}", ButtonFor(action, gamepad));
-        return text;
+        var key = (text, gamepad, ButtonMap.Version, PadButtons.NintendoStyle);
+        if (_filled.TryGetValue(key, out string done)) return done;
+        string filled = text;
+        foreach (string action in Actions(text)) filled = filled.Replace("{" + action + "}", ButtonFor(action, gamepad));
+        if (_filled.Count > 256) _filled.Clear();
+        return _filled[key] = filled;
     }
 
     private static IEnumerable<string> Actions(string text) => text.Split('{').Skip(1).Select(s => s[..s.IndexOf('}')]).Distinct();
@@ -102,10 +112,15 @@ public static class MoveList
     // The button currently bound to an action, so rebinding shows up in the list
     public static string ButtonFor(string action, bool gamepad)
     {
+        var key = (action, gamepad, ButtonMap.Version, PadButtons.NintendoStyle);
+        if (_buttons.TryGetValue(key, out string name)) return name;
         bool None() => InputMap.HasAction(action) && ButtonMap.Of(action, gamepad).Length == 0;
         if (gamepad && action == "sprint" && None() && InputMap.HasAction("sprint_toggle")) action = "sprint_toggle";
         // A gamepad steps through the weapons with one button
         if (gamepad && action is ("pistol" or "knife" or "hammer") && None() && InputMap.HasAction("weapon_next")) action = "weapon_next";
-        return ButtonMap.Of(action, gamepad).FirstOrDefault() is { } first ? ButtonMap.Name(first) : "(not bound)";
+        var events = ButtonMap.Of(action, gamepad);
+        name = events.Length > 0 ? ButtonMap.Name(events[0]) : "(not bound)";
+        if (_buttons.Count > 256) _buttons.Clear();
+        return _buttons[key] = name;
     }
 }

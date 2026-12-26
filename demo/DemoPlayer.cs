@@ -749,12 +749,21 @@ public partial class DemoPlayer : CharacterBody3D
         if (_eventTimer > 0f) _eventTimer -= dt;
         var row = Motor.Row;
         Vector3 flat = new Vector3(Velocity.X, 0f, Velocity.Z);
-        Hud.Text =
-            $"Agility {row.Rating} ({row.Label}){(Motor.AllowMagic ? "   MAGIC" : "")}{(Motor.IsFreerunning ? "   FREE-RUNNING" : "")}\n" +
-            $"Unlocked: {string.Join(", ", row.Unlocked)}\n" +
-            $"Speed {flat.Length():0.0} m/s   Vault {row.VaultHeight:0.00} m   Mantle reach {row.MantleMaxHeight:0.00} m above feet\n" +
-            $"Wall kicks {row.WallKicks}   Air dashes {row.AirDashes}   Dash cooldown {row.DashCooldown:0.0}s\n" +
-            $"Slide {row.SlideTime:0.00}s   Wall runs {row.WallRuns} x {row.WallRunTime:0.0}s\n" +
+        // The stat block only changes with the row/magic/freerunning; rebuilding it
+        // (and the unlocked join) every physics frame was steady string churn.
+        if (_hudHeadFor != (row, Motor.AllowMagic, Motor.IsFreerunning))
+        {
+            _hudHeadFor = (row, Motor.AllowMagic, Motor.IsFreerunning);
+            _hudHead =
+                $"Agility {row.Rating} ({row.Label}){(Motor.AllowMagic ? "   MAGIC" : "")}{(Motor.IsFreerunning ? "   FREE-RUNNING" : "")}\n" +
+                $"Unlocked: {string.Join(", ", row.Unlocked)}\n";
+            _hudStats =
+                $"   Vault {row.VaultHeight:0.00} m   Mantle reach {row.MantleMaxHeight:0.00} m above feet\n" +
+                $"Wall kicks {row.WallKicks}   Air dashes {row.AirDashes}   Dash cooldown {row.DashCooldown:0.0}s\n" +
+                $"Slide {row.SlideTime:0.00}s   Wall runs {row.WallRuns} x {row.WallRunTime:0.0}s\n";
+        }
+        Hud.Text = _hudHead +
+            $"Speed {flat.Length():0.0} m/s" + _hudStats +
             (MetersOnScreen && Motor.UseStamina && Motor.Stamina < 1f ? $"Stamina {Motor.Stamina * 100f:0}%\n" : "") +
             (MetersOnScreen && Motor.LimitedGrip && Motor.Grip < 1f ? $"Grip {Motor.Grip * 100f:0}%, {Motor.Grip * row.GripTime:0} s left\n" : "") +
             (Motor.IsHanging ? Say("On ledge: sideways to shimmy, {jump} up / to the side / away, {slide} drop") : "") +
@@ -769,14 +778,28 @@ public partial class DemoPlayer : CharacterBody3D
             (!PropHands.Listening ? "" : PropHands.Held is { } prop ? Say(prop.Kind.Heavy ? $"Carrying a {prop.Kind.Name}: {{attack}} throws, tap {{aim}} to put it down" : $"Holding a {prop.Kind.Name}: {{attack}} swings, hold {{aim}} and {{attack}} to throw, tap {{aim}} to put it down") : PropHands.Near is { } near ? Say($"{{attack}} picks up the {near.Kind.Name}") : "") +
             (Classes.Kit != null && UseFamiliarity ? $"{NameOf(WeaponInHand)}   {FamiliarityText(WeaponInHand)}\n" : "") +
             (SlowMotion.IsSlow ? "SLOW MOTION\n" : "") +
-            $"Momentum {new string('|', Mathf.RoundToInt(Motor.Momentum * 20f))}\n" +
+            $"Momentum {Bars[Mathf.Clamp(Mathf.RoundToInt(Motor.Momentum * 20f), 0, 20)]}\n" +
             (MetersOnScreen ? $"Last: {(_eventTimer > 0f ? _lastEvent : "-")}\n" : "") +
             (Task != "" ? "\n" + MoveList.Fill(Task, _usingPad) : "");
         Pad.UsingPad = _usingPad;
         _help.Text = Help();
     }
 
+    private (AgilityRow row, bool magic, bool free) _hudHeadFor;
+    private string _hudHead = "", _hudStats = "";
+    private static readonly string[] Bars = Enumerable.Range(0, 21).Select(n => new string('|', n)).ToArray();
+    private (bool pad, bool noKit, int version, bool nintendo) _helpFor;
+    private string _helpText;
+
     private string Help()
+    {
+        var key = (_usingPad, Classes.Kit == null, ButtonMap.Version, PadButtons.NintendoStyle);
+        if (_helpText != null && _helpFor == key) return _helpText;
+        _helpFor = key;
+        return _helpText = HelpText();
+    }
+
+    private string HelpText()
     {
         string walk = string.Join(", ", new[] { "forward", "left", "backward", "right" }.Select(a => MoveList.ButtonFor(a, false)));
         string camera = !ButtonMap.Of("reset", _usingPad).Any(e => e.IsAction("camera_view")) ? "{camera_view} camera, {reset} start over" : "{camera_view} camera, hold it to start over";
@@ -786,15 +809,11 @@ public partial class DemoPlayer : CharacterBody3D
                 + $"{camera}, {{pause}} pause, moves and test stations\n{{capture_photo}} photo, {{capture_record}} record, {{capture_hide}} hide this", _usingPad);
     }
 
-    private string Say(string text) => MoveList.Fill(text, _usingPad) + "\n";
+    private string Say(string text) => MoveList.Fill(text + "\n", _usingPad);
 
     // A dot sliding between the two ends
-    private static string Meter(float lean)
-    {
-        var bar = new string('-', 21).ToCharArray();
-        bar[Mathf.Clamp(Mathf.RoundToInt((lean + 1f) * 10f), 0, 20)] = 'O';
-        return new string(bar);
-    }
+    private static readonly string[] Meters = Enumerable.Range(0, 21).Select(i => new string('-', i) + "O" + new string('-', 20 - i)).ToArray();
+    private static string Meter(float lean) => Meters[Mathf.Clamp(Mathf.RoundToInt((lean + 1f) * 10f), 0, 20)];
 
     public void Found(string what) { Flash(what); HitSounds.Play("seize", GlobalPosition + Vector3.Up, -4f, 1.4f); }
 

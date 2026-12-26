@@ -156,14 +156,18 @@ public sealed class Part
     public double Thinnest(double y)
     {
         if (_thin.TryGetValue(y, out double d)) return d;
-        return _thin[y] = Enumerable.Range(0, 8).Min(k => Width(y, k * Math.PI / 8));
+        double best = double.MaxValue;
+        for (int k = 0; k < 8; k++) best = Math.Min(best, Width(y, k * Math.PI / 8));
+        return _thin[y] = best;
     }
 
     // Applies a stroke and remembers it. Returns the volume that came off.
     public double Do(Op op)
     {
         // Faces are never changed once made, so keeping the lists is enough to step back
-        _past.Add((Slices.Select(s => s.Faces).ToArray(), (double[])Dull.Clone(), Size));
+        var faces = new List<Face>[Slices.Length];
+        for (int i = 0; i < Slices.Length; i++) faces[i] = Slices[i].Faces;
+        _past.Add((faces, (double[])Dull.Clone(), Size));
         if (_past.Count > 200) _past.RemoveAt(0);
         double before = Volume;
         Apply(op);
@@ -191,27 +195,35 @@ public sealed class Part
                 return op.Flat ? Math.Min(1, (1 - t) / 0.35) : 1 - t * t;
             }
             // A long blade rides on the high spots, so a shaving stroke works from a straight line laid along the piece
-            Func<double, double> lay = null;
+            bool laid = false; double layMr = 0, layK = 0, layMy = 0, layHigh = 0;
+            double Lay(double y) => layMr + layK * (y - layMy) + layHigh;
             if (op.Flat)
             {
-                var pts = new List<(double y, double r)>();
+                var pts = _pts; pts.Clear();
                 for (int i = 0; i <= Slices.Length; i++) if (Fade(Y0(i)) > 0.9 && (i < Slices.Length ? Reach(i, Y0(i), cx, cz) : Reach(i - 1, Y0(i), cx, cz)) is { } q) pts.Add((Y0(i), q));
                 if (pts.Count > 1)
                 {
-                    double my = pts.Average(q => q.y), mr = pts.Average(q => q.r), k = 0.3 * pts.Sum(q => (q.y - my) * (q.r - mr)) / pts.Sum(q => (q.y - my) * (q.y - my));   // mostly level, so bumps go first
-                    double high = pts.Max(q => q.r - mr - k * (q.y - my));
-                    lay = y => mr + k * (y - my) + high;
+                    double sy = 0, sr = 0;
+                    foreach (var q in pts) { sy += q.y; sr += q.r; }
+                    double my = sy / pts.Count, mr = sr / pts.Count, num = 0, den = 0;
+                    foreach (var q in pts) { num += (q.y - my) * (q.r - mr); den += (q.y - my) * (q.y - my); }
+                    double k = 0.3 * num / den;   // mostly level, so bumps go first
+                    double high = double.MinValue;
+                    foreach (var q in pts) high = Math.Max(high, q.r - mr - k * (q.y - my));
+                    laid = true; layMr = mr; layK = k; layMy = my; layHigh = high;
                 }
             }
             // Both ends of each slice are measured before anything is cut, so neighbours meet without a gap
-            var plan = new (V3 n, double d)?[Slices.Length];
+            if (_plan == null || _plan.Length != Slices.Length) _plan = new (V3 n, double d)?[Slices.Length];
+            var plan = _plan;
+            Array.Clear(plan, 0, plan.Length);
             for (int i = 0; i < Slices.Length; i++)
             {
                 double y0 = Y0(i), y1 = y0 + Step, fa = Fade(y0), fb = Fade(y1);
                 if (Slices[i].Empty || fa + fb <= 0) continue;
                 double? ra = Reach(i, y0, cx, cz), rb = Reach(i, y1, cx, cz);
                 // Where the stroke fades out it follows the surface, but never dips under the line
-                double At(double y, double fade, double r) => lay == null ? r - op.Depth * fade : fade > 0.9 ? lay(y) - op.Depth * fade : Math.Max(r - op.Depth * fade, lay(y) - op.Depth);
+                double At(double y, double fade, double r) => !laid ? r - op.Depth * fade : fade > 0.9 ? Lay(y) - op.Depth * fade : Math.Max(r - op.Depth * fade, Lay(y) - op.Depth);
                 double a = At(y0, fa, ra ?? rb ?? 0), b = At(y1, fb, rb ?? ra ?? 0);
                 double k = (a - b) / Step;
                 plan[i] = (new(cx, k, cz), a + k * y0);
@@ -221,13 +233,22 @@ public sealed class Part
         Sever();
     }
 
+    // Scratch buffers reused between strokes (Apply/Sever never re-enter)
+    private (V3 n, double d)?[] _plan;
+    private readonly List<(double y, double r)> _pts = new();
+    private double[] _vol;
+
     // Anything no longer joined to the largest run is gone, and so are slivers
     private void Sever()
     {
-        var vol = Slices.Select(s => { double v = 0; V3 a = default, b = default; s.AddMass(ref v, ref a, ref b); return v; }).ToArray();
+        if (_vol == null || _vol.Length != Slices.Length) _vol = new double[Slices.Length];
+        var vol = _vol;
+        for (int i = 0; i < Slices.Length; i++) { double v = 0; V3 a = default, b = default; Slices[i].AddMass(ref v, ref a, ref b); vol[i] = v; }
         for (int i = 0; i < vol.Length; i++) if (vol[i] < 2e-9) { vol[i] = 0; Slices[i].Faces = new(); }
         // Stone worked too thin in the middle breaks there
-        if (Material.Stone && vol.Max() is var most)
+        double most = double.MinValue;
+        foreach (double v in vol) most = Math.Max(most, v);
+        if (Material.Stone)
             for (int i = 1; i < vol.Length - 1; i++) if (vol[i] < most * 0.1 && vol[i - 1] > vol[i] && vol[i + 1] > vol[i]) { vol[i] = 0; Slices[i].Faces = new(); }
         int bestAt = 0, bestLen = 0; double best = -1;
         for (int i = 0; i < vol.Length;)
@@ -255,8 +276,9 @@ public sealed class Part
     {
         get
         {
-            int a = Array.FindIndex(Slices, s => !s.Empty);
-            return a < 0 ? (0, -1) : (a, Array.FindLastIndex(Slices, s => !s.Empty));
+            int a = -1, b = -1;
+            for (int i = 0; i < Slices.Length; i++) if (!Slices[i].Empty) { if (a < 0) a = i; b = i; }
+            return a < 0 ? (0, -1) : (a, b);
         }
     }
 
@@ -301,8 +323,9 @@ public sealed class Part
         foreach (var f in Slices[i].Faces)
         {
             if (f.Skin == Skin.Inside || f.N.X * side < 0.05 || Math.Abs(f.N.Y) > 0.95) continue;
-            if (Math.Abs(f.N.Z) < 0.2) { e.Rim = Math.Max(e.Rim, f.P.Max(p => p.Z) - f.P.Min(p => p.Z)); continue; }
-            double reach = f.P.Max(p => p.X * side);
+            double zLo = double.MaxValue, zHi = double.MinValue, reach = double.MinValue;
+            foreach (var p in f.P) { zLo = Math.Min(zLo, p.Z); zHi = Math.Max(zHi, p.Z); reach = Math.Max(reach, p.X * side); }
+            if (Math.Abs(f.N.Z) < 0.2) { e.Rim = Math.Max(e.Rim, zHi - zLo); continue; }
             if (f.N.Z > 0 && reach > bu) { bu = reach; up = f; }
             if (f.N.Z < 0 && reach > bd) { bd = reach; down = f; }
         }
@@ -348,11 +371,16 @@ public sealed class Part
         if (_waist is { } known) return known;
         var (lo, hi) = Ends; int n = Math.Max(4, (int)((hi - lo) / Step * 2));
         double At(int i) => lo + (hi - lo) * i / n;
-        var w = Enumerable.Range(0, n + 1).Select(i => i == 0 || i == n ? 0 : Thinnest(At(i))).ToArray();
+        var w = new double[n + 1];
+        for (int i = 1; i < n; i++) w[i] = Thinnest(At(i));
+        // Prefix/suffix maxima instead of slicing w[..i] / w[(i+1)..] (two arrays per i)
+        var pre = new double[n + 1]; var suf = new double[n + 2];
+        for (int i = 0; i <= n; i++) pre[i] = i == 0 ? w[0] : Math.Max(pre[i - 1], w[i]);
+        for (int i = n; i >= 0; i--) suf[i] = i == n ? w[n] : Math.Max(suf[i + 1], w[i]);
         double best = 0, y = (lo + hi) / 2;
         for (int i = 2; i < n - 1; i++)
         {
-            double g = (Math.Min(w[..i].Max(), w[(i + 1)..].Max()) - w[i]) / 2;
+            double g = (Math.Min(pre[i - 1], suf[i + 1]) - w[i]) / 2;
             if (g > best + 1e-5) { best = g; if (g > 0.0004) y = At(i); }
         }
         _waist = (best, y);

@@ -145,12 +145,29 @@ public partial class StepFeet : Node
 
     public void StopTurn() => _turn = 1f;
 
+    // Bone indices are resolved once: GetBoneName marshals a fresh string per bone,
+    // and Ankle runs several times a frame, so the scan was ~17 KB/frame of strings.
+    private Skeleton3D _ankleSkeleton;
+    private int _leftFoot = -2, _rightFoot = -2;
+
+    private int FootBone(Skeleton3D sk, string name)
+    {
+        if (!ReferenceEquals(_ankleSkeleton, sk)) { _ankleSkeleton = sk; _leftFoot = _rightFoot = -2; }
+        ref int cached = ref name == "LeftFoot" ? ref _leftFoot : ref _rightFoot;
+        if (cached == -2)
+        {
+            cached = -1;
+            for (int i = 0; i < sk.GetBoneCount(); i++)
+                if (sk.GetBoneName(i).EndsWith(name)) { cached = i; break; }
+        }
+        return cached;
+    }
+
     private Vector3 Ankle(string name)
     {
         var sk = Ik.GetSkeleton();
-        for (int i = 0; i < sk.GetBoneCount(); i++)
-            if (sk.GetBoneName(i).EndsWith(name)) return sk.GlobalTransform * sk.GetBoneGlobalPose(i).Origin;
-        return sk.GlobalPosition;
+        int bone = FootBone(sk, name);
+        return bone >= 0 ? sk.GlobalTransform * sk.GetBoneGlobalPose(bone).Origin : sk.GlobalPosition;
     }
 
     private HandIK.Hand Stepping(Vector3 from, string name, float t)
@@ -176,14 +193,8 @@ public partial class StepFeet : Node
     private void Lead()
     {
         // Whichever foot is already further forward leads
-        var sk = Ik.GetSkeleton();
         Vector3 ahead = Motor.StepPoint - Motor.Body.GlobalPosition;
-        float Reach(string name)
-        {
-            for (int i = 0; i < sk.GetBoneCount(); i++)
-                if (sk.GetBoneName(i).EndsWith(name)) return (sk.GlobalTransform * sk.GetBoneGlobalPose(i).Origin).Dot(ahead);
-            return 0f;
-        }
+        float Reach(string name) => FootBone(Ik.GetSkeleton(), name) >= 0 ? Ankle(name).Dot(ahead) : 0f;
         _left = Reach("LeftFoot") > Reach("RightFoot");
     }
 

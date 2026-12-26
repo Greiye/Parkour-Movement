@@ -12,6 +12,9 @@ public partial class ParkourMotor
     private bool _peeking;
     private NextMove _peeked;
 
+    // The wish direction from the last Step, for hosts that poll Peek()
+    public Vector3 WishDirection => _wish;
+
     private bool Peeked(Maneuver move, Vector3 point) { _peeked = new NextMove(move, point, !Beyond(move)); return true; }
 
     // Null when a press would be a plain jump, or nothing. Call it from physics; a few times a second is enough.

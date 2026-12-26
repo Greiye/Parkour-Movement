@@ -67,7 +67,34 @@ public sealed class Solid
         var rim = new List<V3>();
         foreach (var f in Faces)
         {
-            var g = new Face { N = f.N, Skin = f.Skin };
+            // A face the plane misses entirely is kept as the same object: faces are
+            // never changed once made (undo snapshots hold them), so sharing is safe
+            // and skips a Face + List + backing array per untouched face per stroke.
+            bool touched = false;
+            for (int i = 0; i < f.P.Count; i++)
+            {
+                double da = n.Dot(f.P[i]) - d;
+                if (da > Eps) { touched = true; break; }
+                if (Math.Abs(da) <= Eps) rim.Add(f.P[i]);
+            }
+            if (!touched)
+            {
+                if (f.P.Count > 2) kept.Add(f);
+                continue;
+            }
+            // Rim points from the scan above belong to the clipped path too, but the
+            // scan stopped at the first cut point, so rebuild this face's rim share:
+            // drop what the scan added for this face and let the clip loop re-add it.
+            // (Scan added only points before the first da > Eps, in order.)
+            int scanAdded = 0;
+            for (int i = 0; i < f.P.Count; i++)
+            {
+                double da = n.Dot(f.P[i]) - d;
+                if (da > Eps) break;
+                if (Math.Abs(da) <= Eps) scanAdded++;
+            }
+            if (scanAdded > 0) rim.RemoveRange(rim.Count - scanAdded, scanAdded);
+            var g = new Face { N = f.N, Skin = f.Skin, P = new List<V3>(f.P.Count + 1) };
             for (int i = 0; i < f.P.Count; i++)
             {
                 V3 a = f.P[i], b = f.P[(i + 1) % f.P.Count];
