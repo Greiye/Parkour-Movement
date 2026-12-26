@@ -30,6 +30,8 @@ public partial class StartMenu : Control
     public static string ArenaClass = "Fighter";
     public static string InHand;        // the crafted weapon to arrive at the range with
 
+    private const string Credits = "Aftab Sedehi — game tester\nAnimations, sounds, models and code by others: see the CREDITS.md files and THIRD_PARTY.md.";
+
     private static bool _started;
 
     private Label _blurb;
@@ -79,7 +81,7 @@ public partial class StartMenu : Control
         MenuSounds.Hear(this);
         if (_started) return;
         _started = true;
-        PadButtons.NintendoStyle = true;    // as the map has it
+        PadButtons.NintendoStyle = false;    // as the map has it
         foreach (var arg in OS.GetCmdlineUserArgs())
         {
             // The map loads the building itself
@@ -128,11 +130,14 @@ public partial class StartMenu : Control
             picker.ItemSelected += i => ArenaClass = DemoPlayer.ClassNames[i + 1];
             row.AddChild(picker);
         }
+        var credits = Entry("Credits", Credits, "");
+        credits.Pressed += () => _blurb.Text = Credits;
+        _list.AddChild(credits);
         var quit = Entry("Quit", "", "");
         quit.Pressed += () => GetTree().Quit();
         _list.AddChild(quit);
         // Down goes entry by entry. Left to itself it goes to the class list, which is as wide as its longest name.
-        var entries = Modules.Select(m => (Button)_list.FindChild(m.Id, true, false)).Append(quit).ToArray();
+        var entries = Modules.Select(m => (Button)_list.FindChild(m.Id, true, false)).Append(credits).Append(quit).ToArray();
         for (int i = 1; i < entries.Length; i++) (entries[i - 1].FocusNeighborBottom, entries[i].FocusNeighborTop) = (entries[i - 1].GetPathTo(entries[i]), entries[i].GetPathTo(entries[i - 1]));
         _list.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
         _list.AddChild(_blurb = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(0f, 72f), VerticalAlignment = VerticalAlignment.Bottom });

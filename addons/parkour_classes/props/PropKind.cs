@@ -9,6 +9,8 @@ public enum PropForm { Hull, Box, Barrel, Table }
 public sealed record PropKind(string Name, string Model, Vector3 Size, float Mass, float Health)
 {
     public PropForm Form { get; init; }
+    public float Heft { get => _heft > 0f ? _heft : Mass; init => _heft = value; }       // how heavy it is as a weapon, swung or thrown. Its mass if left out
+    private readonly float _heft;
     public bool Heavy { get; init; }                // carried in front in both hands, and only thrown
     public bool Fixed { get; init; }                // too much to lift. It can still be pushed and broken
     public bool Solid { get; init; }                // big enough to bump into, climb and hide behind
@@ -27,13 +29,13 @@ public sealed record PropKind(string Name, string Model, Vector3 Size, float Mas
 
     public static readonly PropKind
         Bottle = new("bottle", null, new(0.1f, 0.34f, 0.1f), 1f, 1f) { Form = PropForm.Barrel, Surface = "glass", Breaks = "glass_break", Inside = new(0.35f, 0.7f, 0.45f, 0.75f), Wall = 0.004f, Pieces = 9, Blow = 14f, Length = 0.2f, Grip = new(0f, 0.55f, 0f) },
-        Stool = new("stool", "chair_stool_wood", new(0.42f, 0f, 0f), 4f, 28f) { Tint = Oak, Blow = 16f, Length = 0.4f, Grip = new(0f, -0.6f, 0f), Up = -1f },
-        Chair = new("chair", "chair_A_wood", new(0f, 0.95f, 0f), 5f, 32f) { Tint = Oak, Pieces = 12, Blow = 18f, Length = 0.7f, Grip = new(0f, 0.55f, -0.75f) },
-        Box = new("box", "Box_A", new(0f, 0.45f, 0f), 7f, 24f) { Tint = new(0.72f, 0.54f, 0.36f), Form = PropForm.Box, Heavy = true, Wall = 0.015f, Blow = 18f },
-        Crate = new("crate", null, new(0.85f, 0.85f, 0.85f), 22f, 55f) { Form = PropForm.Box, Heavy = true, Solid = true, Pieces = 24, Blow = 30f },
-        Barrel = new("barrel", null, new(0.72f, 0.92f, 0.72f), 26f, 60f) { Form = PropForm.Barrel, Heavy = true, Solid = true, Pieces = 24, Blow = 34f },
-        Table = new("table", "table_medium", new(1.7f, 0f, 0f), 35f, 60f) { Tint = Oak, Form = PropForm.Table, Fixed = true, Solid = true, Pieces = 14 },
-        Cabinet = new("cabinet", "cabinet_small", new(0f, 1f, 0f), 40f, 70f) { Tint = Oak, Form = PropForm.Box, Fixed = true, Solid = true, Wall = 0.025f, Pieces = 14 };
+        Stool = new("stool", "chair_stool_wood", new(0.42f, 0f, 0f), 6f, 70f) { Heft = 4f, Tint = Oak, Blow = 16f, Length = 0.4f, Grip = new(0f, -0.6f, 0f), Up = -1f },
+        Chair = new("chair", "chair_A_wood", new(0f, 0.95f, 0f), 9f, 80f) { Heft = 5f, Tint = Oak, Pieces = 12, Blow = 18f, Length = 0.7f, Grip = new(0f, 0.55f, -0.75f) },
+        Box = new("box", "Box_A", new(0f, 0.45f, 0f), 12f, 50f) { Heft = 7f, Tint = new(0.72f, 0.54f, 0.36f), Form = PropForm.Box, Heavy = true, Wall = 0.015f, Blow = 18f },
+        Crate = new("crate", null, new(0.85f, 0.85f, 0.85f), 45f, 140f) { Heft = 22f, Form = PropForm.Box, Heavy = true, Solid = true, Pieces = 24, Blow = 30f },
+        Barrel = new("barrel", null, new(0.72f, 0.92f, 0.72f), 60f, 150f) { Heft = 26f, Form = PropForm.Barrel, Heavy = true, Solid = true, Pieces = 24, Blow = 34f },
+        Table = new("table", "table_medium", new(1.7f, 0f, 0f), 55f, 160f) { Heft = 35f, Tint = Oak, Form = PropForm.Table, Fixed = true, Solid = true, Pieces = 14 },
+        Cabinet = new("cabinet", "cabinet_small", new(0f, 1f, 0f), 75f, 180f) { Heft = 40f, Tint = Oak, Form = PropForm.Box, Fixed = true, Solid = true, Wall = 0.025f, Pieces = 14 };
 
     public static readonly PropKind[] All = [Bottle, Stool, Chair, Box, Crate, Barrel, Table, Cabinet];
 

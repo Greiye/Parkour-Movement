@@ -11,7 +11,7 @@ public partial class ParkourMotor
     [Export] public float WallReach { get; set; } = 0.8f;
     [Export] public float MinLedgeHeight { get; set; } = 0.6f;
     [Export] public float ClimbExitSpeed { get; set; } = 2.5f;  // carried out of a mantle or ledge climb while pushing on
-    [Export] public float MantleBaseDuration { get; set; } = 0.45f;
+    [Export] public float MantleBaseDuration { get; set; } = 0.65f;
     [Export(PropertyHint.Layers3DPhysics)] public uint WorldMask { get; set; } = 1;
 
     public event Action MantleStarted;

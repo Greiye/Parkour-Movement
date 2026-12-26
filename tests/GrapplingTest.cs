@@ -223,7 +223,7 @@ public partial class GrapplingTest : Node
         await Press("grap_drop", 5);
         Check("Stands up off them", Hold.Victim == null && _foe.Combatant.Floored > 0f && _player.IsOnFloor(), "let go");
         await Frames(60);
-        Check("Free to go afterwards", Classes.CanAct && !Classes.BlocksJump, "can act");
+        Check("Free to go afterwards", Classes.CanAct && !Classes.Kit.BlocksJump, "can act");
         Classes.EscapeTime = EscapeTime.Normal;
     }
 

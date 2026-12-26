@@ -14,7 +14,7 @@ public partial class ParkourMotor
         get => _allowMagic;
         set { _allowMagic = value; if (!value && _magicDash) _dashTimer = 0f; }
     }
-    [Export] public float RealWallRunTime { get; set; } = 1f;       // a wall-run is magic past this many seconds
+    [Export] public float RealWallRunTime { get; set; } = 0.7f;       // a wall-run is magic past this many seconds
     [Export] public int RealAirDashes { get; set; } = 1;           // further dashes in one airtime are magic
     [Export] public int RealWallKicks { get; set; } = 2;            // further kicks in one airtime are magic
     [Export] public float RealLedgeJump { get; set; } = 1.9f;       // longer ledge jumps are magic, metres

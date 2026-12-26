@@ -12,7 +12,8 @@ public partial class ParkourMotor
     [Export] public float SlideRunUp { get; set; } = 0.2f;      // seconds at that speed first
     [Export] public float SlideGain { get; set; } = 1.15f;      // dropping into it adds this much to the run
     [Export] public bool SlideEndsProne { get; set; } = true;
-    [Export] public float SlideCrashSpeed { get; set; } = 5f;   // into a wall
+    [Export] public float SlidePlantSpeed { get; set; } = 3f;    // into a wall this fast, the feet take it
+    [Export] public float SlidePlantTime { get; set; } = 0.35f;
     [Export] public float SlideHeight { get; set; } = 0.9f;
     [Export] public float SlideHopGain { get; set; } = 1.06f;       // speed gained by each slide chained onto a hop
     [Export] public float SlideHopMaxSpeed { get; set; } = 11.5f;
@@ -23,7 +24,10 @@ public partial class ParkourMotor
     public event Action SlideStarted;
     public event Action SlideEnded;
 
+    public event Action SlidePlanted;       // feet first against a wall
     public bool IsSliding { get; private set; }
+    public bool IsPlanted => _planted > 0f;
+    private float _planted;
 
     private float _slideTimer, _runUp;
     private Vector3 _slideDir;
@@ -54,6 +58,16 @@ public partial class ParkourMotor
         _slideTimer += dt;
         bool canStand = CanStand();
         bool jump = JumpPressed;
+        if (_planted > 0f)
+        {
+            // The feet are on the wall and the knees give. Then up, or into a crouch where there is no room to stand
+            result.Velocity = new Vector3(0f, result.Velocity.Y, 0f);
+            result.JumpConsumed = true;
+            if ((_planted -= dt) > 0f && onFloor) return true;
+            EndSlide();
+            if (!canStand && onFloor) { StartCrouch(false, ref result); return true; }
+            return false;
+        }
         if (canStand && jump && onFloor && !Beyond(Maneuver.Slide))
         {
             // Slide-hop: the jump keeps the speed, and sliding again as you land builds on it
@@ -84,7 +98,14 @@ public partial class ParkourMotor
         // Blocked by a wall: turn back rather than being stuck under a low ceiling
         if (Body.IsOnWall() && _slideDir.Dot(Body.GetWallNormal()) < -0.7f)
         {
-            if (CrashInto(_slideDir * speed, SlideCrashSpeed, 0.45f, ref result)) return true;
+            if (onFloor && speed >= SlidePlantSpeed)
+            {
+                _planted = SlidePlantTime;
+                SlidePlanted?.Invoke();
+                result.Velocity = new Vector3(0f, result.Velocity.Y, 0f);
+                result.JumpConsumed = true;
+                return true;
+            }
             if (canStand)
             {
                 EndSlide();
@@ -124,6 +145,7 @@ public partial class ParkourMotor
     {
         if (!IsSliding) return;
         IsSliding = false;
+        _planted = 0f;
         RestoreCollider();
         SlideEnded?.Invoke();
     }

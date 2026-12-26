@@ -105,9 +105,9 @@ public partial class PropHands : Node
     {
         if (Held is not { Kind.Heavy: false } || IsThrowing || Classes.Striker.IsBusy || _taking < 0.6f) return false;
         var kind = Held.Kind;
-        float slow = (0.85f + kind.Mass * 0.05f) * (over ? 1.5f : 1f), hard = over ? 1.7f : 1f;
+        float slow = (0.85f + kind.Heft * 0.05f) * (over ? 1.5f : 1f), hard = over ? 1.7f : 1f;
         _swing = new Strike(1.45f + kind.Length, over ? 1.2f : 1.9f, kind.Blow * hard * Self.Stats.ThrowPower * Prop.Rules.Hurt, 0.2f * slow, 0.34f * slow)
-            { Whole = true, Knockback = 2f + kind.Mass * 0.5f, Poise = (18f + kind.Mass * 4f) * hard, Stun = 0.35f * hard, Floor = over && !(kind.Mass < 2f) ? 0.9f : 0f, OnHit = _ => _wear = over ? 2f : 0.9f };
+            { Whole = true, Knockback = 2f + kind.Heft * 0.5f, Poise = (18f + kind.Heft * 4f) * hard, Stun = 0.35f * hard, Floor = over && !(kind.Heft < 2f) ? 0.9f : 0f, OnHit = _ => _wear = over ? 5f : 0.9f };
         Classes.Striker.Begin(_swing);
         (_swing, _over) = (Classes.Striker.Current, over);
         return true;
@@ -200,7 +200,7 @@ public partial class PropHands : Node
     private void Fling()
     {
         Vector3 from = Held.Skin.GlobalPosition, to = _target ?? Aimed(from);
-        float speed = Mathf.Clamp(18f - Held.Kind.Mass * 0.36f, 7.5f, 16f) * Mathf.Sqrt(Self.Stats.ThrowPower) * Prop.Rules.Throw;
+        float speed = Mathf.Clamp(18f - Held.Kind.Heft * 0.36f, 7.5f, 16f) * Mathf.Sqrt(Self.Stats.ThrowPower) * Prop.Rules.Throw;
         Let(Lob(from, to, speed, Held.GravityScale * ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle()), Self);
     }
 

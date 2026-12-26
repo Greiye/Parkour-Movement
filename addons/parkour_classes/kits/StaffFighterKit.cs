@@ -13,7 +13,7 @@ public class StaffFighterKit : ClassKit, IStaffUser
 
     public override KitAction[] Actions { get; } =
     [
-        new("staff_sweep", PadSlot.X), new("staff_smash", PadSlot.Y), new("staff_low", PadSlot.B), new("staff_dodge", PadSlot.RB),
+        new("staff_sweep", PadSlot.X), new("staff_smash", PadSlot.Y), new("staff_low", PadSlot.A), new("staff_kick", PadSlot.B), new("staff_dodge", PadSlot.RB),
         new("staff_whirl", PadSlot.LB), new("staff_block", PadSlot.LT), new("staff_vault", PadSlot.RT),
     ];
 
@@ -21,6 +21,7 @@ public class StaffFighterKit : ClassKit, IStaffUser
     public StaffState Staff { get; } = new();
     public override string WeaponInHand => Wood;
     public override bool TriggersInMotion => true;
+    public override PadSlot? LeapSlot => PadSlot.B;
 
     private bool Airborne => Host.Motor.FreeToAct && !Self.Body.IsOnFloor();
     private float Ground => Area.Ray(Self, Self.Body.GlobalPosition + Vector3.Up * 0.3f, Self.Body.GlobalPosition + Vector3.Down * 30f, out var at, out _, out _) ? Self.Body.GlobalPosition.Y - at.Y : 30f;
@@ -30,7 +31,8 @@ public class StaffFighterKit : ClassKit, IStaffUser
     {
         PadSlot.X => "Long sweep",
         PadSlot.Y => Airborne ? "Drop smash" : "Overhead smash",
-        PadSlot.B => Airborne ? "Vault kick" : "Low sweep",
+        PadSlot.B => Airborne ? "Vault kick" : "Push kick",
+        PadSlot.A => "Low sweep",
         PadSlot.RB => "Dodge roll",
         PadSlot.LB => "Whirl",
         PadSlot.LT => BlockLabel,
@@ -40,7 +42,7 @@ public class StaffFighterKit : ClassKit, IStaffUser
 
     public override PadLayer[] Sheet { get; } =
     [
-        PadLayer.Of("", "In combat", (PadSlot.X, "Long sweep, side to side. The third knocks back"), (PadSlot.Y, "Overhead smash"), (PadSlot.B, "Low sweep: takes the legs"), (PadSlot.RB, "Dodge roll"),
+        PadLayer.Of("", "In combat", (PadSlot.X, "Long sweep, side to side. The third knocks back"), (PadSlot.Y, "Overhead smash"), (PadSlot.A, "Low sweep: takes the legs"), (PadSlot.B, "Push kick, to make room"), (PadSlot.RB, "Dodge roll"),
             (PadSlot.LB, "Whirl: all round"), (PadSlot.LT, "Block (hold). In the air or a parkour move: spinning guard"), (PadSlot.RT, "Pole vault, toward the stick. Out of any parkour move too")),
         PadLayer.Of("air", "in the air", (PadSlot.Y, "Drop smash"), (PadSlot.B, "Vault kick"), (PadSlot.RT, "Chain vault, close to the ground")),
     ];
@@ -69,7 +71,8 @@ public class StaffFighterKit : ClassKit, IStaffUser
         if (!Host.CanAct) return;
         if (Pressed("staff_sweep")) Sweep();
         else if (Pressed("staff_smash")) { if (Airborne) DropSmash(); else Smash(); }
-        else if (Pressed("staff_low")) { if (Airborne) VaultKick(); else LowSweep(); }
+        else if (Pressed("staff_kick")) { if (Airborne) VaultKick(); else PushKick(); }
+        else if (!Airborne && Pressed("staff_low")) LowSweep();
         else if (Ready("whirl") && Pressed("staff_whirl")) Whirl();
     }
 
@@ -105,6 +108,10 @@ public class StaffFighterKit : ClassKit, IStaffUser
     // --- Low sweep: along the ground, and whoever it catches goes down
 
     private void LowSweep() => Swing(new Strike(2.5f, 2.6f, 8f, 0.24f, 0.36f) { Poise = 10f, Floor = 1.2f, Clip = "staff_low", On = Wounds.Legs }, 10f);
+
+    // --- Push kick: straight out with the foot, the staff held back
+
+    private void PushKick() => Swing(new Strike(1.9f, 1.2f, 9f, 0.16f, 0.3f) { Poise = 10f, Knockback = 8f, Clip = "front_kick" }, 8f);
 
     // --- Whirl: a full turn, everyone near is thrown off
 

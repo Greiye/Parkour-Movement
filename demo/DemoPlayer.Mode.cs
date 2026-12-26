@@ -12,7 +12,7 @@ public partial class DemoPlayer
     private static readonly Stat[] AllStats = Enum.GetValues<Stat>();
     private static readonly Vector3[] KitSpots = [Arena + new Vector3(8f, -0.1f, 2f), SwordYard + new Vector3(4.5f, -0.1f, 1f)];
 
-    private (int Agility, int[] Stats)? _own;       // what they were before debug mode
+    private int[] _own;       // what they were before debug mode
     private CanvasLayer _debugMark;
 
     private void SetUpMode()
@@ -57,16 +57,13 @@ public partial class DemoPlayer
         var self = Classes.Self;
         if (debug)
         {
-            _own ??= (Classes.Kit != null ? Classes.PlainAgility : Motor.Agility.Rating, AllStats.Select(s => self.Stats[s]).ToArray());
+            _own ??= AllStats.Select(s => self.Stats[s]).ToArray();
             self.Wounds.Reset();
-            Motor.Agility.Rating = AgilityTable.Max;
             foreach (var stat in AllStats) self.Stats[stat] = CharacterStats.Max;
         }
         else if (_own is { } own)
         {
-            Classes.PlainAgility = own.Agility;
-            Motor.Agility.Rating = Classes.Kit?.Definition.Agility ?? own.Agility;
-            for (int i = 0; i < AllStats.Length; i++) self.Stats[AllStats[i]] = own.Stats[i];
+            for (int i = 0; i < AllStats.Length; i++) self.Stats[AllStats[i]] = own[i];
             _own = null;
         }
         self.Endless = Kits.Infinite = Weapons.InfiniteAmmo = Weapons.InfiniteKnives = RangerKit.EndlessArrows = debug;

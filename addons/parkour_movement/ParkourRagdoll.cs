@@ -113,7 +113,7 @@ public partial class ParkourRagdoll : SkeletonModifier3D
         Bind(0, new InputEventJoypadMotion { Axis = JoyAxis.TriggerLeft, AxisValue = 1f }, new InputEventMouseButton { ButtonIndex = MouseButton.Left });
         Bind(1, new InputEventJoypadMotion { Axis = JoyAxis.TriggerRight, AxisValue = 1f }, new InputEventMouseButton { ButtonIndex = MouseButton.Right });
         Bind(2, new InputEventJoypadButton { ButtonIndex = JoyButton.X }, new InputEventKey { PhysicalKeycode = Key.Q });
-        Bind(3, new InputEventJoypadButton { ButtonIndex = JoyButton.Y }, new InputEventKey { PhysicalKeycode = Key.E });
+        Bind(3, new InputEventJoypadButton { ButtonIndex = JoyButton.B }, new InputEventKey { PhysicalKeycode = Key.E });
     }
 
     private int Bone(string ending)

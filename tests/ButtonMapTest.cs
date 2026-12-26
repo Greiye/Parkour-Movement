@@ -63,10 +63,10 @@ public partial class ButtonMapTest : Node
     {
         await Pick("dash", true);
         await Pad(JoyButton.Y);
-        Check("Dash takes Y and free-running gets X", ButtonMap.Name("dash", true) == "Y" && ButtonMap.Name("freerun", true) == "X", Page.Said);
-        Check("It says what moved", Page.Said.Contains("Dash is on Y") && Page.Said.Contains("Free-running to X"), Page.Said);
+        Check("Dash takes Y and jump gets X", ButtonMap.Name("dash", true) == "Y" && ButtonMap.Name("jump", true) == "X", Page.Said);
+        Check("It says what moved", Page.Said.Contains("Dash is on Y") && Page.Said.Contains("Jump to X"), Page.Said);
         Check("Keys are left alone", ButtonMap.Name("dash", false) == "E" && ButtonMap.Name("freerun", false) == "Q");
-        Check("Class moves and limbs keep theirs", ButtonMap.Name(PadLayout.ActionOf(PadSlot.X), true) == "X" && ButtonMap.Name("limb_right_leg", true) == "Y");
+        Check("Class moves and the other limbs keep theirs", ButtonMap.Name(PadLayout.ActionOf(PadSlot.X), true) == "X" && ButtonMap.Name(PadLayout.ActionOf(PadSlot.Y), true) == "Y" && ButtonMap.Name("limb_right_leg", true) == "B");
         await Pick("dash", false);
         await Tap(Key.K);
         Check("A free key moves nothing", ButtonMap.Name("dash", false) == "K" && !Page.Said.Contains("Moved"), Page.Said);

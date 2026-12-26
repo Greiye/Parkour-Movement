@@ -25,6 +25,7 @@ public class StickFighterKit : ClassKit
     private const string Sticks = WeaponFamiliarity.Sticks;
 
     public override bool TriggersInMotion => true;
+    public override PadSlot? LeapSlot => PadSlot.RT;
     public override string WeaponInHand => Sticks;
     public override KitProp Prop => KitProp.Sticks;
     private bool InMotion => !Host.Motor.FreeToAct || !Self.Body.IsOnFloor();

@@ -872,13 +872,13 @@ public partial class FeelSmokeTest : Node
 
     private async Task Buttons()
     {
-        Check("Buttons are named as on the YXBA pad", PadButtons.Name(JoyButton.A) == "B" && PadButtons.Name(JoyButton.B) == "A" && PadButtons.Name(JoyButton.X) == "Y" && PadButtons.Name(JoyButton.Y) == "X", "B at the bottom, A on the right");
+        Check("Buttons are named as on the Xbox pad", PadButtons.Name(JoyButton.A) == "A" && PadButtons.Name(JoyButton.B) == "B" && PadButtons.Name(JoyButton.X) == "X" && PadButtons.Name(JoyButton.Y) == "Y", "A at the bottom, Y on top");
         var left = TestStations.All.Where(s => MoveList.Fill(s.Hint, true).Contains('{') || MoveList.Fill(s.Hint, true).Contains("not bound") || MoveList.Fill(s.Hint, false).Contains("not bound")).Select(s => s.Title).ToArray();
         Check("Every station names real buttons", left.Length == 0, left.Length == 0 ? $"{TestStations.All.Length} stations" : string.Join(", ", left));
         await Place(Open);
         await Frames(20);
         var pad = _player.Pad;
-        string standing = pad.TextFor(PadSlot.B);
+        string standing = pad.TextFor(PadSlot.A);
         await Tap("prone");
         await Frames(40);
         Check("The panel follows what the player is doing", pad.Visible && standing.StartsWith("Crouch") && pad.TextFor(PadSlot.X) == "Roll onto back" && pad.JumpText() == "Stand up", $"{standing}; {pad.TextFor(PadSlot.X)}");

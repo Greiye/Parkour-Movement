@@ -261,14 +261,18 @@ public partial class FamiliarityPlayTest : Node
         await Frames(60);
         await Tap("prone");
         await Frames(150);
+        Input.ActionPress("aim");      // the circle is only there while aiming
+        await Frames(60);
         bool dot = _player.Motor.IsProne && Weapons.IsPinpoint && Weapons.Spread == 0f && Weapons.CircleRadius == 0f;
         Known.SetLevel(Pistol, 0.5f);
         await Frames(60);
         float prone = Weapons.Spread;
         Check("Wider at a run", run > stand * 1.5f && drawn > 0f, $"{stand:0.00}, {run:0.00} degrees, {drawn:0.0} px of {GetViewport().GetVisibleRect().Size}");
         Check("A dot when lying still at 75% or more, a smaller circle below", dot && Near(prone, 1.095f * 0.5f, 0.05f), $"{prone:0.00} degrees at 50%");
+        Input.ActionRelease("aim");
         await Tap("jump");
         await Frames(60);
+        Input.ActionPress("aim");
         _player.UseFamiliarity = false;
         await Frames(60);
         Check("Without familiarity shots go where they are aimed", Weapons.Spread < 0.05f && Weapons.CircleRadius == 0f, $"{Weapons.Spread:0.000}");

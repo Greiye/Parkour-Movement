@@ -372,6 +372,19 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         (Current, _lock) = (clip, seconds);
     }
 
+    // Where the body was on the last two physics ticks, so the model can be drawn in between on a faster screen, as the player's is
+    private Transform3D _before, _latest;
+    private ulong _tick = ulong.MaxValue;
+
+    private Transform3D Between()
+    {
+        ulong tick = Engine.GetPhysicsFrames();
+        if (tick != _tick) (_before, _latest, _tick) = (_tick == ulong.MaxValue ? GlobalTransform : _latest, GlobalTransform, tick);
+        float left = 1f - Mathf.Clamp((float)Engine.GetPhysicsInterpolationFraction(), 0f, 1f);
+        if (_before.Origin.DistanceTo(_latest.Origin) > 0.8f) return _latest;       // put somewhere else, not moved
+        return new Transform3D(new Basis(_latest.Basis.GetRotationQuaternion().Slerp(_before.Basis.GetRotationQuaternion(), left)), _latest.Origin.Lerp(_before.Origin, left));
+    }
+
     public override void _Process(double delta)
     {
         float dt = (float)delta;
@@ -409,7 +422,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (_hammer != null) _hammer.Visible = Combatant.Armed;
 
         // The model faces +Z. Someone who has hold of the body says where it goes
-        var own = new Transform3D(GlobalBasis.Orthonormalized() * new Basis(Vector3.Up, Mathf.Pi), GlobalPosition + Vector3.Down * Sunk);
+        var at = Between();
+        var own = new Transform3D(at.Basis * new Basis(Vector3.Up, Mathf.Pi), at.Origin + Vector3.Down * Sunk);
         float held = Combatant.HeldPoseWeight;
         _legs.Floor = held > 0f || IsCrawling || !IsOnFloor() ? 0f : 0.07f;
         _legs.Left.Shift = _legs.Right.Shift = held > 0f ? Vector3.Zero : Vector3.Up * Sunk;

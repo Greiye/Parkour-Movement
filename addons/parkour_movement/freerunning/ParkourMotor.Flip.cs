@@ -3,6 +3,8 @@ using Godot;
 
 namespace ParkourMovement;
 
+public enum LocomotionMode { Default, Parkour, Freerun }
+
 public enum FlipKind { Back, SideLeft, SideRight, RoundOff, Front, WallSpin, CartLeft, CartRight, Handspring, Webster, KipUp, Flyaway, KongSpring }
 
 // Front flips, backflips, round-offs and side aerials, from the ground or off a wall. The direction can't be changed in the air.
@@ -41,15 +43,24 @@ public partial class ParkourMotor
 
     public bool IsFreerunning
     {
-        get => Allows(MoveSet.Freerunning) && (FreerunToggle ? _freerunning : InputMap.HasAction(FreerunAction) && Input.IsActionPressed(FreerunAction));
-        set => _freerunning = value;
+        get => Allows(MoveSet.Freerunning) && (FreerunToggle ? Mode == LocomotionMode.Freerun : InputMap.HasAction(FreerunAction) && Input.IsActionPressed(FreerunAction));
+        set { if (value) Mode = LocomotionMode.Freerun; else if (Mode == LocomotionMode.Freerun) Mode = LocomotionMode.Default; }
     }
 
-    private bool _freerunning;
+    // Default vaults by itself, with AutoVault. Parkour takes a press for each, and free-running makes stunts of them
+    [Export] public LocomotionMode Mode { get; set; }
+
+    // Steps on to the next one, past free-running where it isn't allowed
+    public void NextMode() => Mode = Mode switch
+    {
+        LocomotionMode.Default => LocomotionMode.Parkour,
+        LocomotionMode.Parkour when Allows(MoveSet.Freerunning) => LocomotionMode.Freerun,
+        _ => LocomotionMode.Default,
+    };
 
     private void UpdateFreerun()
     {
-        if (FreerunToggle && InputMap.HasAction(FreerunAction) && Input.IsActionJustPressed(FreerunAction)) _freerunning = !_freerunning;
+        if (FreerunToggle && InputMap.HasAction(FreerunAction) && Input.IsActionJustPressed(FreerunAction)) NextMode();
     }
 
     private bool FreerunJump => IsFreerunning && JumpPressed;

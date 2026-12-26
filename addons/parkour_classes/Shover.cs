@@ -15,6 +15,9 @@ public partial class Shover : Node
     [Export] public float Knockback { get; set; } = 10f;
     [Export] public float Cost { get; set; } = 22f;             // of the fighter's stamina, out of 100
     [Export] public float RunnerCost { get; set; } = 0.12f;     // of the motor's, out of 1
+    [Export] public float BalanceCost { get; set; } = 15f;      // of the fighter's balance, out of 100. All costs double when out of breath
+    [Export] public float ObjectCost { get; set; } = 0.0005f;   // of the motor's stamina, for each kg m/s given to an object
+    [Export] public float ObjectBalance { get; set; } = 0.05f;  // and of balance
     [Export] public float ExposedTime { get; set; } = 1.2f;
 
     public ParkourMotor Motor { get; set; }
@@ -31,6 +34,17 @@ public partial class Shover : Node
     private float _time = 10f, _cooldown;
     private bool _landed;
 
+    private float Hard => Motor.IsWinded ? 2f : 1f;
+
+    // Something heavy was pushed along by walking into it
+    public void Pushed(float push)
+    {
+        if (push <= 0f || Classes.Self.Endless) return;
+        float hard = Hard;
+        Motor.Tire(push * ObjectCost * hard);
+        Classes.Self.Unbalance(push * ObjectBalance * hard, 0f);
+    }
+
     // Called by the host every physics frame, before the motor's step. velocity: how the body is moving
     public void Tick(float dt, Vector3 velocity, Vector3 wishDir)
     {
@@ -43,7 +57,9 @@ public partial class Shover : Node
             if (_landed || Progress < Contact) return;
             _landed = true;
             bool strong = self.Spend(Cost);
-            Motor.Tire(RunnerCost);
+            float hard = Hard;
+            Motor.Tire(RunnerCost * hard);
+            if (!self.Endless) self.Unbalance(BalanceCost * hard, 0f);
             self.Exposed = ExposedTime;
             Vector3 way = (Target.Body.GlobalPosition - self.Body.GlobalPosition) with { Y = 0f };
             Target.Take(new HitInfo { Source = self, Direction = way.Normalized(), Damage = 2f, Knockback = strong ? Knockback : Knockback * 0.35f, Stun = strong ? 0.6f : 0f, Unblockable = true });

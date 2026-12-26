@@ -67,12 +67,48 @@ public sealed partial class EnemyBrain
             Behavior.When(() => Fighting && Lame, Behavior.Do(FightLow)),
             Behavior.When(() => _guard > 0f, Behavior.Do(Defend)),
             Behavior.When(() => _hands.Playing, Behavior.Do(Attack)),
+            Behavior.When(() => Heals, Behavior.Do(PatchUp)),
             Behavior.When(() => Lagging, Behavior.Do(GoHome)),
             Behavior.When(() => Fighting && HasTurn && Tuning.Attack && _rest <= 0f, Behavior.Do(Approach)),
             Behavior.When(() => Fighting, Behavior.Do(Circle)),
             Behavior.When(() => Foe != null, Behavior.Do(Search)),
             Behavior.When(() => _doubt != null, Behavior.Do(LookInto)),
             Behavior.Do(GoHome));
+    }
+
+    // Badly hurt, one in so many has a kit and means to use it: it gets away from everyone first. The dice are rolled once
+    public HealthKits Kits { get; init; }
+    public bool WantsKit { get; private set; }
+    private bool _rolled;
+    private const float BadlyHurt = 0.35f, KitRoom = 4f, KitPatience = 12f;
+    private float _healing;
+
+    private bool Heals
+    {
+        get
+        {
+            if (Kits == null || _squad.Leader != null) return false;
+            if (Self.Health > Self.MaxHealth * BadlyHurt && !Kits.IsUsing) { if (Self.Health >= Self.MaxHealth) _rolled = false; return WantsKit = false; }
+            if (!_rolled) (_rolled, WantsKit, _healing) = (true, Self.IsAlive && GD.Randf() < Tuning.HealChance, 0f);
+            if (Withdraws) HasTurn = false;
+            return Withdraws && Foe != null && !_squad.Brains.Exists(b => b != this && b.Kits is { IsUsing: true });
+        }
+    }
+
+    // Out of the fight for as long as that takes, so it neither has nor keeps a turn
+    public bool Withdraws => WantsKit && Kits.Count > 0;
+
+    private void PatchUp(float dt)
+    {
+        _hands.Stop();
+        (Doing, _next) = (Kits.IsUsing ? "patching up" : "getting away to patch up", null);
+        if ((_healing += dt) > KitPatience && !Kits.IsUsing) { WantsKit = false; return; }      // nowhere to go
+        Vector3 away = Vector3.Zero;
+        foreach (var foe in _host.Foes(KitRoom)) away -= Flat(foe.Body.GlobalPosition - Here).Normalized();
+        Face = ToFoe;
+        if (away != Vector3.Zero && !Kits.IsUsing) { (Wish, Run, Face) = (away.Normalized(), true, away); return; }
+        if (away != Vector3.Zero) Wish = away.Normalized() * 0.8f;
+        if (!Kits.IsUsing && Kits.WhyNot() == "") Kits.TryUse();
     }
 
     // Down on the floor or with no arm to hit with, unless it can still shoot
@@ -508,7 +544,7 @@ public sealed class EnemySquad(EnemyTuning tuning)
         foreach (var brain in Brains) _since[brain] = brain.HasTurn ? _since.GetValueOrDefault(brain) + dt : 0f;
         if ((_wait -= dt) > 0f) return;
         _wait = 0.25f;
-        foreach (var group in Brains.Where(b => b.Self.IsAlive && b.Fighting).GroupBy(b => b.Foe))
+        foreach (var group in Brains.Where(b => b.Self.IsAlive && b.Fighting && !b.Withdraws).GroupBy(b => b.Foe))
         {
             float Score(EnemyBrain b) => b.Self.GlobalPosition.DistanceTo(group.Key.GlobalPosition) + (b.HasTurn ? _since[b] > Longest ? 4f : -Holding : 0f) + (b.Self.Stunned > 0f ? 3f : 0f);
             int at = 0;

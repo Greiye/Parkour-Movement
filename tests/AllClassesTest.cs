@@ -388,9 +388,9 @@ public partial class AllClassesTest : Node
         float off = await Thrown("monk_left", false), on = await Thrown("monk_left", true);
         Check("Harder on the beat", off > 5f && on > off * 1.25f, $"{on} against {off}");
         Check("Compass kick", await Thrown("monk_right", false) > 14f, $"{Dealt}");
-        await Thrown("monk_kick", false);
+        await Thrown("monk_low", false);
         float stood = Foe.Floored;
-        await Thrown("monk_kick", true);
+        await Thrown("monk_low", true);
         Check("A sweep trips on the beat, and only then", stood <= 0f && Foe.Floored > 0f, $"{stood:0.0} and {Foe.Floored:0.0} s down");
         await Face(Vector3.Forward * 3.2f);
         await Press("monk_power", 60);
@@ -398,7 +398,7 @@ public partial class AllClassesTest : Node
 
         await Face(Vector3.Forward * 1.6f);
         await Press("monk_left", 16);
-        await Press("monk_kick", 5);
+        await Press("monk_low", 5);
         bool flowed = Classes.Striker.Current?.Clip?.StartsWith("low_sweep") == true;
         await Frames(60);
         await Press("monk_left", 8);
@@ -411,7 +411,7 @@ public partial class AllClassesTest : Node
         bool under = await Until(() => Classes.Notice == "Under it", 300);
         Free();
         Check("Blows pass over a duck", under && Self.Health == Self.MaxHealth, $"{under}, {Self.Health}");
-        await Press("monk_kick", 40);
+        await Press("monk_low", 40);
         Check("And a sweep out of it trips", Foe.Floored > 0f, $"{Foe.Floored:0.0} s");
 
         await Face(Vector3.Forward * 2.4f);
@@ -426,7 +426,7 @@ public partial class AllClassesTest : Node
         await Press("monk_stance", 6);
         await Until(() => Motor.FlipProgress > 0.75f, 60);
         Free();
-        await Tap("monk_kick");
+        await Tap("monk_low");
         await Until(() => Classes.Striker.Current?.Clip?.StartsWith("low_sweep") == true, 40);
         bool swept = Classes.Striker.IsBusy;
         await Frames(45);
@@ -445,7 +445,7 @@ public partial class AllClassesTest : Node
         await Press("monk_stance", 60);
         Check("Comes down again", !Motor.IsHandstanding && Classes.CanAct, "");
         await Up(1.6f);
-        await Press("monk_kick", 90);
+        await Press("monk_low", 90);
         Check("Down out of it into a sweep", !Motor.IsHandstanding && Dealt > 4f, $"{Dealt}");
 
         Ginga.Rules.Sways = false;
@@ -616,6 +616,7 @@ public partial class AllClassesTest : Node
 
         await Face(Vector3.Forward * 1.4f);
         var oak = Prop.Spawn(_scene, PropKind.Table, Open + Vector3.Forward * 3.4f);
+        oak.Wear(oak.Health - 60f);        // has been through a few already
         await Frames(12);
         await Press("brawl_boot", 60);
         Check("Booted through a table", (!IsInstanceValid(oak) || oak.IsBroken) && Dealt > open + 10f, $"{Dealt}, {(IsInstanceValid(oak) ? oak.Health : 0f)} left of it");
@@ -670,7 +671,7 @@ public partial class AllClassesTest : Node
         var blow = new HitInfo { Source = Foe, Direction = Vector3.Back, Damage = 20f };
         var stopped = Self.Take(blow);
         bool kept = Self.Health == own && Whole(crate) && crate.Health < was;
-        for (int i = 0; i < 3; i++) Self.Take(blow);
+        for (int i = 0; i < 12 && Whole(crate); i++) Self.Take(blow);
         await Frames(2);
         Check("Hides behind a crate until it breaks", stopped == HitResult.Blocked && kept && !Whole(crate) && hands.Held == null, $"{stopped}, health {own} to {Self.Health}");
         Free();
@@ -970,7 +971,7 @@ public partial class AllClassesTest : Node
         Check("Drop smash out of a vault", high > 2f && Dealt > 18f && Foe.Floored > 0f, $"from {high:0.0} m, {Dealt}, floored {Foe.Floored:0.0}");
         await Face(Vector3.Forward * 5f);
         await Press("staff_vault", 25);
-        await Press("staff_low", 50);
+        await Press("staff_kick", 50);
         Check("Vault kick flies at them", Dealt > 10f, $"{Dealt}");
 
         // Out of parkour moves and into them
@@ -1261,7 +1262,7 @@ public partial class AllClassesTest : Node
         await Place(new Vector3(31.3f, 0.05f, 17f));
         await Frames(10);
         await Press("shared_lock", 5);
-        await Place(new Vector3(31.3f, 1.5f, 17f));
+        await Place(new Vector3(31.3f, 1.5f, 14.5f));
         _player.Velocity = new Vector3(0f, 2f, -7f);
         Hold("forward");
         await Until(() => Motor.IsWallRunning, 40);

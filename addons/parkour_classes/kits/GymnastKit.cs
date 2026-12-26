@@ -260,7 +260,7 @@ public class GymnastKit : ClassKit
         {
             CombatFx.Burst(Self.Body.GetParent(), Area.Middle(_under) + Vector3.Up * 0.5f, Sky, 14);
             Host.Sound("punch", Area.Middle(_under), -4f, 0.8f);
-            _under.Take(new HitInfo { Source = Self, Direction = Self.Facing, Damage = 5f * Flair, Poise = 16f, Stun = 0.6f, Knockback = 0f, On = [BodyZone.Torso] });
+            _under.Take(new HitInfo { Source = Self, Direction = Self.Facing, Damage = 5f * Flair, Poise = 0f, Stun = 0.9f, Knockback = 4.5f, On = [BodyZone.Torso] });     // reels back, and stays on their feet
         }
         if (Motor.IsFlipping) return;
         if (here) Self.Body.RemoveCollisionExceptionWith(_under.Body);

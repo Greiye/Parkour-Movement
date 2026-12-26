@@ -157,7 +157,7 @@ public static class AgilityTable
                 WallKicks: r >= 18 ? 3 : r >= 14 ? 2 : r >= 10 ? 1 : 0,
                 AirDashes: r >= 20 ? 3 : r >= 16 ? 2 : r >= 12 ? 1 : 0,
                 SlideTime: r >= 7 ? 0.7f + 0.03f * (r - 7) : 0f,        // 0.70 .. 1.09 s
-                WallRunTime: r >= 11 ? 0.8f + 0.1f * (r - 11) : 0f,     // 0.8 .. 1.7 s
+                WallRunTime: r >= 11 ? 0.55f + 0.05f * (r - 11) : 0f,     // 0.55 .. 1.0 s
                 WallRuns: r >= 19 ? 3 : r >= 15 ? 2 : r >= 11 ? 1 : 0,
                 LedgeJumpReach: r >= 10 ? 1.6f + 0.08f * (r - 10) : 0f, // 1.6 .. 2.4 m
                 GripTime: 2f * MathF.Pow(1.25f, r - 1),                 // 2 s at 1, 10 s at 8, 139 s at 20

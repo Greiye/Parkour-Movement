@@ -40,6 +40,7 @@ public partial class BrawlerKit : ClassKit
     public override bool HandsFull => Holding || Armed != null;
     public override bool BlocksJump => Holding;
     public override bool TriggersInMotion => true;
+    public override PadSlot? LeapSlot => PadSlot.RT;
     public override string WeaponInHand => Fists;
     public override float MoveScale => !Holding ? 1f : _hold.IsBusy ? 0f : 0.6f;
 

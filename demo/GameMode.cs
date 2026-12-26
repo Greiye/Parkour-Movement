@@ -1,7 +1,7 @@
 using System;
 using Godot;
 
-// How the demo is played. Debug: every stat at its top, health and stamina that stay full, and weapons and kits without end.
+// How the demo is played. Debug: every stat but agility at its top, health and stamina that stay full, and weapons and kits without end.
 // Normal: a person's own stats, and what is carried runs out. Test scenes start in normal, everything else in debug.
 public static class GameMode
 {

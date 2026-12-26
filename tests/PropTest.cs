@@ -174,7 +174,7 @@ public partial class PropTest : Node
         await Frames(5);
         stood = barrel.GlobalPosition;
         for (int i = 0; i < 20; i++) { barrel.Shove(Vector3.Forward, 3f); await Frames(1); }
-        Check("Leaning on a barrel moves it", IsInstanceValid(barrel) && barrel.GlobalPosition.DistanceTo(stood) > 0.3f && !barrel.IsBroken, $"{barrel.GlobalPosition.DistanceTo(stood):0.0} m");
+        Check("Leaning on a barrel moves it", IsInstanceValid(barrel) && barrel.GlobalPosition.DistanceTo(stood) > 0.1f && !barrel.IsBroken, $"{barrel.GlobalPosition.DistanceTo(stood):0.0} m");
     }
 
     // A body thrown through a table

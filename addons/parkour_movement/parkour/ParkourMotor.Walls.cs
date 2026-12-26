@@ -17,7 +17,7 @@ public partial class ParkourMotor
 
     [ExportGroup("Wall run")]
     [Export] public float WallRunMinSpeed { get; set; } = 4f;   // speed needed to start
-    [Export] public float WallRunSpeed { get; set; } = 8f;
+    [Export] public float WallRunSpeed { get; set; } = 7f;
     [Export] public float WallRunSideReach { get; set; } = 0.75f;
     [Export] public float WallRunMinHeight { get; set; } = 0.4f; // clearance below the feet
     [Export] public float WallRunChainGain { get; set; } = 1.08f;   // speed gained by each wall-run after the first in one airtime

@@ -12,6 +12,7 @@ public partial class ClassEnemy : CombatDummy
     public ClassController Classes { get; private set; }
     public EnemyBrain Brain { get; private set; }
     public ParkourMotor Motor { get; private set; }
+    public HealthKits Kits { get; private set; }
 
     public static readonly Color RedPants = new(0.75f, 0.04f, 0.03f);
     private const float WalkSpeed = 2.4f, RunSpeed = 5.2f, Accelerate = 12f, Turn = 9f, HopSpeed = 5.6f;
@@ -55,7 +56,9 @@ public partial class ClassEnemy : CombatDummy
         AddChild(new StaffArms { Classes = Classes, Ik = arms, Skeleton = _skeleton, Owns = true });
         LimpLimbs.On(Combatant, _skeleton);
         if (kit.UsesProps) AddChild(new PropHands { Classes = Classes, Ik = arms, Skeleton = _skeleton, Listens = false });
-        Brain = new EnemyBrain(Classes, Squad, GlobalPosition, _facing) { Type = Type };
+        AddChild(Kits = new HealthKits { Classes = Classes, Action = ClassController.Unused });
+        AddChild(new KitInHand { Kits = Kits, Ik = arms, Skeleton = _skeleton });
+        Brain = new EnemyBrain(Classes, Squad, GlobalPosition, _facing) { Type = Type, Kits = Kits };
         Squad.Brains.Add(Brain);
     }
 
@@ -98,7 +101,7 @@ public partial class ClassEnemy : CombatDummy
 
         if (Brain.Face.LengthSquared() > 0.01f && Combatant.IsAlive && Combatant.Stunned <= 0f && Motor.FreeToAct)
             Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-Brain.Face.X, -Brain.Face.Z), Mathf.Min((Striker.IsBusy || IsCrawling ? 0.4f : 1f) * Turn, Striker.TurnRate) * dt), 0f);
-        Vector3 target = wish * (Brain.Run ? RunSpeed : WalkSpeed) * Squad.Tuning.Speed * Classes.MoveScale;
+        Vector3 target = wish * (Brain.Run ? RunSpeed : WalkSpeed) * Squad.Tuning.Speed * Classes.MoveScale * Kits.MoveScale;
         if (IsCrawling) target = wish.LimitLength(1f) * CrawlSpeed * (Classes.MoveScale > 0f ? 1f : 0f) * (Striker.IsBusy ? 0.3f : 1f);
         float ease = 1f - Mathf.Exp(-(IsOnFloor() ? Accelerate * Classes.Grip : 1.5f) * dt);
         (v.X, v.Z) = (Mathf.Lerp(v.X, target.X, ease), Mathf.Lerp(v.Z, target.Z, ease));

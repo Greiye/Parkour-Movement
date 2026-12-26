@@ -124,6 +124,9 @@ public partial class ParkourWeapons : Node3D
     private readonly Dictionary<Weapon, WeaponItem> _picked = new();     // of each sort, the one that is drawn
     private int _upperArm, _hand, _head;
     private float _arm;             // shoulder to wrist, metres
+    private const float KickSpring = 16f;
+    private float RaiseRate => IsAiming ? 4f : 0.7f / 0.18f;     // seconds up: 0.25 to the sights, and 0.18 before a shot from the hip goes off
+    private float _kickSpeed;
     private float _raise, _hot, _cooldown, _every, _reload, _kick;
     private bool _queued;
     private int _swing, _combo;     // 1, 2 slashes, 3 stab, 4 throw
@@ -339,7 +342,7 @@ public partial class ParkourWeapons : Node3D
         }
         else if (Current == Weapon.Hammer && _swing == 0)
         {
-            BeginSwing(_combo % 2 + 1, 0.6f);
+            BeginSwing(_combo % 2 + 1, 0.9f);
             (_combo, _comboTimer) = (_swing, 1.4f);
             Sounds?.Play("hammer_swing", Shoulder);
             Slashed?.Invoke(_swing);
@@ -347,7 +350,7 @@ public partial class ParkourWeapons : Node3D
         else if (Current == Weapon.Knife && _swing == 0)
         {
             bool toss = Input.IsActionPressed(AimAction);
-            BeginSwing(toss ? 4 : _combo % 3 + 1, toss ? 0.4f : 0.32f);
+            BeginSwing(toss ? 4 : _combo % 3 + 1, toss ? 0.6f : 0.48f);
             if (_swing < 4) Sounds?.Play("swing", Shoulder, -4f, _swing == 3 ? 1.2f : 1.05f);
             if (_swing < 4) { _combo = _swing; _comboTimer = 0.9f; Slashed?.Invoke(_swing); }
         }
@@ -390,8 +393,10 @@ public partial class ParkourWeapons : Node3D
     // The cone starts at the shoulder and the camera sees it from elsewhere, so the size on screen allows for both
     private void ShowCircle()
     {
-        _circle.Visible = Current != Weapon.None;
+        // Only while aiming, and clearer the steadier the hand
+        _circle.Visible = Current != Weapon.None && (IsAiming || AimOverride != null);
         if (!_circle.Visible) return;
+        _circle.Modulate = new Color(1f, 1f, 1f, Mathf.Lerp(1f, 0.15f, Mathf.Clamp((Spread - 0.4f) / 2.6f, 0f, 1f)));
         Vector2 screen = GetViewport().GetVisibleRect().Size;
         float depth = -(Camera.GlobalTransform.AffineInverse() * AimPoint).Z, radius = 0f;
         bool flies = Current == Weapon.Pistol || (Current == Weapon.Knife && (IsAiming || _swing == 4 || AimOverride != null)); // blows go where the arm does
@@ -400,6 +405,7 @@ public partial class ParkourWeapons : Node3D
         _circle.Set(AimOverride != null && depth > 0.1f ? Camera.UnprojectPosition(AimPoint) : screen * 0.5f, radius < 2f ? 0f : radius);
     }
 
+    public bool CircleShown => _circle.Visible;
     public float CircleRadius => _circle.Radius;        // pixels
 
     // The animation's, and what bends the back over it afterwards
@@ -437,8 +443,10 @@ public partial class ParkourWeapons : Node3D
         ShowCircle();
 
         bool up = shown && _reload <= 0f && (IsAiming || (Current == Weapon.Pistol && _hot > 0f));
-        _raise = Mathf.MoveToward(_raise, up ? 1f : 0f, dt * 9f);
-        _kick = Mathf.MoveToward(_kick, 0f, dt * 7f);
+        _raise = Mathf.MoveToward(_raise, up ? 1f : 0f, dt * RaiseRate);
+        // A spring: back past the middle a little, and settled in about 0.3 s
+        _kickSpeed += (-KickSpring * KickSpring * _kick - 1.2f * KickSpring * _kickSpeed) * Mathf.Min(dt, 0.033f);
+        _kick += _kickSpeed * Mathf.Min(dt, 0.033f);
         bool tossing = Current == Weapon.Knife && (_swing == 4 || (_swing == 0 && up));
         _cocked = Mathf.MoveToward(_cocked, tossing ? 1f : 0f, dt * 8f);
         _pinch = tossing ? Mathf.MoveToward(_pinch, 1f, dt * 8f) : _swing > 0 ? 0f : Mathf.MoveToward(_pinch, 0f, dt * 8f);
@@ -513,7 +521,7 @@ public partial class ParkourWeapons : Node3D
         // The other hand steadies the pistol when it has nothing else to do
         bool free = Ik.Left.Weight < 0.01f && Current == Weapon.Pistol && _swing == 0 && Motor.Body.IsOnFloor()
             && !(Motor.IsRolling || Motor.IsFlipping || Motor.IsBalancing || Motor.IsVaulting || Motor.IsSliding);
-        _steady = Mathf.MoveToward(_steady, free && IsAiming ? 1f : 0f, dt * 7f);
+        _steady = Mathf.MoveToward(_steady, free && IsAiming ? 1f : 0f, dt * 4f);
         if (_steady > 0f && Ik.Left.Weight < 0.01f)
             Ik.Left = new HandIK.Hand { Target = wrist - blade.Cross(Vector3.Up).Normalized() * 0.07f - Vector3.Up * 0.04f + blade * 0.02f, Weight = _steady, Reach = 0.35f * held };
     }
@@ -539,7 +547,7 @@ public partial class ParkourWeapons : Node3D
         _cooldown = _every > 0f ? _every : ShotInterval;
         _every = 0f;
         _hot = 0.7f;
-        _kick = 1f;
+        (_kick, _kickSpeed) = (1f, 0f);
         Vector3 muzzle = _pistol.GlobalTransform * WeaponModels.Muzzle, from = Shoulder, way = (AimPoint - from).Normalized();
         // Limp, the arm may not get there: the shot goes where the pistol points
         Vector3 barrel = -_pistol.GlobalBasis.Z.Normalized();
