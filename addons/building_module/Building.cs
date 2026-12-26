@@ -13,6 +13,9 @@ public partial class Building : Node3D
     [Export(PropertyHint.File, "*.json")] public string File { get; set; } = "";
     [Export(PropertyHint.Layers3DPhysics)] public uint Layer { get; set; } = 1;
     [Export] public bool Furniture { get; set; } = true;
+    // Dungeon props as real GLB models; off draws placeholder boxes instead (A/B benchmark,
+    // any-device fallback). Either way props keep their box collision.
+    [Export] public bool PropModels { get; set; } = true;
 
     public BuildingFile Data { get; private set; }
 
@@ -61,7 +64,46 @@ public partial class Building : Node3D
             var body = AddBody("wood");
             foreach (var box in data.FittingSolids) AddBox(body, box);
         }
+        if (Furniture && data.Props.Count > 0) DrawProps(data);
         Draw(data);
+    }
+
+    // One load per model file, shared by every instance and building: clones of a PackedScene
+    // share mesh resources, so a room of barrels costs one barrel of memory.
+    private static readonly Dictionary<string, PackedScene> PropScenes = new();
+
+    private static PackedScene PropScene(BuildingPropDef def)
+    {
+        if (!PropScenes.TryGetValue(def.Path, out var scene))
+        {
+            scene = ResourceLoader.Exists(def.Path) ? GD.Load<PackedScene>(def.Path) : null;
+            if (scene == null) GD.PushWarning($"Building prop model missing: {def.Path} (placeholder box instead)");
+            PropScenes[def.Path] = scene;
+        }
+        return scene;
+    }
+
+    private void DrawProps(BuildingFile data)
+    {
+        var body = AddBody("wood");
+        foreach (var prop in data.Props)
+        {
+            var size = new Vector3(prop.Def.FootX * BuildingProps.Cell, prop.Def.Height, prop.Def.FootZ * BuildingProps.Cell);
+            AddBox(body, new(prop.At.TranslatedLocal(new(0f, size.Y * 0.5f, 0f)), size, Colors.White, Colors.White, "wood", prop.Type));
+            PackedScene scene = PropModels ? PropScene(prop.Def) : null;
+            if (scene?.Instantiate() is Node3D model)
+            {
+                model.Transform = prop.At * new Transform3D(Basis.FromScale(Vector3.One * prop.Def.Scale), Vector3.Zero);
+                AddChild(model);
+            }
+            else
+                AddChild(new MeshInstance3D
+                {
+                    Mesh = new BoxMesh { Size = size },
+                    MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#7a5232"), Roughness = 0.9f },
+                    Transform = prop.At.TranslatedLocal(new(0f, size.Y * 0.5f, 0f)),
+                });
+        }
     }
 
     private StaticBody3D AddBody(string surface)
