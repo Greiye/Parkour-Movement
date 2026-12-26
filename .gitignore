@@ -2,3 +2,10 @@
 bin/
 obj/
 *.user
+build/
+export/
+*.exe
+
+# Extracted by Godot import beside prop GLBs; regenerated on import (CI/export import first)
+addons/building_module/props/*_dungeon_texture.png
+addons/building_module/props/*_dungeon_texture.png.import

@@ -31,7 +31,7 @@ public partial class StartMenu : Control
     public static string ArenaClass = "Fighter";
     public static string InHand;        // the crafted weapon to arrive at the range with
 
-    private const string Credits = "Aftab Sedehi — game tester\nAnimations, sounds, models and code by others: see the CREDITS.md files and THIRD_PARTY.md.";
+    private static string Credits => $"Parkour Movement v{ProjectSettings.GetSetting("application/config/version", "0.0.0")}\nAftab Sedehi — game tester\nAnimations, sounds, models and code by others: see the CREDITS.md files and THIRD_PARTY.md.";
 
     private static bool _started;
 

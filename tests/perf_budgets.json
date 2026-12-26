@@ -1,0 +1,71 @@
+{
+ "_comment": "Perf budgets ratified from profiling run 2026-12-25 (600 frames/scenario, headless, shared-CPU VM). GATE: allocation KB/frame and median ms (~3x headroom over measured median: idle 1.39, parkour 1.29, 8 enemies 3.20, 4v4 3.23, campaign 2.74 ms; alloc idle 94.7, parkour 80.7, enemies 127.6, 4v4 128.1, campaign 97.6 KB/f). REPORT-ONLY: avg/p95/max (variance 2.7x/16x under contention; gating them = flaky CI). Budgets are regression ceilings; ratchet down after allocation hunt. Headless = no rendering; same-machine comparison only.",
+ "gate": true,
+ "report_only_keys": [
+  "avg_ms",
+  "p95_ms"
+ ],
+ "scenarios": {
+  "empty scene (harness baseline)": {
+   "median_ms": 0.5,
+   "alloc_kb_frame": 10.0,
+   "avg_ms": 1.0,
+   "p95_ms": 5.0
+  },
+  "idle player": {
+   "median_ms": 4.5,
+   "alloc_kb_frame": 120.0,
+   "avg_ms": 15.0,
+   "p95_ms": 120.0
+  },
+  "idle, player process off": {
+   "alloc_kb_frame": 150.0,
+   "avg_ms": 10.0,
+   "p95_ms": 20.0
+  },
+  "parkour scripted (agility 16)": {
+   "median_ms": 4.0,
+   "alloc_kb_frame": 100.0,
+   "avg_ms": 45.0,
+   "p95_ms": 200.0
+  },
+  "8 fighting enemies": {
+   "median_ms": 10.0,
+   "alloc_kb_frame": 160.0,
+   "avg_ms": 75.0,
+   "p95_ms": 200.0
+  },
+  "4 allies + 4 enemies": {
+   "median_ms": 10.0,
+   "alloc_kb_frame": 160.0,
+   "avg_ms": 100.0,
+   "p95_ms": 400.0
+  },
+  "tavern campaign wave (3 foes)": {
+   "median_ms": 9.0,
+   "alloc_kb_frame": 125.0,
+   "avg_ms": 40.0,
+   "p95_ms": 150.0
+  },
+  "crafting: round a handle": {
+   "ms_op": 450.0,
+   "alloc_kb_op": 14336.0
+  },
+  "crafting: flake a blade": {
+   "ms_op": 110.0,
+   "alloc_kb_op": 3277.0
+  },
+  "crafting: 400 random solid cuts": {
+   "ms_op": 30.0,
+   "alloc_kb_op": 1536.0
+  },
+  "building parse tavern.building.json": {
+   "ms_op": 90.0,
+   "alloc_kb_op": 5120.0
+  },
+  "building parse parkour-yard.building.json": {
+   "ms_op": 50.0,
+   "alloc_kb_op": 1200.0
+  }
+ }
+}
