@@ -1092,6 +1092,8 @@ public partial class AllClassesTest : Node
             await Frames(5);
             await Press(action, 90);
             Check($"{name} through a table", (!IsInstanceValid(oak) || oak.IsBroken) && Dealt > 15f, $"{Dealt}, {(IsInstanceValid(oak) ? oak.Health : 0f)} left of it");
+            if (IsInstanceValid(oak)) oak.QueueFree();   // or the next dive and the slide run into it
+            await Frames(2);
         }
 
         // The further down, the harder
@@ -1172,7 +1174,7 @@ public partial class AllClassesTest : Node
         await Press("gunslinger_fan", 60);
         Check("Fans six rounds", Left() == guns.MagazineSize - 6 && !kit.IsFanning, $"{Left()} left");
         await Press("gunslinger_reload", 10);
-        Check("Reloads", guns.IsReloading, "");
+        Check("Reloads, magazine in hand", guns.IsReloading && Clip == "reload_mag", Clip);
         await Until(() => !guns.IsReloading, 200);
         Check("To the full", Left() == guns.MagazineSize, $"{Left()}");
 
@@ -1251,6 +1253,24 @@ public partial class AllClassesTest : Node
         Classes.StandDown();
         await Frames(3);
         Check("Standing down lets go of time and the pistol", !slow.IsSlow && guns.Current == ParkourWeapons.Weapon.None, $"{slow.IsSlow} {guns.Current}");
+        await Face(Vector3.Forward * 6f);
+        Classes.StandDown();
+        await Frames(3);
+        Check("The pistol is holstered, not sheathed", Clip == "pistol_away", Clip);
+
+        // Without a class: holding reload checks the magazine, in hand; the knife goes to the left hip
+        _player.UseClass("");
+        await Frames(5);
+        guns.Draw(ParkourWeapons.Weapon.Pistol);
+        Hold("reload");
+        await Frames(40);
+        Check("Holding reload checks the magazine", Clip == "mag_check", Clip);
+        Free();
+        guns.Draw(ParkourWeapons.Weapon.Knife);
+        await Frames(3);
+        guns.Draw(ParkourWeapons.Weapon.None);
+        await Frames(3);
+        Check("The knife is sheathed at the hip", Clip == "knife_away", Clip);
 
         Free();
     }
@@ -1311,6 +1331,7 @@ public partial class AllClassesTest : Node
     // A fresh foe ahead of a fresh player, locked on
     private async Task Face(Vector3 offset, DummyMode mode = DummyMode.Idle)
     {
+        _player.Camera.AddPitch(-_player.Camera.Pitch);   // a fresh foe, looked at level: Ranger aims down, and a leg takes less
         await NewFoe(Open + offset, mode);
         await Place(Open);
         await Frames(10);

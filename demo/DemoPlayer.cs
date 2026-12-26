@@ -201,7 +201,8 @@ public partial class DemoPlayer : CharacterBody3D
         Classes.Shover.Shoved += _ => { Flash("Shove"); HitSounds.Play("punch", GlobalPosition + Vector3.Up * 1.3f, -2f, 0.8f); };
         AddChild(HitSounds = Weapons.Sounds = new HitSounds());
         AddChild(Impact = new HitImpact { Self = self, Time = SlowMotion, Impacts = Animator.Impacts, Sounds = HitSounds });
-        AddChild(Ambience = new AudioStreamPlayer { Stream = Looped("res://demo/sounds/hall_loop.wav"), VolumeDb = -4f, Autoplay = true });
+        AudioBuses.Ensure();
+        AddChild(Ambience = new AudioStreamPlayer { Stream = Looped("res://demo/sounds/hall_loop.wav"), VolumeDb = -4f, Autoplay = true, Bus = AudioBuses.Ambience });
         Classes.StanceChanged += () => { if (Classes.Kit?.As<RogueKit>() != null) HitSounds.Play(Classes.InCombat ? "knife_draw" : "knife_away", GlobalPosition + Vector3.Up); }; // daggers aren't one of Weapons' own
         self.Wounds.Worsened += HearBone(self);
         // A brawl with music under it would go over the top
@@ -217,6 +218,8 @@ public partial class DemoPlayer : CharacterBody3D
         };
         striker.Thrown += strike => { if (strike.Lands > 0f) Animator.FollowThrough(strike.Clip, strike.Lands, strike.Recover); };
         Classes.Performed += Animator.PlayMove;
+        Weapons.PutAway += weapon => Animator.PlayMove(weapon switch { Weapon.Pistol => "pistol_away", Weapon.Knife => "knife_away", Weapon.Hammer => "hammer_away", Weapon.Sword => "sword_away", _ => "instrument_away" }, 0.45f);
+        Weapons.ReloadStarted += () => Animator.PlayMove("reload_mag", Mathf.Max(Weapons.ReloadLeft, 0.4f));
         Classes.Heard += (name, at, volume, pitch) => HitSounds.Play(name, at, volume, pitch);
         Motor.Ragdoll.Grabbed += (what, _) => { Flash("Grab"); if (what is CombatDummy foe) _grabbed.Add(foe.Combatant); };
         Motor.Ragdoll.LetGo += _ => { if (!Motor.Ragdoll.IsHolding(0) && !Motor.Ragdoll.IsHolding(1)) _grabbed.Clear(); };

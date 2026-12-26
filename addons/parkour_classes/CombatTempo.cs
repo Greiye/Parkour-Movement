@@ -13,6 +13,9 @@ public static class CombatTempo
 
     private const float Extra = 0.12f, Longer = 0.25f;
 
+    // A melee blow still winding up can be given up for a dodge: it never lands. Flights and whole-body moves are committed
+    public static bool Cancellable(Strike s) => s is { Timed: false, Whole: false, Damage: > 0f };
+
     // Agility saves a fifth of it at most, and strength never more than a tenth
     public static float Quickness(int agility) => Weight <= 0f ? 1f : CharacterStats.Scale(agility, 1.1f, 0.8f);
 

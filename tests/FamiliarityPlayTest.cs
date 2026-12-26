@@ -349,7 +349,10 @@ public partial class FamiliarityPlayTest : Node
         var rate = picks.Single(p => p.ItemCount == 5 && p.GetItemText(4) == "Max");
         var weapon = picks.Single(p => p != rate && p.GetItemText(0) == "Pistol");
         var combat = rate.GetParent().GetParent();
-        var sliders = combat.FindChildren("*", "HSlider", true, false).Cast<HSlider>().ToArray();
+        // By label, not position: the familiarity sliders sit in Combat's Advanced fold now
+        HSlider Slider(string starts) => combat.FindChildren("*", "HSlider", true, false).Cast<HSlider>()
+            .Single(x => ((x.GetParent().GetChild(0) as Label)?.Text ?? "").StartsWith(starts));
+        var sliders = new[] { Slider(_player.FamiliarityText(Knife).Split(':')[0]), Slider("Weight, as if modded"), Slider("Changed parts") };
         void Pick(int i) { rate.Select(i); rate.EmitSignal(OptionButton.SignalName.ItemSelected, i); }
         Check("The menu opens on the weapon in hand", weapon.GetItemText(weapon.Selected) == "Knife" && rate.Selected == (int)GainRate.Normal, weapon.GetItemText(weapon.Selected));
         sliders[0].Value = 80;

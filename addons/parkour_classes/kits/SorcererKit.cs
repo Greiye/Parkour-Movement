@@ -131,7 +131,7 @@ public class SorcererKit : ClassKit
         var motor = Host.Motor;
         if (!_gathering) { (_gathering, _magic, Ring) = (true, motor.AllowMagic, 0f); motor.AllowMagic = true; }
         Host.StayInCombat();
-        float rate = 1f + Mathf.Clamp((Self.Body.Velocity.Length() - 2f) / 6f, 0f, 1f);
+        float rate = 1f + Mathf.Clamp((Self.Body.Velocity.Length() - 2f) / 2f, 0f, 2.5f);   // moving gathers faster: a wall run fills it before the run ends
         Ring += dt / GatherTime * (Ring < 1f ? rate : 0.7f);
         if (Ring >= Burst)
         {

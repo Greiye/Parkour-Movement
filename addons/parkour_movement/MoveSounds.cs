@@ -43,9 +43,10 @@ public partial class MoveSounds : Node3D
 
     public override void _Ready()
     {
+        AudioBuses.Ensure();
         TopLevel = true;
         _recorded = MoveRecordings.Load(Recordings);
-        for (int i = 0; i < _voices.Length; i++) AddChild(_voices[i] = new AudioStreamPlayer3D { UnitSize = 6f, MaxDistance = 45f });
+        for (int i = 0; i < _voices.Length; i++) AddChild(_voices[i] = new AudioStreamPlayer3D { UnitSize = 6f, MaxDistance = 45f, Bus = AudioBuses.Movement });
         for (int i = 0; i < Skeleton.GetBoneCount(); i++)
         {
             string name = Skeleton.GetBoneName(i);
@@ -283,7 +284,7 @@ public partial class MoveSounds : Node3D
         if (!_loops.TryGetValue(name, out var loop))
         {
             if (level <= 0f || Find(name, null).Stream == null) return;
-            AddChild(loop.Player = new AudioStreamPlayer3D { UnitSize = 6f, MaxDistance = 45f });
+            AddChild(loop.Player = new AudioStreamPlayer3D { UnitSize = 6f, MaxDistance = 45f, Bus = AudioBuses.Movement });
         }
         loop.Level = Mathf.MoveToward(loop.Level, level, dt * 7f);
         _loops[name] = loop;

@@ -44,8 +44,11 @@ public partial class ButtonMapTest : Node
         await Open();
         Check("Every action has a line", ButtonMap.Actions.Where(a => a != "pause").All(a => Page.Cell(a, true) != null || Page.Cell(a, false) != null), $"{ButtonMap.Actions.Count()} actions");
         Check("Lines show the buttons", Page.Cell("dash", true).Text == "X" && Page.Cell("dash", false).Text == "E" && Page.Cell("aim", true).Text == "LT" && Page.Cell("sprint_toggle", true).Text == "L3", Page.Cell("dash", true).Text);
-        var entry = _menu.FindChildren("*", "Button", true, false).Cast<Button>().First(b => b.Text == "Buttons");
+        // Buttons nests in System now: in through the category, down to its heading by label
+        var entry = _menu.FindChildren("*", "Button", true, false).Cast<Button>().First(b => b.Text == "System");
         entry.GrabFocus();
+        await Pad(JoyButton.DpadRight);
+        for (int i = 0; i < 60 && (GetViewport().GuiGetFocusOwner() as Button)?.Text != "Buttons"; i++) await Pad(JoyButton.DpadDown);
         await Pad(JoyButton.DpadRight);
         await Pad(JoyButton.DpadDown);
         Check("The pad walks to the lines", GetViewport().GuiGetFocusOwner() == Page.Cell("forward", false), $"{(GetViewport().GuiGetFocusOwner() as Button)?.Text}");

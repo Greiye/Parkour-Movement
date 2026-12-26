@@ -133,10 +133,11 @@ public partial class ButtonsPage : VBoxContainer
         var rows = _cells.Keys.Chunk(2).ToArray();
         void Link(Control c, Control up, Control down, Control left, Control right)
             => (c.FocusNeighborTop, c.FocusNeighborBottom, c.FocusNeighborLeft, c.FocusNeighborRight) = (c.GetPathTo(up), c.GetPathTo(down), c.GetPathTo(left), c.GetPathTo(right));
-        Link(_reset, _reset, rows[0][0], entry, _reset);
+        // Wrap: up from the reset lands on the last line, down from the last line back on the reset
+        Link(_reset, rows[^1][0], rows[0][0], entry, _reset);
         for (int i = 0; i < rows.Length; i++)
             for (int side = 0; side < 2; side++)
-                Link(rows[i][side], i == 0 ? _reset : rows[i - 1][side], rows[Mathf.Min(i + 1, rows.Length - 1)][side], side == 0 ? entry : rows[i][0], rows[i][1]);
+                Link(rows[i][side], i == 0 ? _reset : rows[i - 1][side], i == rows.Length - 1 ? _reset : rows[i + 1][side], side == 0 ? entry : rows[i][0], rows[i][1]);
     }
 
     private void Listen(Button cell)

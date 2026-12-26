@@ -456,6 +456,7 @@ public static partial class PoseClips
         foreach (var (name, poses, sides, loop) in Gymnastics) Add(name, poses, sides, loop);
         if (library.HasAnimation("backflip") && !library.HasAnimation("backflip_layout")) library.AddAnimation("backflip_layout", Straight(library.GetAnimation("backflip"), Build(skeleton, path, Layout)));
         foreach (var (name, poses, sides, loop) in Submissions.All) Add(name, poses, sides, loop);
+        foreach (var (name, poses) in Weapons) Add(name, poses, false);
     }
 
     // Loops a clip, spreading any gap between its last pose and its first over the whole of it, so it doesn't jolt each time round

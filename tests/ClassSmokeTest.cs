@@ -420,6 +420,17 @@ public partial class ClassSmokeTest : Node
         Check("Dodge rolls out of an attack", Self.Health == 130f && from.DistanceTo(_player.GlobalPosition) > 1.6f, $"lost {130f - Self.Health}, {from.DistanceTo(_player.GlobalPosition):0.0} m");
         Check("Dodging costs stamina", left is > 80f and < 85f, $"{left:0}");
 
+        // A dodge in the wind-up gives the blow up: it never lands
+        await Face(near);
+        await Tap("fighter_heavy");
+        await Frames(2);
+        bool winding = Classes.Striker.IsBusy && !Classes.Striker.HasLanded;
+        Vector3 stood = _player.GlobalPosition;
+        Mixed.Press("backward");
+        await Press("fighter_dodge", 40);
+        Mixed.Release("backward");
+        Check("Dodge cancels a wind-up", winding && Dealt == 0f && _player.GlobalPosition.DistanceTo(stood) > 1f, $"winding {winding}, dealt {Dealt}");
+
         await Face(near);
         await Press("fighter_shout", 10);
         bool buffed = Self.Buffed > 2f && _foe.GlobalPosition.DistanceTo(Open) > 1.3f;

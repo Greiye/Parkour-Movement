@@ -49,7 +49,8 @@ public sealed class BodyFlight(ClassController host)
         Unpass();
         foreach (var foe in host.Foes(12f)) if (foe.Body is { } body) { _passed.Add(body); Body.AddCollisionExceptionWith(body); }
         // Meant for nobody: it only keeps the body busy, shows the move and warns whoever is in the way
-        host.Striker.Begin(_air = new Strike(0f, 0f, blow.Damage, time, 0f) { Clip = clip, Moving = true, Whole = true, Only = host.Self });
+        host.Striker.Begin(new Strike(0f, 0f, blow.Damage, time, 0f) { Clip = clip, Moving = true, Whole = true, Only = host.Self });
+        _air = host.Striker.Current;    // Begin rewrites the strike (tempo, familiarity), so keep the one it kept
         return true;
     }
 
@@ -113,11 +114,12 @@ public sealed class BodyFlight(ClassController host)
         // Flat on the front takes the speed out of the fall, so neither a roll nor a hurt follows
         host.Motor.Launch((Body.Velocity with { Y = 0f }) * 0.2f + Vector3.Down * 1.5f, 0.2f);
         host.Striker.Cancel();
-        host.Striker.Begin(_landing = blow);
+        host.Striker.Begin(blow);
+        _landing = host.Striker.Current;
         CombatFx.Ring(Body.GetParent(), Body.GlobalPosition + Vector3.Up * 0.05f, blow.Range, CombatFx.Gold, 0.25f);
         host.Sound(met ? "slam" : "body_fall", Body.GlobalPosition, met ? 0f : -2f, 1f);
-        Crash(Body, blow.Damage);
-        foreach (var foe in under) Crash(foe.Body, blow.Damage * 3f);
+        Crash(Body, blow.Damage * 6f);
+        foreach (var foe in under) Crash(foe.Body, blow.Damage * 6f);
     }
 
     // Whatever breakable thing they lie or stand on takes the weight of two: through the table
