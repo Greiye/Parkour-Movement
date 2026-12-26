@@ -157,7 +157,7 @@ public class CapoeiristaKit : MonkKit
     // Which move a button is just now. Null where it is the Monk's own, or nothing
     private Move MoveOn(string action)
     {
-        if (Motor.IsHandstanding) return action switch { "monk_left" => HeelDrop, "monk_right" => LegSpin, "monk_low" => DownToSweep, "monk_stance" => ComeDown, _ => null };
+        if (Motor.IsHandstanding) return action switch { "monk_left" => HeelDrop, "monk_right" => LegSpin, "monk_low" or "monk_kick" => DownToSweep, "monk_stance" => ComeDown, _ => null };
         if (InMotion && !Motor.IsCartwheel) return null;
         return action switch
         {
@@ -191,7 +191,7 @@ public class CapoeiristaKit : MonkKit
         PadLayer.Of("", "In combat", (PadSlot.X, "Crescent kick. Forward: push kick"), (PadSlot.Y, "Compass kick, hands on the floor"), (PadSlot.A, "Low sweep"), (PadSlot.B, "Push kick"), (PadSlot.RB, "Low turn toward the stick"),
             (PadSlot.LT, "Duck (hold)"), (PadSlot.RT, "Scissor takedown. In a parkour move: kick"), (PadSlot.LB, "Cartwheel toward the stick. Without it: handstand")),
         PadLayer.Of("!", "in a cartwheel", (PadSlot.X, "Cartwheel kick")),
-        PadLayer.Of("!!", "in a handstand", (PadSlot.X, "Heel drop"), (PadSlot.Y, "Leg spin, all round"), (PadSlot.A, "Down into a sweep"), (PadSlot.LB, "Come down")),
+        PadLayer.Of("!!", "in a handstand", (PadSlot.X, "Heel drop"), (PadSlot.Y, "Leg spin, all round"), (PadSlot.A, "Down into a sweep"), (PadSlot.B, "Down into a sweep"), (PadSlot.LB, "Come down")),
     ];
     public override string SheetNote => "Kick at the end of a sway to stay on the beat: harder, quicker, and a sweep always trips. Kicks run into each other.";
     public override string Status => $"Rhythm {Ginga.Rhythm} of {Ginga.MostRhythm}{(Ducking ? "   DUCKING" : "")}{(Opening ? "   OPENING" : "")}";
@@ -199,7 +199,7 @@ public class CapoeiristaKit : MonkKit
     public override KitPose Pose => InMotion && !KeepsButtons ? base.Pose : default;
     public override float MoveScale => Ducking ? 0.4f : 1f;
     public override bool KeepsButtons => Motor.IsCartwheel || Motor.IsHandstanding;
-    internal protected override bool TakesOver(PadSlot slot) => Motor.IsCartwheel ? slot is PadSlot.X : Motor.IsHandstanding && slot is PadSlot.X or PadSlot.Y or PadSlot.A or PadSlot.LB;
+    internal protected override bool TakesOver(PadSlot slot) => Motor.IsCartwheel ? slot is PadSlot.X : Motor.IsHandstanding && slot is PadSlot.X or PadSlot.Y or PadSlot.A or PadSlot.B or PadSlot.LB;
     protected override float Memory => Motor.IsCartwheel || Striker.IsBusy ? 0.4f : base.Memory;    // a press in one move is for the next
     public override KitStance? StandsIn => Ducking ? new($"capoeira_duck_{(_duckRight ? "right" : "left")}", 0f, 0.6f, true) : Ginga.StandsIn;
 
