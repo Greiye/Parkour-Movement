@@ -253,7 +253,7 @@ public partial class SoldierAnimator : Node
         skeleton.AddChild(Slip = new ParkourClasses.SlipBody());
         var ik = new HandIK();
         skeleton.AddChild(ik);
-        skeleton.AddChild(Sway = new HandSway { Amount = WeaponWeight, Tired = () => Mathf.Max(motor.Exertion, 1f - Player.Classes.Self.Stamina / Player.Classes.Self.FullStamina) });
+        skeleton.AddChild(Sway = new HandSway { Amount = WeaponWeight, Tired = () => Mathf.Max(motor.Exertion, 1f - Player.Classes.Self.Stamina / Player.Classes.Self.FullStamina), Grip = () => motor.LimitedGrip && motor.IsGripping ? motor.Grip : 1f });
         var legs = StepFeet.LegIk();
         skeleton.AddChild(legs);
         AddChild(_feet = new StepFeet { Motor = motor, Ik = legs, Inertia = _inertia });
@@ -262,7 +262,7 @@ public partial class SoldierAnimator : Node
         AddChild(Sounds = new MoveSounds { Motor = motor, Skeleton = skeleton });
         Player.Jumped += () => Sounds.Play("jump");
         AddChild(Impacts = new ImpactFx { Motor = motor, Camera = Player.Camera });
-        AddChild(Meter = new StaminaMeter { Motor = motor });
+        AddChild(Meter = new StaminaMeter { Motor = motor, Enabled = Player.MetersOnScreen });
         AddChild(Hints = new MoveHint { Motor = motor });
         var hands = Hands = new LedgeHands { Motor = motor, Ik = ik };
         AddChild(hands);

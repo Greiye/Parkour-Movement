@@ -17,6 +17,15 @@ public partial class ParkourMotor
     public event Action CaughtBreath;
 
     public float Stamina { get; private set; } = 1f;
+
+    private float _staminaCeiling = 1f;
+    // Cap on how far stamina can recover (e.g. lowered with dungeon depth). 1 = no cap, the old behaviour.
+    // Lowering it below the current stamina brings stamina down to it at once.
+    public float StaminaCeiling
+    {
+        get => _staminaCeiling;
+        set { _staminaCeiling = Mathf.Clamp(value, 0.1f, 1f); Stamina = Mathf.Min(Stamina, _staminaCeiling); }
+    }
     public bool IsWinded { get; private set; }
     public float Exertion => UseStamina ? 1f - Stamina : 0f;        // for breathing
 
@@ -53,7 +62,7 @@ public partial class ParkourMotor
         Winded?.Invoke();
     }
 
-    public void RestoreStamina() => (Stamina, IsWinded, _sprintLeft) = (1f, false, 1f);
+    public void RestoreStamina() => (Stamina, IsWinded, _sprintLeft) = (StaminaCeiling, false, 1f);
 
     private void UpdateStamina(float dt)
     {
@@ -62,7 +71,7 @@ public partial class ParkourMotor
         _rest += dt;
         if (Body.IsOnFloor() && !InMove && speed > ScaleGroundSpeed(CrashSpeed)) Tire(dt / SprintSeconds);
         else if (_rest > 0.4f && !IsGripping)
-            Stamina = Mathf.Min(1f, Stamina + dt / StaminaRecovery / Mathf.Lerp(1f, 3f, Mathf.Clamp(speed / Mathf.Max(ScaleGroundSpeed(5f), 0.1f), 0f, 1f)));
+            Stamina = Mathf.Min(StaminaCeiling, Stamina + dt / StaminaRecovery / Mathf.Lerp(1f, 3f, Mathf.Clamp(speed / Mathf.Max(ScaleGroundSpeed(5f), 0.1f), 0f, 1f)));
         if (IsWinded && Stamina > 0.3f) { IsWinded = false; CaughtBreath?.Invoke(); }
         _sprintLeft = Mathf.MoveToward(_sprintLeft, IsWinded ? 0f : 1f, dt * 1.2f);
     }

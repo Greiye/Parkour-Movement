@@ -302,6 +302,7 @@ public partial class PauseMenu : CanvasLayer
         Toggle(screen, "Move hints", () => animator.Hints.Enabled, on => animator.Hints.Enabled = on);
         Toggle(screen, "Moves panel without a class", () => Player.Pad.AlwaysShown, on => Player.Pad.AlwaysShown = on);
         Toggle(screen, "Pad labels: B at the bottom", () => PadButtons.NintendoStyle, on => PadButtons.NintendoStyle = on);
+        Toggle(screen, "Meters on screen", () => Player.MetersOnScreen, on => Player.MetersOnScreen = on);
 
         var sound = Group(left, "Sound");
         Toggle(sound, "Movement sounds", () => animator.Sounds.Enabled, on => animator.Sounds.Enabled = on);

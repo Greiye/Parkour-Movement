@@ -10,6 +10,7 @@ public partial class GripMeter : CanvasLayer
     [Export] public float Radius { get; set; } = 17f;
     [Export] public bool Rumble { get; set; } = true;
 
+    public bool Enabled { get; set; } = true;       // host can hide the ring (diegetic-only mode); the rumble below still runs
     public bool IsShown => _dial.Visible;
 
     private Control _dial;
@@ -24,7 +25,13 @@ public partial class GripMeter : CanvasLayer
     public override void _Process(double delta)
     {
         float dt = (float)delta;
-        bool on = Motor.LimitedGrip && Motor.IsGripping;
+        // A failing grip trembles in the gamepad whether or not the ring is shown
+        if (Rumble && Motor.LimitedGrip && Motor.IsGripping && Motor.Grip < 0.3f && (_buzz -= dt) <= 0f)
+        {
+            _buzz = 0.25f;
+            foreach (int pad in Input.GetConnectedJoypads()) Input.StartJoyVibration(pad, 0.3f * (1f - Motor.Grip / 0.3f), 0f, 0.12f);
+        }
+        bool on = Enabled && Motor.LimitedGrip && Motor.IsGripping;
         _fade = Mathf.MoveToward(_fade, on ? 1f : 0f, dt * (on ? 6f : 2.5f));
         _dial.Visible = _fade > 0f;
         if (!_dial.Visible) return;
@@ -38,12 +45,6 @@ public partial class GripMeter : CanvasLayer
             if (camera != null && !camera.IsPositionBehind(hands)) at = camera.UnprojectPosition(hands + camera.GlobalBasis.X * 0.5f);
             Vector2 edge = (Vector2.One * 60f).Min(view * 0.5f);
             _dial.Position = at.Clamp(edge, view - edge);
-            // A failing grip trembles in the gamepad too
-            if (Rumble && Motor.Grip < 0.3f && (_buzz -= dt) <= 0f)
-            {
-                _buzz = 0.25f;
-                foreach (int pad in Input.GetConnectedJoypads()) Input.StartJoyVibration(pad, 0.3f * (1f - Motor.Grip / 0.3f), 0f, 0.12f);
-            }
         }
         _dial.QueueRedraw();
     }
