@@ -31,3 +31,26 @@ string save = group.ToJson().ToJsonString();                    // and Restore(J
 Each option is explained at the top of its file.
 
 `res://tests/agent_ai_test.tscn` replays the calls in `conformance/` and compares every result with the original's, also with a save and reload after each step. `core.json` and `hunters.json` are the original's own. `random.json` and `mistakes.json` were recorded from it.
+
+## Module contract
+
+Graph rules: [../../MODULES.md](../../MODULES.md).
+
+- **Purpose:** game-agnostic enemy/NPC minds — senses, memory, needs,
+  traits, behaviour trees, barks — as plain C# with JSON config and
+  saves. Port of `agent-ai` in Greiye/CultQuarry; behaviour changes are
+  made in both copies, config/save formats stay identical.
+- **Entry points:** `AgentGroup` (construct with config + seed,
+  `AddAgent`, `Senses.Report`, `Tick(dt)`, `TakeEvents()`),
+  `Switches.Set` (global or per-agent), `ToJson`/`Restore`. Events are
+  `AiEvent` records (`BarkEvent`, `SenseEvent`, `AlertEvent`,
+  `UnlockEvent`). The host adapter here is `EnemyMind` in
+  parkour_classes — the only file allowed to know both sides.
+- **May reference:** nothing. No Godot types, no other addon, no `demo/`.
+  If it needs game state, the host reports it through `Senses`.
+- **Test:**
+  ```sh
+  godot --headless --fixed-fps 60 --path . res://tests/agent_ai_test.tscn
+  ```
+  Conformance fixtures live in `conformance/*.json`; a behaviour change
+  updates the fixture and the CultQuarry copy together.
