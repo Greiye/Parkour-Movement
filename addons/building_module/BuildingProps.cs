@@ -10,7 +10,7 @@ namespace BuildingModule;
 // Models are KayKit Dungeon Remastered 1.0, CC0 — https://kaykit.itch.io
 public sealed record BuildingPropDef(string Model, int FootX, int FootZ, float Height, float Scale)
 {
-    public string Path => ModelDir + Model;
+    public string Path => BuildingProps.ModelDir + Model;
 }
 
 public static class BuildingProps
