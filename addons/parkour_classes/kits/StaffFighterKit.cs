@@ -21,7 +21,7 @@ public class StaffFighterKit : ClassKit, IStaffUser
     public StaffState Staff { get; } = new();
     public override string WeaponInHand => Wood;
     public override bool TriggersInMotion => true;
-    public override PadSlot? LeapSlot => PadSlot.Y;
+    public override PadSlot? LeapSlot => PadSlot.B;
 
     private bool Airborne => Host.Motor.FreeToAct && !Self.Body.IsOnFloor();
     private float Ground => Area.Ray(Self, Self.Body.GlobalPosition + Vector3.Up * 0.3f, Self.Body.GlobalPosition + Vector3.Down * 30f, out var at, out _, out _) ? Self.Body.GlobalPosition.Y - at.Y : 30f;

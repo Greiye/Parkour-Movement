@@ -222,7 +222,7 @@ public partial class ClassSmokeTest : Node
         await Tap("shared_lock");
         await Frames(2);
         Check("Lock-on draws and targets", Classes.InCombat && Classes.Target == foe.Combatant, "nearest");
-        Check("Combat takes the parkour buttons", Motor.DashAction == ClassController.Unused && Motor.FlipAction == ClassController.Unused && Motor.SlideAction == ClassController.Unused && Motor.JumpAction == "jump", "X, RB, B; A still jumps");
+        Check("Combat takes the parkour buttons", Motor.DashAction == ClassController.Unused && Motor.FlipAction == ClassController.Unused && Motor.SlideAction == ClassController.Unused && Motor.JumpAction == ClassController.Unused, "X, RB, A and Y: nobody jumps in a fight");
         await Frames(40);
         float angle = Self.Facing.AngleTo((foe.GlobalPosition - _player.GlobalPosition) with { Y = 0f });
         Check("Lock-on faces the target", angle < 0.1f, $"{angle:0.00} rad");
@@ -299,7 +299,7 @@ public partial class ClassSmokeTest : Node
         Check("Stun stops movement and jumping", at.DistanceTo(_player.GlobalPosition) < 0.1f && grounded, $"{at.DistanceTo(_player.GlobalPosition):0.00} m");
         await Frames(60);
         Mixed.Release("forward");
-        Check("Moves again after a stun", at.DistanceTo(_player.GlobalPosition) > 1f && Motor.JumpAction == "jump", "walks off");
+        Check("Moves again after a stun", at.DistanceTo(_player.GlobalPosition) > 1f && Self.Stunned <= 0f, "walks off");
 
         await Place(Open);
         await Frames(10);
@@ -435,11 +435,11 @@ public partial class ClassSmokeTest : Node
         await Frames(10);
         Self.Take(new HitInfo { Direction = Vector3.Left, Damage = 1f, Knockback = 0f });
         Mixed.Press("forward");
-        await Until(() => _player.GlobalPosition.X > -20.3f, 120);
-        await Tap("jump");
-        bool vaulted = await Until(() => Motor.IsVaulting, 20);
+        Motor.AutoVault = true;     // as in the game: no jump button in a fight, and none needed
+        bool vaulted = await Until(() => Motor.IsVaulting, 140);
+        Motor.AutoVault = false;
         Mixed.Release("forward");
-        Check("A still vaults in combat", vaulted && Classes.InCombat, "0.8 m box");
+        Check("Still vaults in combat, by itself", vaulted && Classes.InCombat, "0.8 m box");
         _foe.QueueFree();
         Classes.Use(null);
         await Frames(2);
@@ -579,7 +579,7 @@ public partial class ClassSmokeTest : Node
         float landedAt = 0f;
         kit.Hold.Landed += how => { landing = how; landedAt = _foe.GlobalPosition.Y; };
         async Task Grab(DummyMode mode = DummyMode.Idle) { landing = null; await Face(near, mode: mode); await Press("grap_grab", 25); _foe.Combatant.Health = 100f; }
-        bool Free() => kit.Hold.Victim == null && Motor.Moves == MoveSet.Climbing && Motor.Allows(Maneuver.Vault) && !Classes.BlocksJump;
+        bool Free() => kit.Hold.Victim == null && Motor.Moves == MoveSet.Climbing && Motor.Allows(Maneuver.Vault) && !kit.BlocksJump;
 
         await Face(near);
         await Press("grap_palm", 25);
@@ -867,7 +867,7 @@ public partial class ClassSmokeTest : Node
             names.Add($"{Classes.Kit?.Definition.Name} {Motor.Agility.Rating}");
             menu.Close();
         }
-        Check("Menu picks each class", string.Join(", ", names) == "Fighter 9, Duelist 11, Rogue 12, Ranger 11, Monk 13, Boxer 10, Karate 11, Taekwondo 13, Capoeirista 15, Brawler 9, Gymnast 17, Sorcerer 12, Trapper 10, Tinkerer 10, Bard 9, Wizard 6, Cartomancer 10, Generalist 9, Stick Fighter 12, Grappler 8, Jiu-Jitsu Fighter 10, Gunslinger 11, Shieldbearer 8, Staff Fighter 12, Luchador 13", string.Join(", ", names));
+        Check("Menu picks each class", string.Join(", ", names) == "Brawler 9, Fighter 9, Shieldbearer 8, Boxer 10, Karate 11, Generalist 9, Taekwondo 13, Staff Fighter 12, Rogue 12, Ranger 11, Gunslinger 11, Monk 13, Stick Fighter 12, Sorcerer 12, Wizard 6, Trapper 10, Tinkerer 10, Grappler 8, Jiu-Jitsu Fighter 10, Duelist 11, Luchador 13, Capoeirista 15, Bard 9, Cartomancer 10, Gymnast 17", string.Join(", ", names));
         await Frames(2);
         Mixed.Use(_player, "Fighter");
         await Frames(3);

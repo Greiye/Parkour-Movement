@@ -405,6 +405,7 @@ public partial class ParkourWeapons : Node3D
         _circle.Set(AimOverride != null && depth > 0.1f ? Camera.UnprojectPosition(AimPoint) : screen * 0.5f, radius < 2f ? 0f : radius);
     }
 
+    public bool CircleShown => _circle.Visible;
     public float CircleRadius => _circle.Radius;        // pixels
 
     // The animation's, and what bends the back over it afterwards

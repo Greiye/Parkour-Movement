@@ -59,7 +59,7 @@ public partial class GymnasticsTest : Node
         Check("One hand at agility 11", Did == "OneCartRight" && _hands.Count == 1, $"{Did}, {_hands.Count} hands");
         await Play(14, Open, 0f, Right, 80);
         Check("Side aerial at agility 14", Did == "SideRight", Did);
-        await Play(14, Open, 0f, "2 freerun 3;" + Right, 80);
+        await Play(14, Open, 0f, "0 freerun 1;2 freerun 1;" + Right, 80);
         Check("Free-running, flip stays on the hands", Did == "OneCartRight", Did);
         await Play(3, Open, 0f, Right, 80);
         Check("Too clumsy, it goes wrong", Did.Contains("FailedCartwheel"), Did);
@@ -93,13 +93,13 @@ public partial class GymnasticsTest : Node
 
     private async Task Springs()
     {
-        await Play(12, Open + Vector3.Back * 3f, 0f, "2 freerun 3;10 forward 95;44 flip 3", 110);
+        await Play(12, Open + Vector3.Back * 3f, 0f, "0 freerun 1;2 freerun 1;10 forward 95;44 flip 3", 110);
         Check("Handspring", Did == "Handspring" && _hands.Count == 2 && _hands.All(h => Mathf.Abs(h) < 0.03f), $"{Did}, {_hands.Count} hands");
         await Play(12, Open + Vector3.Back * 3f, 0f, "10 forward 95;44 flip 3", 110);
         Check("Not free-running it is a round-off", Did == "RoundOff", Did);
-        await Play(16, Open + Vector3.Back * 5f, 0f, "2 freerun 3;10 forward 95;10 sprint 95;54 jump 3", 110);
+        await Play(16, Open + Vector3.Back * 5f, 0f, "0 freerun 1;2 freerun 1;10 forward 95;10 sprint 95;54 jump 3", 110);
         Check("Webster at a sprint", Did == "Webster", Did);
-        await Play(14, Wall, East, "2 freerun 3;4 forward 120;@4.3 flip 3", 130);
+        await Play(14, Wall, East, "0 freerun 1;2 freerun 1;4 forward 120;@4.3 flip 3", 130);
         Check("Handspring over a wall", Did == "VaultHandspring" && _player.GlobalPosition.X > Wall.X + 6f, $"{Did}, {_player.GlobalPosition.X - Wall.X:0.0} m");
         await Play(16, Wall, East, "4 forward 120;4 sprint 120;@4 jump 3;@4.9 flip 3", 130);
         Check("Kong to handspring", Did == "VaultKong KongSpring", Did);

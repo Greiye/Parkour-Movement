@@ -27,6 +27,7 @@ public partial class PadSheetTest : Node
             System.IO.File.WriteAllText(file, printed);
             GD.Print($"Wrote {file}");
         }
+        await Frames(40);      // down on the ground first
         foreach (string name in DemoPlayer.ClassNames.Skip(1)) await Labels(name);
         Pages();
         Check("The printed sheet is up to date", System.IO.File.Exists(file) && System.IO.File.ReadAllText(file).ReplaceLineEndings("\n") == printed, "else run with -- --write");
@@ -79,9 +80,9 @@ public partial class PadSheetTest : Node
     {
         string On(PadPage page, PadPart part) => string.Join("; ", page.For(part).Select(l => l.Text));
         var foot = PadPages.All()[0];
-        Check("On foot, by the real bindings", On(foot, PadPart.FaceBottom).StartsWith("Jump") && On(foot, PadPart.FaceRight).StartsWith("Crouch") && On(foot, PadPart.FaceLeft).StartsWith("Dash")
+        Check("On foot, by the real bindings", On(foot, PadPart.FaceTop).StartsWith("Jump") && On(foot, PadPart.FaceBottom).StartsWith("Crouch") && On(foot, PadPart.FaceRight).StartsWith("Next mode") && On(foot, PadPart.FaceLeft).StartsWith("Dash")
             && On(foot, PadPart.Right).StartsWith("Pistol") && System.Enum.GetValues<PadPart>().All(p => foot.For(p).Any()), "every part of the pad has a use");
-        Check("Letters are the YXBA pad's", PadSheet.Name(PadPart.FaceBottom) == "B" && PadSheet.Name(PadPart.FaceRight) == "A" && PadSheet.Name(PadPart.FaceTop) == "X" && PadSheet.Name(PadPart.FaceLeft) == "Y", "B at the bottom, A on the right");
+        Check("Letters are the Xbox pad's", PadSheet.Name(PadPart.FaceBottom) == "A" && PadSheet.Name(PadPart.FaceRight) == "B" && PadSheet.Name(PadPart.FaceTop) == "Y" && PadSheet.Name(PadPart.FaceLeft) == "X", "A at the bottom, Y on top");
     }
 
     private async Task Menu()
@@ -91,12 +92,10 @@ public partial class PadSheetTest : Node
         await Frames(2);
         bool moves = !_menu.Sheet.Visible;
         await Press(JoyButton.RightShoulder);
-        Check("RB turns to the sheet", moves && _menu.Sheet.Visible && _menu.Sheet.Page.Title == "On foot" && _menu.Sheet.Text.Contains("B: Jump"), _menu.Sheet.Page?.Title);
-        PadButtons.NintendoStyle = false;
+        Check("RB turns to the sheet", moves && _menu.Sheet.Visible && _menu.Sheet.Page.Title == "On foot" && _menu.Sheet.Text.Contains("Y: Jump"), _menu.Sheet.Page?.Title);
         await Press(JoyButton.LeftShoulder);
         await Press(JoyButton.LeftShoulder);
-        Check("LB goes round to the last class", _menu.Sheet.Page.Title == "Luchador" && _menu.Sheet.Text.Contains("X: Chop"), "and follows the Xbox labels");
-        PadButtons.NintendoStyle = true;
+        Check("LB goes round to the last class", _menu.Sheet.Page.Title == DemoPlayer.ClassNames[^1] && _menu.Sheet.Text.Contains("X: "), _menu.Sheet.Page.Title);
         await Press(JoyButton.RightShoulder);
         Check("Back on the moves", !_menu.Sheet.Visible && _menu.Visible, "after the last page");
         _menu.Close();

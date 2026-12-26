@@ -50,7 +50,7 @@ public partial class GameModeTest : Node
         Self.Stats.Strength = 11;
         GameMode.Debug = true;
         await Frames(2);
-        Check("Debug has every stat at 20", Motor.Row.Rating == 20 && Enum.GetValues<Stat>().All(s => Self.Stats[s] == 20) && _player.ShowsDebug, $"agility {Motor.Row.Rating}");
+        Check("Debug has every stat at 20, and leaves agility alone", Motor.Row.Rating == 8 && Enum.GetValues<Stat>().All(s => Self.Stats[s] == 20) && _player.ShowsDebug, $"agility {Motor.Row.Rating}");
         Self.Suffer(200f, null, true);
         Self.Take(new HitInfo { Direction = Vector3.Forward, Damage = 200f });
         Self.Stamina = 0f;
@@ -60,7 +60,7 @@ public partial class GameModeTest : Node
         Check("200 damage leaves full health", stands && Self.Health == Self.MaxHealth && !Self.Wounds.Bleeding && Self.Wounds.BrokenOf(Wounds.All) == 0, $"{Self.Health}");
         Check("Neither stamina runs down", Self.Stamina == Self.FullStamina && Motor.Stamina > 0.99f, $"{Self.Stamina}, {Motor.Stamina}");
         _player.UseClass("Fighter");
-        Check("Another class is at 20 too", Motor.Row.Rating == 20, $"{Motor.Row.Rating}");
+        Check("Another class keeps its agility too", Motor.Row.Rating == 9, $"{Motor.Row.Rating}");
         GameMode.Debug = false;
         Check("Off, the class's own agility is back", Motor.Row.Rating == _player.Classes.Kit.Definition.Agility && Self.Stats.Strength == 11 && Self.Stats.Willpower == 8 && !_player.ShowsDebug, $"agility {Motor.Row.Rating}, strength {Self.Stats.Strength}");
         _player.UseClass("");

@@ -230,7 +230,7 @@ public partial class ContextTest : Node
             await Stand(kind);
             await NewFoe(0f, new Vector3(30.9f, 0.05f, 6.5f));
             Motor.Agility.Rating = 14;
-            _player.GlobalPosition = new Vector3(31.3f, 1.5f, 17f);
+            _player.GlobalPosition = new Vector3(31.3f, 1.5f, 14.5f);
             _player.Velocity = new Vector3(0f, 2f, -7f);
             Input.ActionPress("forward");
             await Until(() => Motor.IsWallRunning, 40);
@@ -274,11 +274,12 @@ public partial class ContextTest : Node
         (_player.GlobalPosition, _player.Velocity) = (new Vector3(-1.5f, 1.15f, -34f), Vector3.Zero);
         _player.Rotation = new Vector3(0f, -Mathf.Pi / 2f, 0f);
         await Frames(12);
+        Classes.StandDown();
         Input.ActionPress("forward");
         await Frames(14);
         await Tap("jump");
         bool on = await Until(() => Motor.IsOnBar, 60);
-        await Frames(25);
+        await Tap("shared_lock", 25);
         string said = Said;
         await Tap(Button, 5);
         Free();

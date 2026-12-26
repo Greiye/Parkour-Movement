@@ -182,7 +182,8 @@ public partial class StickFighterTest : Node
     private async Task Motion()
     {
         await Face(4f);
-        await Tap("jump", 10);
+        _player.Velocity = Vector3.Up * 4.5f;
+        await Frames(10);
         Check("RT in the air", Mixed.TextFor(PadSlot.RT) == "Flying double", Mixed.TextFor(PadSlot.RT));
         await Tap("stick_drum", 45);
         Check("Flying double lands", Dealt > 10f, $"{Dealt:0.0}");
@@ -209,6 +210,7 @@ public partial class StickFighterTest : Node
         await Face(6f);
         (_player.GlobalPosition, _player.Velocity) = (new Vector3(13f, 0.05f, -18.6f), Vector3.Zero);
         await Frames(20);
+        _player.Classes.StandDown();        // a ledge is climbed first, and fought from after
         Mixed.Press("forward");
         await Tap("jump", 0);
         await Until(() => _player.Motor.IsHanging, 90);
@@ -216,7 +218,7 @@ public partial class StickFighterTest : Node
         await Frames(15);
         var motor = _player.Motor;
         _foe.GlobalPosition = motor.LedgePoint - motor.LedgeNormal * 0.8f + Vector3.Up * 0.05f;
-        await Frames(10);
+        await Tap("shared_lock", 10);
         label = Mixed.TextFor(PadSlot.RT);
         await Tap("stick_drum", 25);
         Check("Ankle rap from a ledge", label == "Ankle rap" && Dealt > 4f && motor.IsOnLedge, $"{label}, {Dealt:0.0}, foe at {_foe.GlobalPosition.Y:0.0} m");

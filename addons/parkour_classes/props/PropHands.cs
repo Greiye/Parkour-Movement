@@ -107,7 +107,7 @@ public partial class PropHands : Node
         var kind = Held.Kind;
         float slow = (0.85f + kind.Heft * 0.05f) * (over ? 1.5f : 1f), hard = over ? 1.7f : 1f;
         _swing = new Strike(1.45f + kind.Length, over ? 1.2f : 1.9f, kind.Blow * hard * Self.Stats.ThrowPower * Prop.Rules.Hurt, 0.2f * slow, 0.34f * slow)
-            { Whole = true, Knockback = 2f + kind.Heft * 0.5f, Poise = (18f + kind.Heft * 4f) * hard, Stun = 0.35f * hard, Floor = over && !(kind.Heft < 2f) ? 0.9f : 0f, OnHit = _ => _wear = over ? 2f : 0.9f };
+            { Whole = true, Knockback = 2f + kind.Heft * 0.5f, Poise = (18f + kind.Heft * 4f) * hard, Stun = 0.35f * hard, Floor = over && !(kind.Heft < 2f) ? 0.9f : 0f, OnHit = _ => _wear = over ? 5f : 0.9f };
         Classes.Striker.Begin(_swing);
         (_swing, _over) = (Classes.Striker.Current, over);
         return true;

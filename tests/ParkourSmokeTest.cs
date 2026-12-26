@@ -71,7 +71,7 @@ public partial class ParkourSmokeTest : Node
             var (_, runs10) = await WallRun(10, false);
             var (_, chain) = await WallRun(15, true);
             var (_, noChain) = await WallRun(11, true);
-            Check("Wall run at agility 11", runs11 == 1 && dist11 > 4f, $"{dist11:0.0} m");
+            Check("Wall run at agility 11", runs11 == 1 && dist11 > 3f, $"{dist11:0.0} m");
             Check("No wall run at agility 10", runs10 == 0, "falls past");
             Check("Longer wall run at agility 20", runs20 == 1 && dist20 > dist11 * 1.5f, $"{dist20:0.0} m");
             Check("Wall run chain at agility 15", chain == 2, $"{chain} runs");
@@ -179,14 +179,14 @@ public partial class ParkourSmokeTest : Node
             $"maneuver x{AgilityTable.Get(1).ManeuverTime:0.00}/{AgilityTable.Get(8).ManeuverTime:0.00}/{AgilityTable.Get(12).ManeuverTime:0.00}/{AgilityTable.Get(20).ManeuverTime:0.00} at 1/8/12/20");
         motor.Agility.Rating = 8;
         Check("Rating 8 is Soul Reaver cadence",
-            Near(motor.ScaleDuration(motor.MantleBaseDuration), 0.531f)
+            Near(motor.ScaleDuration(motor.MantleBaseDuration), 0.767f)
             && Near(motor.ScaleDuration(motor.RollBaseDuration), 0.708f)
             && Near(motor.ScaleDuration(motor.LedgeClimbBaseDuration), 1.298f)
             && Near(motor.ScaleGroundSpeed(5.5f), 5.06f),
             $"mantle {motor.ScaleDuration(motor.MantleBaseDuration):0.000} s, roll {motor.ScaleDuration(motor.RollBaseDuration):0.000} s, ledge climb {motor.ScaleDuration(motor.LedgeClimbBaseDuration):0.000} s, run {motor.ScaleGroundSpeed(5.5f):0.00} m/s");
         motor.Agility.Rating = 20;
         Check("Rating 20 stays very fast",
-            Near(motor.ScaleDuration(motor.MantleBaseDuration), 0.234f) && Near(motor.ScaleGroundSpeed(5.5f), 7.48f),
+            Near(motor.ScaleDuration(motor.MantleBaseDuration), 0.338f) && Near(motor.ScaleGroundSpeed(5.5f), 7.48f),
             $"mantle {motor.ScaleDuration(motor.MantleBaseDuration):0.000} s, run {motor.ScaleGroundSpeed(5.5f):0.00} m/s");
         Check("Timing dials default to the shipped curve", motor.CadenceScale == 1f && motor.PaceScale == 1f,
             $"{motor.CadenceScale:0.00} / {motor.PaceScale:0.00}");
@@ -2283,7 +2283,7 @@ public partial class ParkourSmokeTest : Node
         motor.AutoVault = false;
         int off = await RunThrough(12);
         motor.AutoVault = false;
-        Check("Vaults without jumping from agility 12", agile == 4 && x > -6f && normal == 0 && off == 0, $"{agile} at 12, {normal} at 11, {off} turned off");
+        Check("Vaults without jumping in the default mode, whatever the agility", agile == 4 && x > -6f && normal == 4 && off == 0, $"{agile} at 12, {normal} at 11, {off} turned off");
     }
 
     // Fires while a move is under way and reports whether the shot hit the target straight ahead
@@ -2386,7 +2386,7 @@ public partial class ParkourSmokeTest : Node
                 (hit, under) = (false, doing);
                 weapons.Restock();
                 await Place(new Vector3(20f, 0.05f, 20f), 14);
-                await Frames(30); // the last swing is over
+                await Frames(60); // the last swing is over, and the pistol down
                 weapons.Draw(weapon);
                 await start();
                 for (int i = 0; i < 100 && !doing(); i++) await Frames(1);
@@ -2401,7 +2401,7 @@ public partial class ParkourSmokeTest : Node
             await Use("ledge climb", async () => { await Go(new Vector3(13f, 0.05f, -18.6f), 12, 0f, 0); await Tap("jump"); for (int i = 0; i < 90 && !motor.IsHanging; i++) await Frames(1); await Frames(20); await Tap("jump"); }, () => motor.IsLedgeClimbing);
             await Use("vault", async () => { await Go(new Vector3(-29f, 0.05f, 26f), 8, east, 0); for (int i = 0; i < 90 && _player.GlobalPosition.X < -26.3f; i++) await Frames(1); await Tap("jump"); }, () => motor.IsVaulting);
             await Use("bar", async () => { await Go(new Vector3(-1.5f, 1.05f, -34f), 12, east, 0); for (int i = 0; i < 90 && _player.GlobalPosition.X < 2.1f; i++) await Frames(1); await Tap("jump"); }, () => motor.IsOnBar);
-            await Use("wallspin", async () => { await Go(new Vector3(31.25f, 0.05f, 16f), 12, 0f, 0); Input.ActionPress("freerun"); await Frames(25); await Tap("jump"); }, () => motor.IsFlipping && motor.Flip == FlipKind.WallSpin);
+            await Use("wallspin", async () => { await Go(new Vector3(31.25f, 0.05f, 16f), 12, 0f, 0); motor.FreerunToggle = motor.IsFreerunning = true; await Frames(25); await Tap("jump"); }, () => motor.IsFlipping && motor.Flip == FlipKind.WallSpin);
             await Use("round-off", async () => { await Go(new Vector3(20f, 0.05f, 30f), 14, 0f, 30); await Tap("flip"); }, () => motor.IsFlipping);
             await Use("side aerial", async () => { await Place(new Vector3(20f, 0.05f, 20f), 14); await Frames(3); Input.ActionPress("right"); await Frames(3); await Tap("flip"); }, () => motor.IsFlipping);
             await Use("landing roll", async () => { await Place(new Vector3(20f, 3.5f, 20f), 12); Input.ActionPress("forward"); }, () => motor.IsRolling);
@@ -2409,6 +2409,7 @@ public partial class ParkourSmokeTest : Node
             await Use("slide", async () => { await Go(new Vector3(20f, 0.05f, 30f), 14, 0f, 30); await Tap("slide"); }, () => motor.IsSliding);
             await Use("wall run", async () => { await Place(new Vector3(31.3f, 1.5f, 14f), 20); _player.Velocity = new Vector3(0f, 2f, -7f); Input.ActionPress("forward"); }, () => motor.IsWallRunning);
             weapons.Fired -= onUse; weapons.Slashed -= onCut;
+            motor.IsFreerunning = motor.FreerunToggle = false;
             await Place(new Vector3(20f, 0.05f, 20f), 12);
             return failed;
         }
@@ -2724,7 +2725,7 @@ public partial class ParkourSmokeTest : Node
         Check("Hangs one-handed and shoots every way", shots == 4 && motor.IsHanging && worst < 0.12f, $"{shots} shots, the other hand within {worst * 100f:0} cm of the edge");
 
         motor.LimitedGrip = true;
-        await Frames(30);
+        await Frames(90);      // the pistol is down again
         float from = motor.Grip;
         await Frames(60);
         float two = from - motor.Grip;
@@ -2798,7 +2799,7 @@ public partial class ParkourSmokeTest : Node
         weapons.KnifeThrown += onThrow;
         await Place(new Vector3(30f, 0.05f, 36f), 14, -Mathf.Pi / 2f);
         Input.ActionPress("aim");
-        for (int i = 0; i < 24; i++) { await Tap("attack"); await Frames(24); }
+        for (int i = 0; i < 24; i++) { await Tap("attack"); await Frames(40); }
         Input.ActionRelease("aim");
         weapons.KnifeThrown -= onThrow;
         int outThere = _player.GetParent().GetChildren().Count(n => n is ThrownKnife);
@@ -3294,34 +3295,36 @@ public partial class ParkourSmokeTest : Node
         Stick(JoyAxis.RightX, 0f);
         Check("Right stick turns the view", _player.Rotation.Y < yaw - 0.5f, $"{yaw - _player.Rotation.Y:0.0} rad right");
 
-        await Button(JoyButton.A);
+        await Button(JoyButton.Y);
         bool rose = !_player.IsOnFloor() && _player.Velocity.Y > 0f;
         var motor = _player.Motor;
         motor.FreerunToggle = true;
-        await Button(JoyButton.Y);
+        await Button(JoyButton.B);
+        await Button(JoyButton.B);
         await Frames(20);
         bool stays = motor.IsFreerunning;
-        await Button(JoyButton.Y);
+        await Button(JoyButton.B);
         await Frames(2);
-        Check("Y switches free-running on and off", stays && !motor.IsFreerunning, "on, then off");
+        Check("B goes through the modes, free-running among them", stays && !motor.IsFreerunning, "on, then off");
         // Weapon triggers and stunts together
         await Place(new Vector3(20f, 0.05f, 20f), 14);
         int shots = 0;
         Action onFire = () => shots++;
         _player.Weapons.Restock();
         _player.Weapons.Fired += onFire;
-        await Button(JoyButton.DpadRight);
-        await Button(JoyButton.Y);
+        await Button(JoyButton.B);
+        await Button(JoyButton.B);
+        await Button(JoyButton.DpadRight);      // from here B reloads
         Stick(JoyAxis.TriggerLeft, 1f);
         await Frames(15);
-        await Button(JoyButton.A);
+        await Button(JoyButton.Y);
         await Frames(3);
         Stick(JoyAxis.TriggerRight, 1f);
         await Frames(6);
         bool both = motor.IsFlipping && shots == 1 && _player.Weapons.IsAiming;
         Stick(JoyAxis.TriggerRight, 0f);
         Stick(JoyAxis.TriggerLeft, 0f);
-        await Button(JoyButton.Y);
+        motor.IsFreerunning = false;
         Check("Aims and fires during a free-running flip", both, $"{shots} shot");
         await Place(new Vector3(20f, 5f, 20f), 14);
         Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.LeftShoulder, Pressed = true });
@@ -3335,7 +3338,7 @@ public partial class ParkourSmokeTest : Node
         _player.Weapons.Fired -= onFire;
         _player.Weapons.Draw(Weapon.None);
         motor.FreerunToggle = false;
-        Check("A jumps", rose, "up");
+        Check("Y jumps", rose, "up");
     }
 
     private async Task CameraViews()

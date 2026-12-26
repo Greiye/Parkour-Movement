@@ -294,8 +294,8 @@ public partial class DemoPlayer : CharacterBody3D
     private string ActionNow(PadSlot slot) => slot switch
     {
         PadSlot.LT => MovesLimbs ? "limb_left_hand" : "aim", PadSlot.RT => MovesLimbs ? "limb_right_hand" : "attack",
-        PadSlot.X => MovesLimbs ? "limb_left_leg" : "dash", PadSlot.Y => MovesLimbs ? "limb_right_leg" : "jump",
-        PadSlot.A => "slide", PadSlot.B => "freerun", PadSlot.RB => "flip", PadSlot.LB => "ragdoll", _ => "sprint",
+        PadSlot.X => MovesLimbs ? "limb_left_leg" : "dash", PadSlot.Y => "jump",
+        PadSlot.A => "slide", PadSlot.B => MovesLimbs ? "limb_right_leg" : "freerun", PadSlot.RB => "flip", PadSlot.LB => "ragdoll", _ => "sprint",
     };
 
     // What the buttons do outside combat, as things stand
@@ -307,7 +307,9 @@ public partial class DemoPlayer : CharacterBody3D
         PadSlot.LT when MovesLimbs => "Left hand",
         PadSlot.RT when MovesLimbs => "Right hand",
         PadSlot.X when MovesLimbs => "Left leg",
-        PadSlot.Y when MovesLimbs => "Right leg",
+        PadSlot.B when MovesLimbs => "Right leg",
+        PadSlot.Y when Motor.IsRagdolling => "Spread out",
+        PadSlot.Y when MovesLimbs => "Spring up",
         _ when Motor.IsRagdolling => "",
         PadSlot.X => Motor.IsProne ? (Motor.IsSupine ? "Roll onto front" : "Roll onto back") : Motor.IsCrouching ? "" : "Dash, lunge (hold)",
         PadSlot.Y => Classes.BlocksJump || Weapons.IsAiming ? "" : JumpNow(),

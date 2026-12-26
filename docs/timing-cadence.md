@@ -150,6 +150,6 @@ by design, Warframe co-op by accident) are exactly what the playstyle rule guard
 
 At rating 8: mantle, landing roll and ledge climb should feel like decisions, sprint should feel
 like effort (7.19 m/s, stamina-priced), and nothing should feel unresponsive — inputs still land
-inside the buffer. At rating 20: mantle 0.23 s, sprint 9.50 m/s, dash unchanged — it should feel
+inside the buffer. At rating 20: mantle 0.34 s, sprint 9.50 m/s, dash unchanged — it should feel
 like a different animal, because that contrast is the reward. If rating 8 feels sluggish rather
 than deliberate, the dial to turn is the rating-8 ManeuverTime anchor (1.18), not the whole curve.

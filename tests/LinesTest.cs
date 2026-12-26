@@ -66,9 +66,9 @@ public partial class LinesTest : Node
         Motor.RestoreStamina();
         Input.ActionPress("forward");
         int frames = 0;
-        while (Motor.IsOnZip && Motor.LineDistance - at < 7.99f && Motor.Stamina > 0f && frames++ < 1500) await Frames(1);
+        while (Motor.IsOnZip && Motor.LineDistance - at < 4.99f && Motor.Stamina > 0f && frames++ < 1500) await Frames(1);
         float far = Motor.LineDistance - at, left = Motor.Stamina;
-        Check("8 m up at 45 degrees takes a normal character's whole stamina", caught && far > 7.9f && left < 0.05f, $"{far:0.0} m in {frames / 60f:0.0} s, {left * 100f:0}% left");
+        Check("5 m up at 45 degrees takes a normal character's whole stamina", caught && far > 4.9f && left < 0.05f, $"{far:0.0} m in {frames / 60f:0.0} s, {left * 100f:0}% left");
         while (Motor.Stamina > 0f && frames++ < 1600) await Frames(1);
         at = Motor.LineDistance;
         await Frames(30);
