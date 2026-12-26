@@ -1,4 +1,5 @@
 using Godot;
+using ParkourMovement;
 
 namespace ParkourClasses;
 
@@ -39,6 +40,8 @@ public partial class FightMusic : Node
         _both.SetSyncStream(0, Low);
         _both.SetSyncStream(1, High);
         _both.SetSyncStreamVolume(1, Silent);
+        AudioBuses.Ensure();
+        _player.Bus = AudioBuses.Music;
         _player.Stream = _both;
         AddChild(_player);
     }

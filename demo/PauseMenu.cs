@@ -28,7 +28,20 @@ public partial class PauseMenu : CanvasLayer
     private PadPage[] _pages;
     private (int Map, bool Style) _pagesFor;        // the buttons they were made with
     private Button _resume, _reference;
-    private readonly List<(Button Entry, ScrollContainer Page)> _groups = new();
+    private readonly List<(Button Entry, ScrollContainer Page)> _groups = new();   // the six categories
+    private readonly Dictionary<string, VBoxContainer> _categoryOptions = new();
+    private sealed class Subgroup
+    {
+        public string Name, Category;
+        public string[] Classes;                 // null: always shown. Else only for these classes, unless Other classes is open
+        public VBoxContainer Box, Advanced;
+        public Button Header, AdvancedButton;
+    }
+    private readonly List<Subgroup> _subgroups = new();
+    private readonly Dictionary<Container, Subgroup> _byBox = new();
+    private Button _otherClasses;
+    private bool _otherOpen;
+    private Container _left;
     private Control _right, _lists;     // options of one group, or the moves list and the gamepad sheet
     private Label _title;
     private int _group = -1;            // -1 shows the moves list
@@ -71,6 +84,7 @@ public partial class PauseMenu : CanvasLayer
         foreach (var side in new[] { "left", "right", "top", "bottom" }) edge.AddThemeConstantOverride("margin_" + side, 3);
         scroll.AddChild(edge);
         var left = new VBoxContainer { CustomMinimumSize = new Vector2(250f, 0f) };
+        _left = left;
         left.AddThemeConstantOverride("separation", 4);
         edge.AddChild(left);
         _right = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -118,12 +132,7 @@ public partial class PauseMenu : CanvasLayer
         right.AddChild(Sheet);
 
         Chain(left);
-        foreach (var (entry, page) in _groups)
-        {
-            var controls = Chain(page.GetChild(0));
-            entry.FocusNeighborRight = entry.GetPathTo(controls[0]);
-            foreach (var control in controls) control.FocusNeighborLeft = control.GetPathTo(entry);
-        }
+        Rechain();
         ChainButtons();
         MenuSounds.Hear(this);
     }
@@ -146,6 +155,7 @@ public partial class PauseMenu : CanvasLayer
 
     private void AddOptions(Container left)
     {
+        foreach (var category in new[] { "Movement", "Combat", "Classes", "World", "Practice", "System" }) Category(left, category);
         var motor = Player.Motor;
         var animator = Player.Animator;
 
@@ -316,6 +326,11 @@ public partial class PauseMenu : CanvasLayer
         Choice(sound, () => "Bard's band", ["Off", "In fights", "Always"], () => (int)BardKit.Band, i => BardKit.Band = (BardBand)i);
         Toggle(sound, "Bard's staff", () => BardKit.ShowStaff, on => BardKit.ShowStaff = on);
         Toggle(sound, "Hall ambience", () => Player.Ambience.VolumeDb > -60f, on => Player.Ambience.VolumeDb = on ? -4f : -80f);
+        foreach (var bus in AudioBuses.All)
+        {
+            string name = bus;
+            Slide(sound, () => $"{name} volume: {AudioBuses.Percent(name):0}%", 0, 100, 5, () => AudioBuses.Percent(name), v => AudioBuses.SetPercent(name, (float)v));
+        }
 
         var grounds = Group(left, "Training map");
         grounds.AddChild(Map = new GroundsMap { Player = Player, Course = Player.GetParent().GetNode("Course"), Chosen = i => { _stationPicked = i; GoToStation(); } });
@@ -360,6 +375,7 @@ public partial class PauseMenu : CanvasLayer
         var buttons = Group(left, "Buttons");
         buttons.AddChild(Buttons = new ButtonsPage { Kit = () => Player.Classes.Kit, Changed = Refresh });
         _sync.Add(() => { Buttons.Sync(); ChainButtons(); });
+        FinishOptions();
     }
 
     // Its enemies have numbers of their own
@@ -381,7 +397,14 @@ public partial class PauseMenu : CanvasLayer
         Slide(group, () => rules.Layout == 0 ? "Where they are: new each time" : $"Where they are: layout {rules.Layout}", 0, 50, 1, () => rules.Layout, v => rules.Layout = (int)v);
     }
 
-    private void ChainButtons() { if (Buttons.IsInsideTree()) Buttons.Chain(_groups.First(g => g.Page.IsAncestorOf(Buttons)).Entry); }
+    private void ChainButtons()
+    {
+        if (!Buttons.IsInsideTree()) return;
+        var header = _subgroups.First(g => g.Name == "Buttons").Header;
+        Buttons.Chain(header);
+        var reset = Buttons.FindChildren("*", "Button", true, false).Cast<Button>().First(b => b.Text == "Back to the usual buttons");
+        header.FocusNeighborRight = header.GetPathTo(reset);
+    }
 
     // An entry on the left, with its own page on the right
     // Those that fight back, and how
@@ -457,7 +480,26 @@ public partial class PauseMenu : CanvasLayer
         Metres("Allies see as far as", 2, 40, () => tuning.Sight, v => tuning.Sight = v);
     }
 
-    private VBoxContainer Group(Container left, string name)
+    // Six categories on the left; the old groups nest inside them, one level down.
+    private static readonly Dictionary<string, string> CategoryOf = new()
+    {
+        ["Movement"] = "Movement",
+        ["Combat"] = "Combat", ["Body parts"] = "Combat", ["Hit impact"] = "Combat",
+        ["Skills"] = "Classes", ["Stats"] = "Classes", ["Shields"] = "Classes", ["Capoeirista"] = "Classes",
+        ["Flying moves"] = "Classes", ["Gunslinger"] = "Classes", ["Boxing and clinch"] = "Classes", ["Duelist"] = "Classes",
+        ["Enemies"] = "World", ["Allies"] = "World", ["Props"] = "World",
+        ["Training map"] = "Practice", ["Practice"] = "Practice", ["Campaign"] = "Practice", ["Timed trials"] = "Practice",
+        ["Camera and screen"] = "System", ["Sound"] = "System", ["Buttons"] = "System",
+    };
+
+    // Class tuning shown only while that class (or a skill of it) is in use
+    private static readonly Dictionary<string, string[]> ClassesOf = new()
+    {
+        ["Shields"] = ["Shieldbearer"], ["Capoeirista"] = ["Capoeirista"], ["Flying moves"] = ["Luchador"],
+        ["Gunslinger"] = ["Gunslinger"], ["Boxing and clinch"] = ["Boxer", "Grappler", "Jiu-Jitsu Fighter"], ["Duelist"] = ["Duelist"],
+    };
+
+    private void Category(Container left, string name)
     {
         int index = _groups.Count;
         var page = new ScrollContainer { FollowFocus = true, Visible = false, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(PageWidth + 15f, 0f), SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin };
@@ -466,12 +508,117 @@ public partial class PauseMenu : CanvasLayer
         foreach (var side in new[] { "left", "top", "bottom" }) edge.AddThemeConstantOverride("margin_" + side, 3);
         page.AddChild(edge);
         var options = new VBoxContainer { CustomMinimumSize = new Vector2(PageWidth, 0f) };
+        options.AddThemeConstantOverride("separation", 10);
         edge.AddChild(options);
         var entry = Press(left, name, () => First(index).GrabFocus());
         entry.ToggleMode = true;
         entry.FocusEntered += () => ShowGroup(index);
         _groups.Add((entry, page));
-        return options;
+        _categoryOptions[name] = options;
+    }
+
+    private VBoxContainer Group(Container left, string name)
+    {
+        var box = new VBoxContainer();
+        var sub = new Subgroup { Name = name, Category = CategoryOf[name], Classes = ClassesOf.GetValueOrDefault(name), Box = box };
+        var header = new Button { Text = name, Alignment = HorizontalAlignment.Left, FocusMode = name == "Buttons" ? Control.FocusModeEnum.All : Control.FocusModeEnum.None };
+        header.AddThemeFontSizeOverride("font_size", 20);
+        header.Modulate = new Color("#8fd0dc");
+        sub.Header = header;
+        box.AddChild(header);
+        _categoryOptions[sub.Category].AddChild(box);
+        _subgroups.Add(sub);
+        _byBox[box] = sub;
+        return box;
+    }
+
+    // Sliders a player reaches for stay out; the tuning lab folds away
+    private static readonly string[] FrontSliders =
+    [
+        "Station", "Slow motion speed", "Fight music", "Master volume", "Movement volume", "Fight volume",
+        "Music volume", "Menu volume", "Ambience volume", "Agility", "Strength", "Endurance", "Wisdom",
+        "Charisma", "How many", "Number of allies", "How eager", "Look speed while aiming", "Aim assist strength",
+    ];
+
+    private Container SlideTarget(Container group, System.Func<string> text)
+    {
+        if (!_byBox.TryGetValue(group, out var sub)) return group;
+        string label = text();
+        if (FrontSliders.Any(f => label.StartsWith(f))) return group;
+        if (sub.Advanced == null)
+        {
+            sub.Advanced = new VBoxContainer { Visible = false };
+            sub.AdvancedButton = new Button { Text = "Advanced \u25b8", Alignment = HorizontalAlignment.Left };
+            var advanced = sub.Advanced;
+            var button = sub.AdvancedButton;
+            button.Pressed += () => { advanced.Visible = !advanced.Visible; button.Text = advanced.Visible ? "Advanced \u25be" : "Advanced \u25b8"; Rechain(); };
+            sub.Box.AddChild(button);
+            sub.Box.AddChild(advanced);
+        }
+        return sub.Advanced;
+    }
+
+    private void FinishOptions()
+    {
+        // Advanced folds go last in their group, however the rows were built
+        foreach (var sub in _subgroups.Where(g => g.Advanced != null))
+        {
+            sub.Box.MoveChild(sub.AdvancedButton, -1);
+            sub.Box.MoveChild(sub.Advanced, -1);
+        }
+        // Classes reads Skills, Stats, then the class groups; Practice and System in reading order too
+        void Order(string category, params string[] names)
+        {
+            var options = _categoryOptions[category];
+            for (int i = 0; i < names.Length; i++)
+            {
+                var box = _subgroups.First(g => g.Name == names[i]).Box;
+                options.MoveChild(box, i);
+            }
+        }
+        Order("Classes", "Skills", "Stats", "Shields", "Capoeirista", "Flying moves", "Gunslinger", "Boxing and clinch", "Duelist");
+        Order("Combat", "Combat", "Body parts", "Hit impact");
+        Order("World", "Enemies", "Allies", "Props");
+        Order("Practice", "Practice", "Training map", "Campaign", "Timed trials");
+        Order("System", "Camera and screen", "Sound", "Buttons");
+        _otherClasses = new Button { Text = "Other classes \u25b8", Alignment = HorizontalAlignment.Left };
+        _otherClasses.Pressed += () =>
+        {
+            _otherOpen = !_otherOpen;
+            _otherClasses.Text = _otherOpen ? "Other classes \u25be" : "Other classes \u25b8";
+            UpdateContextual();
+            Rechain();
+        };
+        _categoryOptions["Classes"].AddChild(_otherClasses);
+        UpdateContextual();
+    }
+
+    private void UpdateContextual()
+    {
+        var mine = new HashSet<string>();
+        if (Player.Loadout is { } loadout)
+        {
+            mine.Add(loadout.Class);
+            foreach (var skill in loadout.Skills.Values) if (skill != null) mine.Add(skill.Class);
+        }
+        else if (Player.Classes.Kit?.Definition.Name is { } name) mine.Add(name);
+        foreach (var sub in _subgroups.Where(g => g.Classes != null))
+            sub.Box.Visible = _otherOpen || sub.Classes.Any(mine.Contains);
+    }
+
+    // Chain every category page again: only what is showing, wrapping at both ends
+    private void Rechain()
+    {
+        if (_left != null) Chain(_left);
+        for (int i = 0; i < _groups.Count; i++)
+        {
+            var (entry, page) = _groups[i];
+            var controls = Chain(page.GetChild(0), page);
+            if (controls.Length == 0) continue;
+            entry.FocusNeighborRight = entry.GetPathTo(controls[0]);
+            foreach (var control in controls) control.FocusNeighborLeft = control.GetPathTo(entry);
+        }
+        ChainButtons();
     }
 
     private const float MusicFull = -6f;      // the usual level is half of this
@@ -492,7 +639,7 @@ public partial class PauseMenu : CanvasLayer
         var slider = new HSlider { MinValue = min, MaxValue = max, Step = step, SizeFlagsVertical = Control.SizeFlags.Fill };
         slider.ValueChanged += value => { set(value); Refresh(); };
         _sync.Add(() => slider.SetValueNoSignal(now()));
-        return Row(group, text, slider);
+        return Row(SlideTarget(group, text), text, slider);
     }
 
     private OptionButton Choice(Container group, System.Func<string> text, string[] names, System.Func<int> now, System.Action<int> set)
@@ -527,20 +674,39 @@ public partial class PauseMenu : CanvasLayer
         return control;
     }
 
-    // Up and down stay in the column, and stop at its ends
-    private static Control[] Chain(Node column)
+    // Up and down stay in the column, and wrap from either end to the other.
+    // Inside a category page only showing rows count: folded and other-class rows are skipped.
+    private static Control[] Chain(Node column, Node page = null)
     {
-        var all = column.FindChildren("*", "Control", true, false).Cast<Control>().Where(c => c.FocusMode == Control.FocusModeEnum.All).ToArray();
+        bool Showing(Control c)
+        {
+            for (Node at = c; at != null && at != page; at = at.GetParent())
+                if (at is Control { Visible: false }) return false;
+            return true;
+        }
+        var all = column.FindChildren("*", "Control", true, false).Cast<Control>()
+            .Where(c => c.FocusMode == Control.FocusModeEnum.All && Showing(c)).ToArray();
         for (int i = 0; i < all.Length; i++)
         {
-            all[i].FocusNeighborTop = all[i].GetPathTo(all[Mathf.Max(i - 1, 0)]);
-            all[i].FocusNeighborBottom = all[i].GetPathTo(all[Mathf.Min(i + 1, all.Length - 1)]);
+            all[i].FocusNeighborTop = all[i].GetPathTo(all[Mathf.PosMod(i - 1, all.Length)]);
+            all[i].FocusNeighborBottom = all[i].GetPathTo(all[Mathf.PosMod(i + 1, all.Length)]);
             all[i].FocusNeighborLeft = all[i].FocusNeighborRight = ".";
         }
         return all;
     }
 
-    private Control First(int group) => (Control)_groups[group].Page.GetChild(0).FindChildren("*", "Control", true, false).First(c => ((Control)c).FocusMode == Control.FocusModeEnum.All);
+    private Control First(int group)
+    {
+        var page = _groups[group].Page;
+        bool Showing(Control c)
+        {
+            for (Node at = c; at != null && at != page; at = at.GetParent())
+                if (at is Control { Visible: false }) return false;
+            return true;
+        }
+        return page.GetChild(0).FindChildren("*", "Control", true, false).Cast<Control>()
+            .First(c => c.FocusMode == Control.FocusModeEnum.All && Showing(c));
+    }
 
     private bool InPage => _group >= 0 && GetViewport().GuiGetFocusOwner() is { } at && _groups[_group].Page.IsAncestorOf(at);
 
@@ -698,6 +864,8 @@ public partial class PauseMenu : CanvasLayer
 
     private void Refresh()
     {
+        UpdateContextual();
+        Rechain();
         var motor = Player.Motor;
         var row = motor.Row;
         foreach (var read in _sync) read();

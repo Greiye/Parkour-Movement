@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using ParkourMovement;
 
 namespace ParkourClasses;
 
@@ -61,7 +62,8 @@ public partial class BardStage : Node3D
         if (voice == null && _voices.Count >= 24) { voice = _voices[0]; _voices.RemoveAt(0); _voices.Add(voice); }
         if (voice == null)
         {
-            _voices.Add(voice = new() { Player = new AudioStreamPlayer3D { UnitSize = 9f, MaxDb = 0f, MaxDistance = 80f } });
+            AudioBuses.Ensure();
+            _voices.Add(voice = new() { Player = new AudioStreamPlayer3D { UnitSize = 9f, MaxDb = 0f, MaxDistance = 80f, Bus = AudioBuses.Music } });
             AddChild(voice.Player);
         }
         (voice.HeldBy, voice.Left, voice.Fade, voice.Volume, voice.Ending, voice.Sustains, voice.Instrument, voice.Pitch) = (heldBy, seconds, 1f, volume, false, BandSounds.Holds(instrument), instrument, pitch);

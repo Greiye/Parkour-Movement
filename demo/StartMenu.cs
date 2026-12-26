@@ -139,7 +139,12 @@ public partial class StartMenu : Control
         _list.AddChild(quit);
         // Down goes entry by entry. Left to itself it goes to the class list, which is as wide as its longest name.
         var entries = Modules.Select(m => (Button)_list.FindChild(m.Id, true, false)).Append(credits).Append(quit).ToArray();
-        for (int i = 1; i < entries.Length; i++) (entries[i - 1].FocusNeighborBottom, entries[i].FocusNeighborTop) = (entries[i - 1].GetPathTo(entries[i]), entries[i].GetPathTo(entries[i - 1]));
+        for (int i = 0; i < entries.Length; i++)
+        {
+            var next = entries[(i + 1) % entries.Length];   // down from Quit wraps to the top, up from the top to Quit
+            entries[i].FocusNeighborBottom = entries[i].GetPathTo(next);
+            next.FocusNeighborTop = next.GetPathTo(entries[i]);
+        }
         _list.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
         _list.AddChild(_blurb = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(0f, 72f), VerticalAlignment = VerticalAlignment.Bottom });
         first.GrabFocus();

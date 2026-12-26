@@ -121,7 +121,7 @@ public class ShieldbearerKit : ClassKit
     {
         bool held = Held("shield_raise"), able = HasShield && Self.Stunned <= 0f && Self.HeldBy == null && !Host.Motor.IsRolling;
         // It stays up through a bash, but not while it is swung by the rim
-        IsRaised = held && able && (Striker.Current is null or { Left: true, Across: false, WindUp: <= 0.19f });
+        IsRaised = held && able && (Striker.Current is null or { Left: true, Across: false, Written: <= 0.19f });
         if (IsRaised) Pressed("shield_raise");
         if (IsRaised && _lowered > Rearm) Self.Parrying = Mathf.Max(Self.Parrying, ShieldRules.PerfectWindow);
         _lowered = held ? 0f : _lowered + dt;

@@ -72,7 +72,7 @@ public partial class ClassController
     {
         if (Kit == null || !Able || SwordGone > 0f) return;
         SwordOut = !(SwordOut && InCombat);
-        if (!SwordOut) return;
+        if (!SwordOut) { Perform("sword_away", 0.5f); return; }
         if (!InCombat) Draw();
         Striker.Cancel();
         Weapons?.Draw(Weapon.None);

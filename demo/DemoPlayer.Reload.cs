@@ -28,7 +28,7 @@ public partial class DemoPlayer
         if (Input.IsActionJustPressed(ReloadAction)) _reloadHeld = 0f;
         if (_reloadHeld < 0f) return;
         if (!Input.IsActionPressed(ReloadAction)) { _reloadHeld = -1f; if (Weapons.TryReload()) Flash("Reload"); }
-        else if ((_reloadHeld += dt) >= HoldToCheck) { _reloadHeld = -1f; Flash(MagazineLook()); Classes.Say(MagazineLook()); }
+        else if ((_reloadHeld += dt) >= HoldToCheck) { _reloadHeld = -1f; Animator.PlayMove("mag_check", 0.6f); Flash(MagazineLook()); Classes.Say(MagazineLook()); }
     }
 
     private string MagazineLook() => ((float)Weapons.Ammo / Weapons.MagazineSize) switch

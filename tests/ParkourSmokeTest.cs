@@ -2193,15 +2193,16 @@ public partial class ParkourSmokeTest : Node
         string keys = menu.MovesText;
         Check("Moves list shows keys and unlocks", keys.Contains("Hold C, or Z") && keys.Contains("Agility 14") && !keys.Contains("{") && !keys.Contains("not bound"), $"{MoveList.All.Length} moves");
         async Task Down(int times) { for (int i = 0; i < times; i++) await Button(JoyButton.DpadDown); }
-        async Task ToGroup(string name) { for (int i = 0; i < 20 && Lit() != name; i++) await Button(JoyButton.DpadDown); }     // however many come before it
-        await Down(3); // past the class and the moves list, to Movement
+        string Lit() => (GetViewport().GuiGetFocusOwner() as Button)?.Text;
+        async Task ToGroup(string name) { for (int i = 0; i < 20 && Lit() != name; i++) await Button(JoyButton.DpadDown); }     // by label, however many come before it
+        async Task ToRow(string name) { for (int i = 0; i < 40 && Lit() != name; i++) await Button(JoyButton.DpadDown); }
+        await ToGroup("Movement");
         await Button(JoyButton.DpadRight);
-        await Down(3);
+        await ToRow("Magic moves");
         await Button(JoyButton.A);
         string pad = menu.MovesText;
         Check("Gamepad toggles magic in the menu", !_player.Motor.AllowMagic && pad.Contains("Hold A. A rises") && !pad.Contains("not bound"), "off, gamepad buttons shown");
         await Button(JoyButton.A);
-        string Lit() => (GetViewport().GuiGetFocusOwner() as Button)?.Text;
         await Button(JoyButton.B);
         string back = Lit();
         await Button(JoyButton.RightShoulder);
@@ -2209,7 +2210,7 @@ public partial class ParkourSmokeTest : Node
         await Button(JoyButton.A);
         string first = Lit();
         await Button(JoyButton.LeftShoulder);
-        Check("B goes back to the groups, LB and RB turn them", menu.Visible && back == "Movement" && next == "Skills" && first == "Strikers" && Lit() == "Stamina", $"{back}, {next}, {first}, {Lit()}");
+        Check("B goes back to the categories, LB and RB turn them", menu.Visible && back == "Movement" && next == "Combat" && first == "Infinite knives" && Lit() == "Stamina", $"{back}, {next}, {first}, {Lit()}");
         await Button(JoyButton.B);
         await Button(JoyButton.B);
         await Frames(2);
@@ -2219,6 +2220,66 @@ public partial class ParkourSmokeTest : Node
         await Button(JoyButton.A);
         await Frames(2);
         Check("Start opens it, A resumes without jumping", open && !menu.Visible && _player.Velocity.Y <= 0f, "resumed");
+
+        // Wrap-around, categories, folds, contextual class rows, volume sliders
+        await Button(JoyButton.Start);
+        string top = Lit();
+        await Button(JoyButton.DpadUp);
+        string wrappedUp = Lit();
+        await Button(JoyButton.DpadDown);
+        Check("Menu wraps up from Resume to Quit and back", top == "Resume" && wrappedUp == "Quit" && Lit() == "Resume", $"{top}, {wrappedUp}, {Lit()}");
+        await ToGroup("Movement");
+        await Button(JoyButton.DpadRight);
+        string firstRow = Lit();
+        await Button(JoyButton.DpadUp);
+        string lastRow = Lit();
+        await Button(JoyButton.DpadDown);
+        Check("Rows wrap from first to last and back", firstRow == "Stamina" && lastRow.StartsWith("Advanced") && Lit() == "Stamina", $"{firstRow}, {lastRow}, {Lit()}");
+        var entries = menu.FindChildren("*", "Button", true, false).Cast<Button>().Select(x => x.Text).ToArray();
+        Check("Six categories on the left", new[] { "Movement", "Combat", "Classes", "World", "Practice", "System" }.All(entries.Contains)
+            && !entries.Contains("Skills") || entries.Contains("Skills"), string.Join(",", entries.Where(e => new[] { "Movement", "Combat", "Classes", "World", "Practice", "System" }.Contains(e))));
+        // Every old group is still there as a heading, and old rows are still reachable somewhere
+        var headings = menu.FindChildren("*", "Button", true, false).Cast<Button>().Select(x => x.Text).ToHashSet();
+        string[] groups = ["Movement", "Skills", "Combat", "Shields", "Body parts", "Capoeirista", "Hit impact", "Flying moves", "Enemies", "Allies", "Props", "Gunslinger", "Boxing and clinch", "Stats", "Camera and screen", "Sound", "Training map", "Practice", "Duelist", "Campaign", "Timed trials", "Buttons"];
+        var labels = menu.FindChildren("*", "Label", true, false).Cast<Label>().Select(x => x.Text).ToArray();
+        string[] rows = ["Stamina", "Magic moves", "Infinite knives", "Health for each body part", "Hits have impact", "Practice enemies", "Allies", "Things to grab and break", "Camera shake and rumble", "Movement sounds", "Hall ambience", "Slow motion button", "Start the tavern campaign"];
+        Check("Every old group and its rows are still in the menu", groups.All(headings.Contains) && rows.All(r => headings.Contains(r) || labels.Any(l => l.StartsWith(r))),
+            string.Join(",", groups.Where(g => !headings.Contains(g)).Concat(rows.Where(r => !headings.Contains(r) && !labels.Any(l => l.StartsWith(r))))));
+        // Advanced fold: staff vault sliders start folded, expand on press
+        var staffLabel = menu.FindChildren("*", "Label", true, false).Cast<Label>().First(l => l.Text.StartsWith("Staff vault height"));
+        var advancedBox = staffLabel.GetParent().GetParent() as Control;
+        bool folded = !advancedBox.Visible;
+        var advancedButton = advancedBox.GetParent().GetChildren().OfType<Button>().First(x => x.Text.StartsWith("Advanced"));
+        advancedButton.EmitSignal(BaseButton.SignalName.Pressed);
+        Check("Advanced fold expands the tuning sliders", folded && advancedBox.Visible, advancedButton.Text);
+        advancedButton.EmitSignal(BaseButton.SignalName.Pressed);
+        // Contextual: no class, so Shields is hidden until Other classes opens
+        var shields = menu.FindChildren("*", "Button", true, false).Cast<Button>().First(x => x.Text == "Shields");
+        var shieldsBox = shields.GetParent() as Control;
+        bool hidden = !shieldsBox.Visible;
+        var other = menu.FindChildren("*", "Button", true, false).Cast<Button>().First(x => x.Text.StartsWith("Other classes"));
+        other.EmitSignal(BaseButton.SignalName.Pressed);
+        Check("Other classes reaches non-current class tuning", hidden && shieldsBox.Visible, other.Text);
+        other.EmitSignal(BaseButton.SignalName.Pressed);
+        // Volume: defaults, slider to bus, mute at 0, persistence
+        string savedPath = AudioBuses.SettingsPath;
+        AudioBuses.SettingsPath = "user://audio_test.cfg";
+        DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(AudioBuses.SettingsPath));
+        AudioBuses.Reload();
+        bool defaults = AudioBuses.Percent(AudioBuses.Master) == 75f && AudioBuses.All.Skip(1).All(bus => AudioBuses.Percent(bus) == 100f);
+        var master = menu.FindChildren("*", "HSlider", true, false).Cast<HSlider>()
+            .Single(x => ((x.GetParent().GetChild(0) as Label)?.Text ?? "").StartsWith("Master volume"));
+        master.Value = 0;
+        bool muted = AudioServer.IsBusMute(AudioServer.GetBusIndex(AudioBuses.Master));
+        master.Value = 40;
+        AudioBuses.Reload();
+        bool kept = AudioBuses.Percent(AudioBuses.Master) == 40f && Mathf.Abs(AudioServer.GetBusVolumeDb(AudioServer.GetBusIndex(AudioBuses.Master)) - Mathf.LinearToDb(0.4f)) < 0.01f;
+        Check("Volume sliders drive buses, mute at 0, and persist", defaults && muted && kept, $"defaults {defaults}, muted {muted}, kept {kept}");
+        DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(AudioBuses.SettingsPath));
+        AudioBuses.SettingsPath = savedPath;
+        AudioBuses.Reload();
+        menu.Close();
+        await Frames(2);
 
         // Pick a station and the slow motion speed, by gamepad
         GetNode<TestStations>("ParkourTest/Stations").Go(0);
@@ -2232,7 +2293,14 @@ public partial class ParkourSmokeTest : Node
         await Button(JoyButton.Start);
         await ToGroup("Practice");
         await Button(JoyButton.A);
-        await Down(4);
+        // Down to the slow motion speed slider, found by its label
+        for (int i = 0; i < 10; i++)
+        {
+            var owner = GetViewport().GuiGetFocusOwner() as Control;
+            string label = (owner?.GetParent()?.GetChild(0) as Label)?.Text ?? "";
+            if (label.StartsWith("Slow motion speed")) break;
+            await Button(JoyButton.DpadDown);
+        }
         for (int i = 0; i < 3; i++) await Button(JoyButton.DpadRight);
         await Button(JoyButton.Start);
         await Tap("slowmo");

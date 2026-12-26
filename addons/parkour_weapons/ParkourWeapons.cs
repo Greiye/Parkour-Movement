@@ -57,6 +57,8 @@ public partial class ParkourWeapons : Node3D
     public HitSounds Sounds { get; set; }               // optional: recordings instead of the simple built-in shot and thud
 
     public event Action Fired;
+    public event Action<Weapon> PutAway;                        // a weapon goes back to where it is carried
+    public event Action ReloadStarted;                          // a magazine is being changed
     public event Action<Vector3, Vector3> Shot;         // where the bullet's line starts and ends
     public event Action<int> Slashed;                   // 1 and 2 are slashes or hammer swings, 3 a stab
     public event Action KnifeThrown;
@@ -84,6 +86,7 @@ public partial class ParkourWeapons : Node3D
     }
     private bool _infinite;
     public bool IsReloading => _reload > 0f;
+    public float ReloadLeft => _reload;                         // seconds of magazine-changing left
     public bool IsAiming => Current is Weapon.Pistol or Weapon.Knife && CanUse && Input.IsActionPressed(AimAction);
     public bool IsRaised => _raise > 0f || _swing > 0;  // the arm is up, or swinging
     public bool IsSwinging => _swing > 0;
@@ -140,8 +143,9 @@ public partial class ParkourWeapons : Node3D
         TopLevel = true;
         Refill();
         AddChild(_flash = new OmniLight3D { LightColor = new Color(1f, 0.8f, 0.5f), LightEnergy = 3f, OmniRange = 5f, Visible = false });
-        AddChild(_bang = new AudioStreamPlayer3D { Stream = WeaponModels.Shot(), MaxPolyphony = 4 });
-        AddChild(_thunk = new AudioStreamPlayer3D { Stream = WeaponModels.Thunk(), MaxPolyphony = 4 });
+        AudioBuses.Ensure();
+        AddChild(_bang = new AudioStreamPlayer3D { Stream = WeaponModels.Shot(), MaxPolyphony = 4, Bus = AudioBuses.Fight });
+        AddChild(_thunk = new AudioStreamPlayer3D { Stream = WeaponModels.Thunk(), MaxPolyphony = 4, Bus = AudioBuses.Fight });
         var layer = new CanvasLayer();
         AddChild(layer);
         layer.AddChild(_circle = new AimCircle { Visible = false });
@@ -174,7 +178,7 @@ public partial class ParkourWeapons : Node3D
         if (item == Item) return;
         var was = Current;
         (Item, Current) = (item, item?.Slot ?? Weapon.None);
-        if (was != Current) HearDraw(was);
+        if (was != Current) { HearDraw(was); if (was != Weapon.None) PutAway?.Invoke(was); }
         Familiarity?.Drawn(IdInHand);
         _swing = 0;
         _queued = false;
@@ -187,6 +191,7 @@ public partial class ParkourWeapons : Node3D
     {
         if (OutOfAmmo) return;
         _reload = ReloadTime * Handling * Fumble;
+        ReloadStarted?.Invoke();
         Sounds?.Play("reload", Shoulder, 0f, Mathf.Clamp(1f / Handling, 0.75f, 1.25f));
     }
 

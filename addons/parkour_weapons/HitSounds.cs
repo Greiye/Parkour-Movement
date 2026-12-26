@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using ParkourMovement;
 
 namespace ParkourWeapons;
 
@@ -49,7 +50,8 @@ public partial class HitSounds : Node3D
             for (int i = 1; ResourceLoader.Exists(Take(i)); i++) takes.AddStream(-1, GD.Load<AudioStream>(Take(i)));
             if (takes.StreamsCount > 0) _takes[name] = takes;
         }
-        for (int i = 0; i < _voices.Length; i++) AddChild(_voices[i] = new AudioStreamPlayer3D { UnitSize = 7f, MaxDistance = 50f });
+        AudioBuses.Ensure();
+        for (int i = 0; i < _voices.Length; i++) AddChild(_voices[i] = new AudioStreamPlayer3D { UnitSize = 7f, MaxDistance = 50f, Bus = AudioBuses.Fight });
     }
 
     public override void _Process(double delta) => _clock += delta;

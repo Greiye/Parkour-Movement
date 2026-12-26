@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using ParkourMovement;
 
 // Clicks for menus. Hangs from the root, so that what a button does to the scene doesn't cut its own sound off.
 public partial class MenuSounds : Node
@@ -15,8 +16,9 @@ public partial class MenuSounds : Node
 
     public override void _Ready()
     {
+        AudioBuses.Ensure();
         ProcessMode = ProcessModeEnum.Always;
-        for (int i = 0; i < _players.Length; i++) AddChild(_players[i] = new AudioStreamPlayer { VolumeDb = -4f });
+        for (int i = 0; i < _players.Length; i++) AddChild(_players[i] = new AudioStreamPlayer { VolumeDb = -4f, Bus = AudioBuses.Menu });
     }
 
     public override void _ExitTree() => _one = null;

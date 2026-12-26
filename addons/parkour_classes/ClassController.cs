@@ -77,7 +77,7 @@ public partial class ClassController : Node
 
     private bool Able => Self.IsAlive && Self.Stunned <= 0f && Self.HeldBy == null;
     public bool CanAct => KitHasButtons && Able && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && !Sword.IsBusy && Disarmed <= 0f;
-    public bool CanDodge => KitHasButtons && Able && !Self.Crawling && Sword.State is not (SwordState.WindUp or SwordState.Swing or SwordState.Bounce or SwordState.Bound) && Motor.FreeToAct && _recover <= 0f && (!Striker.IsBusy || Striker.HasLanded);
+    public bool CanDodge => KitHasButtons && Able && !Self.Crawling && Sword.State is not (SwordState.Swing or SwordState.Bounce or SwordState.Bound) && Motor.FreeToAct && _recover <= 0f && (!Striker.IsBusy || Striker.HasLanded || CombatTempo.Cancellable(Striker.Current));   // a dodge gives up a melee wind-up, or the sword's, before it lands
 
     // An attack out of a wall run, a slide, a hang
     public bool CanActMoving => TriggersLive && !Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && Disarmed <= 0f;
@@ -367,9 +367,17 @@ public partial class ClassController : Node
     }
 
     // Weapons away, back to traversal
+    // What putting this class's own things away looks like
+    internal string AwayClip => SwordOut ? "sword_away" : Kit?.Prop switch
+    {
+        KitProp.Bow => "bow_away", KitProp.Staff => "staff_away", KitProp.Shield => "shield_away", KitProp.Pistol => "pistol_away",
+        KitProp.Hatchet or KitProp.Sticks => "hammer_away", KitProp.None => null, _ => "instrument_away",
+    };
+
     public void StandDown()
     {
         if (!InCombat) return;
+        if (AwayClip is { } away) Perform(away, 0.5f);
         InCombat = KitHasButtons = false;
         Target = null;
         _recover = 0f;
