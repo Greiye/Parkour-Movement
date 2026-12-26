@@ -83,12 +83,15 @@ public partial class TestStations : Node3D
         new("Props", "With nothing in hand, {attack} picks up what glows. A light one: {attack} swings it, hold {aim} and {attack} to throw it, tap {aim} to put it down. A crate or barrel is only thrown. All of it breaks", 10, DemoPlayer.PropYard + new Vector3(0f, 0.1f, 1.5f), 0f),
         new(TavernCampaign.Title, "Walk through the tavern, beat the waves in the back room, then the boss", 8, TavernCampaign.Start, Mathf.Pi),
         .. BuildingYard.Stations(),
+        .. TestYard.Stations(),
     ];
 
     public int Current { get; private set; }
 
     public override void _Ready()
     {
+        AddChild(new TestYard { Player = Player });   // the stat yard, south of the hall
+
         foreach (var s in All)
         {
             Vector3 ahead = Vector3.Forward.Rotated(Vector3.Up, s.Yaw);

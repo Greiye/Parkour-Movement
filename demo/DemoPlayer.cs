@@ -51,6 +51,22 @@ public partial class DemoPlayer : CharacterBody3D
     [Export] public float LockTurnSpeed { get; set; } = 12f;   // radians per second
 
     public bool IsSprinting { get; private set; }
+
+    // Diegetic by default: stamina and grip are read from breathing, posture and shaking hands.
+    // The bar, the grip ring and move-name flashes are training/debug, behind this one toggle.
+    private bool _metersOnScreen;
+    public bool MetersOnScreen
+    {
+        get => _metersOnScreen;
+        set { _metersOnScreen = value; ApplyMeters(); }
+    }
+
+    public void ApplyMeters()
+    {
+        if (Animator?.Meter != null) Animator.Meter.Enabled = _metersOnScreen;
+        if (GetNodeOrNull<GripMeter>("GripMeter") is { } grip) grip.Enabled = _metersOnScreen;
+        if (!_metersOnScreen) _eventTimer = 0f;
+    }
     public SoldierAnimator Animator => _animator ??= (SoldierAnimator)GetNode("Animator");
     private SoldierAnimator _animator;
 
@@ -88,6 +104,7 @@ public partial class DemoPlayer : CharacterBody3D
         AddReload();
         SetUpClasses();
         SetUpMode();
+        ApplyMeters();   // meters off by default: breathing, posture and shaking hands say it
         Hud.GetParent().AddChild(ModeLight = new ModeLight { Player = this });
         Hud.GetParent().AddChild(Wheel = new WeaponWheel());
         AddChild(Carried = new CarrySlots { Weapons = Weapons });
@@ -735,8 +752,8 @@ public partial class DemoPlayer : CharacterBody3D
             $"Speed {flat.Length():0.0} m/s   Vault {row.VaultHeight:0.00} m   Mantle reach {row.MantleMaxHeight:0.00} m above feet\n" +
             $"Wall kicks {row.WallKicks}   Air dashes {row.AirDashes}   Dash cooldown {row.DashCooldown:0.0}s\n" +
             $"Slide {row.SlideTime:0.00}s   Wall runs {row.WallRuns} x {row.WallRunTime:0.0}s\n" +
-            (Motor.UseStamina && Motor.Stamina < 1f ? $"Stamina {Motor.Stamina * 100f:0}%\n" : "") +
-            (Motor.LimitedGrip && Motor.Grip < 1f ? $"Grip {Motor.Grip * 100f:0}%, {Motor.Grip * row.GripTime:0} s left\n" : "") +
+            (MetersOnScreen && Motor.UseStamina && Motor.Stamina < 1f ? $"Stamina {Motor.Stamina * 100f:0}%\n" : "") +
+            (MetersOnScreen && Motor.LimitedGrip && Motor.Grip < 1f ? $"Grip {Motor.Grip * 100f:0}%, {Motor.Grip * row.GripTime:0} s left\n" : "") +
             (Motor.IsHanging ? Say("On ledge: sideways to shimmy, {jump} up / to the side / away, {slide} drop") : "") +
             (Motor.IsLimbClimbing ? Say("Climbing: push to move. Hold {limb_left_hand}, {limb_right_hand}, {limb_left_leg} or {limb_right_leg} to place one limb. {jump} springs up, {slide} lets go") : "") +
             (Motor.IsOnBar ? Say("On bar: push with the swing, {jump} lets go, {slide} drops") : "") +
@@ -750,7 +767,7 @@ public partial class DemoPlayer : CharacterBody3D
             (Classes.Kit != null && UseFamiliarity ? $"{NameOf(WeaponInHand)}   {FamiliarityText(WeaponInHand)}\n" : "") +
             (SlowMotion.IsSlow ? "SLOW MOTION\n" : "") +
             $"Momentum {new string('|', Mathf.RoundToInt(Motor.Momentum * 20f))}\n" +
-            $"Last: {(_eventTimer > 0f ? _lastEvent : "-")}\n" +
+            (MetersOnScreen ? $"Last: {(_eventTimer > 0f ? _lastEvent : "-")}\n" : "") +
             (Task != "" ? "\n" + MoveList.Fill(Task, _usingPad) : "");
         Pad.UsingPad = _usingPad;
         _help.Text = Help();
@@ -778,5 +795,5 @@ public partial class DemoPlayer : CharacterBody3D
 
     public void Found(string what) { Flash(what); HitSounds.Play("seize", GlobalPosition + Vector3.Up, -4f, 1.4f); }
 
-    public void Flash(string name) { _lastEvent = name; _eventTimer = 1.2f; }
+    public void Flash(string name) { _lastEvent = name; _eventTimer = MetersOnScreen ? 1.2f : 0f; }
 }

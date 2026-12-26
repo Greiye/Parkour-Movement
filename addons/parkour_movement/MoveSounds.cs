@@ -34,7 +34,7 @@ public partial class MoveSounds : Node3D
     private readonly Dictionary<string, (AudioStreamPlayer3D Player, float Level)> _loops = new();
     private Dictionary<string, (AudioStream Stream, float Trim)> _recorded = new();
     private int _next;
-    private float _sinceStep, _breath, _sinceVoice = 10f, _sinceKnock = 10f, _knock, _crawled, _shifted, _sincePivot, _swung;
+    private float _sinceStep, _breath, _sinceVoice = 10f, _sinceKnock = 10f, _knock, _crawled, _shifted, _sincePivot, _swung, _creak;
     private bool _in;
     private Vector3 _hands, _heading;
     private int _tilted;
@@ -130,6 +130,7 @@ public partial class MoveSounds : Node3D
         Hands();
         Turns(dt);
         Breathe(dt);
+        GripCreak(dt);
         Loops(dt);
     }
 
@@ -202,17 +203,38 @@ public partial class MoveSounds : Node3D
         if (tilted != 0 || Mathf.Abs(Motor.Lean) < 0.3f) _tilted = tilted;
     }
 
+    // Breathing starts at exertion 0.30 (was 0.45) so tiredness is audible before it is desperate.
+    // Pure functions of exertion/tiredness, exposed for tests.
+    public static float BreathTired(float exertion) => Mathf.Clamp((exertion - 0.30f) / 0.70f, 0f, 1f);
+    public static float BreathVolumeDb(float tired) => Mathf.Lerp(-22f, -9f, Mathf.Clamp(tired, 0f, 1f));
+    public static float BreathInterval(float tired, bool whole) => Mathf.Lerp(0.95f, 0.5f, Mathf.Clamp(tired, 0f, 1f)) * (whole ? 2f : 1f);
+
+    // 0 while the grip is sound (>= 0.4), rising to 1 as it gives out entirely
+    public static float GripCreakLevel(float grip) => Mathf.Clamp((0.4f - grip) / 0.4f, 0f, 1f);
+
     private void Breathe(float dt)
     {
-        float tired = Mathf.Clamp((Motor.Exertion - 0.45f) / 0.55f, 0f, 1f);
+        float tired = BreathTired(Motor.Exertion);
         if (tired <= 0f) { _breath = 0.3f; return; }
         if ((_breath -= dt) > 0f) return;
         // A recorded breath is in and out in one
         bool whole = _recorded.ContainsKey("breath") && !Replace.ContainsKey("breath_in") && !Replace.ContainsKey("breath_out");
         _in = whole || !_in;
-        _breath = Mathf.Lerp(0.95f, 0.5f, tired) * (whole ? 2f : 1f);
-        if (whole) Play("breath_in", Mathf.Lerp(-22f, -9f, tired), take: "breath");
-        else Play(_in ? "breath_in" : "breath_out", Mathf.Lerp(-22f, -9f, tired));
+        _breath = BreathInterval(tired, whole);
+        if (whole) Play("breath_in", BreathVolumeDb(tired), take: "breath");
+        else Play(_in ? "breath_in" : "breath_out", BreathVolumeDb(tired));
+    }
+
+    // Cloth and skin straining on the hold as the grip fails: louder, lower and more often the worse it gets.
+    // Reuses the existing "cloth" recording/synth, so no new asset (credits already in sounds/CREDITS.md).
+    private void GripCreak(float dt)
+    {
+        if (!Enabled || !Motor.IsGripping || !Motor.LimitedGrip) { _creak = 0f; return; }
+        float level = GripCreakLevel(Motor.Grip);
+        if (level <= 0f) { _creak = 0f; return; }
+        if ((_creak -= dt) > 0f) return;
+        _creak = Mathf.Lerp(0.9f, 0.35f, level) * _rng.RandfRange(0.85f, 1.15f);
+        Play("cloth", Mathf.Lerp(-12f, 0f, level), Mathf.Lerp(0.8f, 0.6f, level));
     }
 
     // What a limp body hits is heard as it hits, not when it has come to rest

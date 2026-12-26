@@ -17,6 +17,11 @@ public partial class UpperBody : SkeletonModifier3D
     public float Pitch { get; private set; }        // up is positive
     public float Breath { get; private set; }       // -1..1
 
+    // Extra stoop while moving tired, radians: none up to exertion 0.6, up to 0.10 at exertion 1,
+    // scaled in with speed (full from 1 m/s) and gone when still, where the hands-on-knees stoop takes over.
+    public static float MovingSlump(float exertion, float speed) =>
+        0.10f * Mathf.Clamp((exertion - 0.6f) / 0.4f, 0f, 1f) * Mathf.Clamp(speed, 0f, 1f);
+
     private readonly int[] _bones = new int[4];     // lower chest, upper chest, neck, head
     private float _weight, _breathTime, _look, _puff, _square;
     private Vector3? _interest;
@@ -90,8 +95,10 @@ public partial class UpperBody : SkeletonModifier3D
         _puff = Mathf.Lerp(_puff, tired, 1f - Mathf.Exp(-2f * dt));
         _breathTime += dt * Mathf.Lerp(0.25f, 0.95f, _puff);
         Breath = Mathf.Sin(_breathTime * Mathf.Tau);
-        float still = 1f - Mathf.Clamp((Motor.Body.Velocity with { Y = 0f }).Length() / 3f, 0f, 1f), heave = Breath * Mathf.Lerp(0.008f, 0.075f, _puff);
-        float stoop = 0.22f * _puff * still; // hands-on-knees tired, when standing
+        float speed = (Motor.Body.Velocity with { Y = 0f }).Length();
+        float still = 1f - Mathf.Clamp(speed / 3f, 0f, 1f), heave = Breath * Mathf.Lerp(0.008f, 0.075f, _puff);
+        // hands-on-knees tired when standing, plus a slump that stays while moving tired
+        float stoop = 0.22f * _puff * still + (Free ? MovingSlump(Motor.Exertion, speed) : 0f);
 
         Vector3 right = Vector3.Up.Cross(facing).Normalized(); // turning about it by a positive angle nods down
         if (right == Vector3.Zero) return;

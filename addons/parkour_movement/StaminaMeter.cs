@@ -8,6 +8,7 @@ public partial class StaminaMeter : CanvasLayer
 {
     [Export] public ParkourMotor Motor { get; set; }
 
+    public bool Enabled { get; set; } = true;       // host can turn the bar off entirely (diegetic-only mode); it fades out
     public bool Always { get; set; }
     public bool Hidden { get; set; }
     public bool IsShown => _bar.Visible;
@@ -23,7 +24,7 @@ public partial class StaminaMeter : CanvasLayer
 
     public override void _Process(double delta)
     {
-        bool on = Motor.UseStamina && !Hidden && (Always || Motor.Stamina < 0.98f);
+        bool on = Enabled && Motor.UseStamina && !Hidden && (Always || Motor.Stamina < 0.98f);
         _fade = Mathf.MoveToward(_fade, on ? 1f : 0f, (float)delta * (on ? 5f : 1.5f));
         _bar.Visible = _fade > 0f;
         if (_bar.Visible) _bar.QueueRedraw();
