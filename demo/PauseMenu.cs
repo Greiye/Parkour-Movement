@@ -23,6 +23,7 @@ public partial class PauseMenu : CanvasLayer
 
     private RichTextLabel _moves;
     public ButtonsPage Buttons { get; private set; }
+    public GroundsMap Map { get; private set; }
 
     private PadPage[] _pages;
     private (int Map, bool Style) _pagesFor;        // the buttons they were made with
@@ -182,6 +183,9 @@ public partial class PauseMenu : CanvasLayer
         Slide(combat, () => $"Staff vault height: {StaffFighterKit.VaultHeight:0.0} m", 1, 6, 0.25, () => StaffFighterKit.VaultHeight, v => StaffFighterKit.VaultHeight = (float)v);
         Slide(combat, () => $"Staff vault speed: {StaffFighterKit.VaultDistance * 100f:0}%", 25, 200, 5, () => Mathf.Round(StaffFighterKit.VaultDistance * 100f), v => StaffFighterKit.VaultDistance = (float)v / 100f);
         Toggle(combat, "Staff vaults out of parkour moves", () => StaffFighterKit.VaultFromMoves, on => StaffFighterKit.VaultFromMoves = on);
+        Slide(combat, () => $"Look speed while aiming: {Player.AimLookSpeed * 100f:0}%", 20, 100, 5, () => Mathf.Round(Player.AimLookSpeed * 100f), v => Player.AimLookSpeed = (float)v / 100f);
+        Toggle(combat, "Aim assist on a gamepad", () => Player.AimAssist, on => Player.AimAssist = on);
+        Slide(combat, () => $"Aim assist strength: {Player.AssistStrength * 100f:0}%", 0, 150, 10, () => Mathf.Round(Player.AssistStrength * 100f), v => Player.AssistStrength = (float)v / 100f);
 
         var shield = Group(left, "Shields");
         Toggle(shield, "A thrown shield comes back by itself", () => ShieldRules.ComesBack, on => ShieldRules.ComesBack = on);
@@ -311,6 +315,9 @@ public partial class PauseMenu : CanvasLayer
         Choice(sound, () => "Bard's band", ["Off", "In fights", "Always"], () => (int)BardKit.Band, i => BardKit.Band = (BardBand)i);
         Toggle(sound, "Bard's staff", () => BardKit.ShowStaff, on => BardKit.ShowStaff = on);
         Toggle(sound, "Hall ambience", () => Player.Ambience.VolumeDb > -60f, on => Player.Ambience.VolumeDb = on ? -4f : -80f);
+
+        var grounds = Group(left, "Training map");
+        grounds.AddChild(Map = new GroundsMap { Player = Player, Course = Player.GetParent().GetNode("Course"), Chosen = i => { _stationPicked = i; GoToStation(); } });
 
         var practice = Group(left, "Practice");
         _station = Slide(practice, StationText, 0, TestStations.All.Length - 1, 1, () => _stationPicked, v => _stationPicked = (int)v);

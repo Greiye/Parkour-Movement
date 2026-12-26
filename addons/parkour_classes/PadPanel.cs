@@ -121,8 +121,18 @@ public partial class PadPanel : Control
         Vector2 at = o + new Vector2(right ? 258f : 12f, 70f + row * 32f);
         Color color = UsingPad ? PadSheet.ColorOf(name) : PadSheet.ColorOf("");
         if (text == "") color.A = 0.35f;
-        DrawRect(new Rect2(at, wide, 26f), down ? color : color with { A = color.A * 0.25f });
-        DrawRect(new Rect2(at, wide, 26f), color, false, 1.5f);
+        if (UsingPad && name is "A" or "B" or "X" or "Y")
+        {
+            // A face button, as it looks on the pad
+            Vector2 centre = at + new Vector2(wide * 0.5f, 13f);
+            DrawCircle(centre, 13f, down ? color : color with { A = color.A * 0.25f });
+            DrawArc(centre, 12.5f, 0f, Mathf.Tau, 32, color, 2f, true);
+        }
+        else
+        {
+            DrawRect(new Rect2(at, wide, 26f), down ? color : color with { A = color.A * 0.25f });
+            DrawRect(new Rect2(at, wide, 26f), color, false, 1.5f);
+        }
         DrawString(_font, at + new Vector2(0f, 18f), name, HorizontalAlignment.Center, wide, 13, down ? Colors.Black : Colors.White);
         Write(at + new Vector2(wide + 8f, 18f), text == "" ? "-" : text, 14, text == "" ? Faint : Colors.White);
     }
