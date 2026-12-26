@@ -90,15 +90,44 @@ public static class ButtonMap
         return [.. moved];
     }
 
-    public static void Reset()
+    public static void Reset() => Restore(new Dictionary<string, InputEvent[]>());
+
+    // Every action back to the buttons it came with, then the given ones laid over them. Actions
+    // not named keep their defaults; names that aren't actions are ignored. For a game keeping
+    // bindings between runs: BindingCodes out, FromCode back in.
+    public static void Restore(IReadOnlyDictionary<string, InputEvent[]> saved)
     {
         Notice();
         foreach (string action in Actions.ToArray())
         {
             InputMap.ActionEraseEvents(action);
-            foreach (var e in _defaults[action]) InputMap.ActionAddEvent(action, Fresh(e));
+            foreach (var e in saved.TryGetValue(action, out var events) ? events : _defaults[action])
+                InputMap.ActionAddEvent(action, Fresh(e));
         }
         Changed(Actions.ToArray());
+    }
+
+    // An action's buttons as plain strings a config file can hold: "key E", "mouse Left",
+    // "button X", "axis LeftX -1"
+    public static string[] BindingCodes(string action) =>
+        InputMap.HasAction(action) ? [.. InputMap.ActionGetEvents(action).Select(Code)] : [];
+
+    // Null for a code this build doesn't know
+    public static InputEvent FromCode(string code)
+    {
+        var parts = code.Split(' ');
+        return parts switch
+        {
+            ["key", var key] when Enum.TryParse<Key>(key, out var k) && k is not (Key.None or Key.Escape)
+                => new InputEventKey { PhysicalKeycode = k, Device = -1 },
+            ["mouse", var mouse] when Enum.TryParse<MouseButton>(mouse, out var m)
+                => new InputEventMouseButton { ButtonIndex = m, Device = -1 },
+            ["button", var button] when Enum.TryParse<JoyButton>(button, out var b) && b != MenuButton
+                => new InputEventJoypadButton { ButtonIndex = b, Device = -1 },
+            ["axis", var axis, var sign] when Enum.TryParse<JoyAxis>(axis, out var a) && float.TryParse(sign, out var s)
+                => new InputEventJoypadMotion { Axis = a, AxisValue = Mathf.Sign(s), Device = -1 },
+            _ => null,
+        };
     }
 
     // Would one button do both at once? Those that share one from the start are meant to
