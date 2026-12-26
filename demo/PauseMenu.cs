@@ -347,6 +347,13 @@ public partial class PauseMenu : CanvasLayer
         Toggle(duelist, "Beating someone open disarms", () => DuelistKit.Rules.Disarms, on => DuelistKit.Rules.Disarms = on);
         Press(duelist, "Back to the usual numbers", () => { DuelistKit.Rules = new(); Refresh(); });
         AddCampaign(Group(left, "Campaign"));
+        var trials = Group(left, "Timed trials");
+        for (int i = 0; i < Trial.All.Length; i++)
+        {
+            int n = i;
+            var button = Press(trials, Trial.Label(Trial.All[n]), () => { Close(); Trial.Begin(Player, n); });
+            VisibilityChanged += () => button.Text = Trial.Label(Trial.All[n]);
+        }
 
         // Last, so the groups above stay where they are
         var buttons = Group(left, "Buttons");
