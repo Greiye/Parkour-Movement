@@ -164,6 +164,30 @@ public partial class Prop : RigidBody3D, IDamageable
         if (speed > 5f) Wear((speed - 5f) * 4f, way * speed * 0.5f);
     }
 
+    // Along the floor at someone's shins, or if it is too heavy for that, half a metre
+    public void Kick(Vector3 way, Combatant by)
+    {
+        if (Freeze || IsBroken) return;
+        _ours = true;
+        Sleeping = false;
+        if (by.Body is PhysicsBody3D body && !Kind.Solid) Forgive(body);
+        LinearVelocity = way * (Kind.Fixed ? 2.6f : 6.5f);
+        AngularVelocity = Vector3.Zero;
+        if (!Kind.Fixed) (_kicked, Thrower) = (1.2f, by);
+    }
+    private float _kicked;      // seconds left in which it is at the height of a shin
+
+    // Into the legs: nothing to block, but a lifted foot lets it by
+    private void Trip(Combatant person, Vector3 was)
+    {
+        var by = IsInstanceValid(Thrower) ? Thrower : null;
+        (_kicked, Thrower) = (0f, null);
+        if (by != null && by.Team == person.Team) return;
+        person.Take(new HitInfo { Source = by, Direction = (was with { Y = 0f }).Normalized(), Damage = 3f * Rules.Hurt, Poise = 30f, Slow = 1f, Knockback = 0.5f, Unblockable = true, Height = StrikeHeight.Low, On = Wounds.Legs });
+        LinearVelocity *= 0.3f;
+        Knocked?.Invoke(this, GlobalPosition, was.Length());
+    }
+
     // After a body has moved: what it walked into gives way. v: how fast it meant to go
     public static void RunInto(CharacterBody3D body, Vector3 v)
     {
@@ -183,7 +207,7 @@ public partial class Prop : RigidBody3D, IDamageable
         (_last, _ours) = (state.LinearVelocity, false);
         if (ours || IsBroken || state.GetContactCount() == 0) return;
         for (int i = 0; i < state.GetContactCount(); i++)
-            if (speed > Safe && _careful <= 0f && state.GetContactColliderObject(i) is Node node && PersonOf(node) is { } person && person != Thrower)
+            if (speed > (_kicked > 0f ? 1.5f : Safe) && _careful <= 0f && state.GetContactColliderObject(i) is Node node && PersonOf(node) is { } person && person != Thrower)
             {
                 Callable.From(() => Hit(person, was)).CallDeferred();
                 return;
@@ -215,6 +239,7 @@ public partial class Prop : RigidBody3D, IDamageable
     {
         if (IsBroken || !IsInstanceValid(person) || !person.IsAlive || _loose > 0f) return;
         _loose = 0.4f;
+        if (_kicked > 0f) { Trip(person, was); return; }
         float hard = Mathf.Clamp(was.Length() / 12f, 0.2f, 1.2f);
         var source = IsInstanceValid(Thrower) ? Thrower : null;
         if (source == null || source.Team != person.Team)
@@ -228,7 +253,7 @@ public partial class Prop : RigidBody3D, IDamageable
         Wear(Kind.Blow * 1.6f * hard, was * 0.35f);
     }
 
-    public override void _PhysicsProcess(double delta) => (_loose, _careful) = (_loose - (float)delta, _careful - (float)delta);
+    public override void _PhysicsProcess(double delta) => (_loose, _careful, _kicked) = (_loose - (float)delta, _careful - (float)delta, _kicked - (float)delta);
 
     // --- the end
 

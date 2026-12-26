@@ -175,6 +175,7 @@ public partial class PauseMenu : CanvasLayer
         var combat = Group(left, "Combat");
         Toggle(combat, "Infinite knives", () => Player.Weapons.InfiniteKnives, on => Player.Weapons.InfiniteKnives = on);
         Toggle(combat, "Aim at body parts with small stick movements", () => Player.Classes.CalledShots, on => Player.Classes.CalledShots = on);
+        Toggle(combat, "Lean over a ledge to aim down", () => Player.Classes.LeansOut, on => Player.Classes.LeansOut = on);
         Toggle(combat, "Aim sway", () => Player.Camera.AimSway, on => Player.Camera.AimSway = on);
         AddFamiliarity(combat);
         Slide(combat, () => $"Combat weight: {(CombatTempo.Weight <= 0f ? "none, as quick as it gets" : $"{CombatTempo.Weight:0.0}")}", 0, 2.5, 0.1, () => CombatTempo.Weight, v => CombatTempo.Weight = (float)v);
@@ -244,6 +245,10 @@ public partial class PauseMenu : CanvasLayer
 
         var enemies = Group(left, "Enemies");
         Toggle(enemies, "Practice enemies", () => Player.Enemies, on => Player.Enemies = on);
+        string[] dummies = [DemoPlayer.PlainFew, DemoPlayer.EveryWeapon, .. DemoPlayer.DummyNames.Values];
+        Choice(enemies, () => "Which", dummies, () => System.Array.IndexOf(dummies, Player.LineUp), i => Player.LineUp = dummies[i]);
+        Slide(enemies, () => $"How eager they are: {(Player.DummyDrive <= 0f ? "they never attack" : $"{Player.DummyDrive * 100f:0}%")}", 0, 100, 10, () => Mathf.Round(Player.DummyDrive * 100f), v => Player.DummyDrive = (float)v / 100f);
+        Toggle(enemies, "Their swords parry", () => Player.DummiesParry, on => Player.DummiesParry = on);
         Toggle(enemies, "Push enemies by running", () => Player.Classes.Shover.Enabled, on => Player.Classes.Shover.Enabled = on);
         Choice(enemies, () => "Held enemies escape", ["Never", "Slowly", "Normally", "Fast"], () => (int)Player.Classes.EscapeTime, i => Player.Classes.EscapeTime = (EscapeTime)i);
         AddFightingEnemies(enemies);
@@ -368,7 +373,7 @@ public partial class PauseMenu : CanvasLayer
     private void AddFightingEnemies(Container group)
     {
         var tuning = Player.FoeTuning;
-        string[] kinds = [DemoPlayer.AnyClass, .. DemoPlayer.ClassNames.Where(n => n != "None")];
+        string[] kinds = [DemoPlayer.AnyClass, .. DemoPlayer.ClassNames.Where(n => n != "None").Union(EnemyType.All.Select(e => e.Name))];
         void Percent(string text, int from, int to, System.Func<float> now, System.Action<float> set) =>
             Slide(group, () => $"{text}: {now() * 100f:0}%", from, to, 5, () => Mathf.Round(now() * 100f), v => set((float)v / 100f));
         Toggle(group, "Fighting enemies", () => Player.FoesOn, on => Player.FoesOn = on);
@@ -382,6 +387,8 @@ public partial class PauseMenu : CanvasLayer
         Slide(group, () => $"Attack at once: {tuning.AttackAtOnce}", 1, 8, 1, () => tuning.AttackAtOnce, v => tuning.AttackAtOnce = (int)v);
         Toggle(group, "Get up again", () => tuning.GetUp, on => tuning.GetUp = on);
         Toggle(group, "Hear, suspect and learn", () => tuning.Mind, on => tuning.Mind = on);
+        Toggle(group, "Tough ones only fall off balance", () => tuning.Tough, on => tuning.Tough = on);
+        Toggle(group, "Learn blows you repeat", () => tuning.LearnRepeats, on => tuning.LearnRepeats = on);
         Toggle(group, "Show what they think", () => tuning.ShowThoughts, on => tuning.ShowThoughts = on);
         Percent("Health", 10, 500, () => tuning.Health, v => tuning.Health = v);
         Percent("Damage", 0, 300, () => tuning.Damage, v => tuning.Damage = v);

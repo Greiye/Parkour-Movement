@@ -224,7 +224,7 @@ public partial class AllyTest : Node
         await With("Fighter", 1);
         var menu = _player.GetParent().GetNode<PauseMenu>("PauseMenu");
         menu.Open();
-        string State() => string.Join(" ", typeof(AllyTuning).GetProperties().Where(p => p.CanWrite && p.Name != nameof(EnemyTuning.Mind)).Select(p => $"{p.Name}={p.GetValue(Tuning)}")) + $" On={_player.AlliesOn} Count={_player.AllyCount} Kind={_player.AllyKind}";
+        string State() => string.Join(" ", typeof(AllyTuning).GetProperties().Where(p => p.CanWrite && p.Name is not (nameof(EnemyTuning.Mind) or nameof(EnemyTuning.Tough) or nameof(EnemyTuning.LearnRepeats))).Select(p => $"{p.Name}={p.GetValue(Tuning)}")) + $" On={_player.AlliesOn} Count={_player.AllyCount} Kind={_player.AllyKind}";
         var page = menu.FindChildren("*", "CheckButton", true, false).Cast<CheckButton>().Single(b => b.Text == "Allies").GetParent();
         var dead = "";
         var touched = new System.Collections.Generic.HashSet<string>();

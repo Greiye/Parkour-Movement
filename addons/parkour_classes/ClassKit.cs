@@ -21,7 +21,7 @@ public readonly record struct KitPose(KitPoseKind Kind, float Amount = 1f);
 public enum KitProp { None, Bow, Hatchet, Staff, Lute, Cards, Flute, Violin, Harp, Drum, Pistol, Shield, Sticks }
 
 // How one class fights: its buttons, and what they do. Make one per player.
-public abstract class ClassKit
+public abstract partial class ClassKit
 {
     public const float PressMemory = 0.18f;     // seconds an early press waits for its chance
     public const float DodgeCost = 18f, DodgeCooldown = DodgeRules.Cooldown;
@@ -147,7 +147,7 @@ public abstract class ClassKit
         return Mix.ButtonOf(this, home) is { } slot && Live(slot) && (Listens || home is PadSlot.LT or PadSlot.RT) ? Mix.ActionOn(slot) : null;
     }
     private bool Listens => Host.KitHasButtons || (KeepsButtons && Host.TriggersLive);
-    protected bool Live(PadSlot slot) => !Host.SwordTakes(slot) && (Listens || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
+    protected bool Live(PadSlot slot) => !Host.SwordTakes(slot) && !(slot == ClassController.ContextSlot && Host.ContextTakes) && (Listens || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
     internal PadSlot? SlotOf(string action) => Array.Find(Actions, a => a.Name == action)?.Slot;
     internal string ActionOn(PadSlot slot) => Array.Find(Actions, a => a.Slot == slot)?.Name;
 
@@ -223,6 +223,7 @@ public abstract class ClassKit
         Self.Spend(DodgeRules.AvoidCost);
         Self.Guarding = false;
         Host.BeginAvoid(wishDir);
+        Host.JustDodged();
         return true;
     }
 
@@ -248,6 +249,7 @@ public abstract class ClassKit
         Self.Guarding = false;
         Self.Invulnerable = Mathf.Max(Self.Invulnerable, untouchable);
         Cool("dodge", DodgeCooldown);
+        Host.JustDodged();
         return true;
     }
 
@@ -275,7 +277,7 @@ public abstract class ClassKit
     protected Combatant Ahead(float range, float degrees)
     {
         Vector3 here = Self.Body.GlobalPosition, way = Host.LookFlat;
-        if (Host.Target is { } locked && Area.Middle(locked).DistanceTo(Area.Middle(Self)) <= range + locked.Radius) return locked;
+        if (Host.Target is { } locked && GodotObject.IsInstanceValid(locked.Body) && Area.Middle(locked).DistanceTo(Area.Middle(Self)) <= range + locked.Radius) return locked;
         Combatant best = null;
         float least = Mathf.DegToRad(degrees);
         foreach (var foe in Host.Foes(range))

@@ -18,6 +18,7 @@ public partial class DemoPlayer
     private void SetUpMode()
     {
         GameMode.StartIn(GetTree().CurrentScene);
+        if (GameMode.Debug) _lineUp = EveryWeapon;
         if (!InputMap.HasAction(HealAction))
         {
             InputMap.AddAction(HealAction, 0.5f);

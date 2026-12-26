@@ -77,7 +77,7 @@ public partial class ClassController : Node
 
     private bool Able => Self.IsAlive && Self.Stunned <= 0f && Self.HeldBy == null;
     public bool CanAct => KitHasButtons && Able && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && !Sword.IsBusy && Disarmed <= 0f;
-    public bool CanDodge => KitHasButtons && Able && !Self.Crawling && Sword.State is not (SwordState.Swing or SwordState.Bounce or SwordState.Bound) && Motor.FreeToAct && _recover <= 0f && (!Striker.IsBusy || Striker.HasLanded);
+    public bool CanDodge => KitHasButtons && Able && !Self.Crawling && Sword.State is not (SwordState.WindUp or SwordState.Swing or SwordState.Bounce or SwordState.Bound) && Motor.FreeToAct && _recover <= 0f && (!Striker.IsBusy || Striker.HasLanded);
 
     // An attack out of a wall run, a slide, a hang
     public bool CanActMoving => TriggersLive && !Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && Disarmed <= 0f;
@@ -115,6 +115,7 @@ public partial class ClassController : Node
         Striker.Started += _ => _quiet = 0f;
         Striker.Aim = strike => ZoneFor(false, strike.Left);
         ReadySword();
+        ReadyContext();
     }
 
     // Null goes back to plain parkour.
@@ -219,6 +220,7 @@ public partial class ClassController : Node
     {
         Self.Tick(dt);
         (_recover, _noticeLeft, Disarmed) = (Mathf.Max(0f, _recover - dt), _noticeLeft - dt, Mathf.Max(0f, Disarmed - dt));
+        TickLean(dt);
         if (Kit == null) return;
         FeelLanding();
 
@@ -241,6 +243,7 @@ public partial class ClassController : Node
         Self.Agility = Motor.Row.Rating;
         _stepsIn = wishDir.Dot(Self.Facing) > -0.3f;       // not while backing off
         TickAvoid(dt);
+        TickContext(dt);
         Kit.Advance(dt);
         string slide = SlideButton();
         if (slide != null) { Kit.Forget(PadSlot.RB); Striker.Cancel(); Self.Guarding = false; }
@@ -252,6 +255,7 @@ public partial class ClassController : Node
         // Last, so the motor's step this frame sees the right buttons
         ParkourButtons();
         if (KitListens) Motor.DashAction = Motor.SlideAction = Motor.FlipAction = Motor.FreerunAction = Motor.ProneAction = Motor.RagdollAction = Unused;
+        if (ContextTakes) Motor.RagdollAction = Unused;
         if (BlocksJump) Motor.JumpAction = Unused;
         if (slide != null) Motor.SlideAction = slide;
         Pad?.EndFrame();
@@ -282,7 +286,7 @@ public partial class ClassController : Node
         return Kit.ActionOn(PadSlot.RB) is { } dodge && IsJustPressed(dodge) && (Self.Body.Velocity with { Y = 0f }).Length() >= Motor.ScaleGroundSpeed(Motor.SlideMinSpeed) ? dodge : null;
     }
 
-    public Vector3 Chest => Self.Body.GlobalPosition + Vector3.Up * Mathf.Min(1.35f, Self.Height * 0.75f);
+    public Vector3 Chest => Self.Body.GlobalPosition + Vector3.Up * Mathf.Min(1.35f, Self.Height * 0.75f) + LeanedOut;
 
     // What a shot should be sent at: the locked target, led by how far it will have moved, or whatever is under the middle of the screen
     public Vector3 AimPoint(Vector3 from, float speed = 0f, float gravity = 0f)
@@ -337,6 +341,7 @@ public partial class ClassController : Node
     public void Recover(float seconds) => _recover = Mathf.Max(_recover, seconds);
 
     public void StayInCombat() => _quiet = 0f;
+    public bool KeepsWeaponOut { get; set; }        // in hand even with nobody to fight, as a training dummy's is
 
     private void ToggleLock()
     {
@@ -389,7 +394,9 @@ public partial class ClassController : Node
     private Combatant Nearest(float range)
     {
         Combatant best = null;
-        foreach (var foe in Foes(range)) if (best == null || Distance(foe) < Distance(best)) best = foe;
+        // Whoever has given up only when there is nobody else
+        float Far(Combatant foe) => Distance(foe) + (foe.Yielded > 0f ? 100f : 0f);
+        foreach (var foe in Foes(range)) if (best == null || Far(foe) < Far(best)) best = foe;
         return best;
     }
 
@@ -411,15 +418,33 @@ public partial class ClassController : Node
     public Vector2 LookStick => Pad == null && InputMap.HasAction(LookLeftAction) && InputMap.HasAction(LookRightAction) && InputMap.HasAction(LookUpAction) && InputMap.HasAction(LookDownAction)
         ? Input.GetVector(LookLeftAction, LookRightAction, LookUpAction, LookDownAction) : Vector2.Zero;
 
-    // The stick has to come back to the middle before it can change target again
+    [Export] public float FlickTurnTime { get; set; } = 0.22f;      // seconds the view takes to come round to the new target
+    public float FlickPull { get; private set; }                    // how hard the pad should rumble: the stick is on its way to changing target
+    public bool Swinging => _swing < 1f;                            // the view is on its way there
+
+    private const float FlickFeel = 0.3f, FlickFull = 0.7f, FlickSlant = 35f;   // of the stick, and degrees off level that still count as aside
+    private float _swing = 1f, _swingFrom;
+
+    // Pushed most of the way there is a rumble that grows, and at the end of it the next one that way is the target.
+    // The stick has to come back to the middle before it can do so again
     private void Flick()
     {
+        FlickPull = 0f;
         if (Steering) { _flicked = true; return; }
         if (Pad != null || !FlickTargets || !FacesTarget || Kit.ClaimsFlick || !InputMap.HasAction(LookLeftAction) || !InputMap.HasAction(LookRightAction)) return;
-        float push = Input.GetAxis(LookLeftAction, LookRightAction);
-        if (Mathf.Abs(push) < 0.3f) { _flicked = false; return; }
-        if (_flicked || Mathf.Abs(push) < 0.7f) return;
+        float push = Input.GetAxis(LookLeftAction, LookRightAction), up = InputMap.HasAction(LookUpAction) && InputMap.HasAction(LookDownAction) ? Input.GetAxis(LookDownAction, LookUpAction) : 0f;
+        if (Mathf.Abs(push) < FlickFeel) { _flicked = false; return; }
+        if (_flicked || Mathf.Abs(up) > Mathf.Abs(push) * Mathf.Tan(Mathf.DegToRad(FlickSlant)) || Beside(push) is not { } next) return;
+        if (Mathf.Abs(push) < FlickFull) { FlickPull = Mathf.Remap(Mathf.Abs(push), FlickFeel, FlickFull, 0.05f, 0.35f); return; }
         _flicked = true;
+        Target = next;
+        (_calledOn, _called, _pushed) = (next, _calledBefore, true);        // the part aimed at carries over, not one this push went past
+        (_swing, _swingFrom) = (0f, Mathf.Atan2(-Self.Facing.X, -Self.Facing.Z));
+    }
+
+    // The nearest one round that way
+    private Combatant Beside(float push)
+    {
         Vector3 aim = Aim, from = Self.Body.GlobalPosition;
         Combatant best = null;
         float bestAngle = Mathf.Pi;
@@ -430,6 +455,15 @@ public partial class ClassController : Node
             float right = -aim.SignedAngleTo(to, Vector3.Up) * Mathf.Sign(push);
             if (right > 0.01f && right < bestAngle) (best, bestAngle) = (foe, right);
         }
-        if (best != null) Target = best;
+        return best;
+    }
+
+    // The way to face just after a flick: slowly off, quickly round, slowly there. For the host to call while Swinging, once a frame
+    public float SwingYaw(float dt)
+    {
+        Vector3 aim = Aim;
+        _swing = Mathf.Min(1f, _swing + dt / Mathf.Max(FlickTurnTime, 0.01f));
+        float t = _swing < 0.5f ? 4f * _swing * _swing * _swing : 1f - Mathf.Pow(2f - 2f * _swing, 3f) * 0.5f;
+        return Mathf.LerpAngle(_swingFrom, Mathf.Atan2(-aim.X, -aim.Z), t);
     }
 }

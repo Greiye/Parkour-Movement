@@ -248,7 +248,7 @@ public partial class MoveSounds : Node3D
         Loop("wind_fall", fall, dt);
         Loop("wind_run", wind && floor ? over(6f, 10f, v.Length()) : 0f, dt);
         Loop("wind_fast", wind && !floor ? over(7f, 13f, (v with { Y = 0f }).Length()) * (1f - fall) : 0f, dt);
-        Loop("zip", Enabled && Motor.IsOnZip ? 0.25f + 0.75f * over(1.5f, 9f, Motor.ZipSpeed) : 0f, dt, 0.85f + 0.3f * over(1.5f, 9f, Motor.ZipSpeed));
+        Loop("zip", Enabled && Motor.IsZipping ? 0.25f + 0.75f * over(1.5f, 9f, Motor.ZipSpeed) : 0f, dt, 0.85f + 0.3f * over(1.5f, 9f, Motor.ZipSpeed));
         Loop("pole_slide", Enabled && Motor.IsOnPole && Motor.PoleClimb < -1.5f ? 1f : 0f, dt);
         string slide = Enabled && Motor.IsSliding ? "slide_loop_" + SlideSurface : null;
         foreach (var name in SlideLoops) Loop(name, name == slide ? 0.7f : 0f, dt);

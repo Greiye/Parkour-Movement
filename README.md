@@ -246,6 +246,8 @@ Start it from the start menu, the pause menu (Campaign), its test station or `--
 
 Every room is laid with [props](#props) at random: tables with chairs, stools and bottles, bottles on the bar, crates, boxes and barrels. Another layout each time, or a fixed one by number. The Campaign group in the pause menu sets the waves, how many come first and how many more each time, health and damage of the enemies and the boss, his helpers, how much furniture there is and its layout. Nothing is saved.
 
+Big Bram can only be finished once he is off balance. Anyone spared stays out of the fight and counts as beaten.
+
 | File | What it does |
 |---|---|
 | `demo/campaign/TavernCampaign.cs` | the rooms' events, waves, boss, win, random props |
@@ -281,7 +283,7 @@ To give another weapon its own shape and numbers, set `WeaponItem.Made`. `core/`
 ## Classes
 `addons/parkour_classes/` is optional and needs `parkour_movement` and `parkour_weapons`. It adds twenty-four classes, from Fighter and Rogue to Bard and Shieldbearer, each with its own gamepad layout in combat, its own parkour moves and its own weight. Pick one in the demo's pause menu, then press R3 (Tab) to lock on. Any class can also draw a sword and steer the blade itself. See [its guide](addons/parkour_classes/README.md).
 
-Enemies can have the same classes. Turn on *Fighting enemies* in the pause menu, or go to the station *Enemies that fight*: they wear the class's shirt over red pants, chase, take turns attacking, block and dodge. The menu sets their class, number, health, damage, speed, aggression and more. Nothing is kept after quitting.
+Enemies can have the same classes. Turn on *Fighting enemies* in the pause menu, or go to the station *Enemies that fight*: they wear the class's shirt over red pants, chase, take turns attacking, block and dodge. The menu sets their class, number, health, damage, speed, aggression and more. Four kinds need a plan: the Shieldbearer (kick the shield), the Swordsman (feint, or change the angle), the Heavy (go for the legs) and the Archer (close in fast). Nothing is kept after quitting.
 
 Allies with classes can fight beside you. Turn on *Allies* in the pause menu, or go to the station *Allies beside you*. A green ring at the feet and a green arrow overhead mark them. They follow you, fight whoever you fight, keep out of your way and get up 8 seconds after they are beaten. You can't hurt each other. The menu sets their class, number, targets, how close they follow and how far off they fight, and has the enemies' sliders for them too.
 
@@ -380,7 +382,7 @@ Moving into a low block steps onto it, leading foot planted on top. It needs no 
 Holding the dash past its end becomes a low lunge (`LungeSpeed`, `LungeBaseDuration`). Still held, it goes into a roll; with slide held, a lunge or any roll ends prone. Rolls follow the way the body falls. Set `FaceView` while your character faces the view (aiming, first person), so backing off an edge gives a back roll.
 
 ## Loose legs
-`LooseLegs` lets the legs swing from ledges and bars: they carry on after a catch, trail a shimmy and bump the wall. `Stiffness` and `Damping` tune it. On a ledge they hang firm and only swing a little to balance the body (`LedgeStiffness`, `LedgeDamping`, `LedgeMaxBend`). Add it under the skeleton after any leg IK.
+`LooseLegs` lets the legs swing from ledges and bars: they carry on after a catch, trail a shimmy and bump the wall. `Stiffness` and `Damping` tune it. On a ledge they hang firm and only swing a little to balance the body (`LedgeStiffness`, `LedgeDamping`, `LedgeMaxBend`), until both feet go up against the wall, a moment after the catch, and step along it in turn as they shimmy (`FeetOnWall`). Where there is no wall under the ledge they stay loose. Add it under the skeleton after any leg IK.
 
 ## Motion smoothing
 The motor moves the body exactly where each move needs it. Two things keep that from looking mechanical:
@@ -403,7 +405,7 @@ Jump at a thin horizontal bar to swing on it. Hold forward to build the swing, j
 
 Jump at a pipe while moving along it to hang from it: forward and back move hand over hand, jump climbs on top (or leaps off while moving) and slide drops. On top you balance, and slide swings back under.
 
-**Zip lines:** add a `ZipLine` node and set `End`. Jump at the cable to ride it to its lower end. Jump leaps off with the speed, slide lets go.
+**Zip lines:** add a `ZipLine` node and set `End`. Jump at the cable to take hold of it, still. Push along it to climb hand over hand, up or down: 8 m up a 45° line takes a normal character's whole stamina (`LineClimb`), and out of breath they can only hang on or go down. Slide lets it run to the lower end, slide again lets go, and jump leaps off. `tests/lines_test.tscn` covers it.
 
 ## Momentum
 **Slide-hop:** jumping out of a slide keeps its speed, and sliding again as you land adds 6% each time, up to `SlideHopMaxSpeed` (11.5 m/s). Each further wall-run in one airtime adds 8%, up to `WallRunMaxSpeed`; those are magic.

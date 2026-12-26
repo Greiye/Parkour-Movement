@@ -66,6 +66,7 @@ public partial class ParkourCamera : Node3D
     private float _sprint, _aim;
     private SpeedLens _lens;
 
+    public Vector3 Leaned { get; set; }     // how far the host has moved the head from where it stands
     public bool Aiming { get; set; }        // likewise
     public bool Steady { get; set; }        // likewise: no bobbing at all, e.g. while a weapon is up
     public float Inside { get; private set; }   // 1 = fully in first person
@@ -136,7 +137,7 @@ public partial class ParkourCamera : Node3D
         float low = Motor is { IsSliding: true } or { IsRolling: true } or { IsFallen: true } or { IsRagdolling: true } ? 0.9f
             : Motor is { IsCrawling: true } ? 1.1f : Motor is { IsCrouching: true } ? 0.7f : 0f;
         _drop = Mathf.Lerp(_drop, low, 1f - Mathf.Exp(-12f * dt));
-        Position = Vector3.Up * (_now.Height - _drop) + Body.GlobalBasis.Inverse() * (Smoother?.Offset ?? Vector3.Zero);
+        Position = Vector3.Up * (_now.Height - _drop) + Body.GlobalBasis.Inverse() * ((Smoother?.Offset ?? Vector3.Zero) + Leaned);
 
         float inside = _inside == null || !ShowBodyInFirstPerson ? 0f : 1f - Mathf.Clamp(_now.Distance / 1.6f, 0f, 1f);
         Inside = 1f - Mathf.Clamp(_now.Distance / 1.6f, 0f, 1f);
@@ -179,7 +180,7 @@ public partial class ParkourCamera : Node3D
         if (inside <= 0f) { _eye = _calm = Settle = Vector3.Zero; _bob = 1f; _tilt = 0f; return; }
         // The model already carries the smoother's offset. It is left out here and put back whole at the end: smoothed along
         // with the rest it would lag, and the body would shake in the view on any screen that isn't in step with the physics.
-        Vector3 offset = Body.GlobalBasis.Inverse() * (Smoother?.Offset ?? Vector3.Zero);
+        Vector3 offset = Body.GlobalBasis.Inverse() * ((Smoother?.Offset ?? Vector3.Zero) + Leaned);
         Vector3 local = Body.GlobalTransform.AffineInverse() * KeepOutOfWalls(_inside.Eye) - offset - Settle;
         _eye = _eye == Vector3.Zero ? local : _eye.Lerp(local, 1f - Mathf.Exp(-25f * dt)); // takes the jolts out of each step
         // On foot the eyes follow where the head is on average, as people's do; in a move they go with the body

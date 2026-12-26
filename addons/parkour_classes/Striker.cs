@@ -150,7 +150,7 @@ public partial class Striker : Node
             {
                 Source = Fighter, Direction = new Vector3(way.X, 0f, way.Z).Normalized(), Damage = strike.Damage * (hands ? Fighter.Wounds.Force : 1f), Knockback = strike.Knockback,
                 Stun = strike.Stun, BackstabMult = strike.BackstabMult, Unblockable = strike.Unblockable,
-                Poise = strike.Poise, NeverKills = strike.NeverKills, Slow = strike.Slow, Root = strike.Root, Burn = strike.Burn, Floor = strike.Floor, Drain = strike.Drain, Recover = strike.Recover, Height = height, Round = round,
+                Poise = strike.Poise, NeverKills = strike.NeverKills, Slow = strike.Slow, Root = strike.Root, Burn = strike.Burn, Floor = strike.Floor, Drain = strike.Drain, Recover = strike.Recover, Kick = strike.Clip?.Contains("kick") == true, Height = height, Round = round,
                 On = strike.On, At = hands && Aim != null ? target.PointOn(Aim(strike)) : null, Cuts = strike.Blade,
                 Along = strike.Blade ? Fighter.Body.GlobalBasis.X * (strike.Left ? 1f : -1f) + Vector3.Down * 0.6f : null,
             });

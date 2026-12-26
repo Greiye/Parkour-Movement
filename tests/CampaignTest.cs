@@ -81,6 +81,11 @@ public partial class CampaignTest : Node
         Check("The help comes too", _game.Foes.All(Here), Where());
         Finish(boss);
         await Frames(5);
+        Check("Blows alone only break his balance", boss.Combatant is { IsAlive: true, Staggered: > 0f } && _game.Now == TavernCampaign.Part.Boss, $"{boss.Combatant.Health}");
+        int beaten = _game.Beaten;
+        _player.Classes.Spare(boss.Combatant);
+        await Frames(5);
+        Check("Spared, he counts as beaten", _game.Beaten == beaten + 1 && boss.Combatant.IsAlive, $"{_game.Beaten}");
         Check("The boss down is the win", _game.Now == TavernCampaign.Part.Won, $"{_game.Now}");
         ProcessMode = ProcessModeEnum.Always;
         for (int i = 0; i < 240 && !GetTree().Paused; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

@@ -30,7 +30,7 @@ public partial class PadPanel : Control
     public System.Func<string> Extra { get; set; }                          // at the right end of that line
 
     // L3 stays the host's sprint unless the class takes it
-    public string TextFor(PadSlot slot) => Classes.SwordLabel(slot) ?? (Classes.KitListens ? (slot != PadSlot.L3 || Classes.Kit.ClaimsSprintToggle ? Classes.Kit.TextFor(slot) : Parkour(slot)) : TriggerActs(slot) ? Classes.Kit.TextFor(slot) : Parkour(slot));
+    public string TextFor(PadSlot slot) => slot == ClassController.ContextSlot && Classes.Context is { } move ? move.Name : Classes.SwordLabel(slot) ?? (Classes.KitListens ? (slot != PadSlot.L3 || Classes.Kit.ClaimsSprintToggle ? Classes.Kit.TextFor(slot) : Parkour(slot)) : TriggerActs(slot) ? Classes.Kit.TextFor(slot) : Parkour(slot));
     private string Parkour(PadSlot slot) => TextNow?.Invoke(slot) ?? ParkourText.GetValueOrDefault(slot, "");
     // The class's triggers, also from traversal and in the middle of a move. On a keyboard RT's key is parkour's until weapons are out
     private bool TriggerActs(PadSlot slot) => (slot == PadSlot.LT || (slot == PadSlot.RT && (UsingPad || Classes.InCombat))) && (Classes.DrawsAndActs(slot) || Classes is { TriggersLive: true, Kit.TriggersInMotion: true });
@@ -91,13 +91,20 @@ public partial class PadPanel : Control
         Row(o, 3, false, left, Classes.Kit == null ? "Camera" : Classes.LockPutsAway ? "Weapons away" : "Lock on");
         Row(o, 4, false, jump, Classes.BlocksJump ? "" : Classes.KitHasButtons ? "Jump, vault, climb" : JumpText?.Invoke() ?? "Jump, vault, climb");
 
+        if (Classes.Broken is { } broken && IsInstanceValid(broken) && Camera != null && !Camera.IsPositionBehind(broken.GlobalPosition))
+        {
+            Vector2 over = Camera.UnprojectPosition(broken.Body.GlobalPosition + Vector3.Up * 2.35f) - new Vector2(150f, 0f);
+            string tell = $"{PadLayout.Name(ClassController.ContextSlot, UsingPad)}: {Classes.Context.Name}";
+            DrawStringOutline(_font, over, tell, HorizontalAlignment.Center, 300f, 17, 6, Colors.Black);
+            DrawString(_font, over, tell, HorizontalAlignment.Center, 300f, 17, Hurt);
+        }
         if (IsInstanceValid(Classes.Target) && Classes.Target.IsInsideTree() && Camera != null) Marker(Classes.Target);
     }
 
     private void Row(Vector2 o, int row, bool right, PadSlot slot) => Row(o, row, right, ActionFor(slot), TextFor(slot));
 
     // The action TextFor speaks of
-    public string ActionFor(PadSlot slot) => Classes.SwordLabel(slot) != null || (Classes.KitHasButtons ? slot != PadSlot.L3 || Classes.Kit.ClaimsSprintToggle : TriggerActs(slot)) ? PadLayout.ActionOf(slot) : ActionNow?.Invoke(slot) ?? PadLayout.ActionOf(slot);
+    public string ActionFor(PadSlot slot) => (slot == ClassController.ContextSlot && Classes.Context != null) || Classes.SwordLabel(slot) != null || (Classes.KitHasButtons ? slot != PadSlot.L3 || Classes.Kit.ClaimsSprintToggle : TriggerActs(slot)) ? PadLayout.ActionOf(slot) : ActionNow?.Invoke(slot) ?? PadLayout.ActionOf(slot);
 
     private void Row(Vector2 o, int row, bool right, string action, string text)
     {

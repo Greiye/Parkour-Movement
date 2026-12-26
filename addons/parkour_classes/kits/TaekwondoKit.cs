@@ -43,7 +43,16 @@ public class TaekwondoKit : MonkKit
     [
         PadLayer.Of("", "In combat", (PadSlot.X, "Quick kick"), (PadSlot.Y, "Round kick. Forward: tornado kick. Back: spinning hook kick"), (PadSlot.B, "Spinning back kick. At a run: 540 kick"), (PadSlot.RB, "Step in or out"), (PadSlot.LT, "Parry"),
             (PadSlot.RT, "Chamber (hold): faster kicks. In a parkour move: kick. In a wall run: 540 kick"), (PadSlot.LB, "Kick low, high or middle")),
+        PadLayer.Of("Now", "when it comes up", (PadSlot.LB, "In a wall run: spinning heel. Just stepped: back kick")),
     ];
+    public override Strike FinishingBlow => HookKick with { Low = 0f };
+    public override ContextMove ContextFor(Situation now, Combatant foe) => now switch
+    {
+        Situation.Wall => new("Spinning heel", () => FlyWith(HookKick with { Low = 0f, Poise = 28f, Floor = 1.1f }, 14f, 10f, 6f)),
+        Situation.Dodged when foe != null => new("Back kick", () => Throw(Back with { WindUp = 0.16f }, 9f, false)),
+        _ => null,
+    };
+
     public override string SheetNote => "High kicks hit hardest and pass over the crouched, low ones slow, middle ones break balance.";
     public override string Status => $"{Heights[_height]} kicks{(Chambered ? "   CHAMBERED" : "")}{(Opening ? "   OPENING" : "")}";
 

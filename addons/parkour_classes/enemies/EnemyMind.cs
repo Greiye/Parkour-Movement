@@ -142,12 +142,18 @@ public sealed class EnemyMind
     // How many metres nearer someone it resents seems, when it could turn on another
     public float Pull(EnemyBrain brain, Combatant foe) => Mathf.Max(0f, -(float)Group.Memory.Regard(IdOf(brain), IdOf(foe)) / Grudge);
 
+    private static Strike StrikeOf(Combatant foe) => foe.Body.GetChildren().OfType<Striker>().FirstOrDefault(s => s.Fighter == foe)?.Current;
+
+    // A name for the blow on its way. Of a sword's it is the side it comes from
+    public static string BlowOf(Combatant foe) => StrikeOf(foe) is { } strike ? $"{strike.Clip ?? "hand"} {(strike.Left ? "left" : "right")} {strike.Range:0.0}"
+        : foe.Sword is { Drawn: true, Spot: var at } ? at.Length() < 0.35f ? "thrust" : $"cut {Mathf.RoundToInt(at.Angle() / (Mathf.Pi * 0.25f))}" : "";
+
     // A blow is on its way. Returns how much likelier than usual it is to be stopped: more once this foe has leaned on it for a while
     public float Reads(EnemyBrain brain, Combatant foe)
     {
         string subject = IdOf(foe);
-        if (foe.Body.GetChildren().OfType<Striker>().FirstOrDefault(s => s.Fighter == foe)?.Current is not { } strike) return 1f;     // a steered blade has no set blows to learn
-        string blow = $"{strike.Clip ?? "hand"} {(strike.Left ? "left" : "right")} {strike.Range:0.0}";
+        if (StrikeOf(foe) == null) return 1f;     // a steered blade has no set blows to learn
+        string blow = BlowOf(foe);
         // Once for each blow, however many see it
         if (_blows.GetValueOrDefault(subject) is var last && (last.Blow != blow || Group.Now - last.At > 0.25)) Group.Habits.Record(subject, "blow", blow);
         _blows[subject] = (blow, Group.Now);

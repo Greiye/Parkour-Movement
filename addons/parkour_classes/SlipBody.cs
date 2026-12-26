@@ -57,7 +57,7 @@ public partial class SlipBody : SkeletonModifier3D
 
     public override void _ProcessModificationWithDelta(double delta)
     {
-        var want = Classes is { Kit: not null, KitHasButtons: true } ? Classes.Lean : default;
+        var want = (Classes is { Kit: not null, KitHasButtons: true } ? Classes.Lean : default) + (Classes?.LedgeLean ?? default);
         _lean = _lean.Toward(want, 1f - Mathf.Exp(-Quickness * (float)delta));
         _shoulders[0] = _shoulders[1] = Vector3.Zero;
         if (Mathf.Abs(_lean.Side) + Mathf.Abs(_lean.Fore) + Mathf.Abs(_lean.Turn) < 0.004f || _hips < 0 || _head < 0) return;

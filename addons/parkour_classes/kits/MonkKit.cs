@@ -61,6 +61,15 @@ public class MonkKit : ClassKit
         _ => "",
     };
 
+    public override Strike FinishingBlow => Finisher;
+    // The Monk's own. The classes built on this one have theirs, or none
+    public override ContextMove ContextFor(Situation now, Combatant foe) => GetType() != typeof(MonkKit) ? null : now switch
+    {
+        Situation.Wall => new("Springing kick", () => FlyWith(FlyingStrike with { Damage = 18f, Poise = 28f, Knockback = 7f, Floor = 1.1f }, 14f, 11f, 6f)),
+        Situation.Parried => new("Palm", () => Throw(Palm with { Only = foe, Damage = 14f, Poise = 30f, Knockback = 8f }, 8f, false)),
+        _ => null,
+    };
+
     private string MotionName => Host.Motor.IsSliding ? "Slide sweep" : Host.Motor.IsVaulting ? "Vault kick" : Host.Motor.IsOnLedge ? "Ankle sweep" : "Flying kick";
 
     public override PadLayer[] Sheet { get; } =
@@ -68,6 +77,7 @@ public class MonkKit : ClassKit
         PadLayer.Of("", "In combat", (PadSlot.X, "Left hand"), (PadSlot.Y, "Right hand"), (PadSlot.B, "Front kick. Forward: push kick. Back: sweep. Sideways: cartwheel kick"), (PadSlot.RB, "Slip toward the stick"),
             (PadSlot.LT, "Parry"), (PadSlot.RT, "Power (hold). In a parkour move: kick"), (PadSlot.LB, "Iron stance or flow stance")),
         PadLayer.Of("!", "after a slip or a parry", (PadSlot.X, "Elbow"), (PadSlot.Y, "Knee"), (PadSlot.B, "Palm")),
+        PadLayer.Of("Now", "when it comes up", (PadSlot.LB, "In a wall run: springing kick. Just parried: palm")),
     ];
     public override string SheetNote => $"Hold RT and press {PadLayout.Name(PadSlot.Y, true)} on someone staggered for the finisher.";
 
@@ -156,6 +166,7 @@ public class MonkKit : ClassKit
         if (!Self.Spend(SlipCost)) return false;
         Striker.Cancel();
         Self.Guarding = false;
+        Host.JustDodged();
         Self.Invulnerable = Mathf.Max(Self.Invulnerable, untouchable);
         _slipping = untouchable + 0.02f;
         Cool("slip", wait);

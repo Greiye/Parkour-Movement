@@ -32,7 +32,7 @@ public static class MoveList
         new("Obstacles", "Ledge grab", Maneuver.LedgeGrab, "{jump} at a higher ledge. Sideways shimmies, {jump} climbs, {slide} drops. The ring shows your grip"),
         new("Obstacles", "Drop to hang", Maneuver.LedgeGrab, "{slide} just before running off an edge"),
         new("Obstacles", "Cat leap", Maneuver.CatLeap, "{jump} while running at a gap too wide to clear. The hands catch the far edge"),
-        new("Obstacles", "Zip line", Maneuver.ZipLine, "{jump} at the cable. {jump} leaps off, {slide} lets go"),
+        new("Obstacles", "Zip line", Maneuver.ZipLine, "{jump} at the cable, then climb along it. {slide} slides down, {slide} again lets go, {jump} leaps off"),
         new("Obstacles", "Pipe hang", Maneuver.BarSwing, "{jump} at a pipe along its length. {jump} climbs on top, {slide} on top swings under"),
         new("Obstacles", "Squeeze", null, "Walk into a narrow gap", Set: MoveSet.Parkour),
         new("Obstacles", "Ledge jump", Maneuver.LedgeJump, "{jump} with left or right while hanging, or up to a ledge above"),

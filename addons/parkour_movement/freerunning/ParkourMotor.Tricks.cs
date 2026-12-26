@@ -8,6 +8,7 @@ public partial class ParkourMotor
     [ExportGroup("Gymnastics")]
     [Export] public bool FlipShapes { get; set; } = true;           // holding the button straightens a flip; sideways adds a twist
     public bool FlipHeld { get; set; }                              // set by a host that has the flip on a button of its own
+    public bool TuckHeld { get; set; }                              // likewise: a side aerial balled up, or straightened if it already is
     [Export] public float LayoutHold { get; set; } = 0.14f;         // seconds held before it counts
     [Export] public bool VaultSprings { get; set; } = true;         // handsprings over low obstacles, and flips pushed off a kong vault
     [Export] public float KongSpringUp { get; set; } = 3.6f;

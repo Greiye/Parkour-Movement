@@ -133,7 +133,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Fighter | 9 | 130 | Climbs, vaults, rolls, runs up walls | Guards, three skills with cooldowns |
 | Duelist | 11 | 100 | Everything | The sword is the class. A cut stopped with the blade opens a riposte, two beats take the weapon |
 | Rogue | 12 | 85 | Wall-runs, cat leaps, air dash | Alternate X and Y for up to +40%; double damage from behind; knives stick in walls and can be climbed |
-| Ranger | 11 | 95 | Everything | Arrows that stick in walls as climbing holds and zip lines anyone can use |
+| Ranger | 11 | 95 | Everything | Arrows that stick in walls as climbing holds, and lines anyone can climb or slide down |
 | Monk | 13 | 100 | Everything | Slips and parries open elbow, knee and palm; strikes in every move; floors, never kills |
 | Boxer | 10 | 100 | Everything | A Monk with hands only: slips, counters, a loaded punch. Jab, cross, hook and uppercut from a real boxer. Body shots, rolls, feints and a clinch, below |
 | Karate | 11 | 100 | Everything | Few blows, each with the whole body: a lunge punch that closes the distance, three kicks, and a block that opens one very hard reverse punch. Real katas behind the moves |
@@ -256,8 +256,14 @@ Every fighter's `Combatant.Wounds` keeps the health of the head, torso, arms and
 - **Off:** `Wounds.Enabled = false` leaves the single health bar. Joint locks still break limbs then, and those hang limp; blows no longer break any. It is a switch in the demo's pause menu.
 - **Harsher or milder:** `Wounds.Rules` has the damage to heads and limbs, toughness, bleeding, breaks, how much wounds hold you back, and healing. The demo has a slider for each under **Body parts**.
 
+## The Ranger's line
+A line arrow leaves its near end in the Ranger's hand. A ring shows just where on the floor or a wall it would be tied, within 2.2 m, and how the line would run from there: green when it would hold, red with the reason when it wouldn't (out of reach, too short, too far, something in the way, something that moves). RT ties it there, and LT lets it go and gives the arrow back. Rolling, being hit or walking out of its 20 m drops it.
+
+## Leaning over a ledge
+Aim a pistol, bow or spell more than 50° down with an edge within 0.6 m ahead and the upper body leans out over it, up to 35°, hips forward and feet staying put, so the shot clears the edge. `ClassController.LeansOut` turns it off, and `LeaningOut` says how far it is.
+
 ## Called shots
-With a target locked, a small push of the right stick, or 40 pixels of mouse, moves the aim to the next part of them that way and it stays there: up from the torso is the head, aside an arm, down a leg. A full push aside still changes target. Blows, shots, grabs and sword swings go for that part, and `PartGlow` lights it. With no lock, the crosshair picks it. While LT steers the sword, the stick is the blade's.
+With a target locked, a small push of the right stick, or 40 pixels of mouse, moves the aim to the next part of them that way and it stays there: up from the torso is the head, aside an arm, down a leg. A full push aside changes target, and the part called stays called. Blows, shots, grabs and sword swings go for that part, and `PartGlow` lights it. The pad rumbles more the nearer the push is to changing target, and the view swings over to the next one in 0.22 s, easing in and out. With no lock, the crosshair picks it. While LT steers the sword, the stick is the blade's.
 
 - **In your own game:** `ClassController.Called` is the part picked and `PartCalled` says when it changes. Send mouse movement to `CallBy` while `Calling`, and keep the camera still. `CalledShots = false` turns it off.
 - **Slips:** a kit's `Lean` bends the body through `SlipBody`. While that takes the head off the line (`Combatant.HeadOffLine`), blows and shots at the head go past it.
@@ -440,6 +446,39 @@ Kits write their strikes quick. `CombatTempo.Apply` makes them slower as `Strike
 - Blows timed by a flight or a step (`Strike.Timed`, which `Moving` implies) are left alone.
 - Count the time between blows with `InTempo(dt)`, so that strings are as easy to keep up at any weight.
 
+## The context button
+
+LB does something of its own when there is something to do, and the pad on screen says what. Otherwise it is the class's button as before.
+In order: finish or spare someone who is off balance, the class's own move, kick the furniture in front of you while locked on.
+
+| Class | When | LB |
+|---|---|---|
+| Fighter | A blow just stopped / someone down | Riposte / stomp |
+| Boxer | Just dodged / someone against a wall | Counter hook / body flurry |
+| Monk | Wall run / just parried | Springing kick / palm |
+| Taekwondo | Wall run / just stepped | Spinning heel / back kick |
+| Brawler | Someone against a wall / in a slide | Head slam / leg grab |
+| Grappler | Someone behind you / someone down | Standing switch / take the back |
+| Duelist | Just parried an armed foe / someone down | Disarm / point at the throat, and they give up |
+| Gymnast | Side aerial / on a bar | Tuck (hold) / flyaway kick |
+| Ranger | On a line / just rolled | One-handed shot / snap shot |
+| Rogue | Someone behind you / on a ledge | Reverse stab / pull them down |
+
+A kit adds its own in `ClassKit.ContextFor(Situation, foe)`. A mix asks its front class first. `tests/context_test.tscn` covers it.
+
+## Balance, and the end of a fight
+
+An enemy that loses its balance reels for 2.5 s. Tap LB to finish it: the head into a wall behind it, off a drop, a stool or bottle over the head, a stomp on
+the floor, or the class's own blow (`ClassKit.FinishingBlow`). Hold LB for 0.35 s and it gives up and stays out of it for a minute. Neither gives health or stamina.
+
+- **Tough** enemies (`Combatant.Tough`: Shieldbearer, Swordsman, Heavy and the tavern's landlord) can't be killed by ordinary blows. One that would have done it breaks their balance instead.
+- **Blocking** costs 60% of a blow's poise, and none grows back while the guard is up. At nothing the guard breaks. After 2 s without being hit, balance comes back at 12 a second.
+- **Pushed** into someone else, both lose 35 poise, and hard enough both go down.
+- **Kicked** furniture takes the legs. Heavy pieces only slide.
+- A **feint** costs 8 stamina.
+
+`tests/strategy_test.tscn` covers this and the kinds of enemy. With `-- --part=2` it stages 160 fights and prints how often each approach wins, for balancing.
+
 ## Dodges
 
 `DodgeRules` has the metres and seconds of each, the same at any agility: a combat roll 1.9 m in 0.75 s, a slip 0.6 m, a step 0.9 to 1 m, the Rogue's dash 1.6 m. Landing rolls are as they were.
@@ -485,6 +524,12 @@ To keep a kit mixable, ask `Pressed`, `Held` and `JustPressed` with its own acti
 
 `tests/mix_test.tscn` plays mixes (`-- --part=fuzz --seed=N` mashes random ones), and `-- --mixed` runs `class_test`, `all_classes_test`, `grappling_test`, `jiu_jitsu_test`, `duelist_test`, `stick_fighter_test` and `no_enemy_test` on classes whose skills have changed buttons.
 
+## Training dummies
+In debug mode a labelled row stands ready: someone still, a guard high, low and aside, a swordsman who only attacks, one who only guards, a hammer, a staff, sticks, a shield, a pistol, and classes that fight back. **Enemies** in the pause menu picks one to have to yourself, how eager they are, and whether the swordsmen parry. `tests/training_test.tscn` covers them.
+
+- **Reading a blow:** a swordsman sees which side a cut comes from 60% of the time (`SwordDrill.Reads`), and 15% when it was feinted from another (`Fooled`). Otherwise the guard goes to the wrong side.
+- **Sway:** a held weapon is never quite still: about 1 cm, more when heavy or its owner is tired (`HandSway`).
+
 ## Enemies with classes
 
 `enemies/` lets a class run without a player. Give a `ClassController` a `Pad = new VirtualPad()` and it reads that instead of `Input`, so
@@ -494,6 +539,15 @@ attacks, blocks, dodges, searches and goes home. Each frame call `Brain.Tick(dt)
 
 - `EnemyPlaybook` has one entry per class: how far off it stands and its attacks as buttons, such as `"X X Y"` or `"LT*0.9 LT+RT"`. A new class without one fights as the Generalist does.
 - `EnemyTuning` has every switch and slider, and changes count at once.
+- `EnemyType.All` has the kinds that need a plan: a class with other numbers and habits. Give `ClassEnemy.Kind` its name. All the numbers are in that list.
+
+  | Kind | Class | Strong against | Weak to |
+  |---|---|---|---|
+  | Shieldbearer | Shieldbearer | Blows from the front | A kick at the shield, the flank |
+  | Swordsman | Duelist | The same cut again | A feint, a new angle each time |
+  | Heavy | Brawler | Blows to the body | The legs |
+  | Archer | Ranger | Anyone in the open. Runs from anyone slower | Cover, closing in fast |
+- Any enemy is likelier to stop the third of the same blow in a row, and more so each time. *Learn blows you repeat* switches it off, *Tough ones only fall off balance* the toughness.
 - `EnemyMind` joins on the reusable AI base in [`addons/agent_ai`](../agent_ai/README.md), which this addon needs. Its numbers are at the top of the file. Switch it off with `EnemyTuning.Mind`, or one part of it with `Squad.Mind.Group.Switches`:
   - **Senses:** running can be heard from 9 m, through walls and from behind. They turn and go to look, but only sight or a blow makes them attack. Rangers and Gunslingers see better, Rogues and Trappers hear better.
   - **Wary:** for 12 seconds after a fight they notice sooner.

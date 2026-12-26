@@ -91,8 +91,10 @@ public partial class AllClassesTest : Node
         await Press("shared_lock", 5);
         await Press("ranger_arrow", 5);
         await Press("ranger_loose", 45);
+        await Look(-0.95f);
+        await Press("ranger_loose", 5);
         var line = _player.GetParent().GetChildren().OfType<ZipLine>().LastOrDefault();
-        Check("Line arrow strings a zip line", kit.Nocked == RangerKit.Arrow.Line && line != null && line.High.Y - line.Low.Y > 1.5f, line == null ? "none" : $"{line.High} to {line.Low}");
+        Check("Line arrow, tied at the feet, strings a line", kit.Nocked == RangerKit.Arrow.Line && line != null && line.High.Y - line.Low.Y > 1.5f, line == null ? "none" : $"{line.High} to {line.Low}");
         if (line != null)
         {
             Classes.StandDown();

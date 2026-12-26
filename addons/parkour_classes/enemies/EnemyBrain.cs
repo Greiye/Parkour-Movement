@@ -18,6 +18,9 @@ public sealed partial class EnemyBrain
     public bool HasTurn { get; internal set; }          // one of those who may attack now. The squad hands these out
     public Combatant Self => _host.Self;
     public string Kind => _host.Kit.Definition.Name;
+    public EnemyType Type { get; init; }                // null for one who is only its class
+    private readonly Repeats _repeats = new();
+    private bool _again, _fleeing;
     public string Said => Mind?.Said(this) ?? "";       // out loud, for the screen
 
     private readonly ClassController _host;
@@ -199,18 +202,30 @@ public sealed partial class EnemyBrain
     private void Watch(float dt)
     {
         bool coming = Foe.BlowIn > 0f && ToFoe.Length() < 3.4f && Foe.Facing.Dot(-ToFoe.Normalized()) > 0.5f;
-        if (coming && !_blowSeen) { _blows++; _known = Mind?.Reads(this, Foe) ?? 1f; if (_react < 0f) _react = Tuning.Reaction; }
+        if (coming && !_blowSeen) { _blows++; _known = Mind?.Reads(this, Foe) ?? 1f; _again = _repeats.See(Foe, EnemyMind.BlowOf(Foe), _clock); if (_react < 0f) _react = Tuning.Reaction; }
         _blowSeen = coming;
         if ((_calm += dt) > 2f) (_calm, _blows) = (0f, 0);
         if (_react < 0f || (_react -= dt) > 0f) return;
         _react = -1f;
         if (_stepping) { _stepping = false; if (Able && coming && _host.CanDodge) Step(); return; }
-        if (!Able || Lame || _guard > 0f || GD.Randf() > Tuning.BlockChance * Mathf.Max(_known, _blows >= 3 ? 1.6f : 1f)) return;
+        if (!Able || Lame || _guard > 0f || Self.Fooled > 0f || GD.Randf() > ChanceToStop) return;
         bool dodge = Tuning.Dodge && _book.Dodge != null && _host.CanDodge && (!Tuning.Block || _book.Guard == null || GD.Randf() < 0.35f);
         // Only just before it lands: any sooner and the step is over by then
         if (dodge && Foe.BlowIn > StepAhead) (_stepping, _react) = (true, Foe.BlowIn - StepAhead);
         else if (dodge) Step();
         else if (Tuning.Block && _book.Guard != null && _host.CanAct) { _hands.Play(_book.Guard); _guard = _book.Guard.Contains('*') ? 0.7f : 0.2f; }
+    }
+
+    private float ChanceToStop
+    {
+        get
+        {
+            if (Tuning.BlockChance <= 0f) return 0f;
+            if (Type is { Close: > 0f } archer && Far(Foe) < archer.Close) return 0f;
+            float chance = (Type == null ? null : _again ? Type.Stops : Type.StopsNew ?? Type.Stops) ?? Tuning.BlockChance * Mathf.Max(_known, _blows >= 3 ? 1.6f : 1f);
+            float more = Tuning.LearnRepeats ? _repeats.Extra(Foe, _clock) : 0f;
+            return more > 0f ? Mathf.Max(chance, Mathf.Min(chance + more, Repeats.Most)) : chance;
+        }
     }
 
     private void Step()
@@ -278,12 +293,20 @@ public sealed partial class EnemyBrain
             Run = far > _next.To + 2f;
             return;
         }
+        // An archer turns and runs for it. Only someone faster keeps up
+        if (Type is { Close: > 0f } && _next.From > Type.Close && far < _next.From + (_fleeing ? 2f : 0f) && Tuning.Chase)
+        {
+            (Doing, _fleeing, Run, Wish, Face) = ("running for it", true, true, -ToFoe.Normalized(), -ToFoe);
+            return;
+        }
+        _fleeing = false;
         if (far < _next.From) { Doing = "backing off"; Wish = -ToFoe.Normalized() * 0.8f; return; }
         Doing = "lining up";
         if (!_host.CanAct || (Self.Facing.AngleTo(ToFoe) > 0.3f && !_next.Prop)) return;
         if (_book.KeepsAway && _next.To > 3f && !_host.Striker.CanSee(Foe)) { Wish = Sideways(); return; }
         _used[_next] = _clock;
         _hands.Play(_next.Buttons);
+        _squad.Began(this);
         _tryFor = 0f;               // something else next time
         _rest = Tuning.Rest;       // runs while it attacks, so a long string is followed by a short rest
     }
@@ -331,6 +354,9 @@ public sealed partial class EnemyBrain
         else if (far < stand - 0.6f) Wish = (-ToFoe.Normalized() + Sideways() * 0.5f).Normalized() * (_book.KeepsAway && far < 3f ? 1f : 0.75f);
         else Wish = Sideways() * 0.55f;
     }
+
+    // Someone else has begun on the same foe. When to join in is its own business: now and then almost at once, mostly not
+    internal void SeeBegin() { if (!_hands.Playing) _rest = Mathf.Max(_rest, (float)GD.RandRange(0.3, 2.5)); }
 
     private Vector3 Sideways() => ToFoe.Normalized().Rotated(Vector3.Up, Mathf.Pi * 0.5f) * _side * _turn;
 
@@ -459,6 +485,11 @@ public sealed class EnemySquad(EnemyTuning tuning)
         if (Spares?.Invoke(foe) == true) return false;
         if (Leader == null) return true;
         return foe.Yielded <= 0f && (foe.HeldBy == null || foe.HeldBy != Leader) && (Orders.StartFights || foe.Health < foe.MaxHealth || foe.BlowIn > 0f || Met.Contains(foe));
+    }
+
+    public void Began(EnemyBrain one)
+    {
+        if (Tuning.TakeTurns) foreach (var mate in Brains) if (mate != one && mate.HasTurn && mate.Foe == one.Foe) mate.SeeBegin();
     }
 
     private const float Call = 9f, Holding = 1.5f, Longest = 5f;    // metres heard, metres nearer that someone else must be, seconds one keeps the turn

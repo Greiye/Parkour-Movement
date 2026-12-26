@@ -17,6 +17,7 @@ public partial class StepFeet : Node
     [Export] public float FitRange { get; set; } = 0.4f;        // the most a foot is raised or lowered, metres
 
     public float HipDrop { get; private set; }  // lower the model by this, so the lower foot can reach
+    public Vector3 Ahead { get; set; }          // and moved it, in the body's space, while the feet stay
     public float Dropped { get; set; }          // how far the host has lowered the model altogether, landings included
 
     [Export] public bool LockFeet { get; set; } = true;         // a foot that is down stays put until it lifts
@@ -122,7 +123,7 @@ public partial class StepFeet : Node
     private HandIK.Hand Fitted(HandIK.Hand foot, float fit, Quaternion tilt)
     {
         if (!Motor.Body.IsOnFloor()) return foot;
-        foot.Shift += Vector3.Up * (fit + Dropped);
+        foot.Shift += Vector3.Up * (fit + Dropped) - Motor.Body.GlobalBasis * Ahead;
         foot.Tilt = tilt.IsEqualApprox(Quaternion.Identity) ? null : tilt;
         return foot;
     }
