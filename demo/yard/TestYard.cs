@@ -9,7 +9,7 @@ using Godot;
 //   aim + attack     secondary: dial -1 / put down or push / close the page / reset depth
 //
 // Sandbox rule (locked decision 4): entering snapshots the real stats; leaving restores them and
-// lifts the stamina cap. Idle cost is one distance check per frame; stations only tick while the
+// lifts the stamina cap. Idle cost is one bounds check per frame; stations only tick while the
 // player is inside the yard.
 public partial class TestYard : Node3D
 {
@@ -18,8 +18,12 @@ public partial class TestYard : Node3D
     // South of the hall, clear of the existing course (which ends around z = 36).
     public static readonly Vector3 Origin = new(-24f, 0f, 54f);
 
-    private const float EnterRange = 35f;
-    private const float LeaveRange = 40f;
+    // The yard slab (local): x -30..30, z -6..16. Entry is by slab, not by distance from the
+    // origin: a 35 m circle reached into the course (z = 25), snapshotting stats there and
+    // restoring them over whatever the player had since become on the way out.
+    private const float SlabHalfWidth = 30f;
+    private const float SlabNear = -6f, SlabFar = 16f;
+    private const float LeaveMargin = 3f;
     private const float Reach = 2.6f;
 
     private StatDial _dial;
@@ -108,13 +112,15 @@ public partial class TestYard : Node3D
     public override void _Process(double delta)
     {
         if (Player == null) return;
-        float distance = Player.GlobalPosition.DistanceTo(GlobalPosition);
+        Vector3 at = ToLocal(Player.GlobalPosition);
+        float margin = _active ? LeaveMargin : 0f;
+        bool inside = Mathf.Abs(at.X) <= SlabHalfWidth + margin && at.Z >= SlabNear - margin && at.Z <= SlabFar + margin;
         if (!_active)
         {
-            if (distance > EnterRange) return;   // idle: this distance check is the whole cost
+            if (!inside) return;   // idle: this bounds check is the whole cost
             Enter();
         }
-        else if (distance > LeaveRange)
+        else if (!inside)
         {
             Leave();
             return;

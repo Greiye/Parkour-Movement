@@ -2629,6 +2629,7 @@ public partial class ParkourSmokeTest : Node
     {
         var motor = _player.Motor;
         var meter = _player.GetNode<GripMeter>("GripMeter");
+        _player.MetersOnScreen = true;   // meters are off by default now; this check is about the meter itself
         motor.LimitedGrip = motor.AttemptBeyondSkill = true;
         async Task<float> HangFor(int rating, float most)
         {
@@ -2656,6 +2657,7 @@ public partial class ParkourSmokeTest : Node
         Check("Grip runs out on a pole too", on && !motor.IsOnPole, "falls off");
         await Place(new Vector3(20f, 0.05f, 20f), 8);
         motor.LimitedGrip = motor.AttemptBeyondSkill = false;
+        _player.MetersOnScreen = false;
     }
 
     private async Task<(float x, float y, float slowest, int steps)> RunLane(int rating, Vector3 from, float toX)
