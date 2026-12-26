@@ -58,6 +58,8 @@ public partial class DemoPlayer : CharacterBody3D
     private const float HoldToReset = 0.6f;
     private float _backHeld = -1f;      // seconds, below zero when it isn't
     private bool _usingPad;
+    public bool UsingPad => _usingPad;
+    public CarrySlots Carried { get; private set; }
     private Label _help;
     private float _spawnYaw;
     private Vector3 _push;      // knockback in the velocity since last frame
@@ -87,6 +89,8 @@ public partial class DemoPlayer : CharacterBody3D
         SetUpClasses();
         SetUpMode();
         Hud.GetParent().AddChild(ModeLight = new ModeLight { Player = this });
+        Hud.GetParent().AddChild(Wheel = new WeaponWheel());
+        AddChild(Carried = new CarrySlots { Weapons = Weapons });
         Input.MouseMode = Input.MouseModeEnum.Captured;
         // Skinned mesh AABBs ignore the skeleton's scale, so size from the known model height
         Visual.Scale = Vector3.One * (VisualHeight / ModelHeight);
@@ -520,8 +524,8 @@ public partial class DemoPlayer : CharacterBody3D
             if (Classes.TakesLook) { Classes.Kit.Swept(m.Relative); return; }
             if (Classes.Steering) { Classes.SteerBy(m.Relative); return; }
             if (Classes.Calling) { Classes.CallBy(m.Relative); return; }
-            if (!Motor.IsWallJumping && !Classes.FacesTarget) RotateY(-m.Relative.X * MouseSensitivity);
-            Camera.AddPitch(-m.Relative.Y * MouseSensitivity);
+            if (!Motor.IsWallJumping && !Classes.FacesTarget) RotateY(-m.Relative.X * MouseSensitivity * (Weapons.IsAiming ? AimLookSpeed : 1f));
+            Camera.AddPitch(-m.Relative.Y * MouseSensitivity * (Weapons.IsAiming ? AimLookSpeed : 1f));
         }
         if (e is InputEventJoypadButton || e is InputEventJoypadMotion { AxisValue: > 0.3f or < -0.3f }) _usingPad = true;
         else if (e is InputEventKey or InputEventMouseButton) _usingPad = false;
@@ -570,6 +574,8 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.MustCrawl = Classes.Self.Crawling;
         HoldMode();
         ReadReload(dt);
+        ReadWheel(dt);
+        Carried.Shown = Classes.Kit == null;
         KeepHold();
         if (Classes.FlickPull > 0f && HitImpact.Rules.Rumble > 0f) foreach (int pad in Input.GetConnectedJoypads()) Input.StartJoyVibration(pad, Classes.FlickPull * HitImpact.Rules.Rumble, 0f, 0.05f);
         Music.Threatened = _foes.Exists(foe => foe.Combatant.IsAlive && foe.Brain.Fighting);
@@ -635,8 +641,9 @@ public partial class DemoPlayer : CharacterBody3D
 
     private void Look(float dt)
     {
-        Vector2 stick = Classes.TakesLook || Classes.Steering ? Vector2.Zero : Classes.LookStick;     // the class or the blade has it
+        Vector2 stick = Classes.TakesLook || Classes.Steering || Wheel.IsOpen ? Vector2.Zero : Classes.LookStick;     // the class or the blade has it
         stick *= stick.Length(); // finer control near the centre
+        stick *= AimLook(_usingPad);
         if (Classes.FacesTarget)
         {
             Vector3 aim = Classes.Aim;
@@ -754,7 +761,7 @@ public partial class DemoPlayer : CharacterBody3D
         string walk = string.Join(", ", new[] { "forward", "left", "backward", "right" }.Select(a => MoveList.ButtonFor(a, false)));
         string camera = !ButtonMap.Of("reset", _usingPad).Any(e => e.IsAction("camera_view")) ? "{camera_view} camera, {reset} start over" : "{camera_view} camera, hold it to start over";
         return MoveList.Fill(_usingPad
-            ? $"{{weapon_next}} weapon or sword, {{slowmo}} slow motion\n{{heal}} health kit, {{capture_record}} record\n{camera}, {{pause}} pause, moves and test stations"
+            ? $"{{weapon_next}} weapon or sword, hold for the wheel, {{slowmo}} slow motion\n{{heal}} health kit, {{capture_record}} record\n{camera}, {{pause}} pause, moves and test stations"
             : (Classes.Kit == null ? $"{(walk.Length == 10 ? walk.Replace(", ", "") : walk)} move, {{walk}} walk, {{prone}} prone, {{pistol}} pistol, {{knife}} knife, {{hammer}} hammer, {{heal}} health kit, {{slowmo}} slow motion, {{agility_down}} / {{agility_up}} agility\n" : "{shared_sword} sword or the class's own weapons\n")
                 + $"{camera}, {{pause}} pause, moves and test stations\n{{capture_photo}} photo, {{capture_record}} record, {{capture_hide}} hide this", _usingPad);
     }

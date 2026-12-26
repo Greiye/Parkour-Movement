@@ -127,7 +127,7 @@ The demo names gamepad buttons as on an Xbox pad: A at the bottom, B on the righ
 | Turn face up or face down while prone | E | Left |
 | Ragdoll while held, recover on release | G | LB |
 | Move one limb while limp or limb climbing: left hand, right hand, left leg, right leg | Left mouse, right mouse, Q, E | LT, RT, left, right |
-| Pistol / knife / hammer (again to put away) | 1 / 2 / 3 | D-pad right cycles, taken weapons too |
+| Pistol / knife / hammer (again to put away) | 1 / 2 / 3 | D-pad right cycles, taken weapons too. Hold it for a wheel: the right stick picks, letting go draws |
 | With a class: its own weapons or the sword | 4 | D-pad right |
 | Attack / aim | Left / right mouse | RT / LT |
 | Slow motion on and off | X | D-pad left |
@@ -142,6 +142,8 @@ The demo names gamepad buttons as on an Xbox pad: A at the bottom, B on the righ
 
 In a fight with a class, or while aiming, nobody jumps: the bottom button ducks, and at a run the top one is a leaping attack for the Monk, Karate, Taekwondo, Boxer, Brawler, Stick Fighter and Staff Fighter. Put the weapons away to climb.
 
+Looking is slower while aiming (60%). On a gamepad the stick slows by another 40% within 2.5° of an enemy in sight and follows a quarter of their movement; it never snaps or fires. All of it is under Combat in the pause menu. Weapons not in hand are worn: pistol and knife on the hips, hammer on the back (`CarrySlots`).
+
 Wall runs start on their own: jump alongside a wall while holding forward, then Space to leap off. The on-screen readout shows the current rating, unlocked maneuvers and the last maneuver fired.
 
 KORI (`demo/models/kori.glb`) is animated with CC0 clips from Mesh2Motion (see `demo/models/CREDITS.md`). The enemies are `soldier.glb`, which has the same skeleton and clips: KORI is built on it. `demo/SoldierAnimator.cs` shows how to drive clips from the motor's events. `tools/retarget.py` bakes more clips onto any Mixamo-rigged GLB.
@@ -150,12 +152,14 @@ KORI (`demo/models/kori.glb`) is animated with CC0 clips from Mesh2Motion (see `
 **New random course** in the pause menu puts every obstacle once, in random order, on one long track beside the map, at the agility you have. The same seed gives the same order (`RandomCourse.Go(seed)`). Backspace returns to its start.
 
 ## Start menu
-`demo/StartMenu.cs` lists the modules: tavern campaign, parkour course, climbing wall, weapons range, class arena (with the class picked beside it), sword yard, random course, building yard and weapon crafting. Mouse, arrow keys and Enter, or a gamepad. **Main menu** in the pause menu comes back to it, and Esc or Start does at the crafting bench. What your hands have learned about each weapon carries over from one module to the next.
+`demo/StartMenu.cs` lists the modules: a tutorial of eight short lessons, tavern campaign, parkour course, climbing wall, weapons range, class arena (with the class picked beside it), sword yard, random course, building yard and weapon crafting. Mouse, arrow keys and Enter, or a gamepad. **Main menu** in the pause menu comes back to it, and Esc or Start does at the crafting bench. What your hands have learned about each weapon carries over from one module to the next.
 
-`-- --module=<id>` skips it (`campaign`, `parkour`, `climbing`, `weapons`, `arena`, `random`, `buildings`, `crafting`), and so does `-- --building=<path>`. To add a module, add a line to `StartMenu.Modules` and a picture named after its id to `demo/menu/`.
+`-- --module=<id>` skips it (`tutorial`, `campaign`, `parkour`, `climbing`, `weapons`, `arena`, `random`, `buildings`, `crafting`), and so does `-- --building=<path>`. To add a module, add a line to `StartMenu.Modules` and a picture named after its id to `demo/menu/`.
 
 ## Pause menu
 The panel at the bottom right shows what each button does at that moment, with a class or without.
+
+**Training map** shows the grounds from above with every station: pick one with the stick or the mouse to go there.
 
 The options are in groups on the left: Movement, Combat, Body parts, Hit impact, Enemies, Allies, Props, Gunslinger, Stats, Camera and screen, Sound and Practice. The group you stand on shows on the right. Right or the bottom button goes into it, the right button goes back, and LB and RB (Page Up and Page Down) turn to the next group. To add an option, add a line to its group in `AddOptions` in `demo/PauseMenu.cs`: `Toggle(combat, "Parry", () => x.Parry, on => x.Parry = on);`, or `Slide` or `Choice` for a slider or a list.
 

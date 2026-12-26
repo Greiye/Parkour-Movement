@@ -204,7 +204,9 @@ public partial class ParkourWeapons : Node3D
         Draw(item.Slot);
     }
 
-    private void DrawNext()
+    public bool HostStepsThrough { get; set; }      // the host reads the next-weapon button and calls DrawNext itself
+
+    public void DrawNext()
     {
         int next = Items.FindIndex(Items.IndexOf(Item) + 1, i => i.Slot != Weapon.Knife || i.Count > 0);
         if (next < 0) Draw(Weapon.None); else Draw(Items[next]);
@@ -273,7 +275,7 @@ public partial class ParkourWeapons : Node3D
         if (Pressed(PistolAction)) Draw(Current == Weapon.Pistol ? Weapon.None : Weapon.Pistol);
         if (Pressed(KnifeAction)) Draw(Current == Weapon.Knife ? Weapon.None : Weapon.Knife);
         if (Pressed(HammerAction)) Draw(Current == Weapon.Hammer ? Weapon.None : Weapon.Hammer);
-        if (Pressed(NextAction)) DrawNext();
+        if (!HostStepsThrough && Pressed(NextAction)) DrawNext();
 
         FindAim();
         float wanted = WantedSpread();

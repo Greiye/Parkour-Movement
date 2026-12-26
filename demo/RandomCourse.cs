@@ -119,7 +119,7 @@ public partial class RandomCourse : Node3D
         PixelSize = 0.005f, FontSize = 40, OutlineSize = 12, VisibilityRangeBegin = 2f, VisibilityRangeEnd = 30f,
     };
 
-    private static Aabb Bounds(Node3D node)
+    internal static Aabb Bounds(Node3D node)
     {
         static Aabb Centred(Vector3 size) => new(size * -0.5f, size);
         switch (node)
