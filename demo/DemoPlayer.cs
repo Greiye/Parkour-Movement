@@ -704,7 +704,7 @@ public partial class DemoPlayer : CharacterBody3D
         Respawn();
     }
 
-    private void Respawn()
+    public void Respawn()
     {
         GlobalPosition = _spawn;
         Velocity = Vector3.Zero;

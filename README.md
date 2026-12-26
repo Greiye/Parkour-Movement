@@ -148,6 +148,18 @@ Wall runs start on their own: jump alongside a wall while holding forward, then 
 
 KORI (`demo/models/kori.glb`) is animated with CC0 clips from Mesh2Motion (see `demo/models/CREDITS.md`). The enemies are `soldier.glb`, which has the same skeleton and clips: KORI is built on it. `demo/SoldierAnimator.cs` shows how to drive clips from the motor's events. `tools/retarget.py` bakes more clips onto any Mixamo-rigged GLB.
 
+## Timed trials
+**Timed trials** in the pause menu: four runs over the test course (`demo/Trial.cs`), each at its own agility, with checkpoints in order. The clock starts at the first step and runs on through falls; starting over goes back to the last checkpoint. Best times are kept in `user://trials.cfg`. A run does not count with a class, magic moves or another agility.
+
+| Trial | Agility | Gold | Silver | Bronze |
+|---|---|---|---|---|
+| Rooftop line | 12 | 23 s | 30 s | 42 s |
+| No-floor climb (the floor sends you back) | 14 | 17 s | 22 s | 32 s |
+| Wall-run chain | 16 | 17 s | 23 s | 33 s |
+| Full gauntlet | 18 | 56 s | 72 s | 105 s |
+
+The times are first guesses, set in `Trial.All`. `tests/trial_test.tscn` has a bot finish all four (parts 1 to 4) and checks the rules (part 5).
+
 ## Random course
 **New random course** in the pause menu puts every obstacle once, in random order, on one long track beside the map, at the agility you have. The same seed gives the same order (`RandomCourse.Go(seed)`). Backspace returns to its start.
 
