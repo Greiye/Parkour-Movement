@@ -554,6 +554,12 @@ godot --headless --path . --export-release "Windows Desktop" build/windows/Parko
 ```
 The preset (`export_presets.cfg`) is x86_64 with the PCK embedded, so testers get one `.exe` (plus the .NET runtime files Godot puts beside it — zip the whole `build/windows` folder). `*.json` is in the include filter so `.building.json` files ship. The version shown in the start menu Credits comes from `application/config/version` in `project.godot`; bump it and the preset's file/product version together per release.
 
+## Performance profile
+```
+godot --headless --fixed-fps 60 --path . res://tests/perf_test.tscn
+```
+Times where frame time goes: an empty scene, the idle player, a scripted parkour run, 8 fighting enemies, 4 allies with 4 enemies, a tavern campaign wave, the weapon-crafting core, and building parse/load. Each scenario warms up, then prints one `PERF` line with average/p95/max wall-clock ms per frame, managed allocation per frame, GC collections, and node/object counts. `-- --frames=1200` times more frames; `-- --only=enemies,crafting` runs a subset. Headless measures no rendering, and `--fixed-fps` makes delta artificial, so compare scenarios and branches on the same machine rather than trusting the absolute ms.
+
 ## Install
 Copy `addons/parkour_movement/` (and `addons/parkour_weapons/` if wanted) into your Godot C# project, or add this repo as a git submodule at that path. The `.csproj` in this repo exists only to build-check the module.
 
