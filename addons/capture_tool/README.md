@@ -21,13 +21,15 @@ clips, HUD hiding, state tags in filenames. Graph rules:
 
 ## Test
 
-No dedicated suite yet — exercised through the demo and
-`tests/menu_test.tscn`. A capture change needs a manual check: take a
-photo and a clip in the demo and verify the files land and open. Adding
-`tests/capture_test.tscn` is welcome; name it here when it exists.
+`tests/capture_test.tscn` covers headless-testable behavior: node
+defaults, input-action binding, HUD hide/restore, output folder,
+headless photo/record refusal, and `AviWriter` file bytes (RIFF/MJPG/
+index patching). Still manual (needs a display): actual photo/clip
+pixels, ffmpeg mp4 conversion, `Saved` on a real save — take a photo
+and a clip in the demo and verify the files land and open.
 
 ```sh
-godot --headless --fixed-fps 60 --path . res://tests/menu_test.tscn
+godot --headless --fixed-fps 60 --path . res://tests/capture_test.tscn
 ```
 
 ## Changing this module
