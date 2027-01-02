@@ -1,7 +1,8 @@
 shader_type spatial;
-// Carved floor disc (rings, spokes, glyph wheels) cut into the block texture.
-uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D moss_tex : source_color, filter_linear_mipmap, repeat_enable;
+// Carved floor disc (rings, spokes, glyph wheels) cut into the blocks, in pixels of 5 cm
+#include "res://demo/textures/pixel_ground.gdshaderinc"
+#include "moss.gdshaderinc"
+uniform sampler2D picture : source_color, filter_nearest_mipmap, repeat_enable;
 varying vec2 at;
 void vertex() { at = VERTEX.xz; }
 float line(float d, float w) { return 1.0 - smoothstep(w, w + 0.035, abs(d)); }
@@ -26,13 +27,12 @@ float carve(vec2 p) {
 	return g;
 }
 void fragment() {
-	float e = 0.03, g = carve(at);
-	vec2 d = vec2(carve(at + vec2(e, 0.0)) - g, carve(at + vec2(0.0, e)) - g);
-	vec3 col = texture(albedo_tex, at * 0.21).rgb * vec3(1.0, 0.95, 0.84) * 1.15;
-	float m = texture(moss_tex, at * 0.09).g + 0.3 * texture(moss_tex, at * 0.4).g;
-	float moss = smoothstep(0.55, 0.8, m + g * 0.12 + length(at) * 0.015);
-	col = mix(col, texture(moss_tex, at * 0.5).rgb * vec3(0.4, 0.55, 0.3), moss * 0.7);
-	ALBEDO = col * mix(1.0, 0.28, g);
-	ROUGHNESS = 0.8;
-	NORMAL = normalize((VIEW_MATRIX * vec4(d.x * 0.9, 1.0, d.y * 0.9, 0.0)).xyz);
+	vec2 cell = floor(at * PIXELS), mid = (cell + 0.5) / PIXELS;
+	float cut = step(0.5, carve(mid)), lit = step(0.5, carve(mid - vec2(0.0, 1.0 / PIXELS)));     // the far lip of a cut catches the light
+	vec3 look = texture(picture, at * PIXELS / 64.0).rgb * vec3(1.15, 1.09, 0.97);
+	look *= cut > 0.5 ? 0.3 : lit > 0.5 ? 1.3 : 1.0;
+	vec2 worn = wear(at);
+	ALBEDO = min(mossy(look * mix(1.0, shade(worn.r), 0.6), 0.55 + length(at) * 0.05, 0.75, worn, 0.0, vec3(cell.x, 0.0, cell.y)), vec3(1.0));
+	ROUGHNESS = 0.9;
+	SPECULAR = 0.1;
 }

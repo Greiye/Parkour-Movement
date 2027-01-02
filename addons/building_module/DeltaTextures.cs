@@ -2,8 +2,8 @@ using System.Collections.Generic;
 using Godot;
 
 // Delta-style texture slice (Michael, 2026-12-26): one 512x512 atlas,
-// 64 tiles of 64px, chunky nearest-neighbor texels at a uniform
-// 32 texels/metre on any box size (world-space projection in the shader,
+// 64 tiles of 64px, each drawn at 32px: pixels of 6 cm
+// on any box size (world-space projection in the shader,
 // no UV stretching), albedo only, no normal/roughness maps.
 // Spec: docs/delta-texture-style.md. Atlas: tools/make_delta_atlas.py.
 // Core lives in building_module (no demo/ types, per module contract);
@@ -25,10 +25,10 @@ public static class DeltaTextures
     // scales brightness by original/tile so dark stays dark, bright glows.
     private static readonly float[] Lum =
     [
-        0.401f, 0.352f, 0.259f, 0.321f, 0.337f, 0.229f, 0.249f, 0.288f,
-        0.338f, 0.428f, 0.614f, 0.352f, 0.332f, 0.319f, 0.318f, 0.414f,
-        0.530f, 0.323f, 0.270f, 0.264f, 0.174f, 0.244f, 0.580f, 0.673f,
-        0.863f, 0.369f, 0.301f, 0.744f, 0.295f, 0.483f, 0.239f, 0.779f,
+        0.388f, 0.346f, 0.276f, 0.306f, 0.338f, 0.239f, 0.216f, 0.318f,
+        0.346f, 0.443f, 0.645f, 0.332f, 0.332f, 0.279f, 0.303f, 0.386f,
+        0.544f, 0.321f, 0.261f, 0.253f, 0.168f, 0.250f, 0.587f, 0.682f,
+        0.887f, 0.372f, 0.221f, 0.764f, 0.316f, 0.456f, 0.226f, 0.768f,
     ];
 
     public static bool Enabled => OS.GetEnvironment("DELTA_TEXTURES") != "0";
@@ -58,17 +58,20 @@ public static class DeltaTextures
                     wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
                     wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
                 }
+                float chance(vec2 at) { return fract(sin(dot(at, vec2(12.9898, 78.233))) * 43758.5453); }
                 void fragment() {
                     vec3 an = abs(wn);
                     vec2 p = (an.y > an.x && an.y > an.z) ? wp.xz
-                           : (an.x > an.z ? wp.zy : wp.xy);
-                    vec2 cell = fract(p * 0.5); // one 64px tile per 2 m = 32 texels/m
-                    vec4 tex = texture(atlas, (tile + cell) / 8.0);
-                    float d = fract(sin(dot(FRAGCOORD.xy, vec2(12.9898, 78.233))) * 43758.5453);
-                    vec3 col = tex.rgb * tint.rgb * COLOR.rgb;
-                    ALBEDO = floor(col * 24.0 + d) / 24.0; // cheap dithered colour steps
+                           : (an.x > an.z ? vec2(wp.z, -wp.y) : vec2(wp.x, -wp.y)); // pictures start at the top
+                    vec2 cell = fract(p * 0.5); // one 64px tile per 2 m
+                    vec3 tex = textureGrad(atlas, (tile + cell) / 8.0, dFdx(p) / 16.0, dFdy(p) / 16.0).rgb; // no line where the tile starts again
+                    // patches of light and dark over it, in its own pixels, so that it does not look tiled
+                    vec2 at = floor(p * 16.0) / 16.0 * 0.7, c = floor(at), f = smoothstep(0.0, 1.0, at - c);
+                    float worn = mix(mix(chance(c), chance(c + vec2(1.0, 0.0)), f.x), mix(chance(c + vec2(0.0, 1.0)), chance(c + vec2(1.0)), f.x), f.y);
+                    tex *= 0.9 + 0.07 * floor(worn * 4.0);
+                    ALBEDO = tex * tint.rgb * COLOR.rgb;
                     ROUGHNESS = 0.95;
-                    EMISSION = tex.rgb * tint.rgb * emission_strength;
+                    EMISSION = tex * tint.rgb * emission_strength;
                 }
                 """,
         };
@@ -106,12 +109,12 @@ public static class DeltaTextures
         }
         else if (c.G > c.R * 1.25f && c.G > c.B * 1.25f) tile = lum > 0.3f ? Tile.Grass : Tile.MossGround;
         else if (c.B > c.R * 1.3f && c.B > c.G * 1.15f) tile = Tile.WaterTeal;
-        else if (c.R > c.B * 1.6f && c.G > c.R * 0.72f && lum > 0.45f) tile = Tile.Gold;
+        else if (c.R > c.B * 1.6f && c.G > c.R * 0.72f && lum > 0.45f) tile = c.B < c.R * 0.41f ? Tile.Gold : Tile.Thatch;
         else if (c.R > c.G * 2.2f && c.R > c.B * 1.7f) tile = Tile.ClothRed;
         else if (c.R > c.B * 1.45f && c.R >= c.G) tile = lum < 0.22f ? Tile.WoodDark : Tile.WoodPlanks; // browns/orange
         else if (lum < 0.14f) tile = Tile.CaveRock;
         else if (lum < 0.24f) tile = Tile.StoneDark;
-        else if (lum > 0.72f) tile = Tile.Marble;
+        else if (lum > 0.72f) tile = c.R > c.B * 1.08f ? Tile.Plaster : Tile.Marble;
         else tile = Tile.StoneBlock;
         float scale = Mathf.Clamp(lum / Lum[(int)tile], 0.3f, 1.3f);
         return Mat(tile, new Color(scale, scale, scale), emissive);

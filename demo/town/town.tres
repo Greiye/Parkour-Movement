@@ -1,7 +1,7 @@
 [gd_resource type="ShaderMaterial" load_steps=3 format=3]
 
 [ext_resource type="Shader" path="res://demo/town/town.gdshader" id="1"]
-[ext_resource type="CompressedTexture2DArray" path="res://demo/town/sheets.webp" id="2"]
+[ext_resource type="CompressedTexture2DArray" path="res://demo/town/sheets.png" id="2"]
 
 [resource]
 shader = ExtResource("1")

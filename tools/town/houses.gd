@@ -1,5 +1,5 @@
 extends SceneTree
-# The kit: https://opengameart.org/content/medieval-village-megakit (Standard, free). Its pictures first: tools/town/textures.py.
+# The kit: https://opengameart.org/content/medieval-village-megakit (Standard, free). Its pictures are drawn by tools/town/pixel_sheets.py.
 # The houses of the town out of Quaternius' Medieval Village MegaKit (CC0) and Artheria-Architect's models, each baked into one mesh.
 #   godot --headless --path . -s tools/town/houses.gd -- kit=<the kit's glTF folder> props=<Artheria-Architect/assets/props> [only=coffee]
 # Fronts look along +z. Ground floor at y 0, storeys 3 m.

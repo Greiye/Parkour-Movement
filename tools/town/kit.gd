@@ -2,7 +2,7 @@ extends RefCounted
 # Puts pieces of the kit, models and plain shapes together into one mesh with one material, and its collision into one shape.
 # Metres, y up. A wall piece is 2 m wide and 3 m high, its outside on z = 0 and toward +z.
 # For phones: each piece is taken at the coarsest detail that is off by less than OFF, and what a paint looks like is in the corners'
-# colour (rgb: tint, alpha: which sheet of demo/town/sheets.webp), so a house is one draw call.
+# colour (rgb: tint, alpha: which sheet of demo/town/sheets.png), so a house is one draw call.
 
 const LOOK := "res://demo/town/town.tres"
 const OFF := 0.5            # as ImporterMesh.get_surface_lod_size gives it

@@ -72,9 +72,7 @@ public partial class Giant : Node3D
         _walkPace = PoseClips.GaitSpeed(_anim, _skeleton, "walk") * _scale;
         _skeleton.ResetBonePoses();
 
-        var stone = CaveKit.Shaded("giant");
-        stone.SetShaderParameter("albedo_tex", CaveKit.Tex("masonry_diff.jpg"));
-        stone.SetShaderParameter("moss_tex", CaveKit.Tex("moss_diff.jpg"));
+        var stone = CaveKit.Shaded("giant", CaveKit.Ruin);
         stone.SetShaderParameter("scale", 0.3f);
         stone.SetShaderParameter("tint", new Color(0.86f, 0.9f, 0.86f));
         var skin = model.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().SelectMany(mesh => Petrify(mesh, stone)).ToList();

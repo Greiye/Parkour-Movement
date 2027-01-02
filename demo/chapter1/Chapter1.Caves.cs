@@ -147,9 +147,7 @@ public partial class Chapter1
             float a = Mathf.Tau * i / 24f;
             kit.Block(new(Mathf.Sin(a) * 7.05f, -0.78f, -8 + Mathf.Cos(a) * 7.05f), new(1.92f, 1.5f, 1.9f), turn: new(0, a, 0), moss: 0.9f, wear: 0.06f);
         }
-        var carved = CaveKit.Shaded("medallion");
-        carved.SetShaderParameter("albedo_tex", CaveKit.Tex("masonry_diff.jpg"));
-        carved.SetShaderParameter("moss_tex", CaveKit.Tex("moss_diff.jpg"));
+        var carved = CaveKit.Shaded("medallion", CaveKit.Ruin);
         _upper.AddChild(new MeshInstance3D { Name = "CarvedDisc", Position = new(0, -0.24f, -8), Mesh = new CylinderMesh { TopRadius = 6.3f, BottomRadius = 6.3f, Height = 0.5f, RadialSegments = 48, Material = carved } });
 
         BuildTempleFront(kit);

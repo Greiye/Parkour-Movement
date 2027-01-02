@@ -16,9 +16,9 @@ public partial class Warehouse : Node3D
 
     private const float Thick = 0.5f, Bay = 8f;
 
-    // Textures from Poly Haven, CC0
-    public static readonly StandardMaterial3D Concrete = Surface("concrete_floor_worn_001", new(1.2f, 1.2f, 1.18f), 3f, 0.85f);
-    private static readonly StandardMaterial3D Sheet = Surface("corrugated_iron_02", new(1.35f, 1.45f, 1.55f), 2.7f, 0.7f);
+    // Pictures of 64 pixels from tools/pixel_caves.py
+    public static readonly ShaderMaterial Concrete = Surface("concrete", false, 64f, 0.72f);
+    private static readonly ShaderMaterial Sheet = Surface("iron", true, 16f, 0.95f);
     private static readonly StandardMaterial3D Steel = new() { AlbedoColor = new(0.2f, 0.27f, 0.34f), Roughness = 0.6f };
     private static readonly StandardMaterial3D Yellow = new() { AlbedoColor = new(0.85f, 0.65f, 0.08f), Roughness = 0.8f };
     private static readonly StandardMaterial3D Shutter = new() { AlbedoColor = new(0.55f, 0.24f, 0.12f), Roughness = 0.6f };
@@ -166,11 +166,15 @@ public partial class Warehouse : Node3D
 
     private static StandardMaterial3D Glow(Color color, float energy) => new() { AlbedoColor = color, EmissionEnabled = true, Emission = color, EmissionEnergyMultiplier = energy };
 
-    // Laid on by world position, so it runs on from one box to the next without a seam. metres: how much one repeat covers
-    private static StandardMaterial3D Surface(string texture, Color tint, float metres, float roughness) => new()
+    // Laid on by world position, so it runs on from one box to the next without a seam
+    private static ShaderMaterial Surface(string picture, bool upright, float course, float tint)
     {
-        AlbedoTexture = GD.Load<Texture2D>($"res://demo/textures/{texture}_diff_1k.jpg"), AlbedoColor = tint, Roughness = roughness,
-        NormalEnabled = true, NormalTexture = GD.Load<Texture2D>($"res://demo/textures/{texture}_nor_gl_1k.jpg"),
-        Uv1Triplanar = true, Uv1WorldTriplanar = true, Uv1Scale = Vector3.One / metres, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
-    };
+        var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://demo/textures/pixel_tile.gdshader") };
+        mat.SetShaderParameter("picture", GD.Load<Texture2D>($"res://demo/textures/{picture}_px.png"));
+        mat.SetShaderParameter("noise", GD.Load<Texture2D>("res://demo/textures/ground_noise.png"));
+        mat.SetShaderParameter("upright", upright);
+        mat.SetShaderParameter("course", course);
+        mat.SetShaderParameter("tint", Vector3.One * tint);
+        return mat;
+    }
 }

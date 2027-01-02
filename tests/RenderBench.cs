@@ -28,8 +28,12 @@ public partial class RenderBench : Node
         ("market", World, OpenWorld.Site, new(97f, 3f, 99f), new(75f, 4f, 87f)),
         ("windows", World, OpenWorld.Site, new(79.2f, 1.8f, 85.6f), new(75f, 2.1f, 82.6f)),
         ("market_far", World, OpenWorld.Site, new(96f, 1.8f, 122f), new(96f, 1.8f, 60f)),
+        ("sunken", Sunken, SunkenTemple.Site, new(-12f, -3.5f, 39f), new(6f, -8f, 62f)),
+        ("climb", Climb, ClimbLevel.Site, new(12f, 9f, 24f), new(0f, 9f, 0f)),
+        ("course", Course, new(-60f, 0f, 90f), new(-4f, 2.2f, 2f), new(20f, 2.5f, -1f)),
     ];
     private const int World = 9;        // the open-world town
+    private const int Sunken = 6, Climb = 7, Course = 8;
 
     public override async void _Ready()
     {
@@ -62,6 +66,9 @@ public partial class RenderBench : Node
                 await Frames(3);
                 if ((part = v.Part) is > 0 and < 5) player.UseClass("Fighter");
                 if (part == World) { var world = OpenWorld.Open(player); player.GoTo(world.At(96f, 0.1f, 101f), 0.9f, 8); world.Cells.Settle(player.GlobalPosition); if (Arg("segment") is { } time) world.WakeTo(System.Enum.Parse<Segment>(time, true)); await Frames(60); }
+                else if (part == Sunken) { SunkenTemple.Open(player); await Frames(20); }
+                else if (part == Climb) ClimbLevel.Open(player, 0);
+                else if (part == Course) map.GetNode<RandomCourse>("RandomCourse").Build(1);
                 else if (part >= 0 && Chapter1.Open(player, part % 5 == 0 ? 1 : part) is { } chapter && part == 2) { map.GetNode<DelveIntro>("DelveIntro").QueueFree(); chapter.StartDungeon(); }
                 await Frames(20);
                 foreach (var layer in GetTree().Root.FindChildren("*", "CanvasLayer", true, false)) ((CanvasLayer)layer).Visible = false;

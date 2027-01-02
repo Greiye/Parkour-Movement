@@ -8,5 +8,7 @@ from PIL import Image
 AT = Path(__file__).resolve().parents[2] / "demo/open_world"
 FROM = ["models/hexagons_medieval.png"] + [f"textures/{name}.png" for name in ("grass", "dirt", "planks", "cobble", "rock")]
 out = Image.new("RGB", (512, 512 * len(FROM)))
-for i, name in enumerate(FROM): out.paste(Image.open(AT / name).convert("RGB").resize((512, 512), Image.LANCZOS), (0, 512 * i))
+for i, name in enumerate(FROM):
+    picture = Image.open(AT / name).convert("RGB")
+    out.paste(picture.resize((512, 512), Image.NEAREST if picture.width < 512 else Image.LANCZOS), (0, 512 * i))      # pixel pictures keep their edges
 out.save(AT / "textures/cells.webp", quality=92, method=6)

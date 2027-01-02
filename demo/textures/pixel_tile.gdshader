@@ -8,7 +8,7 @@ uniform sampler2D picture : source_color, filter_nearest_mipmap, repeat_enable;
 uniform vec3 tint = vec3(1.0);      // above 1 makes it paler
 uniform bool upright = false;       // its pieces run up and down: boards
 uniform float foot = -1000.0;       // how high the ground is that it stands on. None: no damp
-const float PIECE = 8.0;            // a course or a board, in pixels
+uniform float course = 8.0;         // how high a course is, or how wide a board, in pixels
 
 varying vec3 world;
 varying vec3 facing;
@@ -23,9 +23,9 @@ void fragment() {
 	if (facing.y <= 0.5) at.y = -at.y;      // pictures start at the top
 	vec2 dx = dFdx(at) / 64.0, dy = dFdy(at) / 64.0;
 	vec2 run = upright ? at.yx : at;
-	float piece = floor(run.y / PIECE);
+	float piece = floor(run.y / course);
 	uint any = uint(int(piece) + 5000) * 2654435769u;
-	run = vec2(run.x + float((any >> 12u) & 63u), run.y - piece * PIECE + float((any >> 24u) & 7u) * PIECE);
+	run = vec2(run.x + float((any >> 12u) & 63u), run.y - piece * course + float((any >> 24u) & 7u) * course);
 	vec3 look = textureGrad(picture, (upright ? run.yx : run) / 64.0, dx, dy).rgb * tint * COLOR.rgb;
 	vec2 worn = wear(metres);
 	look *= mix(1.0, shade(worn.r), 0.55);

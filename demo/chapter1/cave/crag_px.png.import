@@ -2,22 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dq4o2e0u6eut4"
-path.s3tc="res://.godot/imported/wood_diff.jpg-b163e4172e67147828ba7628657398e1.s3tc.ctex"
-path.etc2="res://.godot/imported/wood_diff.jpg-b163e4172e67147828ba7628657398e1.etc2.ctex"
+uid="uid://c0unymjhvnnqn"
+path="res://.godot/imported/crag_px.png-7786b34483a518055fa03a5fb5e6f86c.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://demo/chapter1/cave/wood_diff.jpg"
-dest_files=["res://.godot/imported/wood_diff.jpg-b163e4172e67147828ba7628657398e1.s3tc.ctex", "res://.godot/imported/wood_diff.jpg-b163e4172e67147828ba7628657398e1.etc2.ctex"]
+source_file="res://demo/chapter1/cave/crag_px.png"
+dest_files=["res://.godot/imported/crag_px.png-7786b34483a518055fa03a5fb5e6f86c.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

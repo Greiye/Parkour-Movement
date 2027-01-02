@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cgu0fjdlnpsyo"
-path.s3tc="res://.godot/imported/kaykit-dungeon.png-ce94abdb1252bc38d0492ee4bfe279db.s3tc.ctex"
-path.etc2="res://.godot/imported/kaykit-dungeon.png-ce94abdb1252bc38d0492ee4bfe279db.etc2.ctex"
+path="res://.godot/imported/kaykit-dungeon.png-ce94abdb1252bc38d0492ee4bfe279db.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://addons/building_module/props/kaykit-dungeon.png"
-dest_files=["res://.godot/imported/kaykit-dungeon.png-ce94abdb1252bc38d0492ee4bfe279db.s3tc.ctex", "res://.godot/imported/kaykit-dungeon.png-ce94abdb1252bc38d0492ee4bfe279db.etc2.ctex"]
+dest_files=["res://.godot/imported/kaykit-dungeon.png-ce94abdb1252bc38d0492ee4bfe279db.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -42,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

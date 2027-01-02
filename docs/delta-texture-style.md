@@ -8,7 +8,7 @@ moss, rust, canvas, glowing runes.
 ## Hard numbers
 - One atlas: `demo/textures/delta_atlas.png`, 512x512, 8x8 grid, 64px tiles
   (drawn 32x32, upscaled x2 nearest). ~63 KB. Budget: <1 MB all env textures.
-- Texel density: 32 texels/metre everywhere (one tile per 2 m), enforced by
+- Texel density: one tile per 2 m, pixels of 6 cm, enforced by
   world-space projection in the shader — box size never stretches texels.
 - Filtering: nearest + mipmaps. No smoothing, ever.
 - Albedo only. No normal, roughness, metalness, or AO maps. Roughness 0.95,
@@ -21,11 +21,12 @@ moss, rust, canvas, glowing runes.
   amber #ffb040 floor 2, red = danger). Brightness comes from the original
   flat colour via grey tint = clamp(lum(colour)/lum(tile), 0.3, 1.7).
 - Fog: depth fog on training grounds, 30 m -> 95 m, #9eb3c7.
-- Dither: albedo quantised to 24 steps with screen-space hash dither.
+- No dither (2027-01-02: it flickered). Patches of four shades go over each tile, in its own pixels.
+- Tiles are flat shapes in six shades, cool when dark and warm when light (`ramp`), never loose dots.
 - Optional later: 0.5x render scale, pixelated upscale. Not in this slice.
 - Building module: `Building.Draw` + placeholder props route through
   `DeltaTextures.Paint/Mat`, so tavern shell and exported buildings are
-  textured with no host wiring. GLB prop models keep their own textures.
+  textured with no host wiring. GLB prop models keep their own palettes, in steps (`tools/step_palettes.py`).
 - Fallback: `DELTA_TEXTURES=0` env var = old flat paint. Translucent
   telegraphs always stay flat. Textured GLB props are untouched.
 
@@ -38,8 +39,7 @@ moss, rust, canvas, glowing runes.
 24 snow, 25 water_teal, 26 lava, 27 bone, 28 leather, 29 thatch,
 30 stone_dark, 31 marble.
 
-Exception: the Chapter 1 temple caves (`demo/chapter1/cave/`) use 1k realistic textures, to match
-reference pictures.
+The caves, the yard and the town have pictures of their own: `tools/pixel_caves.py`, `tools/pixel_tiles.py`, `tools/town/pixel_sheets.py`.
 
 ## Rules for other models / future assets
 1. New env texture = new tile in `tools/make_delta_atlas.py`, regenerate,

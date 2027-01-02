@@ -9,4 +9,4 @@ roughness = 0.95
 uv1_scale = Vector3(0.33333334, 0.33333334, 0.33333334)
 uv1_triplanar = true
 uv1_world_triplanar = true
-texture_filter = 5
+texture_filter = 2

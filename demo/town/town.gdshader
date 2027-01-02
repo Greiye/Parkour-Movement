@@ -4,7 +4,7 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 
-uniform sampler2DArray sheets : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2DArray sheets : source_color, filter_nearest_mipmap, repeat_enable;
 uniform vec2 glow = vec2(0.0);      // windows of the houses, windows of whoever is up late
 uniform vec3 glow_color : source_color = vec3(1.0, 0.66, 0.3);
 uniform float rooms_within = 45.0;  // metres, plain glass from there on. 0: no rooms
@@ -81,6 +81,14 @@ vec4 room(vec3 n, vec3 home) {
 
 void fragment() {
 	ALBEDO = COLOR.rgb * texture(sheets, vec3(UV, min(sheet, 9.0) * step(sheet, 13.0))).rgb;
+	if (sheet > 0.5 && sheet < 9.5 && abs(out_of.y) < 0.5) {
+		// Wear that no picture can hold, as it goes by the house: the wall is damp at the foot, and in shade under each storey and the eaves
+		vec2 spot = floor(vec2(abs(out_of.x) > 0.5 ? at.z : at.x, at.y) * 20.0);
+		float ragged = chance(vec3(floor(spot.x / 3.0), floor(spot.x / 11.0), 1.0)) * 0.35 + chance(vec3(floor(spot.x / 11.0), 0.0, 2.0)) * 0.5;
+		float foot = spot.y / 20.0 - ragged, under = fract(at.y / 3.0) * 3.0;
+		ALBEDO *= foot < 0.0 ? vec3(0.66, 0.72, 0.56) : foot < 0.25 ? vec3(0.84, 0.87, 0.78) : vec3(1.0);
+		ALBEDO *= under > 2.8 ? 0.72 : under > 2.6 ? 0.87 : 1.0;
+	}
 	float lit = sheet > 14.5 ? glow.y : sheet > 13.5 ? glow.x : 0.0;
 	EMISSION = glow_color * lit;
 	ROUGHNESS = 0.9;

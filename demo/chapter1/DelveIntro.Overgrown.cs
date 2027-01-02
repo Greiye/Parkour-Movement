@@ -180,7 +180,7 @@ public partial class DelveIntro
             Name = "Leaves", Multimesh = multi,
             MaterialOverride = new StandardMaterial3D
             {
-                AlbedoTexture = CaveKit.Tex("leaves.png"), Uv1Scale = new(0.5f, 1f, 1f), Uv1Offset = new(offset, 0f, 0f), AlbedoColor = new(0.72f, 0.86f, 0.7f),
+                AlbedoTexture = CaveKit.Tex("leaves.png"), TextureFilter = BaseMaterial3D.TextureFilterEnum.NearestWithMipmaps, Uv1Scale = new(0.5f, 1f, 1f), Uv1Offset = new(offset, 0f, 0f), AlbedoColor = new(0.72f, 0.86f, 0.7f),
                 Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor, AlphaScissorThreshold = 0.35f, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
                 Roughness = 0.85f, BacklightEnabled = true, Backlight = new(0.22f, 0.3f, 0.12f),
             },

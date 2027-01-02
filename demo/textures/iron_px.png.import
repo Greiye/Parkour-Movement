@@ -2,29 +2,27 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c1de07cshplfc"
-path.s3tc="res://.godot/imported/concrete_floor_worn_001_nor_gl_1k.jpg-b4433dc0ea183839dc5479a6e149c598.s3tc.ctex"
-path.etc2="res://.godot/imported/concrete_floor_worn_001_nor_gl_1k.jpg-b4433dc0ea183839dc5479a6e149c598.etc2.ctex"
+uid="uid://cim8nuu2kowyp"
+path="res://.godot/imported/iron_px.png-e4d57890a365e8541a7b9a659048c04e.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://demo/textures/concrete_floor_worn_001_nor_gl_1k.jpg"
-dest_files=["res://.godot/imported/concrete_floor_worn_001_nor_gl_1k.jpg-b4433dc0ea183839dc5479a6e149c598.s3tc.ctex", "res://.godot/imported/concrete_floor_worn_001_nor_gl_1k.jpg-b4433dc0ea183839dc5479a6e149c598.etc2.ctex"]
+source_file="res://demo/textures/iron_px.png"
+dest_files=["res://.godot/imported/iron_px.png-e4d57890a365e8541a7b9a659048c04e.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

@@ -54,30 +54,39 @@ public sealed class CaveKit
     {
         (_root, _rng.Seed, _noise.Seed) = (root, seed, (int)seed);
         root.AddChild(_body = new StaticBody3D { Name = "Stone" });
-        Masonry = Stone("masonry", 0.24f, new(1.0f, 1.03f, 1.0f), waterY);
-        Rock = Stone("rock", 0.16f, new(1.22f, 1.30f, 1.34f), waterY);
-        Wood = Stone("wood", 0.6f, new(0.62f, 0.56f, 0.5f), waterY);
+        Masonry = Stone(Ruin, 64f, 16f, new(1.05f, 1.03f, 0.95f), waterY);
+        Rock = Stone(Tex("crag_px.png"), 128f, 0f, new(1.0f, 1.0f, 0.97f), waterY);
+        Wood = Stone(GD.Load<Texture2D>("res://demo/textures/planks_px.png"), 64f, 0f, new(0.5f, 0.5f, 0.45f), waterY);
         Water = Shaded("water");
         Water.SetShaderParameter("ripple_tex", new NoiseTexture2D { Width = 256, Height = 256, Seamless = true, AsNormalMap = true, BumpStrength = 6f, Noise = new FastNoiseLite { Frequency = 0.02f, Seed = 3 } });
     }
 
-    // Out in the open: moss on the upright faces as well, and a flatter grain for low light
+    // Out in the open: moss on the upright faces as well
     public CaveKit Overgrown()
     {
-        foreach (var mat in new[] { Masonry, Rock, Wood }) { mat.SetShaderParameter("overgrown", 0.17f); mat.SetShaderParameter("normal_depth", 0.75f); }
+        foreach (var mat in new[] { Masonry, Rock, Wood }) mat.SetShaderParameter("overgrown", 0.17f);
         return this;
     }
 
     public static ShaderMaterial Shaded(string shader) => new() { Shader = GD.Load<Shader>($"{Dir}{shader}.gdshader") };
+
+    // One of the stone shaders (stone, giant, medallion) with its picture
+    public static ShaderMaterial Shaded(string shader, Texture2D picture)
+    {
+        var mat = Shaded(shader);
+        mat.SetShaderParameter("picture", picture);
+        mat.SetShaderParameter("noise", GD.Load<Texture2D>("res://demo/textures/ground_noise.png"));
+        return mat;
+    }
+
+    public static Texture2D Ruin => Tex("ruin_px.png");
     public static Texture2D Tex(string name) => GD.Load<Texture2D>(Dir + name);
 
-    private static ShaderMaterial Stone(string set, float scale, Color tint, float waterY)
+    private static ShaderMaterial Stone(Texture2D picture, float side, float course, Vector3 tint, float waterY)
     {
-        var mat = Shaded("stone");
-        mat.SetShaderParameter("albedo_tex", Tex(set + "_diff.jpg"));
-        if (ResourceLoader.Exists($"{Dir}{set}_nor.jpg")) mat.SetShaderParameter("normal_tex", Tex(set + "_nor.jpg"));
-        mat.SetShaderParameter("moss_tex", Tex("moss_diff.jpg"));
-        mat.SetShaderParameter("scale", scale);
+        var mat = Shaded("stone", picture);
+        mat.SetShaderParameter("side", side);
+        mat.SetShaderParameter("course", course);
         mat.SetShaderParameter("tint", tint);
         mat.SetShaderParameter("water_y", waterY);
         return mat;
@@ -404,7 +413,7 @@ public sealed class CaveKit
             Name = "Ferns", Multimesh = multi, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             MaterialOverride = new StandardMaterial3D
             {
-                AlbedoTexture = Tex("fern_diff.png"), AlbedoColor = new(0.75f, 0.95f, 0.7f), Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor, AlphaScissorThreshold = 0.4f,
+                AlbedoTexture = Tex("fern_diff.png"), TextureFilter = BaseMaterial3D.TextureFilterEnum.NearestWithMipmaps, AlbedoColor = new(0.75f, 0.95f, 0.7f), Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor, AlphaScissorThreshold = 0.4f,
                 CullMode = BaseMaterial3D.CullModeEnum.Disabled, Roughness = 0.8f, BacklightEnabled = true, Backlight = new(0.18f, 0.26f, 0.08f),
             },
         });
