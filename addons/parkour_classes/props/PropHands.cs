@@ -316,7 +316,9 @@ public partial class PropHands : Node
         int Bone(string ending) { for (int i = 0; i < Skeleton.GetBoneCount(); i++) if (Skeleton.GetBoneName(i).EndsWith(ending)) return i; return 0; }
         (_shoulder[0], _shoulder[1]) = (Bone("LeftArm"), Bone("RightArm"));
         Vector3 At(string bone) => Skeleton.GetBoneGlobalRest(Bone(bone)).Origin;
-        _arm = (At("RightArm").DistanceTo(At("RightForeArm")) + At("RightForeArm").DistanceTo(At("RightHand"))) * Skeleton.GlobalBasis.Scale.X;
+        void Measure() => _arm = (At("RightArm").DistanceTo(At("RightForeArm")) + At("RightForeArm").DistanceTo(At("RightHand"))) * Skeleton.GlobalBasis.Scale.X;
+        Measure();
+        Skeleton.RestUpdated += Measure;        // another body has arms of its own length
     }
 
     private Vector3 Shoulder(int side) => Skeleton.GlobalTransform * Skeleton.GetBoneGlobalPose(_shoulder[side]).Origin;

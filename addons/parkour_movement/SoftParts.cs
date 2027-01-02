@@ -4,23 +4,34 @@ using Godot;
 namespace ParkourMovement;
 
 // Hair, coat tails and soft tissue that swing on their own, on Godot's spring bones. It finds them by the names of their
-// bones: chains start at Hair_*_0 and Coat_*_0, and LeftChest and RightChest are one bone each. A model without them is left alone.
+// bones: chains start at Hair_*_0, Coat_*_0 and Cloth_*_0, and LeftChest, RightChest, LeftGlute and RightGlute are one bone each. A model without them is left alone.
 public partial class SoftParts : Node3D
 {
     // Per second, in the model's own units. Running speed counts as movement, so anything much softer streams straight back
-    public const float HairStiffness = 3f, CoatStiffness = 1.6f, ChestStiffness = 30f;
+    public const float HairStiffness = 3f, CoatStiffness = 1.6f, ChestStiffness = 30f, GluteStiffness = 45f, ClothStiffness = 22f;
 
     // Call it after every other modifier is on the skeleton: it has to swing from the final pose
     public static void On(Skeleton3D skeleton)
     {
         var parts = new SoftParts { Name = "SoftParts", _skeleton = skeleton };
-        List<int> hair = new(), coat = new(), chest = new();
-        for (int i = 0; i < skeleton.GetBoneCount(); i++)
+        Add(skeleton, 0);
+        skeleton.AddChild(parts);
+    }
+
+    // The same for the bones from this one on, which a second body brought with it. Nothing for a skeleton that had no soft parts to begin with
+    public static void Also(Skeleton3D skeleton, int from) { if (skeleton.HasNode("SoftParts")) Add(skeleton, from); }
+
+    private static void Add(Skeleton3D skeleton, int from)
+    {
+        List<int> hair = new(), coat = new(), cloth = new(), chest = new(), glutes = new();
+        for (int i = from; i < skeleton.GetBoneCount(); i++)
         {
             string name = skeleton.GetBoneName(i);
             if (name.StartsWith("Hair_") && name.EndsWith("_0")) hair.Add(i);
             else if (name.StartsWith("Coat_") && name.EndsWith("_0")) coat.Add(i);
+            else if (name.StartsWith("Cloth_") && name.EndsWith("_0")) cloth.Add(i);
             else if (name is "LeftChest" or "RightChest") chest.Add(i);
+            else if (name is "LeftGlute" or "RightGlute") glutes.Add(i);
         }
         if (coat.Count > 0)
         {
@@ -33,7 +44,8 @@ public partial class SoftParts : Node3D
         }
         if (hair.Count > 0) Capsule(Springs(skeleton, "HairSprings", hair, HairStiffness, 0.4f, 0.15f, 0.01f, 0.065f), skeleton, "Head", "HeadTop_End", 0.125f);
         if (chest.Count > 0) Springs(skeleton, "ChestSprings", chest, ChestStiffness, 0.7f, 0f, 0.02f, 0.12f);
-        skeleton.AddChild(parts);
+        if (cloth.Count > 0) Springs(skeleton, "ClothSprings", cloth, ClothStiffness, 0.45f, 0.6f, 0.02f, 0.12f);
+        if (glutes.Count > 0) Springs(skeleton, "GluteSprings", glutes, GluteStiffness, 0.7f, 0f, 0.02f, 0.12f);
     }
 
     // Put somewhere else in one go, as on a restart: hang still there instead of streaming across the map

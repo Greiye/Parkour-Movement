@@ -66,7 +66,7 @@ public partial class WoundMarks : Node
     {
         _look = new BodyLook(Skeleton);
         _look.Dress();
-        foreach (var mesh in _look.Meshes) if ((_binds = BodyChart.Binds(mesh.Skin, Skeleton)) != null) break;
+        Measure();
         if (_binds == null) { SetProcess(false); return; }
         _bones = new int[BodyChart.Names.Length];
         for (int i = 0; i < Skeleton.GetBoneCount(); i++)
@@ -80,6 +80,8 @@ public partial class WoundMarks : Node
         Fighter.Raised += Clean;
         Skeleton.SkeletonUpdated += Fold;
     }
+
+    private void Measure() { foreach (var mesh in _look.Meshes) if (BodyChart.Binds(mesh.Skin, Skeleton) is { } binds) { _binds = binds; return; } }
 
     public override void _ExitTree()
     {
@@ -172,7 +174,7 @@ public partial class WoundMarks : Node
     {
         if (_binds == null) return false;
         if (Painted != null) return true;
-        _look.Dress();      // the clothes may have been changed this very moment
+        if (_look.Dress()) Measure();      // the clothes may have been changed this very moment
         var worn = new System.Collections.Generic.List<(ArrayMesh, Skin)>();
         foreach (var mesh in _look.Meshes) if (mesh.Mesh is ArrayMesh m) worn.Add((m, mesh.Skin));
         if (worn.Count == 0) return false;
@@ -302,7 +304,7 @@ public partial class WoundMarks : Node
         if ((_dress -= (float)delta) <= 0f)
         {
             _dress = 0.25f;
-            if (_look.Dress()) { _peakBends = -1f; Changed(); }
+            if (_look.Dress()) { Measure(); _peakBends = -1f; Changed(); }
         }
         if ((_next -= (float)delta) > 0f) return;
         _next += Tick;

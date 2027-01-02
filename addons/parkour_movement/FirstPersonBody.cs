@@ -9,9 +9,9 @@ namespace ParkourMovement;
 public sealed class FirstPersonBody
 {
     private readonly Skeleton3D _skeleton;
-    private readonly int _chest;
-    private readonly Vector3 _eyeInChest;
-    private readonly Quaternion _chestRest;
+    private readonly int _chest, _head, _top;
+    private Vector3 _eyeInChest;
+    private Quaternion _chestRest;
     private readonly List<MeshInstance3D> _heads = new();
     private readonly HashSet<int> _headBones = new();
     private readonly Dictionary<MeshInstance3D, (Mesh Body, MeshInstance3D Head)> _split = new();
@@ -26,17 +26,22 @@ public sealed class FirstPersonBody
 
     private FirstPersonBody(Node3D visual, Skeleton3D skeleton, int chest, int head, int top)
     {
-        (_skeleton, _chest) = (skeleton, chest);
-        Transform3D rest = skeleton.GetBoneGlobalRest(chest);
-        Vector3 neck = skeleton.GetBoneGlobalRest(head).Origin;
-        float size = skeleton.GetBoneGlobalRest(top).Origin.Y - neck.Y;
-        _eyeInChest = rest.AffineInverse() * (neck + new Vector3(0f, size * 0.5f, size * 0.55f)); // the model faces +Z
-        _chestRest = rest.Basis.GetRotationQuaternion();
+        (_skeleton, _chest, _head, _top) = (skeleton, chest, head, top);
+        Measure();
         skeleton.SkeletonUpdated += () => _drawn = skeleton.GetBoneGlobalPose(chest) * _eyeInChest;
 
-        for (int i = 0; i < skeleton.GetBoneCount(); i++)
-            for (int b = i; b >= 0; b = skeleton.GetBoneParent(b)) if (b == head) _headBones.Add(i);
         foreach (var node in visual.FindChildren("*", "MeshInstance3D", true, false)) Split((MeshInstance3D)node);
+    }
+
+    private void Measure()
+    {
+        Transform3D rest = _skeleton.GetBoneGlobalRest(_chest);
+        Vector3 neck = _skeleton.GetBoneGlobalRest(_head).Origin;
+        float size = _skeleton.GetBoneGlobalRest(_top).Origin.Y - neck.Y;
+        _eyeInChest = rest.AffineInverse() * (neck + new Vector3(0f, size * 0.5f, size * 0.55f)); // the model faces +Z
+        _chestRest = rest.Basis.GetRotationQuaternion();
+        for (int i = 0; i < _skeleton.GetBoneCount(); i++)
+            for (int b = i; b >= 0; b = _skeleton.GetBoneParent(b)) if (b == _head) _headBones.Add(i);
     }
 
     public Vector3 Eye => _skeleton.GlobalTransform * (_skeleton.GetBoneGlobalPose(_chest) * _eyeInChest);
@@ -55,9 +60,10 @@ public sealed class FirstPersonBody
             head.CastShadow = hide ? GeometryInstance3D.ShadowCastingSetting.ShadowsOnly : GeometryInstance3D.ShadowCastingSetting.On;
     }
 
-    // Other clothes are another mesh, with its head on: that one is split as well
+    // Other clothes are another mesh, with its head on: that one is split as well. Another person's has other bones and other measures
     public void Refit()
     {
+        Measure();
         foreach (var (instance, (body, head)) in _split.ToArray())
         {
             if (!GodotObject.IsInstanceValid(instance) || instance.Mesh == body) continue;

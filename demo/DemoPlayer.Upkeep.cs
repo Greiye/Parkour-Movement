@@ -1,4 +1,3 @@
-using System.Linq;
 using Godot;
 using ParkourClasses;
 
@@ -47,13 +46,11 @@ public partial class DemoPlayer
     public const float FilthyFrom = 0.5f;       // of the worst-marked part of the body
     public const int FilthyCharisma = -2;
 
-    private WoundMarks _marks;
     // 0..1: how bloody or muddy the worst part of the body is. Water takes it off
     public float Filth
     {
         get
         {
-            if (!IsInstanceValid(_marks)) _marks = FindChildren("*", "", true, false).OfType<WoundMarks>().FirstOrDefault(m => m.Fighter == Classes.Self);
             if (_marks == null) return 0f;
             float most = 0f;
             foreach (var zone in System.Enum.GetValues<BodyZone>()) { var on = _marks.On(zone); most = Mathf.Max(most, Mathf.Max(on.Mud, on.Blood / 255f)); }

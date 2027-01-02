@@ -17,7 +17,15 @@ public partial class Fists : SkeletonModifier3D
 
     public override void _Ready()
     {
+        Read();
+        GetSkeleton().RestUpdated += Read;      // another body has hands of its own
+    }
+
+    private void Read()
+    {
         var sk = GetSkeleton();
+        if (sk == null) return;
+        _joints.Clear();
         int Bone(string ending) { for (int i = 0; i < sk.GetBoneCount(); i++) if (sk.GetBoneName(i).EndsWith(ending)) return i; return -1; }
         Quaternion Rest(int bone) => sk.GetBoneGlobalRest(bone).Basis.GetRotationQuaternion();
         foreach (string side in new[] { "Left", "Right" })

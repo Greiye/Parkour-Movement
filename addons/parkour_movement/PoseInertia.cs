@@ -44,7 +44,8 @@ public partial class PoseInertia : SkeletonModifier3D
     {
         float dt = Mathf.Min((float)delta, 0.05f);
         var sk = GetSkeleton();
-        if (_joints == null || _joints.Length != sk.GetBoneCount()) return;
+        if (_joints == null) return;
+        if (_joints.Length != sk.GetBoneCount()) { System.Array.Resize(ref _joints, sk.GetBoneCount()); Begin(0f); }      // another body brought its own hair and cloth
         if (dt <= 0f) { Again(sk); return; }
         _quiet = Mathf.Max(0f, _quiet - dt);
         bool blending = _known && (_begun > 0 || _quiet > 0f);

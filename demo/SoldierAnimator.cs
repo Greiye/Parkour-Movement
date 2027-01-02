@@ -19,7 +19,16 @@ public partial class SoldierAnimator : Node
     private Skeleton3D _skeleton;
 
     // The rate at which a gait's feet keep pace with the ground
-    public float Pace(string gait, float speed) => _gaits[gait] > 0f ? speed / (_gaits[gait] * _skeleton.GlobalBasis.Scale.X) : 1f;
+    private float _leg, _ankle, _stride = 1f;       // Kori's leg, whose steps the gaits were measured on, and the one it walks on now beside it
+    private void MeasureLegs()
+    {
+        Vector3 At(string bone) => _skeleton.GetBoneGlobalRest(Bone(bone)).Origin;
+        float leg = At("LeftUpLeg").DistanceTo(At("LeftLeg")) + At("LeftLeg").DistanceTo(At("LeftFoot"));
+        if (_leg == 0f) (_leg, _ankle) = (leg, At("LeftFoot").Y);
+        _stride = leg / _leg;
+        if (_feet != null) _feet.AnkleHeight = 0.1f + (At("LeftFoot").Y - _ankle) * Player.VisualHeight / Player.ModelHeight;       // boots have thicker soles
+    }
+    public float Pace(string gait, float speed) => _gaits[gait] > 0f ? speed / (_gaits[gait] * _stride * _skeleton.GlobalBasis.Scale.X) : 1f;
 
     public bool IsTurningInPlace => _feet.IsTurning;
 
@@ -254,6 +263,23 @@ public partial class SoldierAnimator : Node
     [Export] public bool SurfaceLock { get; set; } = true;     // the body is drawn to a hold the arms are too short for: see BodyPull
     private BodyPull _pull;
 
+    // Climbing up onto a ledge, down from it and riding are keyed for hips as high as Kori's: a body with shorter legs is held that much higher meanwhile
+    private float _climbLift;
+    private float ClimbLift(ParkourMotor motor, float dt)
+    {
+        float top = motor.IsLowering ? 1f - motor.LedgeProgress : motor.LedgeProgress;
+        bool climbs = motor.IsLedgeClimbing || motor.IsLowering;
+        float goal = 0f;
+        if (_skeleton.MotionScale != 1f && (climbs || Player.Ride != null))
+        {
+            int hips = Bone("Hips");
+            float less = Player.VisualHeight / Player.ModelHeight * (1f / _skeleton.MotionScale - 1f);
+            goal = climbs ? (less * _skeleton.GetBoneRest(hips).Origin.Y + 0.05f) * (1f - Mathf.SmoothStep(0.75f, 0.92f, top)) : less * _skeleton.GetBonePosePosition(hips).Y;
+        }
+        Hands.ShoulderGive = _skeleton.MotionScale == 1f ? 0f : 0.1f;
+        return _climbLift = Mathf.Lerp(_climbLift, goal, 1f - Mathf.Exp(-_pull.Quick * dt));
+    }
+
     // The holds it is on for so far: ledges, climbing up onto one, and the speed vault
     private bool Pulls(ParkourMotor motor) => SurfaceLock && (motor.IsHanging && !motor.OneHanded || motor.IsMantling || motor.IsVaulting && motor.Vault == VaultKind.Speed);
 
@@ -266,6 +292,8 @@ public partial class SoldierAnimator : Node
         foreach (var gait in new[] { "slow_walk", "walk", "jog", "sprint", "crouch_walk" }) _gaits[gait] = PoseClips.GaitSpeed(_anim, skeleton, gait);
         // The clips are named for the foot that leads, which is the other way from where they go
         (_gaits["strafe_right"], _gaits["strafe_left"]) = (PoseClips.GaitSpeed(_anim, skeleton, "strafe_right", Vector3.Right), PoseClips.GaitSpeed(_anim, skeleton, "strafe_left", Vector3.Left));
+        MeasureLegs();
+        skeleton.RestUpdated += MeasureLegs;
         _gaits["walk_back"] = PoseClips.GaitSpeed(_anim, skeleton, "walk_back", -1f);
         skeleton.AddChild(_inertia = new PoseInertia());
         skeleton.AddChild(Upper = new UpperBody { Motor = motor });
@@ -812,7 +840,7 @@ public partial class SoldierAnimator : Node
         _tiltOffset = (Vector3.Up - up) * pivot + Vector3.Up * (lift - _stanceDip);
         _feet.Dropped = _dip + _landDip + _feet.HipDrop + (Player.IsOnFloor() ? Reel.HipDrop + Slip.HipDrop : 0f);
         _feet.Ahead = Player.IsOnFloor() ? Player.GlobalBasis.Inverse() * Player.Classes.Self.Facing * Player.Classes.HipsAhead : Vector3.Zero;
-        Player.Visual.Position = _wallLean + _tiltOffset + Vector3.Down * _feet.Dropped + Vector3.Up * Player.WipVisualLift + Player.GlobalBasis.Inverse() * Player.Smoother.Offset + Player.Camera.Settle + _feet.Ahead
+        Player.Visual.Position = _wallLean + _tiltOffset + Vector3.Down * _feet.Dropped + Vector3.Up * (Player.WipVisualLift + ClimbLift(motor, dt)) + Player.GlobalBasis.Inverse() * Player.Smoother.Offset + Player.Camera.Settle + _feet.Ahead
             + Player.GlobalBasis.Inverse() * _pull.Step(Player.GlobalPosition, Pulls(motor), dt);
         if (motor.FlipTwist == 0f) return;
         // A twist turns about the body's own length, through the hips, whatever way up they are

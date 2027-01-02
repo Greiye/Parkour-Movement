@@ -61,3 +61,5 @@ Until December 2026 KORI came from Iron Sparrow's `tools/make-kori.py`; that gam
 Since December 2026 the jacket and trousers of `soldier.glb` are one jointed body from [MakeHuman](https://github.com/makehumancommunity/mpfb2) (CC0), painted with the soldier's own clothes by `tools/soldier/build.py`. Its head, fists, boots, skeleton and clips are the ones it had.
 
 `demo/chapter1/company/dog.glb`: the dog from [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) (CC0 assets), with its idle, walk, trot, run, jump, bark, sit, play bow, shake and fetch clips merged into one file.
+
+`soldier_woman.glb` is Soldier Woman, the closet's third body: a mesh for the skeleton in `kori.glb` with joints and hair, cloth and soft bones of her own. Her shape and paint come from two characters by [Vault Models](https://sketchfab.com/Vault_Models), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), rebuilt in parts, fitted and repainted by `assets-src/character` in the [character designer](https://github.com/Greiye/character-designer), then made into one mesh by `tools/soldier_woman/build.py`. `demo/Expressions.cs` moves her eyes, brows and mouth.

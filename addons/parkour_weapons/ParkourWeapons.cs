@@ -167,10 +167,13 @@ public partial class ParkourWeapons : Node3D
         int Bone(string ending) => Enumerable.Range(0, Skeleton.GetBoneCount()).First(i => Skeleton.GetBoneName(i).EndsWith(ending));
         (_upperArm, _hand, _head, _leftArm) = (Bone("RightArm"), Bone("RightHand"), Bone("Head"), Bone("LeftArm"));
         int fore = Bone("RightForeArm");
-        float scale = Skeleton.GlobalBasis.Scale.X;
-        Transform3D wrist = Skeleton.GetBoneGlobalRest(_hand);
-        Vector3 elbow = Skeleton.GetBoneGlobalRest(fore).Origin;
-        _arm = (Skeleton.GetBoneGlobalRest(_upperArm).Origin.DistanceTo(elbow) + elbow.DistanceTo(wrist.Origin)) * scale;
+        void Measure()
+        {
+            Vector3 elbow = Skeleton.GetBoneGlobalRest(fore).Origin;
+            _arm = (Skeleton.GetBoneGlobalRest(_upperArm).Origin.DistanceTo(elbow) + elbow.DistanceTo(Skeleton.GetBoneGlobalRest(_hand).Origin)) * Skeleton.GlobalBasis.Scale.X;
+        }
+        Measure();
+        Skeleton.RestUpdated += Measure;        // another body has arms of its own length
 
         _pistol = WeaponModels.InHand(Skeleton, WeaponModels.Pistol());
         _knife = WeaponModels.InHand(Skeleton, WeaponModels.Knife());

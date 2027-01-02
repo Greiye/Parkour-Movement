@@ -54,6 +54,7 @@ public partial class Combatant
     public void Follow(Skeleton3D skeleton)
     {
         _bones = skeleton;
+        skeleton.RestUpdated += () => _posed = 0;       // another body: measured again
         string[] names = ["LeftHand", "RightHand", "LeftFoot", "RightFoot", "Head"];
         _ends = new BoneAttachment3D[names.Length];
         for (int n = 0; n < names.Length; n++)
@@ -70,7 +71,12 @@ public partial class Combatant
         // The model faces its own +Z
         float tall = Size / _bones.GlobalBasis.Scale.Y;
         Vector3[] at = [new(0.032f, 1.665f, 0.095f), new(-0.032f, 1.665f, 0.095f), new(0f, 1.575f, 0.09f)];
-        for (int i = 0; i < 3; i++) _inHead[i] = rest.AffineInverse() * (at[i] * tall);
+        // Measured on the soldier's head, from its joint to its crown. Another head has them as far up its own
+        const float joint = 1.599f, crown = 1.801f;
+        int top = -1;
+        for (int i = 0; i < _bones.GetBoneCount(); i++) if (_bones.GetBoneName(i).EndsWith("HeadTop_End")) top = i;
+        float high = top < 0 ? crown * tall : _bones.GetBoneGlobalRest(top).Origin.Y, low = top < 0 ? joint * tall : rest.Origin.Y;
+        for (int i = 0; i < 3; i++) _inHead[i] = rest.AffineInverse() * ((at[i] * tall) with { Y = low + (at[i].Y - joint) / (crown - joint) * (high - low) });
     }
 
     public Vector3 PointOn(Small part)

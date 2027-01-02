@@ -3,15 +3,20 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using ParkourClasses;
+using ParkourMovement;
 
-public enum Outfit { Fitted, LabCoat }
+public enum Person { Kori, SoldierWoman }
+public enum Outfit { Fitted, LabCoat, TankAndCargo }
 
-// What KORI wears. Every outfit is a mesh for the one skeleton in kori.glb, so changing clothes swaps the mesh and leaves
-// the clips, the weapons and the springs as they are. The fitted one shows the body's own shape: nothing pokes through unseen.
+// What the player's people wear. Every outfit is a mesh called KORI for the one skeleton in kori.glb, so changing clothes swaps the mesh and
+// leaves the clips, the weapons and the springs as they are. Another person is the same skeleton again with its joints moved to where hers are. The fitted one shows the body's own shape: nothing pokes through unseen.
 public static class Outfits
 {
-    public static readonly string[] Names = ["Fitted top and leggings", "Lab coat"];
-    private static readonly string[] Files = ["res://demo/models/kori_fitted.glb", "res://demo/models/kori.glb"];
+    public static readonly string[] Names = ["Fitted top and leggings", "Lab coat", "Tank top and cargo pants"];
+    private static readonly string[] Files = ["res://demo/models/kori_fitted.glb", "res://demo/models/kori.glb", "res://demo/models/soldier_woman.glb"];
+    public const string Rig = "res://demo/models/kori.glb";
+    private static readonly string[] Rigs = [Rig, "res://demo/models/soldier_woman.glb"];        // whose joints, by Person
+    public static Outfit[] Of(Person person) => person == Person.Kori ? [Outfit.Fitted, Outfit.LabCoat] : [Outfit.TankAndCargo];
 
     // The first of each is no pick: the class's color, or the outfit's own without a class
     public static readonly (string Name, Color Color)[] Tops =
@@ -36,6 +41,12 @@ public static class Outfits
         var kori = new Color(0.93f, 0.83f, 0.77f);
         BodyChart.Faces["kori_fitted_0"] = new(On(Texture, new(0, 0, 648, 353), new(734, 465, 276, 92)), On(Texture, new Rect2(318, 465, 416, 208)), eyes, kori);
         BodyChart.Faces["kori_0"] = new(On(Texture, new(0, 0, 648, 353), new(170, 724, 300, 100)), On(Texture, new Rect2(528, 362, 416, 208)), eyes, kori);
+        Rect2[] all = [new(0f, 0f, 1f, 1f)];
+        var woman = new Color(0.93f, 0.72f, 0.63f);
+        foreach (string bare in new[] { "body", "head" }) BodyChart.Faces["soldier_woman_" + bare] = new(all, [], [], woman);
+        BodyChart.Faces["soldier_woman_face"] = new(all, [], On(Texture, new(33, 19, 190, 101), new(33, 338, 190, 102)), woman);
+        BodyChart.Faces["soldier_woman_hair"] = new([], all, [], woman);
+        foreach (string cloth in new[] { "top_tank", "bottom_cargo", "shoes_boots" }) BodyChart.Faces["soldier_woman_" + cloth] = new([], [], [], woman);
         BodyChart.Faces["soldier_HeadTexture"] = new([], [], On(256, new Rect2(6, 72, 60, 36)));
         BodyChart.Faces["soldier_BootsAndSkinTexture"] = new(On(256, new Rect2(116, 156, 140, 100)), [], []);
     }
@@ -45,20 +56,98 @@ public static class Outfits
     private static readonly Dictionary<(Color, Color), StandardMaterial3D> Dyed = new();
     private static ImageTexture _mask;
 
-    // classColor is null without a class
-    public static void Wear(Node3D model, Outfit outfit, int top, int legs, Color? classColor)
+    private static readonly Dictionary<Person, (Dictionary<string, (string Parent, Transform3D At)> Bones, float Hips)> Built = new();
+    private static readonly Dictionary<(Mesh, int, Color), StandardMaterial3D> Tinted = new();
+    private const string Who = "person";
+
+    // Her joints or Kori's. What bones the skeleton lacks, for her own hair and cloth, it gets and keeps
+    private static bool Become(Skeleton3D skeleton, Person person)
     {
-        if (model.FindChild("KORI", true, false) is not MeshInstance3D body) return;
+        if ((Person)skeleton.GetMeta(Who, 0).AsInt32() == person) return false;
+        skeleton.SetMeta(Who, (int)person);
+        int had = skeleton.GetBoneCount();
+        var (bones, hips) = Measure(person);
+        foreach (var (name, (parent, rest)) in bones)
+        {
+            int bone = skeleton.FindBone(name);
+            if (bone < 0) skeleton.SetBoneParent(bone = skeleton.AddBone(name), skeleton.FindBone(parent));
+            skeleton.SetBoneRest(bone, rest);
+            skeleton.SetBonePosePosition(bone, rest.Origin);
+            if (bone >= had) skeleton.SetBonePoseRotation(bone, rest.Basis.GetRotationQuaternion());
+        }
+        skeleton.MotionScale = hips / Measure(Person.Kori).Hips;       // the clips move Kori's hips
+        if (skeleton.GetBoneCount() > had) SoftParts.Also(skeleton, had);
+        return true;
+    }
+
+    private static (Dictionary<string, (string, Transform3D)> Bones, float Hips) Measure(Person person)
+    {
+        if (Built.TryGetValue(person, out var built)) return built;
+        var model = GD.Load<PackedScene>(Rigs[(int)person]).Instantiate();
+        var from = (Skeleton3D)model.FindChildren("*", "Skeleton3D", true, false)[0];
+        var bones = new Dictionary<string, (string, Transform3D)>();
+        for (int i = 0; i < from.GetBoneCount(); i++) bones[from.GetBoneName(i)] = (from.GetBoneParent(i) is >= 0 and var p ? from.GetBoneName(p) : "", from.GetBoneRest(i));
+        built = Built[person] = (bones, from.GetBoneGlobalRest(from.FindBone("mixamorig_Hips")).Origin.Y);
+        model.Free();
+        return built;
+    }
+
+    // classColor is null without a class. True when it became somebody else's body
+    public static bool Wear(Node3D model, Outfit outfit, int top, int legs, Color? classColor)
+    {
+        if (model.FindChild("KORI", true, false) is not MeshInstance3D body) return false;
+        var person = outfit == Outfit.TankAndCargo ? Person.SoldierWoman : Person.Kori;
+        var skeleton = (Skeleton3D)model.FindChildren("*", "Skeleton3D", true, false)[0];
+        bool other = Become(skeleton, person);
         var (mesh, skin) = Sew(outfit);
         if (body.Mesh != mesh)
         {
-            body.SetSurfaceOverrideMaterial(0, null);
+            for (int s = 0; s < body.GetSurfaceOverrideMaterialCount(); s++) body.SetSurfaceOverrideMaterial(s, null);
             (body.Mesh, body.Skin) = (mesh, skin);
         }
-        foreach (var springs in model.FindChildren("CoatSprings", "SpringBoneSimulator3D", true, false).Cast<SpringBoneSimulator3D>()) springs.Active = outfit == Outfit.LabCoat;
+        // Only the springs of what is on swing
+        var own = Measure(person).Bones;
+        foreach (var springs in skeleton.GetChildren().OfType<SpringBoneSimulator3D>())
+        {
+            bool swings = own.ContainsKey(skeleton.GetBoneName(springs.GetRootBone(0))) && (springs.Name != "CoatSprings" || outfit == Outfit.LabCoat);
+            if (springs.Active == swings) continue;
+            springs.Active = swings;
+            if (swings) springs.Reset();
+        }
+        if (person == Person.SoldierWoman)
+        {
+            var face = model.GetNodeOrNull<Expressions>("Expressions");
+            if (face == null) model.AddChild(face = new Expressions { Name = "Expressions" });
+            Color? shirt = top > 0 ? Tops[top].Color : classColor, pants = legs > 0 ? Leggings[legs].Color : null;
+            for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+            {
+                var plain = mesh.SurfaceGetMaterial(s);
+                body.SetSurfaceOverrideMaterial(s, face.Own(plain) ?? (plain.ResourceName switch { "top_tank" => shirt, "bottom_cargo" => pants, _ => null } is { } color ? Tint(mesh, s, color) : null));
+            }
+            return other;
+        }
         Color? picked = top > 0 ? Tops[top].Color : classColor;
         if (outfit == Outfit.LabCoat) CombatDummy.Dress(model, picked);
         else body.SetSurfaceOverrideMaterial(0, Dye(mesh, picked ?? Tops[0].Color, Leggings[legs].Color));
+        return other;
+    }
+
+    // Her clothes are painted in their own colours, so another one goes over the same picture in grey
+    private static StandardMaterial3D Tint(Mesh mesh, int surface, Color color)
+    {
+        if (Tinted.TryGetValue((mesh, surface, color), out var paint)) return paint;
+        paint = (StandardMaterial3D)mesh.SurfaceGetMaterial(surface).Duplicate();
+        var picture = paint.AlbedoTexture.GetImage();
+        if (picture.IsCompressed()) picture.Decompress();
+        picture.ClearMipmaps();
+        picture.Convert(Image.Format.L8);
+        byte[] grey = picture.GetData();
+        float usual = Math.Max(1f, grey.Sum(static g => (long)g) / (float)grey.Length);
+        for (int i = 0; i < grey.Length; i++) grey[i] = (byte)Mathf.Clamp((0.45f + 0.4f * grey[i] / usual) * 255f, 0f, 255f);
+        picture = Image.CreateFromData(picture.GetWidth(), picture.GetHeight(), false, Image.Format.L8, grey);
+        picture.GenerateMipmaps();
+        (paint.AlbedoTexture, paint.AlbedoColor) = (ImageTexture.CreateFromImage(picture), color);
+        return Tinted[(mesh, surface, color)] = paint;
     }
 
     private static (Mesh, Skin) Sew(Outfit outfit)

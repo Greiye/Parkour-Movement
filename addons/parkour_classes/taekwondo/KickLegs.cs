@@ -126,6 +126,9 @@ public partial class KickLegs : SkeletonModifier3D
         if (drive > 0f) pose = pose.InterpolateWith(driven.Translated(gives), drive);
         Vector3 flip = new(mirror, 1f, 1f), knee = frame * (pose.Origin * flip), way = frame.Basis * (-pose.Basis.Z * flip), hip = At(_thigh[_side]);
         Ankle = knee + way * KickPath.Shin;
+        // Legs shorter than the kick's own: the hips go the rest of the way with it
+        float less = KickPath.Foot * (1f - sk.MotionScale);
+        if (less > 0f) { Bend(_hips, 0f, 0f, 0f, (Ankle - hip).Normalized() * less); hip = At(_thigh[_side]); }
 
         // Toes to the front of the shin, which is the way the thigh leads. With the leg straight there is no telling, so the kick says
         Vector3 leads = (knee - hip).Normalized(), front = leads - way * leads.Dot(way) + (kind == LegKick.Round && out_ ? right * -mirror : Vector3.Up + ahead * 0.3f) * 0.3f;

@@ -20,6 +20,7 @@ public partial class LedgeHands : Node
     // Whether that hand is on a wall in passing: 0 left, 1 right
     public bool IsTouching(int hand) => _touch[hand] > 0.5f;
 
+    public float ShoulderGive { get; set; }             // how far a shoulder comes out on a climb over the edge, for arms shorter than the clip's
     public bool RightHandBusy { get; set; }             // holding a weapon up: vault with the left instead
     public float VaultHandSide { get; set; } = 0.35f;   // how far beside the body the vaulting hand lands
 
@@ -232,7 +233,9 @@ public partial class LedgeHands : Node
     private HandIK.Hand Gripping(int hand, float shake)
     {
         if (_weight <= 0f) return new HandIK.Hand { Target = _at[hand] };
-        return HandIK.Palm(_at[hand] + Vector3.Up * shake, _weight, (-Normal + Vector3.Up * 0.15f).Normalized(), (Vector3.Down - Normal * 0.15f).Normalized(), hand == 1);
+        var pose = HandIK.Palm(_at[hand] + Vector3.Up * shake, _weight, (-Normal + Vector3.Up * 0.15f).Normalized(), (Vector3.Down - Normal * 0.15f).Normalized(), hand == 1);
+        if (Motor.IsLedgeClimbing || Motor.IsLowering) pose.Reach = ShoulderGive;
+        return pose;
     }
 
     public float ClimbPhase { get; set; } = -1f;    // set by the host while running up a wall: 0..1 through two steps

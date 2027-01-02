@@ -35,9 +35,9 @@ public partial class PackFigure : SubViewportContainer
         room.AddChild(new WorldEnvironment { Environment = new() { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new(0.11f, 0.13f, 0.17f), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new(0.8f, 0.85f, 1f), AmbientLightEnergy = 0.6f } });
         room.AddChild(new DirectionalLight3D { RotationDegrees = new(-35f, 30f, 0f), LightEnergy = 1.2f });
         room.AddChild(_camera = new Camera3D { Position = Whole, Fov = 28f });
-        room.AddChild(_body = GD.Load<PackedScene>("res://demo/models/kori.glb").Instantiate<Node3D>());
+        room.AddChild(_body = GD.Load<PackedScene>(Outfits.Rig).Instantiate<Node3D>());
         _body.Scale = Vector3.One * (Player.VisualHeight / Player.ModelHeight);
-        Outfits.Wear(_body, Player.Outfit, Player.Top, Player.Leggings, Player.Classes.Kit?.Definition.Shirt);
+        Outfits.Wear(_body, Player.Worn, Player.Top, Player.Leggings, Player.Classes.Kit?.Definition.Shirt);
         var clips = (AnimationPlayer)_body.FindChildren("*", "AnimationPlayer", true, false)[0];
         clips.GetAnimation("idle").LoopMode = Animation.LoopModeEnum.Linear;
         clips.Play("idle");

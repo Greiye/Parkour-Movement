@@ -69,6 +69,8 @@ public static class BodyChart
         for (int i = 0; i < body.Of.Length; i++)
         {
             string name = Plain(BindName(skin, skeleton, i));
+            // Loose cloth goes with the limb it hangs on
+            for (int bone = skeleton.FindBone(BindName(skin, skeleton, i)); name.StartsWith("Cloth_") && (bone = skeleton.GetBoneParent(bone)) >= 0;) name = Plain(skeleton.GetBoneName(bone));
             Vector3 at = skin.GetBindPose(i).AffineInverse().Origin;
             if (name == "Neck") body.Neck = at; else if (name == "HeadTop_End") body.Crown = at; else if (name == "Spine") body.Spine = at;
             body.Loose[i] = name.StartsWith("Coat_") || name.StartsWith("Hair_");
@@ -76,7 +78,7 @@ public static class BodyChart
             string rest = name[side.Length..];
             body.Of[i] = name.StartsWith("Head") || name.StartsWith("Hair") || name == "Neck" ? Bone.Head
                 : side != "" && Array.IndexOf(Names, side + (rest.StartsWith("Hand") ? "Hand" : rest.StartsWith("Toe") ? "Foot" : rest)) is >= 0 and var n ? (Bone)n
-                : name is "Hips" or "Spine" || name.StartsWith("Coat_") ? Bone.Hips : Bone.Chest;
+                : name is "Hips" or "Spine" or "LeftGlute" or "RightGlute" || name.StartsWith("Coat_") ? Bone.Hips : Bone.Chest;
         }
         Vector3 J(Bone b) => body.Joint[(int)b];
         if (body.Crown == default) body.Crown = J(Bone.Head) + Vector3.Up * (J(Bone.Head).Y - J(Bone.Chest).Y);

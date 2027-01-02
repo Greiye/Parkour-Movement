@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using Godot;
 
-// The closet: which body the player has, and KORI's clothes. Open it at the wardrobe in the hall or from the pause menu.
+// The closet: which body the player has, and its clothes. Open it at the wardrobe in the hall or from the pause menu.
 // Every pick is put on at once, here on a turning figure and on the player, and kept for the next run.
 public partial class Closet : CanvasLayer
 {
@@ -13,7 +13,7 @@ public partial class Closet : CanvasLayer
     public OptionButton Tops { get; private set; }
     public OptionButton Leggings { get; private set; }
 
-    private Node3D _turning, _kori, _dog;
+    private Node3D _turning, _person, _dog;
     private bool _wasPaused, _leaving;
     private Input.MouseModeEnum _mouse;
 
@@ -78,8 +78,8 @@ public partial class Closet : CanvasLayer
             list.AddChild(row);
             return choice;
         }
-        Body = Row("Body", ["Kori", "Dog"], Player.PlayAsDog ? 1 : 0, i => Player.PlayAsDog = i == 1);
-        Clothes = Row("Outfit", Outfits.Names, (int)Player.Outfit, i => Player.Outfit = (Outfit)i);
+        Body = Row("Body", DemoPlayer.Bodies, Player.Body, i => Player.Body = i);
+        Clothes = Row("Outfit", Outfits.Names, (int)Player.Worn, i => Player.Outfit = (Outfit)i);
         Tops = Row("Top", [.. Outfits.Tops.Select(t => t.Name)], Player.Top, i => Player.Top = i);
         Leggings = Row("Leggings", [.. Outfits.Leggings.Select(t => t.Name)], Player.Leggings, i => Player.Leggings = i);
         var done = new Button { Name = "Done", Text = "Done", CustomMinimumSize = new(0f, 44f) };
@@ -95,11 +95,11 @@ public partial class Closet : CanvasLayer
         room.AddChild(new DirectionalLight3D { RotationDegrees = new(-35f, 30f, 0f), LightEnergy = 1.1f });
         room.AddChild(new Camera3D { Position = new(0f, 0.95f, 4.2f), Fov = 28f });
         room.AddChild(_turning = new Node3D());
-        _turning.AddChild(_kori = GD.Load<PackedScene>("res://demo/models/kori.glb").Instantiate<Node3D>());
-        _kori.Scale = Vector3.One * (Player.VisualHeight / Player.ModelHeight);
+        _turning.AddChild(_person = GD.Load<PackedScene>(Outfits.Rig).Instantiate<Node3D>());
+        _person.Scale = Vector3.One * (Player.VisualHeight / Player.ModelHeight);
         _turning.AddChild(_dog = GD.Load<PackedScene>("res://demo/chapter1/company/dog.glb").Instantiate<Node3D>());
         _dog.Scale = Vector3.One * 0.5f;
-        foreach (var model in new[] { _kori, _dog })
+        foreach (var model in new[] { _person, _dog })
         {
             var clips = (AnimationPlayer)model.FindChildren("*", "AnimationPlayer", true, false)[0];
             clips.GetAnimation("idle").LoopMode = Animation.LoopModeEnum.Linear;
@@ -112,10 +112,14 @@ public partial class Closet : CanvasLayer
 
     private new void Show()
     {
-        (_kori.Visible, _dog.Visible) = (!Player.PlayAsDog, Player.PlayAsDog);
-        Outfits.Wear(_kori, Player.Outfit, Player.Top, Player.Leggings, Player.Classes.Kit?.Definition.Shirt);
+        (_person.Visible, _dog.Visible) = (!Player.PlayAsDog, Player.PlayAsDog);
+        // Only what is this one's own
+        for (int i = 0; i < Clothes.ItemCount; i++) Clothes.SetItemDisabled(i, !Outfits.Of(Player.Person).Contains((Outfit)i));
+        Clothes.Select((int)Player.Worn);
+        Leggings.SetItemText(0, Player.Person == Person.Kori ? Outfits.Leggings[0].Name : "Her own");
+        Outfits.Wear(_person, Player.Worn, Player.Top, Player.Leggings, Player.Classes.Kit?.Definition.Shirt);
         Clothes.Disabled = Tops.Disabled = Player.PlayAsDog;
-        Leggings.Disabled = Player.PlayAsDog || Player.Outfit == Outfit.LabCoat;
+        Leggings.Disabled = Player.PlayAsDog || Player.Worn == Outfit.LabCoat;
     }
 
     public override void _Process(double delta)

@@ -23,6 +23,7 @@ public partial class Conversation : Node
 
     public bool IsActive => Service.IsActive;
     public static bool AnyOn => All.Exists(static talk => talk.IsActive);
+    public static Conversation Now => All.Find(static talk => talk.IsActive);
     private static readonly List<Conversation> All = new();
     public override void _EnterTree() => All.Add(this);
     public DialogueBalloon Balloon => Service.Balloon;

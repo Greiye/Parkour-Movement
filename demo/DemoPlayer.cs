@@ -58,6 +58,7 @@ public partial class DemoPlayer : CharacterBody3D
     private readonly List<CombatDummy> _dummies = new();
     private readonly HashSet<Combatant> _grabbed = new();       // held on to while limp
     private float _sinceHurt = 100f, _outCold;
+    private WoundMarks _marks;
     [Export] public float HealDelay { get; set; } = 6f;         // seconds without being hurt
     [Export] public float HealRate { get; set; } = 8f;          // then this much health a second
     [Export] public float HealsTo { get; set; } = 1f / 3f;      // and no further than this share of the whole
@@ -296,7 +297,7 @@ public partial class DemoPlayer : CharacterBody3D
         foreach (var weapon in WeaponNames.Keys) Familiarity.SetWeight(weapon, 1f);
         UseFamiliarity = true;
         Outfits.Chart();
-        WoundMarks.On(Classes.Self, Weapons.Skeleton);
+        _marks = WoundMarks.On(Classes.Self, Weapons.Skeleton);
         ReadyStatuses();
         Animator.Slip.Classes = Animator.Kicks.Classes = Classes;
         AddChild(new PartGlow { Classes = Classes });

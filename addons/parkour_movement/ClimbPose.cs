@@ -70,12 +70,15 @@ public partial class ClimbPose : SkeletonModifier3D
         sk.SetBoneGlobalPose(_bones[1], new Transform3D(left, sk.GetBoneGlobalPose(_bones[1]).Origin));
         sk.SetBoneGlobalPose(_bones[2], new Transform3D(other, sk.GetBoneGlobalPose(_bones[2]).Origin));
 
+        // The feet are keyed for an ankle this high over the sole. In boots it is higher
+        float sole = Mathf.Max(0f, sk.GetBoneGlobalRest(_bones[3]).Origin.Y * sk.GlobalBasis.Scale.Y - 0.112f);
+
         HandIK.Hand Foot((float, Vector3)[] keys, int bone, float side)
         {
             Vector3 at = Sample(keys, t), ankle = world * sk.GetBoneGlobalPose(_bones[bone]).Origin - Motor.LedgePoint;
             return new HandIK.Hand
             {
-                Target = Motor.LedgePoint + right * ankle.Dot(right) + Motor.LedgeNormal * at.X + Vector3.Up * at.Y, Weight = weight,
+                Target = Motor.LedgePoint + right * ankle.Dot(right) + Motor.LedgeNormal * at.X + Vector3.Up * (at.Y + sole), Weight = weight,
                 Joint = -Motor.LedgeNormal + right * side * at.Z,
             };
         }

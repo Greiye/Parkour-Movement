@@ -93,9 +93,67 @@ public partial class ClosetTest : Node
         _player.HumanOnly = false;
         Pick(closet.Body, 0);
         Check("And KORI again", _player.Visual.Visible && !_player.Dog.Visible && _player.Dog.ProcessMode == ProcessModeEnum.Disabled);
+        await Woman(closet, Pick, fitted);
         closet.FindChild("Done", true, false).EmitSignal(BaseButton.SignalName.Pressed);
         await Frames(4);
         Check("Done goes back to the game", GetTree().Root.GetNodeOrNull("Closet") == null && !GetTree().Paused);
+    }
+
+    // Soldier Woman: the same skeleton with her own proportions, and everything that hangs on it
+    private async System.Threading.Tasks.Task Woman(Closet closet, Action<OptionButton, int> pick, int fitted)
+    {
+        var bones = _player.Weapons.Skeleton;
+        float Arm() => bones.GetBoneGlobalRest(bones.FindBone("mixamorig_RightForeArm")).Origin.DistanceTo(bones.GetBoneGlobalRest(bones.FindBone("mixamorig_RightHand")).Origin);
+        bool Swings(string bone) => bones.GetChildren().OfType<SpringBoneSimulator3D>().Any(s => s.Active && Enumerable.Range(0, s.SettingCount).Any(i => bones.GetBoneName(s.GetRootBone(i)) == bone));
+        int All(Mesh mesh) => Enumerable.Range(0, mesh.GetSurfaceCount()).Sum(s => mesh.SurfaceGetArrays(s)[(int)Mesh.ArrayType.Index].AsInt32Array().Length / 3);
+        Material On(string name)
+        {
+            for (int s = 0; s < Kori.Mesh.GetSurfaceCount(); s++) if (Kori.Mesh.SurfaceGetMaterial(s).ResourceName == name) return BodyLook.Under(Kori, s) ?? Kori.Mesh.SurfaceGetMaterial(s);
+            return null;
+        }
+        float arm = Arm();
+        pick(closet.Tops, 0);
+        pick(closet.Leggings, 0);
+        pick(closet.Body, 2);
+        await Frames(5);
+        Check("Soldier Woman", _player.Visual.Visible && _player.Worn == Outfit.TankAndCargo && closet.Clothes.Selected == (int)Outfit.TankAndCargo && closet.Clothes.IsItemDisabled(0) && !closet.Clothes.IsItemDisabled(2));
+        int all = All(Kori.Mesh) + Heads.Sum(h => All(h.Mesh));
+        Check("All of her, with the head by itself", all is > 7000 and < 8000 && Heads.Length == 1 && All(Heads[0].Mesh) > 1500, $"{all}, head {Heads.Sum(h => All(h.Mesh))}");
+        int off = Enumerable.Range(0, Kori.Skin.GetBindCount()).Count(i => bones.FindBone(Kori.Skin.GetBindName(i)) is var b && (b < 0 || (bones.GetBoneGlobalRest(b) * Kori.Skin.GetBindPose(i)).Origin.Length() > 0.002f));
+        Check("Every joint where her mesh has it", off == 0 && Mathf.Abs(Arm() - arm) > 0.003f, $"{off} off, forearm {arm:0.000} to {Arm():0.000}");
+        Check("Her own hair, cloth and soft parts swing and Kori's don't", Swings("Hair_bun_0") && Swings("Cloth_thigh_L_0") && Swings("LeftGlute") && Swings("LeftChest") && !Swings("Hair_0_0") && !CoatSwings);
+        Check("The class colors her top, and her pants stay", On("top_tank") is StandardMaterial3D top && Same(top.AlbedoColor, _player.Classes.Kit.Definition.Shirt) && On("bottom_cargo") == Kori.Mesh.SurfaceGetMaterial(Enumerable.Range(0, Kori.Mesh.GetSurfaceCount()).First(s => Kori.Mesh.SurfaceGetMaterial(s).ResourceName == "bottom_cargo")));
+        pick(closet.Leggings, 2);
+        Check("Picked pants", On("bottom_cargo") is StandardMaterial3D pants && Same(pants.AlbedoColor, Outfits.Leggings[2].Color));
+        var marks = _player.FindChildren("*", "", true, false).OfType<WoundMarks>().First();
+        marks.Clean();
+        foreach (var way in new[] { Vector3.Back, Vector3.Forward, Vector3.Left }) _player.Classes.Self.Take(new HitInfo { Damage = 5f, Direction = way, NeverKills = true });
+        Check("Hits mark her", Enum.GetValues<BodyZone>().Any(z => marks.On(z).Blows > 0f));
+        GetTree().Paused = false;
+        await Frames(40);
+        // Where a blow to the eye is aimed, in her head at rest, against where her eyes are painted
+        int head = bones.FindBone("mixamorig_Head");
+        Vector3 aim = bones.GetBoneGlobalRest(head) * (bones.GlobalTransform * bones.GetBoneGlobalPose(head)).AffineInverse() * _player.Classes.Self.PointOn(Small.LeftEye), eye = default;
+        int seen = 0;
+        for (int n = 0; n < marks.Map.Eye.Length; n++) if (marks.Map.Eye[n] == 1) { eye += marks.Map.At[n]; seen++; }
+        Check("A blow to the eye is aimed at hers", seen > 0 && (aim - eye / seen).Length() * bones.GlobalBasis.Scale.X < 0.035f, $"{aim:0.000} {eye / Mathf.Max(seen, 1):0.000}");
+        GetTree().Paused = true;
+        Check("And she is in her clothes' marks shader", Enumerable.Range(0, Kori.Mesh.GetSurfaceCount()).Count(s => Kori.GetSurfaceOverrideMaterial(s) is ShaderMaterial) >= 3);
+        var face = closet.FindChildren("Expressions", "", true, false).OfType<Expressions>().Single();
+        foreach (string mood in Expressions.Moods.ToArray())
+        {
+            face.Feels = () => (mood, false);
+            await Frames(2);
+            if (face.Mood != mood || face.Shows("Mouth") == "") Check("Shows " + mood, false, face.Shows("Mouth"));
+        }
+        for (int i = 0; i < 900 && face.Shows("Eye_L") != "closed"; i++) await Frames(1);
+        Check("Blinks", face.Shows("Eye_L") == "closed" && face.Shows("Eye_R") == "closed");
+        _player.Person = Person.Kori;
+        _player.Dress();
+        OptionsStore.Apply();
+        Check("Kept for the next run too", _player.Person == Person.SoldierWoman);
+        pick(closet.Body, 0);
+        Check("And all Kori again", Worn == fitted && Heads.Length == 1 && Mathf.Abs(Arm() - arm) < 0.0001f && bones.MotionScale == 1f && Swings("Hair_0_0") && !Swings("Hair_bun_0"), $"{Worn}");
     }
 
     private async System.Threading.Tasks.Task Frames(int count)
